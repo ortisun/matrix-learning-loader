@@ -1,0 +1,26 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validar e publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          number='(0|[1-9][0-9]*)'
+          [[ "$tag" =~ ^v${number}\.${number}\.${number}$ ]]
+          [[ "$(git cat-file -t "refs/tags/$tag")" == tag ]]
+          git merge-base --is-ancestor "refs/tags/$tag^{commit}" origin/main
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --generate-notes --title "$tag"
+          fi

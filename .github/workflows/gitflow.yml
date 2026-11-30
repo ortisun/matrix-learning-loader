@@ -1,0 +1,29 @@
+name: Gitflow
+on:
+  pull_request:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validar branches e commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          version='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          if [[ "$GITHUB_BASE_REF" == main ]]; then
+            [[ "$GITHUB_HEAD_REF" =~ ^(release|hotfix)/${version}$ ]]
+          else
+            [[ "$GITHUB_HEAD_REF" == feature/?* || "$GITHUB_HEAD_REF" == main ]]
+          fi
+          commits=$(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")
+          for commit in $commits; do
+            git show -s --format=%B "$commit" | .githooks/commit-msg /dev/stdin
+          done

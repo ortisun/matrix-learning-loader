@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+# Git supplies MERGE_HEAD when committing a real merge.
+if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+    exit 0
+fi
+subject=$(git stripspace --strip-comments < "$1" | sed -n '1p')
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|test|refactor|perf|build|ci|style|revert|chore)(\([^()[:space:]]+\))?!?: [^[:space:]].*$'; then
+    echo 'Use Conventional Commits, por exemplo: fix(web): preserva a sessão' >&2
+    exit 1
+fi
