@@ -212,6 +212,11 @@ try {
       await (await import("./scenario-studio.mjs")).verifyScenarioStudio(
         scenarioAuthor, scenarioReviewer, reader.context(), base,
       );
+      if (process.env.VERIFY_GENERATED_LABS === "1") {
+        await (await import("./generated-laboratory.mjs")).verifyGeneratedLaboratory(
+          scenarioAuthor, reader.context(), base,
+        );
+      }
     } finally {
       await Promise.all([scenarioAuthor.close(), scenarioReviewer.close()]);
     }

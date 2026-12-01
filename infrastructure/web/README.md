@@ -135,7 +135,7 @@ Run `VERIFY_PRACTICAL_BLUEPRINT_STUDIO=1 infrastructure/web/verify.sh` to includ
 
 Apply migrations `0077_scenario_studio.sql` through `0079_scenario_qualification_queue.sql` and grant the web login the scoped `simulation` studio functions listed in `verify.sh`. Managers open **Lab scenarios** in course authoring. Saving a draft queues the execution test. Independent content reviewers open the scenario queue from editorial review and can approve a revision after the worker records a pass. Studio role grants leave the existing operator-controlled terminal fingerprint allowlist private.
 
-Run `VERIFY_SCENARIO_STUDIO=1 infrastructure/web/verify.sh` to verify creation, the trusted Docker test, independent approval and learner visibility. The Docker host needs the same pinned image as the laboratory worker. [Scenario studio architecture](../../docs/architecture/scenario-studio.md)
+Run `VERIFY_SCENARIO_STUDIO=1 infrastructure/web/verify.sh` to verify creation, the trusted Docker test, independent approval and learner visibility. `VERIFY_GENERATED_LABS=1` adds a model-generated draft that is saved through the studio and qualified in Docker. [Generated laboratory drafts](../../docs/architecture/generated-laboratories.md) The Docker host needs the same pinned image as the laboratory worker. [Scenario studio architecture](../../docs/architecture/scenario-studio.md)
 
 ### Deadline worker
 

@@ -51,13 +51,13 @@ fn review_path(lang: Locale, scenario: &str) -> String {
     format!("/{}/review/scenarios/{scenario}", lang.code())
 }
 
-fn new_request() -> Result<String> {
+pub(super) fn new_request() -> Result<String> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     Ok(Builder::from_random_bytes(bytes).into_uuid().to_string())
 }
 
-fn create_key(token: &str, program: &str, request: &str) -> String {
+pub(super) fn create_key(token: &str, program: &str, request: &str) -> String {
     authoring::form_key(token, "scenario-create", program, request)
 }
 
@@ -172,6 +172,7 @@ fn draft(token: &str, program: &ProgramRow, input: CreateForm) -> Draft {
 
 async fn open_create(
     State(pool): State<PgPool>,
+    model: Option<axum::Extension<super::generated_laboratory::LaboratoryGenerationModel>>,
     Path((code, id)): Path<(String, String)>,
     Query(query): Query<CurriculumQuery>,
     headers: HeaderMap,
@@ -179,6 +180,7 @@ async fn open_create(
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let program = authoring::program(&pool, token, &id).await?;
+    let generation = model.is_some();
     if !valid_scope(&query.curriculum)
         || !curricula(&pool, token, &program)
             .await?
@@ -206,6 +208,7 @@ async fn open_create(
             draft,
             objectives,
             notice: None,
+            generation,
         },
     ))
 }
@@ -241,6 +244,7 @@ fn error_outcome(status: &str) -> Result<(StatusCode, Notice)> {
 
 async fn create(
     State(pool): State<PgPool>,
+    model: Option<axum::Extension<super::generated_laboratory::LaboratoryGenerationModel>>,
     Path((code, id)): Path<(String, String)>,
     headers: HeaderMap,
     Form(mut input): Form<CreateForm>,
@@ -248,6 +252,7 @@ async fn create(
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let program = authoring::program(&pool, token, &id).await?;
+    let generation = model.is_some();
     input.request =
         editorial::canonical_id(&input.request).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
     authoring::validate_form_key(
@@ -308,6 +313,7 @@ async fn create(
                 draft,
                 objectives,
                 notice: Some(notice),
+                generation,
             },
         ),
     )

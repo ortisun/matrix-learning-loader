@@ -84,6 +84,8 @@ pub enum Screen {
         draft: Draft,
         objectives: Vec<(String, String)>,
         notice: Option<Notice>,
+        /// A configured laboratory drafting model offers the generation path.
+        generation: bool,
     },
     AuthorDetail {
         program: ProgramRow,
@@ -461,8 +463,14 @@ fn create_screen(
     draft: Draft,
     objectives: Vec<(String, String)>,
     notice: Option<Notice>,
+    generation: bool,
 ) -> AnyView {
     let action = format!("{}/new", localized_author_base(locale, &program));
+    let generate = format!(
+        "{}/generate{}",
+        localized_author_base(locale, &program),
+        draft.query
+    );
     let invalid = matches!(notice.as_ref(), Some(Notice::Invalid | Notice::Conflict));
     let notice = notice_view(locale, notice);
     let Draft {
@@ -496,6 +504,15 @@ fn create_screen(
             </header>
 
             {notice}
+
+            {generation.then(|| view! {
+                <p class="scenario-generation-link">
+                    <a href=generate>{locale.text(
+                        "Generate a draft from an approved lesson with the local model",
+                        "Gerar um rascunho a partir de uma aula aprovada com o modelo local",
+                    )}</a>
+                </p>
+            })}
 
             <form class="scenario-compose" method="post" action=action>
                 <input type="hidden" name="request" value=request/>
@@ -881,7 +898,8 @@ pub fn ScenarioStudioScreen(locale: Locale, screen: Screen) -> AnyView {
             draft,
             objectives,
             notice,
-        } => create_screen(locale, program, draft, objectives, notice),
+            generation,
+        } => create_screen(locale, program, draft, objectives, notice, generation),
         Screen::AuthorDetail {
             program,
             material,
@@ -950,6 +968,7 @@ mod tests {
             },
             objectives: Vec::new(),
             notice: None,
+            generation: false,
         };
         assert_eq!(
             create.path(),

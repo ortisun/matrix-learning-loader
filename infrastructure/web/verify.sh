@@ -12,9 +12,10 @@ pid=
 proxy_pid=
 gateway_pid=
 broker_pid=
+model_pid=
 cleanup() {
     local child
-    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$pid"; do
+    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$model_pid" "$pid"; do
         if [[ -n $child ]]; then kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi
     done
     docker rm -fv "$name-excalidraw" >/dev/null 2>&1 || true
@@ -28,6 +29,8 @@ if [[ ${VERIFY_LEARNER_JOURNEY:-0} == 1 ]]; then
     unset RETRIEVAL_GENERATION_MODEL
 fi
 if [[ ${VERIFY_PRACTICAL_BLUEPRINT_STUDIO:-0} == 1 ]]; then export VERIFY_PRACTICAL_EXAM=1; fi
+if [[ ${VERIFY_GENERATED_LABS:-0} == 1 ]]; then export VERIFY_SCENARIO_STUDIO=1; fi
+unset LABORATORY_GENERATION_MODEL
 if [[ ${VERIFY_PRACTICAL_EXAM:-0} == 1 ]]; then export VERIFY_LAB_TERMINAL=1; fi
 if [[ ${VERIFY_TERMINAL_METRICS:-0} == 1 ]]; then export VERIFY_LAB_TERMINAL=1; fi
 if [[ ${VERIFY_LAB_TERMINAL:-0} == 1 ]]; then export VERIFY_TERMINAL_TICKETS=1; fi
@@ -253,7 +256,8 @@ GRANT EXECUTE ON FUNCTION examination.author_practical_blueprints(text,uuid),
     examination.author_practical_blueprint_with_profile(text,uuid,uuid),
     examination.author_set_practical_blueprint_availability(text,uuid,uuid,bigint,uuid,boolean,text) TO web_test;
 GRANT EXECUTE ON FUNCTION simulation.author_request_scenario_generation(text,uuid,uuid,uuid,text,boolean),
-    simulation.author_scenario_generation(text,uuid,uuid) TO web_test;
+    simulation.author_scenario_generation(text,uuid,uuid),
+    simulation.author_scenario_generation_sources(text,uuid,text) TO web_test;
 CREATE ROLE exam_grader_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA examination TO exam_grader_test;
 GRANT EXECUTE ON FUNCTION examination.prepare_submission(text,uuid),
@@ -516,6 +520,39 @@ if [[ ${VERIFY_TERMINAL_TICKETS:-0} == 1 ]]; then
 else
     export LAB_TERMINAL_REGISTRATION_ENABLED=false LAB_TERMINAL_TICKETS_ENABLED=false LAB_TERMINAL_BROWSER_ENABLED=false
     unset TEST_TERMINAL_ORIGIN
+fi
+if [[ ${VERIFY_GENERATED_LABS:-0} == 1 ]]; then
+    # A deterministic loopback model stands in for a pinned local Ollama model.
+    laboratory_model=local/laboratory-drafter:1
+    laboratory_digest=$(openssl rand -hex 32)
+    export TEST_LABORATORY_MODEL_LOG="$tmp/laboratory-model.jsonl"
+    : > "$TEST_LABORATORY_MODEL_LOG"
+    node tests/browser/fake-laboratory-model.mjs "$laboratory_model" "$laboratory_digest" \
+        "$TEST_LABORATORY_MODEL_LOG" > "$tmp/laboratory-model" 2>&1 &
+    model_pid=$!
+    for ((attempt=0; attempt<50; attempt++)); do
+        TEST_LABORATORY_MODEL_ORIGIN=$(head -n 1 "$tmp/laboratory-model")
+        [[ $TEST_LABORATORY_MODEL_ORIGIN == http://127.0.0.1:* ]] && break
+        sleep .1
+    done
+    [[ $TEST_LABORATORY_MODEL_ORIGIN == http://127.0.0.1:* ]]
+    export TEST_LABORATORY_MODEL_ORIGIN
+    db -v pw="$password" -v model="$laboratory_model" -v digest="$laboratory_digest" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES ('86860000-0000-4000-8000-000000000086',:'model',:'digest','laboratory-draft/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic drill reviewer');
+INSERT INTO simulation.scenario_generation_model(model_id,provider_model,provider_digest,approval_id,enabled)
+VALUES ('laboratory-drafter',:'model',:'digest','86860000-0000-4000-8000-000000000086',true);
+CREATE ROLE laboratory_draft_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA simulation TO laboratory_draft_test;
+GRANT EXECUTE ON FUNCTION simulation.claim_scenario_generation(),
+    simulation.finish_scenario_generation(uuid,uuid,text,jsonb) TO laboratory_draft_test;
+SQL
+    cargo build --locked -p generation-worker --bin laboratory-draft-worker
+    export TEST_LABORATORY_DRAFT_BIN="$PWD/target/debug/laboratory-draft-worker"
+    export TEST_LABORATORY_DRAFT_DATABASE_URL="postgres://laboratory_draft_test:$password@127.0.0.1:$dbport/postgres"
+    export LABORATORY_GENERATION_MODEL=laboratory-drafter
 fi
 start_application() {
     : > "$tmp/server"

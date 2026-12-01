@@ -10,6 +10,7 @@ mod exam_access;
 mod examination;
 mod generated_diagrams;
 mod generated_flashcards;
+mod generated_laboratory;
 mod generated_lessons;
 mod generation;
 mod http_telemetry;
@@ -173,6 +174,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::BlueprintStudio(_)
         | Page::PracticalBlueprintStudio(_)
         | Page::ScenarioStudio(_)
+        | Page::GeneratedLaboratory(_)
         | Page::LabPolicy(_)
         | Page::QuestionReviewQueue(_) => String::new(),
         Page::PracticalExam(exam)
@@ -305,6 +307,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(blueprint_studio::router())
         .merge(practical_blueprint_studio::router())
         .merge(scenario_studio::router())
+        .merge(generated_laboratory::router())
         .merge(editorial::router())
         .merge(error_notebook::router())
         .merge(examination::router())
@@ -432,6 +435,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         router
     };
+    let router =
+        if let Some(model) = generated_laboratory::LaboratoryGenerationModel::from_environment()? {
+            router.layer(axum::Extension(model))
+        } else {
+            router
+        };
     let router = examination::with_grader(router)
         .await?
         .route_layer(axum::middleware::from_fn_with_state(

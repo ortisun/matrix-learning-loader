@@ -25,8 +25,18 @@ An approval covers one prompt policy. Laboratory drafts use `laboratory-draft/1`
 
 `laboratory-draft-worker` claims one job with a two-minute lease. The claim rechecks the lesson approval, the model pin and the requester's catalog manager role before releasing the lesson title and up to 6,000 characters of its body. The lesson is sent as data in a separate message. The worker verifies the provider pin before and after inference, composes the document and records it. PostgreSQL accepts the result only for the current lease and only when its code, version, objective and source match the server scope. A provider failure retries once. Invalid output fails without a document.
 
+## Studio intake
+
+When the web process has `LABORATORY_GENERATION_MODEL`, **New draft** in Lab scenarios links to **Generate a lab draft**. The manager selects an approved lesson in the chosen curriculum, confirms that it may be sent to the local model, and submits. The receipt page shows the request state. A completed draft shows the title, the context with the fixed task sentence, the candidate file names and which one carries the approved digest. The composed document is editable in a text area.
+
+**Save as scenario draft** posts to the existing studio save with the generation request ID as the studio request ID. The saved scenario therefore has the same ID as its generation request, and the studio parser, objective check, qualification queue and independent review apply as for a hand-written draft. A failed or expired request offers no save.
+
 ## Deployment
 
-Apply migration 0086. Grant the web login `author_request_scenario_generation` and `author_scenario_generation`. Give a dedicated worker login usage on `simulation` and execute on `claim_scenario_generation()` and `finish_scenario_generation(uuid,uuid,text,jsonb)`. Run `laboratory-draft-worker` with that login's `DATABASE_URL` and `LABORATORY_GENERATION_OLLAMA_ORIGIN`, an explicit loopback origin. Register the model only after recording a `laboratory-draft/1` approval.
+Apply migrations 0086 and 0087. Grant the web login `author_request_scenario_generation`, `author_scenario_generation` and `author_scenario_generation_sources`, and set `LABORATORY_GENERATION_MODEL` to the enabled registry ID. Give a dedicated worker login usage on `simulation` and execute on `claim_scenario_generation()` and `finish_scenario_generation(uuid,uuid,text,jsonb)`. Run `laboratory-draft-worker` with that login's `DATABASE_URL` and `LABORATORY_GENERATION_OLLAMA_ORIGIN`, an explicit loopback origin. Register the model only after recording a `laboratory-draft/1` approval.
 
-The studio intake that shows a completed draft and saves it as a scenario draft is the next step. [SQL fixture](../../tests/sql/generated-laboratory-drafts.sql)
+## Verification
+
+`VERIFY_GENERATED_LABS=1 infrastructure/web/verify.sh` starts a deterministic loopback stand-in that serves a model pin and one fixed proposal. Chromium requests a draft, checks consent and learner denial, runs the real worker, reviews the receipt, saves the draft through the studio and runs the real container qualification to a passing report. The drill also checks that the lesson reached the model only in the user message. A real model still needs its own `laboratory-draft/1` evaluation before approval. [SQL fixture](../../tests/sql/generated-laboratory-drafts.sql) · [Browser drill](../../tests/browser/generated-laboratory.mjs)
+
+Additional laboratory types, Kubernetes scenarios and an evaluation dataset for laboratory proposals remain open.

@@ -22,6 +22,8 @@ pub mod generated_diagram;
 #[cfg(feature = "ssr")]
 pub mod generated_flashcard;
 #[cfg(feature = "ssr")]
+pub mod generated_laboratory;
+#[cfg(feature = "ssr")]
 pub mod generated_lesson;
 mod lab;
 #[cfg(feature = "ssr")]
@@ -300,6 +302,9 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     ScenarioStudio(Box<scenario_studio::Screen>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    GeneratedLaboratory(Box<generated_laboratory::Screen>),
     LabList {
         edition: String,
         title: String,
@@ -477,6 +482,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::ScenarioStudio(screen) => screen.path(),
         #[cfg(feature = "ssr")]
+        Page::GeneratedLaboratory(screen) => screen.path(),
+        #[cfg(feature = "ssr")]
         Page::QuestionForm(form) => format!(
             "/admin/programs/{}/questions/new{}",
             form.program.public_id, form.language_query
@@ -622,6 +629,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::ScenarioStudio(screen) => view! {
             <scenario_studio::ScenarioStudioScreen locale screen=*screen/>
+        }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::GeneratedLaboratory(screen) => view! {
+            <generated_laboratory::GeneratedLaboratoryScreen locale screen=*screen/>
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::CreateCard {edition,title,id,csrf} => view! {
