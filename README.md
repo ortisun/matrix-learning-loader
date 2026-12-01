@@ -2,6 +2,10 @@
 
 A universal learning platform for studying, practicing, assessing and retaining knowledge. The first program is CKS. The Rust workspace includes a bilingual lesson reader, private notes and diagrams, FSRS reviews and an experimental container laboratory. PostgreSQL stores published editions, learner artifacts, review history and lab results. The CKS curriculum inventory tracks editorial coverage.
 
+## Run locally
+
+`infrastructure/dev/up.sh` builds and starts the platform with persistent data, then prints the sign-in URL (<http://localhost:3330/dev/login>). [Local environment](infrastructure/dev/README.md)
+
 ## Start here
 
 - [Product requirements and release acceptance criteria](docs/MASTER_PROMPT.md)
