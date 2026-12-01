@@ -9,7 +9,9 @@ use axum::{
 use learning_web::{
     Locale, Page,
     catalog_admin::ProgramRow,
-    practical_blueprint_studio::{Candidate, Draft, Notice, Row as PracticalRow, Screen},
+    practical_blueprint_studio::{
+        CLOSED_BOOK_PROFILE, Candidate, Draft, Notice, Row as PracticalRow, Screen, TIMED_PROFILE,
+    },
 };
 use serde::Deserialize;
 use sqlx::{PgPool, Row as SqlxRow, postgres::PgRow};
@@ -93,6 +95,7 @@ fn practical_row(row: &PgRow) -> PracticalRow {
         visibility_version: row.get("visibility_version"),
         eligible: row.get("eligible"),
         last_rationale: row.get("last_rationale"),
+        access_profile: row.get("access_profile"),
     }
 }
 
@@ -137,8 +140,8 @@ async fn rows(pool: &PgPool, token: &str, program: &str) -> Result<Vec<Practical
         "SELECT blueprint_id::text AS blueprint_id,curriculum_version,language,title,
                 duration_seconds,edition_id::text AS edition_id,edition_title,edition_revision,
                 objective_id,scenario_id::text AS scenario_id,scenario_title,scenario_fingerprint,
-                available,ever_released,visibility_version,eligible,last_rationale
-         FROM examination.author_practical_blueprints($1,$2::uuid)",
+                available,ever_released,visibility_version,eligible,last_rationale,access_profile
+         FROM examination.author_practical_blueprints_with_profile($1,$2::uuid)",
     )
     .bind(token)
     .bind(program)
@@ -180,8 +183,8 @@ async fn exact_blueprint(
         "SELECT blueprint_id::text AS blueprint_id,curriculum_version,language,title,
                 duration_seconds,edition_id::text AS edition_id,edition_title,edition_revision,
                 objective_id,scenario_id::text AS scenario_id,scenario_title,scenario_fingerprint,
-                available,ever_released,visibility_version,eligible,last_rationale
-         FROM examination.author_practical_blueprint($1,$2::uuid,$3::uuid)",
+                available,ever_released,visibility_version,eligible,last_rationale,access_profile
+         FROM examination.author_practical_blueprint_with_profile($1,$2::uuid,$3::uuid)",
     )
     .bind(token)
     .bind(program)
@@ -255,6 +258,7 @@ async fn open_create(
         language: language.code().to_owned(),
         title: String::new(),
         duration_seconds: "3600".to_owned(),
+        access_profile: TIMED_PROFILE.to_owned(),
         task: String::new(),
         request: request.clone(),
         csrf: create_key(token, &program.public_id, &request),
@@ -277,6 +281,7 @@ struct CreateInput {
     language: String,
     title: String,
     duration_seconds: String,
+    access_profile: String,
     task: String,
     request: String,
     csrf: String,
@@ -310,6 +315,7 @@ fn parse_create_form(body: &[u8]) -> CreateInput {
             "language",
             "title",
             "duration_seconds",
+            "access_profile",
             "task",
             "request",
             "csrf",
@@ -321,6 +327,7 @@ fn parse_create_form(body: &[u8]) -> CreateInput {
         language: take("language"),
         title: take("title"),
         duration_seconds: take("duration_seconds"),
+        access_profile: take("access_profile"),
         task: take("task"),
         request: take("request"),
         csrf: take("csrf"),
@@ -376,6 +383,12 @@ fn parse_duration(value: &str) -> Option<i32> {
         .filter(|seconds| (5..=7_200).contains(seconds))
 }
 
+fn parse_access_profile(value: &str) -> Option<&'static str> {
+    [TIMED_PROFILE, CLOSED_BOOK_PROFILE]
+        .into_iter()
+        .find(|profile| *profile == value)
+}
+
 fn parse_available(value: &str) -> Option<bool> {
     match value {
         "true" => Some(true),
@@ -396,6 +409,9 @@ fn create_draft(
         language: language.to_owned(),
         title: input.title.trim().to_owned(),
         duration_seconds: input.duration_seconds.trim().to_owned(),
+        access_profile: parse_access_profile(&input.access_profile)
+            .unwrap_or(TIMED_PROFILE)
+            .to_owned(),
         task: parse_task(&input.task).map_or_else(String::new, |task| {
             format!("{}/{}/{}", task.edition, task.scenario, task.fingerprint)
         }),
@@ -426,7 +442,9 @@ async fn create(
     let parsed_language = Locale::parse(language);
     let duration = parse_duration(&input.duration_seconds);
     let task = parse_task(&input.task);
+    let profile = parse_access_profile(&input.access_profile);
     let locally_valid = input.structurally_valid
+        && profile.is_some()
         && !curriculum.is_empty()
         && curriculum.len() <= 4096
         && !curriculum.chars().any(char::is_control)
@@ -438,8 +456,8 @@ async fn create(
     let status = if locally_valid {
         let task = task.as_ref().expect("validated task");
         sqlx::query_scalar::<_, String>(
-            "SELECT examination.author_create_practical_blueprint(
-                $1,$2::uuid,$3::uuid,$4,$5,$6::uuid,$7::uuid,$8,$9,$10::integer)",
+            "SELECT examination.author_create_practical_blueprint_with_profile(
+                $1,$2::uuid,$3::uuid,$4,$5,$6::uuid,$7::uuid,$8,$9,$10::integer,$11)",
         )
         .bind(token)
         .bind(&program.public_id)
@@ -451,6 +469,7 @@ async fn create(
         .bind(&task.fingerprint)
         .bind(input.title.trim())
         .bind(duration.expect("validated duration"))
+        .bind(profile.expect("validated access profile"))
         .fetch_one(&pool)
         .await
         .map_err(catalog_admin::database_error)?
@@ -684,9 +703,16 @@ mod tests {
     #[test]
     fn create_request_accepts_only_the_exact_form_contract() {
         let base = format!(
-            "curriculum=v1&language=en-US&title=Practical&duration_seconds=300&task={EDITION}%2F{SCENARIO}%2F{FINGERPRINT}&request={REQUEST}&csrf=seal"
+            "curriculum=v1&language=en-US&title=Practical&duration_seconds=300&access_profile=strict-practical-closed-book%2F1&task={EDITION}%2F{SCENARIO}%2F{FINGERPRINT}&request={REQUEST}&csrf=seal"
         );
-        assert!(parse_create_form(base.as_bytes()).structurally_valid);
+        let parsed = parse_create_form(base.as_bytes());
+        assert!(parsed.structurally_valid);
+        assert_eq!(
+            parse_access_profile(&parsed.access_profile),
+            Some(CLOSED_BOOK_PROFILE)
+        );
+        let without_profile = base.replace("&access_profile=strict-practical-closed-book%2F1", "");
+        assert!(!parse_create_form(without_profile.as_bytes()).structurally_valid);
 
         let duplicate = format!("{base}&task={EDITION}%2F{SCENARIO}%2F{FINGERPRINT}");
         assert!(!parse_create_form(duplicate.as_bytes()).structurally_valid);
@@ -694,6 +720,19 @@ mod tests {
         assert!(!parse_create_form(unknown.as_bytes()).structurally_valid);
         let missing = base.replace("&csrf=seal", "");
         assert!(!parse_create_form(missing.as_bytes()).structurally_valid);
+    }
+
+    #[test]
+    fn access_profile_accepts_only_practical_identifiers() {
+        assert_eq!(
+            parse_access_profile("timed-practice/1"),
+            Some(TIMED_PROFILE)
+        );
+        assert_eq!(parse_access_profile("strict-theory-closed-book/1"), None);
+        assert_eq!(
+            parse_access_profile(" strict-practical-closed-book/1"),
+            None
+        );
     }
 
     #[test]

@@ -248,6 +248,9 @@ GRANT EXECUTE ON FUNCTION examination.author_practical_blueprints(text,uuid),
     examination.author_practical_blueprint(text,uuid,uuid),
     examination.author_practical_blueprint_candidates(text,uuid,text,text),
     examination.author_create_practical_blueprint(text,uuid,uuid,text,text,uuid,uuid,text,text,integer),
+    examination.author_create_practical_blueprint_with_profile(text,uuid,uuid,text,text,uuid,uuid,text,text,integer,text),
+    examination.author_practical_blueprints_with_profile(text,uuid),
+    examination.author_practical_blueprint_with_profile(text,uuid,uuid),
     examination.author_set_practical_blueprint_availability(text,uuid,uuid,bigint,uuid,boolean,text) TO web_test;
 CREATE ROLE exam_grader_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA examination TO exam_grader_test;

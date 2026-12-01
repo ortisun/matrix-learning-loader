@@ -138,6 +138,9 @@ export async function verifyPracticalBlueprintStudio(
     const title = `Prova prática do estúdio ${request.slice(0, 8)}`;
     await setControl(create, "title", title);
     await setControl(create, "duration_seconds", "60");
+    assert.equal(await create.locator('[name="access_profile"]').inputValue(), "timed-practice/1",
+      "new practical drafts default to timed practice");
+    await setControl(create, "access_profile", "timed-practice/1");
     if (process.env.TEST_CATALOG_SCREENSHOT_DIR) {
       await admin.screenshot({
         path: `${process.env.TEST_CATALOG_SCREENSHOT_DIR}/practical-blueprint-compose.png`,
@@ -145,7 +148,7 @@ export async function verifyPracticalBlueprintStudio(
       });
     }
     const createValues = await fields(create, [
-      "curriculum", "language", "title", "duration_seconds", "request", "csrf",
+      "curriculum", "language", "title", "duration_seconds", "access_profile", "request", "csrf",
     ]);
     createValues.task = taskValue;
     const createEndpoint = await actionUrl(create, newUrl);
@@ -173,6 +176,7 @@ export async function verifyPracticalBlueprintStudio(
     assert.doesNotMatch(html, /catalog-data|\/bootstrap\.js/);
     noPrivateScenarioMaterial(html);
     assert(html.includes(title));
+    assert.match(await detail.innerText(), /Perfil de acesso\s+Prática cronometrada/i);
     privateResponse(await learnerContext.request.get(detailUrl.href), 403);
     privateResponse(await foreignContext.request.get(detailUrl.href), 403);
     if (process.env.TEST_CATALOG_SCREENSHOT_DIR) {
@@ -188,6 +192,9 @@ export async function verifyPracticalBlueprintStudio(
     privateResponse(await adminContext.request.post(createEndpoint, {
       form: {...createValues, title: `${title} alterada`}, maxRedirects: 0,
     }), 409);
+    privateResponse(await adminContext.request.post(createEndpoint, {
+      form: {...createValues, access_profile: "strict-theory-closed-book/1"}, maxRedirects: 0,
+    }), 422);
 
     const examsUrl = new URL(`/${LANGUAGE}/exams`, base).href;
     privateResponse(await learner.goto(examsUrl));
