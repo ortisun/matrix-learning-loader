@@ -127,7 +127,7 @@ Add `access_profile` with `'strict-practical-closed-book/1'` to the insert for a
 
 The browser terminal and the registration worker must be enabled for new learner starts. Reuse the existing terminal broker and gateway setup. The learner opens **Practical exams** in **Practice exams**. Existing attempts retain their deadline and task across withdrawal. [Terminal runbook](../labs/README.md#browser-terminal-discovery) · [Practical exam architecture](../../docs/architecture/practical-examination.md)
 
-Run `VERIFY_PRACTICAL_EXAM=1 infrastructure/web/verify.sh` with a freshly built native server and WebAssembly module. The flag enables the real Docker worker, terminal broker, and gateway. It uses synthetic recipes in the disposable database.
+Run `VERIFY_PRACTICAL_EXAM=1 infrastructure/web/verify.sh` with a freshly built native server and WebAssembly module. The flag enables the real Docker worker, terminal broker, and gateway. It uses synthetic recipes in the disposable database. The closed-book drill uses its own learner with two memberships, so the restriction does not affect the other drills.
 
 Run `VERIFY_PRACTICAL_BLUEPRINT_STUDIO=1 infrastructure/web/verify.sh` to include catalog manager draft creation, publication, withdrawal and learner resumption with the practical runtime drill.
 

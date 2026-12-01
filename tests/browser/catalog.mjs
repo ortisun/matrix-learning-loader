@@ -184,6 +184,15 @@ try {
   }
   if (process.env.VERIFY_PRACTICAL_EXAM === "1") {
     await (await import("./practical-examination.mjs")).verifyPracticalExamination(first, reader.context(), base);
+    const strictOwner = await signedIn(process.env.TEST_STRICT_PRACTICAL_SESSION);
+    const strictOtherMembership = await signedIn(process.env.TEST_STRICT_PRACTICAL_OTHER_SESSION);
+    try {
+      await (await import("./strict-practical-examination.mjs")).verifyStrictPracticalExamination(
+        strictOwner, strictOtherMembership, base, lessonByLocale.get("pt-BR"),
+      );
+    } finally {
+      await Promise.all([strictOwner.close(), strictOtherMembership.close()]);
+    }
   }
   if (process.env.VERIFY_PRACTICAL_BLUEPRINT_STUDIO === "1") {
     const practicalStudioAdmin = await signedIn(process.env.TEST_CATALOG_SESSION);

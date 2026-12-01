@@ -47,6 +47,6 @@ Start takes the learner policy lock exclusively, like a closed-book theoretical 
 | Terminal ticket, lease renewal, I/O admission or retention for this attempt | Existing terminal checks only |
 | The same operations for another laboratory | Denied |
 
-[SQL fixture](../../tests/sql/strict-practical-examination.sql) · [Studio fixture](../../tests/sql/practical-blueprint-studio.sql)
+A Chromium drill starts a closed-book attempt for a dedicated learner with two memberships. It checks the lock notice and its return link, the hidden attempt in the other membership, the denied ticket for another laboratory, a working terminal, and release of the restriction at submission before grading reaches 100/100. [SQL fixture](../../tests/sql/strict-practical-examination.sql) · [Studio fixture](../../tests/sql/practical-blueprint-studio.sql) · [Browser drill](../../tests/browser/strict-practical-examination.mjs)
 
-The current mode supports one task. A browser drill of a closed-book attempt, multi-task or mixed exams and Kubernetes or VM execution remain separate work.
+The current mode supports one task. Multi-task or mixed exams and Kubernetes or VM execution remain separate work.
