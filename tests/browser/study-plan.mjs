@@ -147,6 +147,56 @@ async function refreshRecommendation(context, plan, batch, source, lesson, batch
   assert(requests.every(method => method === "GET"), "recommendation refresh must not regenerate the saved plan");
 }
 
+async function completeActivity(owner, other, anonymousPage, page, stale, planUrl, planId) {
+  privateResponse(await page.goto(planUrl));
+  privateResponse(await stale.goto(planUrl));
+  const activity = page.locator(".study-plan-activity");
+  assert.equal(await activity.getAttribute("data-completed"), "false");
+  const objective = await activity.getAttribute("data-objective");
+  const lessonHref = await activity.locator("h3 a").getAttribute("href");
+  const form = activity.locator("form.study-plan-studied-form");
+  const endpoint = new URL(await form.getAttribute("action"), planUrl).href;
+  assert.equal(new URL(endpoint).pathname, `/pt-BR/study-plan/${planId}/activity`);
+  const submitted = await fields(form, ["edition", "csrf"]);
+  assert.equal(new URL(lessonHref, planUrl).pathname, `/pt-BR/lessons/${submitted.edition}`,
+    "the completion form must name the lesson the learner sees");
+  assert.equal(submitted.csrf, await csrfFor(owner, `plan-activity/${planId}/${submitted.edition}`));
+
+  privateResponse(await owner.request.post(endpoint, {
+    form: {...submitted, csrf: "forged"}, maxRedirects: 0,
+  }), 403);
+  privateResponse(await anonymousPage.request.post(endpoint, {form: submitted, maxRedirects: 0}), 401);
+  privateResponse(await other.request.post(endpoint, {form: {
+    ...submitted, csrf: await csrfFor(other, `plan-activity/${planId}/${submitted.edition}`),
+  }, maxRedirects: 0}), 404);
+  privateResponse(await page.reload());
+  assert.equal(await activity.getAttribute("data-completed"), "false",
+    "rejected completion requests must leave today's activity open");
+
+  await nativePost(page, form, "Marcar como estudada", endpoint);
+  await page.waitForURL(url => url.pathname === "/pt-BR/study-plan" && url.searchParams.get("completed") === "true");
+  await page.getByText("Atividade marcada como estudada.", {exact: false}).waitFor();
+  assert.equal(await activity.getAttribute("data-completed"), "true");
+  assert.equal(await activity.getAttribute("data-objective"), objective);
+  assert.equal(await activity.locator("h3 a").getAttribute("href"), lessonHref,
+    "today's plan must keep the completed lesson");
+  assert.match(await activity.locator(".study-plan-studied time").textContent(), /^\d{2}:\d{2}$/);
+  assert.equal(await activity.locator("form").count(), 0);
+  assert.equal(await page.locator(`.study-plan-upcoming-activity[data-objective="${objective}"]`).count(), 0,
+    "the completed objective must not be scheduled again in the next seven days");
+  assert.equal(await page.getByRole("link", {name: "Revisar cartões do plano", exact: true}).count(), 0,
+    "completion must not reopen finished reviews");
+  await page.locator(".study-plan-complete").waitFor();
+
+  // A tab opened before completion resubmits the same lesson idempotently.
+  await nativePost(stale, stale.locator("form.study-plan-studied-form"), "Marcar como estudada", endpoint);
+  await stale.waitForURL(url => url.searchParams.get("completed") === "true");
+  assert.equal(await stale.locator(".study-plan-activity").getAttribute("data-completed"), "true");
+  const otherPlan = await other.request.get(planUrl);
+  privateResponse(otherPlan);
+  assert(!(await otherPlan.text()).includes(`/study-plan/${planId}/activity`));
+}
+
 export async function verifyStudyPlan(owner, other, anonymousPage, base, lessonPtBr) {
   assert(new URL(lessonPtBr).pathname.startsWith("/pt-BR/lessons/"));
   const browser = owner.browser();
@@ -366,7 +416,8 @@ export async function verifyStudyPlan(owner, other, anonymousPage, base, lessonP
       await row.getByRole("cell", {name: "Bom", exact: true}).waitFor();
       await row.getByRole("cell", {name: "Primeira revisão", exact: true}).waitFor();
     }
-    console.log("Persisted study plan, recommendation refresh on GET, fixed FSRS batch and later global-card isolation passed without JavaScript.");
+    await completeActivity(owner, other, anonymousPage, page, stale, planUrl, planId);
+    console.log("Persisted study plan, recommendation refresh on GET, fixed FSRS batch, later global-card isolation and activity completion passed without JavaScript.");
   } finally {
     await context.close();
   }

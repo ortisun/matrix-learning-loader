@@ -6,6 +6,7 @@ use serde::Deserialize;
 pub struct StudyPlan {
     pub data: PlanData,
     pub csrf: String,
+    pub activity_csrf: Option<String>,
     pub request_id: String,
     pub notice: Option<PlanNotice>,
     pub draft: Option<PlanDraft>,
@@ -91,6 +92,8 @@ pub struct DailyPlan {
     pub activity: Activity,
     #[serde(default)]
     pub activity_refreshed: bool,
+    #[serde(default)]
+    pub activity_completed_at: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -121,6 +124,8 @@ pub enum PlanNotice {
     Invalid,
     BudgetSpent,
     UnavailableDay,
+    ActivityCompleted,
+    ActivityConflict,
 }
 
 #[derive(Clone, Deserialize)]
@@ -259,8 +264,55 @@ fn notice_view(locale: Locale, notice: Option<PlanNotice>) -> AnyView {
             </p>
         }
         .into_any(),
+        Some(PlanNotice::ActivityCompleted) => view! {
+            <p class="study-plan-notice saved" role="status">
+                {locale.text(
+                    "Activity marked as studied. The next days start with the following lesson.",
+                    "Atividade marcada como estudada. Os próximos dias começam pela aula seguinte.",
+                )}
+            </p>
+        }
+        .into_any(),
+        Some(PlanNotice::ActivityConflict) => view! {
+            <p class="study-plan-notice conflict" role="alert">
+                {locale.text(
+                    "Today's activity changed after this page was opened. Review the current plan and try again.",
+                    "A atividade de hoje mudou depois que esta página foi aberta. Revise o plano atual e tente novamente.",
+                )}
+            </p>
+        }
+        .into_any(),
         None => ().into_any(),
     }
+}
+
+fn activity_state(locale: Locale, plan: &DailyPlan, csrf: Option<String>) -> AnyView {
+    if let Some(completed_at) = plan.activity_completed_at.clone() {
+        let time = completed_at.get(11..16).unwrap_or_default().to_owned();
+        return view! {
+            <p class="study-plan-studied" role="status">
+                {locale.text("Marked as studied at ", "Marcada como estudada às ")}
+                <time datetime=completed_at>{time}</time>
+            </p>
+        }
+        .into_any();
+    }
+    let Some(csrf) = csrf.filter(|_| plan.activity.available) else {
+        return ().into_any();
+    };
+    let action = format!("/{}/study-plan/{}/activity", locale.code(), plan.id);
+    view! {
+        <form class="study-plan-studied-form" method="post" action=action>
+            <input type="hidden" name="edition" value=plan.activity.edition.clone()/>
+            <input type="hidden" name="csrf" value=csrf/>
+            <button type="submit">{locale.text("Mark as studied", "Marcar como estudada")}</button>
+            <small>{locale.text(
+                "The plan moves on to the next lesson. A later mistake on this objective brings it back.",
+                "O plano avança para a próxima aula. Um erro posterior neste objetivo traz a aula de volta.",
+            )}</small>
+        </form>
+    }
+    .into_any()
 }
 
 fn plan_form(
@@ -390,7 +442,14 @@ fn weekly_overview(locale: Locale, calendar: &CalendarDay) -> AnyView {
     .into_any()
 }
 
-fn daily_plan_view(locale: Locale, plan: DailyPlan, time_zone: String) -> AnyView {
+fn daily_plan_view(
+    locale: Locale,
+    plan: DailyPlan,
+    time_zone: String,
+    activity_csrf: Option<String>,
+) -> AnyView {
+    let activity_state = activity_state(locale, &plan, activity_csrf);
+    let completed = plan.activity_completed_at.is_some();
     let remaining = plan.assigned.saturating_sub(plan.completed).max(0);
     let lesson_href = lesson_href(&plan.activity);
     let source_result_href = source_result_href(&plan.activity);
@@ -413,7 +472,8 @@ fn daily_plan_view(locale: Locale, plan: DailyPlan, time_zone: String) -> AnyVie
                 <div><span>{locale.text("Card review", "Revisão de cartões")}</span><strong>{format!("{} min", plan.review_minutes)}</strong></div>
             </div>
             <article class="study-plan-activity" data-objective=plan.activity.objective
-                data-refreshed=plan.activity_refreshed.to_string()>
+                data-refreshed=plan.activity_refreshed.to_string()
+                data-completed=completed.to_string()>
                 <div>
                     <p>{reason_label(locale, &plan.activity.reason)}</p>
                     <h3>{lesson_href.map(|href| view! {
@@ -441,6 +501,7 @@ fn daily_plan_view(locale: Locale, plan: DailyPlan, time_zone: String) -> AnyVie
                             {locale.text("View source result", "Ver resultado de origem")}
                         </a>
                     })}
+                    {activity_state}
                 </div>
             </article>
             <div class="study-plan-review-progress">
@@ -585,6 +646,7 @@ pub fn StudyPlanScreen(locale: Locale, plan: StudyPlan) -> AnyView {
     let StudyPlan {
         data,
         csrf,
+        activity_csrf,
         request_id,
         notice,
         draft,
@@ -613,7 +675,7 @@ pub fn StudyPlanScreen(locale: Locale, plan: StudyPlan) -> AnyView {
     };
     let daily_plan = data
         .plan
-        .map(|plan| daily_plan_view(locale, plan, time_zone));
+        .map(|plan| daily_plan_view(locale, plan, time_zone, activity_csrf));
     let upcoming = upcoming_plan_view(locale, data.upcoming);
 
     view! {
@@ -912,6 +974,7 @@ mod tests {
                     available: true,
                 },
                 activity_refreshed: false,
+                activity_completed_at: None,
             }),
             calendar: CalendarDay::default(),
             upcoming: None,
@@ -921,7 +984,7 @@ mod tests {
     #[test]
     fn plan_posts_versioned_preferences_and_links_exact_activity() {
         let html = view! { <StudyPlanScreen locale=Locale::Portuguese plan=StudyPlan {
-            data: data(), csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data: data(), csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: Some(PlanNotice::Saved), draft: None,
         }/> }
         .to_html();
@@ -964,7 +1027,7 @@ mod tests {
                 "Esta aula aborda um pré-requisito revisado para outro objetivo do currículo.",
             ),
         ] {
-            let daily = daily_plan_view(locale, plan.clone(), "UTC".into()).to_html();
+            let daily = daily_plan_view(locale, plan.clone(), "UTC".into(), None).to_html();
             let upcoming = upcoming_activity_view(locale, plan.activity.clone()).to_html();
             for html in [daily, upcoming] {
                 assert!(html.contains(label));
@@ -982,7 +1045,7 @@ mod tests {
         let mut data = data();
         data.plan.as_mut().unwrap().activity_refreshed = true;
         let html = view! { <StudyPlanScreen locale=Locale::Portuguese plan=StudyPlan {
-            data, csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data, csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: None, draft: None,
         }/> }
         .to_html();
@@ -993,6 +1056,70 @@ mod tests {
         assert!(html.contains("href=\"/pt-BR/labs/attempt-uuid\""));
         assert!(html.contains("Atividade</span><strong>30 min"));
         assert!(html.contains("Revisão de cartões</span><strong>15 min"));
+    }
+
+    #[test]
+    fn open_activity_posts_exact_plan_and_edition_for_completion() {
+        let html = view! { <StudyPlanScreen locale=Locale::English plan=StudyPlan {
+            data: data(), csrf: "csrf-value".into(), activity_csrf: Some("activity-key".into()),
+            request_id: "request-uuid".into(), notice: None, draft: None,
+        }/> }
+        .to_html();
+
+        for expected in [
+            "data-completed=\"false\"",
+            "action=\"/en-US/study-plan/plan-uuid/activity\"",
+            "name=\"edition\" value=\"edition-uuid\"",
+            "name=\"csrf\" value=\"activity-key\"",
+            "Mark as studied",
+            "A later mistake on this objective brings it back.",
+        ] {
+            assert!(html.contains(expected), "missing {expected} in {html}");
+        }
+    }
+
+    #[test]
+    fn completed_activity_shows_local_time_without_a_second_action() {
+        let mut data = data();
+        data.plan.as_mut().unwrap().activity_completed_at = Some("2026-11-30T09:05".into());
+        let html = view! { <StudyPlanScreen locale=Locale::Portuguese plan=StudyPlan {
+            data, csrf: "csrf-value".into(), activity_csrf: Some("activity-key".into()),
+            request_id: "request-uuid".into(), notice: Some(PlanNotice::ActivityCompleted), draft: None,
+        }/> }
+        .to_html();
+
+        assert!(html.contains("data-completed=\"true\""));
+        assert!(html.contains("Marcada como estudada às "));
+        assert!(html.contains("<time datetime=\"2026-11-30T09:05\">09:05</time>"));
+        assert!(html.contains("Os próximos dias começam pela aula seguinte."));
+        assert!(html.contains("href=\"/pt-BR/lessons/edition-uuid\""));
+        assert!(!html.contains("/activity\""));
+        assert!(!html.contains("Marcar como estudada"));
+    }
+
+    #[test]
+    fn unavailable_or_unsigned_activity_has_no_completion_form() {
+        let mut retired = data();
+        retired.plan.as_mut().unwrap().activity.available = false;
+        for (data, key) in [(retired, Some("activity-key".to_owned())), (data(), None)] {
+            let html = view! { <StudyPlanScreen locale=Locale::English plan=StudyPlan {
+                data, csrf: "csrf-value".into(), activity_csrf: key,
+                request_id: "request-uuid".into(), notice: None, draft: None,
+            }/> }
+            .to_html();
+            assert!(!html.contains("Mark as studied"));
+        }
+    }
+
+    #[test]
+    fn stale_activity_conflict_is_announced() {
+        let html = view! { <StudyPlanScreen locale=Locale::English plan=StudyPlan {
+            data: data(), csrf: "csrf-value".into(), activity_csrf: None,
+            request_id: "request-uuid".into(), notice: Some(PlanNotice::ActivityConflict), draft: None,
+        }/> }
+        .to_html();
+        assert!(html.contains("role=\"alert\""));
+        assert!(html.contains("Today's activity changed after this page was opened."));
     }
 
     #[test]
@@ -1028,7 +1155,7 @@ mod tests {
             }],
         };
         let html = view! { <StudyPlanScreen locale=Locale::Portuguese plan=StudyPlan {
-            data, csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data, csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: None, draft: None,
         }/> }
         .to_html();
@@ -1063,7 +1190,7 @@ mod tests {
             }],
         };
         let html = view! { <StudyPlanScreen locale=Locale::Portuguese plan=StudyPlan {
-            data, csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data, csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: Some(PlanNotice::UnavailableDay), draft: None,
         }/> }
         .to_html();
@@ -1112,7 +1239,7 @@ mod tests {
             review_backlog: 3,
         });
         let html = view! { <StudyPlanScreen locale=Locale::Portuguese plan=StudyPlan {
-            data, csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data, csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: None, draft: None,
         }/> }
         .to_html();
@@ -1141,7 +1268,7 @@ mod tests {
             review_backlog: 0,
         });
         let html = view! { <StudyPlanScreen locale=Locale::English plan=StudyPlan {
-            data, csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data, csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: None, draft: None,
         }/> }
         .to_html();
@@ -1154,7 +1281,7 @@ mod tests {
     #[test]
     fn unavailable_forecast_renders_no_placeholder_section() {
         let html = view! { <StudyPlanScreen locale=Locale::English plan=StudyPlan {
-            data: data(), csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data: data(), csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: None, draft: None,
         }/> }
         .to_html();
@@ -1220,7 +1347,7 @@ mod tests {
         let mut data = data();
         data.plan.as_mut().unwrap().activity.available = false;
         let html = view! { <StudyPlanScreen locale=Locale::Portuguese plan=StudyPlan {
-            data, csrf: "csrf-value".into(), request_id: "request-uuid".into(),
+            data, csrf: "csrf-value".into(), activity_csrf: None, request_id: "request-uuid".into(),
             notice: None, draft: None,
         }/> }
         .to_html();

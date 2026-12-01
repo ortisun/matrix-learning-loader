@@ -288,7 +288,8 @@ GRANT EXECUTE ON FUNCTION study_planner.read_daily_plan(text,text),
     study_planner.save_daily_plan(text,uuid,text,integer,text,integer,uuid,integer,integer,text),
     study_planner.read_daily_batch(text,uuid),study_planner.authorize_daily_review(text,uuid,uuid,integer) TO web_test;
 GRANT EXECUTE ON FUNCTION study_planner.read_calendar(text),study_planner.save_calendar(text,text,integer[],integer),
-    study_planner.save_calendar_plan(text,uuid,text,integer,text,integer,uuid,integer,integer,text,integer) TO web_test;
+    study_planner.save_calendar_plan(text,uuid,text,integer,text,integer,uuid,integer,integer,text,integer),
+    study_planner.complete_activity(text,uuid,uuid) TO web_test;
 SQL
 import_practice() {
     DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --practice "$1"
@@ -398,6 +399,8 @@ db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-plan-refresh.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/upcoming-study-plan.sql
+db -v owner_token="$token" -v other_token="$other_token" \
+    -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-activity-completion.sql
 db -v author_token="$catalog_token" -v reviewer_token="$review_token" -v learner_token="$token" \
     -v foreign_token="$other_token" -v author_other_token="$strict_second_tenant_token" \
     < tests/sql/curriculum-prerequisites.sql

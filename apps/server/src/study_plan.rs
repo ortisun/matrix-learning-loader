@@ -29,6 +29,10 @@ pub(super) fn router() -> Router<PgPool> {
             "/{locale}/study-plan/calendar",
             get(open_calendar).post(save_calendar),
         )
+        .route(
+            "/{locale}/study-plan/{plan}/activity",
+            post(complete_activity),
+        )
         .route("/{locale}/study-plan/{plan}/reviews", get(reviews))
         .route("/{locale}/study-plan/{plan}/reviews/{card}", post(grade))
         .layer(DefaultBodyLimit::max(16 * 1024))
@@ -52,6 +56,10 @@ fn plan_csrf(token: &str, revision: i32, request_id: &str, calendar_revision: i3
 
 fn calendar_csrf(token: &str, revision: i32) -> String {
     notebook::form_key(token, &format!("study-calendar/{revision}"))
+}
+
+fn activity_csrf(token: &str, plan: &str, edition: &str) -> String {
+    notebook::form_key(token, &format!("plan-activity/{plan}/{edition}"))
 }
 
 fn review_csrf(token: &str, plan: &str, card: &str, sequence: i32) -> String {
@@ -154,12 +162,23 @@ async fn screen(
     } = serde_json::from_str(&payload).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     data.upcoming = upcoming_inputs.map(UpcomingInputs::allocate);
     let revision = data.preferences.as_ref().map_or(0, |pref| pref.revision);
-    let notice =
-        notice.filter(|notice| !matches!(notice, PlanNotice::Saved) || data.plan.is_some());
+    let notice = notice.filter(|notice| {
+        !matches!(notice, PlanNotice::Saved | PlanNotice::ActivityCompleted) || data.plan.is_some()
+    });
+    let activity_csrf = data
+        .plan
+        .as_ref()
+        .filter(|plan| plan.activity_completed_at.is_none() && plan.activity.available)
+        .and_then(|plan| {
+            let plan_id = editorial::canonical_id(&plan.id).ok()?;
+            let edition = editorial::canonical_id(&plan.activity.edition).ok()?;
+            Some(activity_csrf(token, &plan_id, &edition))
+        });
     Ok(render(
         lang,
         Page::StudyPlan(Box::new(StudyPlan {
             csrf: plan_csrf(token, revision, &request_id, data.calendar.revision),
+            activity_csrf,
             request_id,
             data,
             notice,
@@ -172,6 +191,8 @@ async fn screen(
 struct Navigation {
     #[serde(default)]
     saved: bool,
+    #[serde(default)]
+    completed: bool,
 }
 
 async fn open(
@@ -182,14 +203,12 @@ async fn open(
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = token(&headers)?;
-    screen(
-        &pool,
-        token,
-        lang,
-        navigation.saved.then_some(PlanNotice::Saved),
-        None,
-    )
-    .await
+    let notice = if navigation.completed {
+        Some(PlanNotice::ActivityCompleted)
+    } else {
+        navigation.saved.then_some(PlanNotice::Saved)
+    };
+    screen(&pool, token, lang, notice, None).await
 }
 
 #[derive(Deserialize)]
@@ -266,6 +285,49 @@ async fn save(
     };
     let response = screen(&pool, token, lang, Some(notice), Some(draft)).await?;
     Ok((status, response).into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActivityForm {
+    edition: String,
+    csrf: String,
+}
+
+async fn complete_activity(
+    State(pool): State<PgPool>,
+    Path((code, plan)): Path<(String, String)>,
+    headers: HeaderMap,
+    Form(form): Form<ActivityForm>,
+) -> Result<Response> {
+    let lang = locale(&code)?;
+    let token = token(&headers)?;
+    let plan = editorial::canonical_id(&plan)?;
+    let edition = editorial::canonical_id(&form.edition)?;
+    authoring::validate_form_key(&form.csrf, &activity_csrf(token, &plan, &edition))?;
+    let status: String =
+        sqlx::query_scalar("SELECT study_planner.complete_activity($1,$2::uuid,$3::uuid)")
+            .bind(token)
+            .bind(&plan)
+            .bind(&edition)
+            .fetch_one(&pool)
+            .await
+            .map_err(catalog_admin::database_error)?;
+    match status.as_str() {
+        "completed" | "replayed" => {
+            Ok(Redirect::to(&format!("/{code}/study-plan?completed=true")).into_response())
+        }
+        "conflict" => {
+            let response =
+                screen(&pool, token, lang, Some(PlanNotice::ActivityConflict), None).await?;
+            Ok((StatusCode::CONFLICT, response).into_response())
+        }
+        "invalid" => Err(StatusCode::UNPROCESSABLE_ENTITY),
+        "not_found" => Err(StatusCode::NOT_FOUND),
+        "unauthenticated" => Err(StatusCode::UNAUTHORIZED),
+        "restricted" => Err(StatusCode::LOCKED),
+        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
 }
 
 async fn calendar_screen(
