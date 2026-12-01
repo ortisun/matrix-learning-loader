@@ -607,6 +607,32 @@ JOIN simulation.scenario scenario USING(program_id,curriculum_version,objective_
 WHERE edition.lesson_id='qa-reader' AND edition.locale='pt-BR'
   AND scenario.specification->>'id'='qa-integrity';
 SQL
+    # A dedicated learner with two memberships takes the closed-book attempt,
+    # so its restriction cannot affect the learners used by other drills.
+    TEST_STRICT_PRACTICAL_BLUEPRINT=$(uuidgen | tr '[:upper:]' '[:lower:]')
+    TEST_STRICT_PRACTICAL_SESSION=$(openssl rand -hex 32)
+    TEST_STRICT_PRACTICAL_OTHER_SESSION=$(openssl rand -hex 32)
+    export TEST_STRICT_PRACTICAL_BLUEPRINT TEST_STRICT_PRACTICAL_SESSION TEST_STRICT_PRACTICAL_OTHER_SESSION
+    db -v blueprint_id="$TEST_STRICT_PRACTICAL_BLUEPRINT" -v session="$TEST_STRICT_PRACTICAL_SESSION" \
+        -v other_session="$TEST_STRICT_PRACTICAL_OTHER_SESSION" <<'SQL'
+WITH learner AS (SELECT gen_random_uuid() AS user_id,gen_random_uuid() AS home,gen_random_uuid() AS other),
+membership AS (
+    INSERT INTO identity.membership(tenant_id,user_id)
+    SELECT home,user_id FROM learner UNION ALL SELECT other,user_id FROM learner
+    RETURNING tenant_id,user_id
+)
+INSERT INTO identity.session(token_hash,tenant_id,user_id,expires_at)
+SELECT digest(CASE WHEN membership.tenant_id=learner.home THEN :'session' ELSE :'other_session' END,'sha256'),
+    membership.tenant_id,membership.user_id,now()+interval '2 hours'
+FROM membership JOIN learner ON learner.user_id=membership.user_id;
+INSERT INTO examination.practical_blueprint(id,edition_id,scenario_id,title,duration_seconds,available,access_profile)
+SELECT :'blueprint_id'::uuid,edition.edition_id,scenario.id,'Simulado prático sem consulta',120,true,
+    'strict-practical-closed-book/1'
+FROM content.approved_edition edition
+JOIN simulation.scenario scenario USING(program_id,curriculum_version,objective_id)
+WHERE edition.lesson_id='qa-reader' AND edition.locale='pt-BR'
+  AND scenario.specification->>'id'='qa-integrity';
+SQL
 fi
 if [[ ${VERIFY_LAB_TERMINAL:-0} == 1 ]]; then
     db -v pw="$password" <<'SQL'
