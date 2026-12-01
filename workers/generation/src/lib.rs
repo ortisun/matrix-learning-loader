@@ -1,3 +1,4 @@
+pub mod laboratory;
 mod ollama;
 
 pub use ollama::{Error as OllamaError, Ollama};
