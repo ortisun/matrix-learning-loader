@@ -39,7 +39,7 @@ function noPrivateMaterial(html) {
   assert.doesNotMatch(html, /"(?:files|criteria|reference_file)"\s*:/);
 }
 
-async function qualifyFromQueue(worker, database, scenario) {
+export async function qualifyFromQueue(worker, database, scenario) {
   const child = spawn(worker, ["--qualification-loop"], {
     env: {...process.env, DATABASE_URL: database},
     stdio: ["ignore", "pipe", "inherit"],
