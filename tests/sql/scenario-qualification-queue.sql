@@ -159,6 +159,16 @@ BEGIN
                                    AND clock_timestamp()+interval '6 minutes 10 seconds'
   FROM simulation.browser_scenario_qualification_job WHERE scenario_id=success),
   'claim must issue one bounded six-minute lease';
+ ASSERT (SELECT (backlog.ready_count,backlog.waiting_count,backlog.in_flight_count)=(
+   count(*) FILTER (WHERE (job.state IN ('queued','retry') AND job.next_try_at<=backlog.observed_at)
+                       OR (job.state='running' AND job.lease_expires_at<=backlog.observed_at)),
+   count(*) FILTER (WHERE job.state IN ('queued','retry') AND job.next_try_at>backlog.observed_at),
+   count(*) FILTER (WHERE job.state='running' AND job.lease_expires_at>backlog.observed_at))
+  FROM telemetry.worker_queue_backlog() AS backlog
+  CROSS JOIN simulation.browser_scenario_qualification_job AS job
+  WHERE backlog.workload='scenario_qualification'
+  GROUP BY backlog.ready_count,backlog.waiting_count,backlog.in_flight_count),
+  'the queue report must classify qualification jobs like the worker';
  report:=pg_temp.qualification_report(first_claim.document);
  SET LOCAL ROLE qualification_test;
  ASSERT simulation.finish_scenario_qualification(
@@ -195,6 +205,16 @@ BEGIN
  ASSERT (SELECT state='retry' AND attempts=1 AND error_code='provider_timeout'
           AND next_try_at>clock_timestamp()
   FROM simulation.browser_scenario_qualification_job WHERE scenario_id=expired);
+ ASSERT (SELECT (backlog.ready_count,backlog.waiting_count,backlog.in_flight_count)=(
+   count(*) FILTER (WHERE (job.state IN ('queued','retry') AND job.next_try_at<=backlog.observed_at)
+                       OR (job.state='running' AND job.lease_expires_at<=backlog.observed_at)),
+   count(*) FILTER (WHERE job.state IN ('queued','retry') AND job.next_try_at>backlog.observed_at),
+   count(*) FILTER (WHERE job.state='running' AND job.lease_expires_at>backlog.observed_at))
+  FROM telemetry.worker_queue_backlog() AS backlog
+  CROSS JOIN simulation.browser_scenario_qualification_job AS job
+  WHERE backlog.workload='scenario_qualification'
+  GROUP BY backlog.ready_count,backlog.waiting_count,backlog.in_flight_count),
+  'the queue report must classify qualification jobs like the worker';
  UPDATE simulation.browser_scenario_qualification_job
  SET next_try_at=clock_timestamp()-interval '1 second'
  WHERE scenario_id=expired;

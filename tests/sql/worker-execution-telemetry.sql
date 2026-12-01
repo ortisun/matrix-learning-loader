@@ -101,7 +101,8 @@ BEGIN
     INTO STRICT all_points
     FROM unnest(ARRAY[
         'source_verification','grounded_generation','examination_deadline',
-        'laboratory_work','laboratory_cleanup','embedding_projection'
+        'laboratory_work','laboratory_cleanup','embedding_projection',
+        'scenario_qualification','laboratory_generation'
     ]) AS workloads(workload)
     CROSS JOIN unnest(ARRAY[
         'succeeded','deferred','failed','lost','error'
