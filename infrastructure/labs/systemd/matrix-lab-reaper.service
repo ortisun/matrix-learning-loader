@@ -1,0 +1,41 @@
+[Unit]
+Description=Remove expired Matrix laboratory runtimes
+Wants=docker.service
+After=docker.service
+ConditionPathIsSocket=/var/run/docker.sock
+
+[Service]
+Type=oneshot
+# Install the release binary separately; this sample does not install or enable it.
+ExecStart=/usr/local/libexec/matrix-learning/lab-reaper --once
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+User=root
+Group=root
+# The reaper bounds every Docker call; do not let a unit-wide deadline prevent
+# later expired runtimes from receiving their own bounded removal attempt.
+TimeoutStartSec=infinity
+UMask=0077
+
+# Docker socket access is equivalent to host-root authority. Keep every other
+# service capability and writable path closed.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=yes
+PrivateMounts=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+ReadWritePaths=-/run/docker.sock -/var/run/docker.sock
+RemoveIPC=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+

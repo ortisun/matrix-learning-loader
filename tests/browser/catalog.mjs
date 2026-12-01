@@ -1,0 +1,220 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { verifyReadiness, verifyReadinessBeforePractice, verifyReadinessItemHistory } from "./readiness.mjs";
+
+const base = process.env.TEST_BASE_URL;
+assert(base, "TEST_BASE_URL is required");
+const browser = await chromium.launch({ executablePath: process.env.CHROME_BINARY || undefined });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  const lessonByLocale = new Map();
+  async function signedIn(token) {
+    const context = await browser.newContext();
+    await context.addCookies([{name:"__Host-matrix", value:token, url:base.replace("http:", "https:") + "/", secure:true, httpOnly:true, sameSite:"Strict"}]);
+    return context;
+  }
+  const first = await signedIn(process.env.TEST_SESSION);
+  const lessonPage = await first.newPage();
+  page.on("pageerror", error => errors.push(error.message));
+  lessonPage.on("pageerror", error => errors.push(error.message));
+  for (const [locale, heading] of [["en-US", "Learning programs"], ["pt-BR", "Programas de estudo"]]) {
+    const raw = await page.request.get(base + "/" + locale);
+    assert.equal(raw.status(), 200);
+    assert((await raw.text()).includes("<h1>" + heading + "</h1>"));
+    await page.goto(base + "/" + locale);
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.locator("html").getAttribute("lang"), locale);
+    const button = page.getByRole("button");
+    for (let index = 0; index < 3; index++) await page.keyboard.press("Tab");
+    assert(await button.evaluate(element => element === document.activeElement));
+    await page.keyboard.press("Enter");
+    await page.getByText("Certified Kubernetes Security Specialist", { exact: true }).waitFor();
+    assert.equal(await button.getAttribute("aria-expanded"), "true");
+    await page.keyboard.press("Space");
+    assert.equal(await button.getAttribute("aria-expanded"), "false");
+    await button.click();
+    await page.getByRole("link", {name: "Certified Kubernetes Security Specialist"}).click();
+    const lessonUrl = new URL(await page.getByRole("link", {name: "Synthetic reading fixture"})
+      .getAttribute("href"), base).href;
+    assert.equal((await page.request.get(lessonUrl)).status(), 401);
+    assert.equal((await lessonPage.goto(lessonUrl)).status(), 200);
+    await lessonPage.waitForLoadState("networkidle");
+    await lessonPage.getByRole("heading", {name: "Synthetic reading fixture"}).waitFor();
+    assert(await lessonPage.getByText("Synthetic paragraph.").isVisible());
+    lessonByLocale.set(locale, lessonPage.url());
+    assert.equal(await lessonPage.getByRole("link", {name: "https://kubernetes.io/docs/"}).getAttribute("href"), "https://kubernetes.io/docs/");
+  }
+  await verifyReadinessBeforePractice(first, page, base);
+  const noteUrl = lessonByLocale.get("pt-BR") + "/note";
+  assert.equal((await page.request.get(noteUrl)).status(), 401);
+  const author = await first.newPage();
+  const stale = await first.newPage();
+  const reader = await (await signedIn(process.env.TEST_SECOND_SESSION)).newPage();
+  if (process.env.TEST_CATALOG_SESSION) {
+    const administrator = await signedIn(process.env.TEST_CATALOG_SESSION);
+    const reviewer = await signedIn(process.env.TEST_REVIEW_SESSION);
+    assert.match(process.env.TEST_STRICT_SECOND_TENANT_SESSION ?? "", /^[a-f0-9]{64}$/,
+      "TEST_STRICT_SECOND_TENANT_SESSION is required for strict exam isolation");
+    const strictSecondTenant = await signedIn(process.env.TEST_STRICT_SECOND_TENANT_SESSION);
+    try {
+      await (await import("./catalog-admin.mjs")).verifyCatalogAdmin(browser, administrator, first, reader.context(), page, base);
+      await (await import("./authoring.mjs")).verifyAuthoring(administrator, reader.context(), page, base);
+      await (await import("./question-studio.mjs")).verifyQuestionStudio(administrator, reviewer, reader.context(), page, base);
+      await (await import("./editorial.mjs")).verifyEditorial(administrator, reviewer, reader.context(), page, base);
+      await (await import("./examination.mjs")).verifyExamination(administrator, reader.context(), page, base);
+      await (await import("./strict-examination.mjs")).verifyStrictExamination(
+        administrator, first, strictSecondTenant, reader.context(), page, base,
+        lessonByLocale.get("pt-BR"),
+      );
+      await (await import("./examination.mjs")).verifyAutomaticExamination(reader.context(), base);
+      if (process.env.VERIFY_EXAM_AUTOSAVE === "1") {
+        await (await import("./exam-autosave.mjs")).verifyExamAutosave(browser, base);
+      }
+      if (process.env.VERIFY_BLUEPRINT_STUDIO === "1") {
+        await (await import("./blueprint-studio.mjs")).verifyBlueprintStudio(administrator, reader.context(), page, base);
+      }
+    } finally {
+      await administrator.close();
+      await reviewer.close();
+      await strictSecondTenant.close();
+    }
+  }
+  for (const tab of [author, stale, reader]) {
+    assert.equal((await tab.goto(noteUrl)).status(), 200);
+  }
+  const save = async (tab, body) => {
+    await tab.getByLabel("Sua nota").fill(body);
+    const [response] = await Promise.all([
+      tab.waitForResponse(r => r.url() === noteUrl && r.request().method() === "POST"),
+      tab.getByRole("button", {name:"Salvar nota"}).click()
+    ]);
+    return response.status();
+  };
+  assert.equal(await save(author, "First revision"), 303);
+  await author.reload();
+  assert.equal(await author.getByLabel("Sua nota").inputValue(), "First revision");
+  assert.equal(await save(author, "Second revision"), 303);
+  assert.equal(await save(stale, "My concurrent draft"), 409);
+  assert.equal(await stale.getByLabel("Sua nota").inputValue(), "My concurrent draft");
+  assert(await stale.getByRole("alert").getByText("Second revision").isVisible());
+  assert.equal(await save(stale, "Merged revision"), 303);
+  await author.reload();
+  assert.equal(await author.getByLabel("Sua nota").inputValue(), "Merged revision");
+  await author.waitForLoadState("networkidle");
+  await author.context().setOffline(true);
+  await author.getByLabel("Sua nota").fill("Offline draft");
+  await author.context().setOffline(false);
+  await author.reload();
+  await author.getByRole("button", {name:"Recuperar rascunho"}).click();
+  assert.equal(await author.getByLabel("Sua nota").inputValue(), "Offline draft");
+  await author.getByText("Revisões recentes", {exact: true}).click();
+  await author.getByText("1", {exact:true}).click();
+  await author.getByRole("button", {name:"Usar esta revisão"}).click();
+  assert.equal(await author.getByLabel("Sua nota").inputValue(), "First revision");
+  assert.equal(await save(author,"First revision"),303);
+  await reader.reload();
+  assert.equal(await reader.getByLabel("Sua nota").inputValue(), "");
+  assert.equal((await reader.request.post(noteUrl, {form:{body:"Forged", revision:"0", csrf:"invalid"}})).status(),403);
+  const search = new URL("/api/search", base);
+  const semanticEnabled = process.env.VERIFY_RETRIEVAL_SEMANTIC === "1";
+  const searchBody = {data: {query: "First revision", locale: "pt-BR", limit: semanticEnabled ? 20 : 1}};
+  assert.equal((await page.request.post(search.href, searchBody)).status(), 401);
+  const found = await author.request.post(search.href, searchBody);
+  assert.equal(found.status(), 200);
+  assert.match(found.headers()["cache-control"], /private, no-store/);
+  const results = await found.json();
+  const graphEnabled = process.env.RETRIEVAL_GRAPH_ENABLED === "true";
+  assert.deepEqual(results.channels, {lexical:true, semantic:semanticEnabled, graph:graphEnabled});
+  const notes = results.hits.filter(hit => hit.kind === "note");
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].excerpt, "First revision");
+  assert.equal(new URL(notes[0].href, base).href, noteUrl);
+  assert((await (await reader.request.post(search.href, searchBody)).json()).hits.every(hit => hit.kind !== "note"));
+  if (graphEnabled && !semanticEnabled) {
+    const related = await author.request.post(search.href, {data: {...searchBody.data, limit: 2}});
+    assert.equal(related.status(), 200);
+    const hits = (await related.json()).hits;
+    assert.deepEqual(hits.map(hit => hit.matched_via), [["lexical"], ["graph"]]);
+    assert.equal(hits[0].graph_path, undefined);
+    assert.deepEqual(hits[1].graph_path.objectives, ["cluster-hardening-1"]);
+    assert.equal(hits[1].graph_path.prerequisite_release, null);
+    assert.equal(hits[1].title, "Synthetic related fixture");
+    assert.equal((await author.request.get(new URL(hits[1].href, base).href)).status(), 200);
+    console.log("Graph expansion returned an approved related lesson from the owned note anchor.");
+  }
+  console.log("Private note revisions and authenticated lexical search passed.");
+  if (semanticEnabled && graphEnabled) {
+    const related = results.hits.find(hit => hit.title === "Synthetic related fixture");
+    assert(related);
+    assert(related.matched_via.includes("graph") && related.matched_via.includes("semantic"));
+  }
+  if (semanticEnabled) await (await import("./search-semantic.mjs")).verifySemantic(author, reader, page, base);
+  await (await import("./memory.mjs")).verifyMemory(author,reader,noteUrl.slice(0,-5));
+  await (await import("./assessments.mjs")).verifyAssessments(author, reader, lessonByLocale.get("pt-BR"), lessonByLocale.get("en-US"));
+  await (await import("./mistakes.mjs")).verifyMistakes(first, reader.context(), page, base, lessonByLocale.get("pt-BR"));
+  if (process.env.VERIFY_LABS === "1") {
+    await (await import("./labs.mjs")).verifyLabs(author, reader, noteUrl.slice(0, -5));
+    await (await import("./lab-layout.mjs")).verifyLabLayout(author);
+  }
+  await (await import("./learner-dashboard.mjs")).verifyLearnerDashboard(
+    first, reader.context(), page, base, lessonByLocale.get("pt-BR"),
+  );
+  if (process.env.TEST_RECALL_CALIBRATION_SESSION) {
+    await (await import("./learner-dashboard.mjs")).verifyRecallCalibration(
+      browser, base, process.env.TEST_RECALL_CALIBRATION_SESSION,
+      process.env.TEST_RECALL_CALIBRATION_OTHER_SESSION,
+    );
+  }
+  await verifyReadiness(first, base);
+  if (process.env.TEST_STRICT_ITEM_HISTORY_SESSION) {
+    await verifyReadinessItemHistory(browser, base, process.env.TEST_STRICT_ITEM_HISTORY_SESSION,
+      process.env.TEST_STRICT_ITEM_HISTORY_OTHER_SESSION);
+  }
+  await (await import("./study-plan.mjs")).verifyStudyPlan(
+    first, reader.context(), page, base, lessonByLocale.get("pt-BR"),
+  );
+  await (await import("./study-calendar.mjs")).verifyStudyCalendar(first, reader.context(), page, base);
+  if (process.env.VERIFY_EDITORS === "1") await (await import("./editors.mjs")).verifyEditors(author,noteUrl.slice(0,-5),reader);
+  await (await import("./retrieval-passages.mjs")).verifyRetrievalPassages(
+    first, reader.context(), page, base, lessonByLocale.get("pt-BR"),
+  );
+  if (process.env.VERIFY_LAB_TERMINAL === "1") {
+    await (await import("./lab-terminal.mjs")).verifyLabTerminal(author, reader, lessonByLocale.get("pt-BR"));
+  }
+  if (process.env.VERIFY_PRACTICAL_EXAM === "1") {
+    await (await import("./practical-examination.mjs")).verifyPracticalExamination(first, reader.context(), base);
+  }
+  if (process.env.VERIFY_PRACTICAL_BLUEPRINT_STUDIO === "1") {
+    const practicalStudioAdmin = await signedIn(process.env.TEST_CATALOG_SESSION);
+    const practicalStudioReviewer = await signedIn(process.env.TEST_REVIEW_SESSION);
+    try {
+      await (await import("./practical-blueprint-studio.mjs")).verifyPracticalBlueprintStudio(
+        practicalStudioAdmin, reader.context(), practicalStudioReviewer, base,
+      );
+    } finally {
+      await Promise.all([practicalStudioAdmin.close(), practicalStudioReviewer.close()]);
+    }
+  }
+  if (process.env.VERIFY_SCENARIO_STUDIO === "1") {
+    const scenarioAuthor = await signedIn(process.env.TEST_CATALOG_SESSION);
+    const scenarioReviewer = await signedIn(process.env.TEST_REVIEW_SESSION);
+    try {
+      await (await import("./scenario-studio.mjs")).verifyScenarioStudio(
+        scenarioAuthor, scenarioReviewer, reader.context(), base,
+      );
+    } finally {
+      await Promise.all([scenarioAuthor.close(), scenarioReviewer.close()]);
+    }
+  }
+  await (await import("./visual-memory.mjs")).verifyVisualMemory(
+    first, reader.context(), page, base, lessonByLocale,
+  );
+  await (await import("./personal-graph.mjs")).verifyPersonalGraph(
+    first, reader.context(), page, base, lessonByLocale,
+  );
+  assert.deepEqual(errors, []);
+  console.log("SSR, hydration and keyboard interaction passed in both locales.");
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,55 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Native Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.98.0
+        run: rustup toolchain install 1.98.0 --profile minimal --component rustfmt --component clippy
+
+      - name: Check formatting
+        run: cargo +1.98.0 fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo +1.98.0 clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run tests
+        run: cargo +1.98.0 test --workspace --locked
+
+      - name: Build workspace
+        run: cargo +1.98.0 build --workspace --locked
+
+  wasm:
+    name: Hydrated WASM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.98.0 and WASM target
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup target add wasm32-unknown-unknown --toolchain 1.98.0
+
+      - name: Compile terminal crates for WebAssembly
+        run: cargo +1.98.0 check -p terminal-protocol -p terminal-renderer --target wasm32-unknown-unknown --locked
+
+      - name: Build hydrated web bundle
+        run: cargo +1.98.0 build -p learning-web --target wasm32-unknown-unknown --release --features hydrate --locked

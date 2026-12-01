@@ -1,0 +1,28 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "ingress-tls-scope",
+    "stem": "Um Ingress no namespace ingress-study usa `portal.example.test` em `spec.tls.hosts` e `spec.rules.host`, referencia o Secret `portal-edge-tls` e encaminha para o Service `training-portal-private`. O requisito é TLS autenticado apenas do cliente até a borda de entrada. Qual interpretação está correta?",
+    "options": [
+      {"id": "edge-boundary", "text": "Manter o Secret TLS em ingress-study com `tls.crt` e `tls.key`, usar um certificado cujo SAN corresponda a `portal.example.test` e tratar redirecionamento ou TLS no backend como configuração e validação separadas, específicas do controlador."},
+      {"id": "cluster-secret", "text": "Guardar o Secret TLS uma única vez em um namespace central, pois um Ingress pode referenciar Secrets TLS e Services de qualquer namespace."},
+      {"id": "automatic-reencrypt", "text": "Adicionar `spec.tls` garante redirecionamento de HTTP para HTTPS e uma conexão TLS validada separadamente entre qualquer controlador de Ingress e o Service."},
+      {"id": "unrelated-hosts", "text": "O host TLS e o host da regra devem ser diferentes para que o SNI escolha o certificado enquanto o cabeçalho Host seleciona um nome de aplicação não relacionado."}
+    ]
+  },
+  "grading": {
+    "correct_option_id": "edge-boundary",
+    "correct_feedback": "As referências ao Secret e ao Service têm escopo de namespace, a identidade do certificado precisa corresponder ao host público e o modelo TLS portável de Ingress protege o trecho do cliente até a borda. Redirecionamento e criptografia do backend exigem projeto explícito, específico do controlador, e verificações independentes.",
+    "incorrect_feedback": "Separe escopo, identidade e trechos de transporte. Mantenha Secret e Service com o Ingress, faça o SAN e os dois campos de host corresponderem ao nome usado pelo cliente e não deduza redirecionamento ou TLS no backend a partir de `spec.tls`."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls",
+    "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets",
+    "https://kubernetes.io/docs/reference/kubernetes-api/networking/ingress-v1/",
+    "https://www.rfc-editor.org/rfc/rfc9525.html"
+  ]
+}
