@@ -252,6 +252,8 @@ GRANT EXECUTE ON FUNCTION examination.author_practical_blueprints(text,uuid),
     examination.author_practical_blueprints_with_profile(text,uuid),
     examination.author_practical_blueprint_with_profile(text,uuid,uuid),
     examination.author_set_practical_blueprint_availability(text,uuid,uuid,bigint,uuid,boolean,text) TO web_test;
+GRANT EXECUTE ON FUNCTION simulation.author_request_scenario_generation(text,uuid,uuid,uuid,text,boolean),
+    simulation.author_scenario_generation(text,uuid,uuid) TO web_test;
 CREATE ROLE exam_grader_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA examination TO exam_grader_test;
 GRANT EXECUTE ON FUNCTION examination.prepare_submission(text,uuid),
@@ -353,6 +355,7 @@ db -v owner_token="$catalog_token" -v alternate_token="$token" \
     -v other_tenant_token="$strict_second_tenant_token" -v unrelated_token="$other_token" \
     < tests/sql/strict-examination.sql
 db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examination-deadline.sql
+db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/error-notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" \
