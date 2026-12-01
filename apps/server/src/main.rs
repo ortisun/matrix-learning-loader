@@ -10,6 +10,7 @@ mod exam_access;
 mod examination;
 mod generated_diagrams;
 mod generated_flashcards;
+mod generated_laboratory;
 mod generated_lessons;
 mod generation;
 mod http_telemetry;
@@ -17,6 +18,7 @@ mod labs;
 mod learner_dashboard;
 mod library;
 mod library_generation;
+mod mcp_connections;
 mod memory;
 mod notebook;
 mod personal_graph;
@@ -150,6 +152,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::Library(_)
         | Page::LibraryGeneration(_)
         | Page::AgentMemory(_)
+        | Page::McpConnections(_)
         | Page::GeneratedDiagram(_)
         | Page::GeneratedFlashcard(_)
         | Page::GeneratedLesson(_)
@@ -173,6 +176,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::BlueprintStudio(_)
         | Page::PracticalBlueprintStudio(_)
         | Page::ScenarioStudio(_)
+        | Page::GeneratedLaboratory(_)
         | Page::LabPolicy(_)
         | Page::QuestionReviewQueue(_) => String::new(),
         Page::PracticalExam(exam)
@@ -305,6 +309,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(blueprint_studio::router())
         .merge(practical_blueprint_studio::router())
         .merge(scenario_studio::router())
+        .merge(generated_laboratory::router())
         .merge(editorial::router())
         .merge(error_notebook::router())
         .merge(examination::router())
@@ -315,6 +320,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(library::router())
         .merge(library_generation::router())
         .merge(agent_memory::router())
+        .merge(mcp_connections::router())
         .merge(generated_diagrams::router())
         .merge(generated_flashcards::router())
         .merge(generated_lessons::router())
@@ -432,6 +438,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         router
     };
+    let router =
+        if let Some(model) = generated_laboratory::LaboratoryGenerationModel::from_environment()? {
+            router.layer(axum::Extension(model))
+        } else {
+            router
+        };
     let router = examination::with_grader(router)
         .await?
         .route_layer(axum::middleware::from_fn_with_state(

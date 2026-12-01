@@ -6,7 +6,7 @@ Examination owns the published blueprint and the association to a simulation att
 
 ## Practical blueprint studio
 
-A catalog manager opens **Practical exams** in course authoring, selects a curriculum and content language, then chooses one approved lesson revision and terminal-allowlisted scenario. The form submits the exact edition, scenario and fingerprint shown on the selection. The manager sets a title and a duration within the scenario limit. A draft can be created while the course is unlisted. PostgreSQL stores the language and curriculum through the pinned edition, the exact scenario specification and its digest. A different task, title or duration uses a new blueprint identity.
+A catalog manager opens **Practical exams** in course authoring, selects a curriculum and content language, then chooses one approved lesson revision and terminal-allowlisted scenario. The form submits the exact edition, scenario and fingerprint shown on the selection. The manager sets a title, a duration within the scenario limit and the access profile: timed practice or closed book. A draft can be created while the course is unlisted. PostgreSQL stores the language and curriculum through the pinned edition, the exact scenario specification and its digest. A different task, title, duration or access profile uses a new blueprint identity. The author event records the profile, so an exact retry with another profile is a conflict.
 
 Publication and withdrawal are separate authenticated actions with a required reason. Publication rechecks the course listing and exact source eligibility. Withdrawal still works if the source becomes ineligible. PostgreSQL advances a visibility version on every availability change. Browser requests compare the current version and retain immutable attribution, reasons and request identity. An exact retry returns the recorded decision. The studio uses stored summaries and exposes no grading criteria or runtime specification. Existing operator entries can be managed from the same screen. [Web runbook](../../infrastructure/web/README.md#timed-practical-exams)
 
@@ -34,7 +34,7 @@ The exact PostgreSQL deadline bounds terminal tickets, writer leases, the last a
 
 ## Closed-book practical profile
 
-An operator sets `access_profile` to `strict-practical-closed-book/1` when creating a practical blueprint. Existing and studio-created blueprints use `timed-practice/1`. The profile is part of the immutable blueprint identity, and attempts read it through their pinned blueprint. The exam listing and the attempt page explain the restriction in both locales.
+A catalog manager selects **Strict practical · closed book** in the studio, or an operator sets `access_profile` to `strict-practical-closed-book/1` in a direct insert. Existing blueprints and the original studio entry point use `timed-practice/1`. The profile is part of the immutable blueprint identity, and attempts read it through their pinned blueprint. The exam listing and the attempt page explain the restriction in both locales.
 
 The restriction applies from queue admission while the attempt is queued, provisioning or ready and its deadline has not passed. It ends at submission, expiry or a failed preparation. During that time, the learner can use only the exam catalog, this attempt's page and submission, and this attempt's terminal tickets, writer lease, I/O admission and retained terminal. Lessons, notes, search, other laboratories, generation, MCP access and other exams are refused in every membership. Another membership of the same learner cannot discover the attempt.
 
@@ -47,6 +47,6 @@ Start takes the learner policy lock exclusively, like a closed-book theoretical 
 | Terminal ticket, lease renewal, I/O admission or retention for this attempt | Existing terminal checks only |
 | The same operations for another laboratory | Denied |
 
-The catalog manager studio does not offer the closed-book profile yet. [SQL fixture](../../tests/sql/strict-practical-examination.sql)
+A Chromium drill starts a closed-book attempt for a dedicated learner with two memberships. It checks the lock notice and its return link, the hidden attempt in the other membership, the denied ticket for another laboratory, a working terminal, and release of the restriction at submission before grading reaches 100/100. [SQL fixture](../../tests/sql/strict-practical-examination.sql) · [Studio fixture](../../tests/sql/practical-blueprint-studio.sql) · [Browser drill](../../tests/browser/strict-practical-examination.mjs)
 
-The current mode supports one task. Studio selection of the closed-book profile, multi-task or mixed exams and Kubernetes or VM execution remain separate work.
+The current mode supports one task. Multi-task or mixed exams and Kubernetes or VM execution remain separate work.

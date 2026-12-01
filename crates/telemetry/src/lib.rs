@@ -242,6 +242,8 @@ pub enum Workload {
     LaboratoryWork,
     LaboratoryCleanup,
     EmbeddingProjection,
+    ScenarioQualification,
+    LaboratoryGeneration,
 }
 
 impl Workload {
@@ -253,6 +255,8 @@ impl Workload {
             Self::LaboratoryWork => "laboratory_work",
             Self::LaboratoryCleanup => "laboratory_cleanup",
             Self::EmbeddingProjection => "embedding_projection",
+            Self::ScenarioQualification => "scenario_qualification",
+            Self::LaboratoryGeneration => "laboratory_generation",
         }
     }
 }

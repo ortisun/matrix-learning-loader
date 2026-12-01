@@ -9,6 +9,7 @@ DECLARE
  learner_token text:=current_setting('test.pbs_learner');
  manager record; program_uuid uuid; edition uuid; scenario_uuid uuid; fingerprint text;
  blueprint uuid:=gen_random_uuid(); unlisted_blueprint uuid:=gen_random_uuid();
+ closed_book_blueprint uuid:=gen_random_uuid();
  publish_request uuid:=gen_random_uuid(); withdraw_request uuid:=gen_random_uuid();
  owned_attempt_uuid uuid; stored record; candidate record;
 BEGIN
@@ -34,6 +35,12 @@ BEGIN
   'examination.author_create_practical_blueprint(text,uuid,uuid,text,text,uuid,uuid,text,text,integer)','EXECUTE');
  ASSERT has_function_privilege('web_test',
   'examination.author_set_practical_blueprint_availability(text,uuid,uuid,bigint,uuid,boolean,text)','EXECUTE');
+ ASSERT has_function_privilege('web_test',
+  'examination.author_create_practical_blueprint_with_profile(text,uuid,uuid,text,text,uuid,uuid,text,text,integer,text)','EXECUTE');
+ ASSERT has_function_privilege('web_test',
+  'examination.author_practical_blueprints_with_profile(text,uuid)','EXECUTE');
+ ASSERT has_function_privilege('web_test',
+  'examination.author_practical_blueprint_with_profile(text,uuid,uuid)','EXECUTE');
  ASSERT NOT has_table_privilege('web_test',
   'examination.browser_practical_blueprint_author_event','SELECT,INSERT,UPDATE,DELETE');
  ASSERT NOT has_table_privilege('web_test',
@@ -52,6 +59,12 @@ BEGIN
  ASSERT examination.author_create_practical_blueprint(
   learner_token,program_uuid,blueprint,'1.37','pt-BR',edition,scenario_uuid,fingerprint,
   'Synthetic practical studio',60)='forbidden';
+ ASSERT examination.author_create_practical_blueprint_with_profile(
+  manager_token,program_uuid,gen_random_uuid(),'1.37','pt-BR',edition,scenario_uuid,fingerprint,
+  'Theory profile',60,'strict-theory-closed-book/1')='invalid';
+ ASSERT examination.author_create_practical_blueprint_with_profile(
+  manager_token,program_uuid,gen_random_uuid(),'1.37','pt-BR',edition,scenario_uuid,fingerprint,
+  'Missing profile',60,NULL)='invalid';
  ASSERT examination.author_create_practical_blueprint(
   'short',program_uuid,blueprint,'1.37','pt-BR',edition,scenario_uuid,fingerprint,
   'Synthetic practical studio',60)='unauthenticated';
@@ -92,6 +105,31 @@ BEGIN
   AND stored.scenario_fingerprint=fingerprint AND stored.duration_seconds=60
   AND NOT stored.available AND NOT stored.ever_released
   AND stored.visibility_version=0 AND stored.eligible AND stored.last_rationale IS NULL;
+ ASSERT (SELECT access_profile='timed-practice/1' FROM examination.author_practical_blueprint_with_profile(
+  manager_token,program_uuid,blueprint)),'the original entry point creates timed practice';
+
+ -- A closed-book draft records its profile in the author event and the pinned
+ -- blueprint. Replay compares it like every other identity field.
+ ASSERT examination.author_create_practical_blueprint_with_profile(
+  manager_token,program_uuid,closed_book_blueprint,'1.37','pt-BR',edition,scenario_uuid,fingerprint,
+  'Closed-book practical studio',60,'strict-practical-closed-book/1')='created';
+ ASSERT examination.author_create_practical_blueprint_with_profile(
+  manager_token,program_uuid,closed_book_blueprint,'1.37','pt-BR',edition,scenario_uuid,fingerprint,
+  'Closed-book practical studio',60,'strict-practical-closed-book/1')='replayed';
+ ASSERT examination.author_create_practical_blueprint_with_profile(
+  manager_token,program_uuid,closed_book_blueprint,'1.37','pt-BR',edition,scenario_uuid,fingerprint,
+  'Closed-book practical studio',60,'timed-practice/1')='conflict';
+ ASSERT examination.author_create_practical_blueprint(
+  manager_token,program_uuid,closed_book_blueprint,'1.37','pt-BR',edition,scenario_uuid,fingerprint,
+  'Closed-book practical studio',60)='conflict';
+ ASSERT (SELECT access_profile='strict-practical-closed-book/1'
+  FROM examination.author_practical_blueprint_with_profile(manager_token,program_uuid,closed_book_blueprint));
+ ASSERT (SELECT array_agg(access_profile ORDER BY access_profile)
+  FROM examination.author_practical_blueprints_with_profile(manager_token,program_uuid)
+  WHERE blueprint_id IN (blueprint,closed_book_blueprint))
+  =ARRAY['strict-practical-closed-book/1','timed-practice/1'];
+ ASSERT (SELECT count(*) FROM examination.author_practical_blueprints_with_profile(manager_token,program_uuid))
+  =(SELECT count(*) FROM examination.author_practical_blueprints(manager_token,program_uuid));
  ASSERT EXISTS(SELECT FROM examination.author_practical_blueprints(manager_token,program_uuid)
   WHERE blueprint_id=blueprint);
  ASSERT NOT EXISTS(SELECT FROM examination.author_practical_blueprint(
@@ -106,6 +144,16 @@ BEGIN
  ASSERT (SELECT count(*)=1 FROM examination.browser_practical_blueprint_author_event
   WHERE request_id=blueprint AND blueprint_id=blueprint
    AND actor_tenant_id=manager.tenant_id AND actor_user_id=manager.user_id);
+ ASSERT (SELECT event.access_profile='strict-practical-closed-book/1'
+   AND configured.access_profile='strict-practical-closed-book/1'
+  FROM examination.browser_practical_blueprint_author_event AS event
+  JOIN examination.practical_blueprint AS configured ON configured.id=event.blueprint_id
+  WHERE event.request_id=closed_book_blueprint);
+ BEGIN
+  UPDATE examination.browser_practical_blueprint_author_event
+  SET access_profile='timed-practice/1' WHERE request_id=closed_book_blueprint;
+  RAISE EXCEPTION 'author profile accepted mutation';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
 
  -- Replay is exact request history, even if current source eligibility changes.
  BEGIN

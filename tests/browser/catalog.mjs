@@ -179,11 +179,21 @@ try {
   await (await import("./retrieval-passages.mjs")).verifyRetrievalPassages(
     first, reader.context(), page, base, lessonByLocale.get("pt-BR"),
   );
+  await (await import("./mcp-connections.mjs")).verifyMcpConnections(first, reader.context(), base);
   if (process.env.VERIFY_LAB_TERMINAL === "1") {
     await (await import("./lab-terminal.mjs")).verifyLabTerminal(author, reader, lessonByLocale.get("pt-BR"));
   }
   if (process.env.VERIFY_PRACTICAL_EXAM === "1") {
     await (await import("./practical-examination.mjs")).verifyPracticalExamination(first, reader.context(), base);
+    const strictOwner = await signedIn(process.env.TEST_STRICT_PRACTICAL_SESSION);
+    const strictOtherMembership = await signedIn(process.env.TEST_STRICT_PRACTICAL_OTHER_SESSION);
+    try {
+      await (await import("./strict-practical-examination.mjs")).verifyStrictPracticalExamination(
+        strictOwner, strictOtherMembership, base, lessonByLocale.get("pt-BR"),
+      );
+    } finally {
+      await Promise.all([strictOwner.close(), strictOtherMembership.close()]);
+    }
   }
   if (process.env.VERIFY_PRACTICAL_BLUEPRINT_STUDIO === "1") {
     const practicalStudioAdmin = await signedIn(process.env.TEST_CATALOG_SESSION);
@@ -203,6 +213,11 @@ try {
       await (await import("./scenario-studio.mjs")).verifyScenarioStudio(
         scenarioAuthor, scenarioReviewer, reader.context(), base,
       );
+      if (process.env.VERIFY_GENERATED_LABS === "1") {
+        await (await import("./generated-laboratory.mjs")).verifyGeneratedLaboratory(
+          scenarioAuthor, reader.context(), base,
+        );
+      }
     } finally {
       await Promise.all([scenarioAuthor.close(), scenarioReviewer.close()]);
     }

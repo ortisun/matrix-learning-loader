@@ -111,7 +111,7 @@ BEGIN
     ASSERT (SELECT max(ready_count)=1
             FROM telemetry.worker_queue_sample WHERE workload='source_verification');
     ASSERT NOT EXISTS (SELECT FROM telemetry.worker_queue_sample
-                       GROUP BY bucket_at HAVING count(*)<>6 OR count(DISTINCT observed_at)<>1);
+                       GROUP BY bucket_at HAVING count(*)<>8 OR count(DISTINCT observed_at)<>1);
 END $check$;
 SQL
 

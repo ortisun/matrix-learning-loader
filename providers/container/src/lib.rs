@@ -1,4 +1,5 @@
 pub mod authoring;
+pub mod generated;
 pub mod pty;
 mod qualification;
 mod terminal_metadata;

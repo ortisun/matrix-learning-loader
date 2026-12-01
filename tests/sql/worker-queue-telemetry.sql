@@ -240,16 +240,51 @@ VALUES
     (md5('queue-lab-5')::uuid,'{"sentinel":"RAW_SECRET_EVIDENCE_EXPIRED"}',statement_timestamp()-interval '2 minutes'),
     (md5('queue-lab-6')::uuid,'{"sentinel":"RAW_SECRET_EVIDENCE_CLEANED"}',statement_timestamp()-interval '2 minutes');
 
+-- Laboratory drafts: one ready, one leased, one expired and one out of retries.
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES (md5('queue-lab-model')::uuid,'local/queue-lab:1',repeat('e',64),'laboratory-draft/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic reviewer');
+INSERT INTO simulation.scenario_generation_model(model_id,provider_model,provider_digest,approval_id,enabled)
+VALUES ('queue-lab-model','local/queue-lab:1',repeat('e',64),md5('queue-lab-model')::uuid,true);
+INSERT INTO simulation.scenario_generation_job(
+    request_id,program_id,program_uuid,edition_id,curriculum_version,objective_id,locale,
+    source_url,scenario_code,actor_tenant_id,actor_user_id,consented_at,model_id,
+    provider_model,provider_digest,state,attempts,lease_id,lease_expires_at,created_at,expires_at
+)
+SELECT md5(fixture.name)::uuid,'queue-telemetry-fixture',md5('queue-lab-program')::uuid,
+    '67000000-0000-4000-8000-000000000001','1','queue','en-US',
+    'https://raw-secret.invalid/laboratory','generated-'||md5(fixture.name),
+    md5(fixture.name||'-tenant')::uuid,md5(fixture.name||'-user')::uuid,
+    statement_timestamp()-fixture.age,'queue-lab-model','local/queue-lab:1',repeat('e',64),
+    fixture.state,fixture.attempts,
+    CASE WHEN fixture.state='leased' THEN md5(fixture.name||'-lease')::uuid END,
+    CASE WHEN fixture.state='leased' THEN statement_timestamp()+interval '1 minute' END,
+    statement_timestamp()-fixture.age,statement_timestamp()-fixture.age+interval '10 minutes'
+FROM (VALUES
+    ('queue-lab-draft-1','queued',0,interval '3 minutes'),
+    ('queue-lab-draft-2','leased',1,interval '1 minute'),
+    ('queue-lab-draft-3','queued',0,interval '11 minutes'),
+    ('queue-lab-draft-4','queued',2,interval '2 minutes')
+) AS fixture(name,state,attempts,age);
+
 SET LOCAL ROLE worker_queue_reporter_test;
 DO $test$
 DECLARE snapshot_text text;
 BEGIN
-    ASSERT (SELECT count(*)=6 FROM telemetry.worker_queue_backlog());
+    ASSERT (SELECT count(*)=8 FROM telemetry.worker_queue_backlog());
     ASSERT (SELECT count(DISTINCT observed_at)=1 FROM telemetry.worker_queue_backlog());
     ASSERT (SELECT array_agg(workload ORDER BY workload)=ARRAY[
         'embedding_retry','examination_deadline','grounded_generation',
-        'laboratory_cleanup','laboratory_work','source_verification'
+        'laboratory_cleanup','laboratory_generation','laboratory_work',
+        'scenario_qualification','source_verification'
     ]::text[] FROM telemetry.worker_queue_backlog());
+    ASSERT (SELECT (ready_count,waiting_count,in_flight_count,blocked_count)=(1,0,1,2)
+            AND oldest_ready_seconds BETWEEN 180 AND 185
+            FROM telemetry.worker_queue_backlog() WHERE workload='laboratory_generation');
+    ASSERT (SELECT (ready_count,waiting_count,in_flight_count,blocked_count)=(0,0,0,0)
+            AND oldest_ready_seconds IS NULL
+            FROM telemetry.worker_queue_backlog() WHERE workload='scenario_qualification');
 
     ASSERT (SELECT (ready_count,waiting_count,in_flight_count,blocked_count)=(2,1,1,1)
             AND oldest_ready_seconds BETWEEN 600 AND 605
@@ -281,7 +316,7 @@ RESET ROLE;
 SET LOCAL ROLE worker_queue_sampler_test;
 DO $test$
 BEGIN
-    ASSERT telemetry.capture_worker_queue_sample()=6;
+    ASSERT telemetry.capture_worker_queue_sample()=8;
     ASSERT telemetry.capture_worker_queue_sample()=0;
     BEGIN
         INSERT INTO telemetry.worker_queue_sample(
@@ -298,7 +333,7 @@ RESET ROLE;
 SET LOCAL ROLE worker_queue_reporter_test;
 DO $test$
 BEGIN
-    ASSERT (SELECT count(*)=6 FROM telemetry.worker_queue_sample);
+    ASSERT (SELECT count(*)=8 FROM telemetry.worker_queue_sample);
     ASSERT (SELECT count(DISTINCT bucket_at)=1 AND count(DISTINCT observed_at)=1
             FROM telemetry.worker_queue_sample);
     ASSERT (SELECT ready_count=2 AND waiting_count=1 AND in_flight_count=1
@@ -323,6 +358,10 @@ SET state='failed',question=NULL,session_hash=NULL,lease_id=NULL,
     lease_expires_at=NULL,context_digest=NULL,
     failure='provider_unavailable',finished_at=statement_timestamp()
 WHERE job_id IN (md5('queue-generation-1')::uuid,md5('queue-generation-5')::uuid);
+
+UPDATE simulation.scenario_generation_job
+SET state='failed',failure='provider_unavailable',finished_at=statement_timestamp()
+WHERE request_id=md5('queue-lab-draft-1')::uuid;
 
 UPDATE examination.attempt
 SET state='submitted',result='{}',submitted_at=statement_timestamp()
@@ -359,7 +398,9 @@ BEGIN
             FROM telemetry.worker_queue_backlog() WHERE workload='laboratory_cleanup');
     ASSERT (SELECT waiting_count=1
             FROM telemetry.worker_queue_backlog() WHERE workload='embedding_retry');
-    ASSERT (SELECT sum(ready_count+waiting_count+in_flight_count+blocked_count)=13
+    ASSERT (SELECT (waiting_count,in_flight_count,blocked_count)=(0,1,2)
+            FROM telemetry.worker_queue_backlog() WHERE workload='laboratory_generation');
+    ASSERT (SELECT sum(ready_count+waiting_count+in_flight_count+blocked_count)=16
             FROM telemetry.worker_queue_backlog());
 END
 $test$;
@@ -391,7 +432,7 @@ RESET ROLE;
 
 DO $test$
 BEGIN
-    ASSERT (SELECT count(*)=6 FROM telemetry.worker_queue_sample);
+    ASSERT (SELECT count(*)=8 FROM telemetry.worker_queue_sample);
 END
 $test$;
 

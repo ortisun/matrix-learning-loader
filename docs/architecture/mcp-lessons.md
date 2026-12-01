@@ -12,6 +12,12 @@ Each resource operation reacquires the learner-wide examination lock in shared m
 
 Stdio and its environment belong to the local host trust boundary. The runtime process gets a dedicated read role and grant token. The bundled client starts only the same executable in server mode and gives it those two values. The consent role and browser session stay in the management process. The application redacts connection errors and grant values from diagnostics. The database enforces scope independently of Rust. [Stdio authorization guidance](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) · [Closed-book examination](timed-examination.md#closed-book-profile)
 
+## Browser management
+
+Open **Assistant access to lessons** from Agent memory, or go to `/{locale}/connections/mcp`. Choose a listed program and lesson language, confirm the access and create the token. The confirmation response shows the token once, with HTTP `201`, `Cache-Control: private, no-store` and no token in the URL. Reloading the page lists the grant without its token. The list shows grants from the last seven days for the exact membership, with their state and deadline, and offers **Revoke** for active ones.
+
+The browser uses the same `consent_mcp_lessons` and `revoke_mcp_lessons` functions as the command line, so the scope, deadline and strict-exam rules are identical. `list_mcp_lesson_grants` returns no token material. Creating a grant and opening the page are study operations and are locked during a closed-book exam. The revoke route bypasses the study gate, because it releases nothing and its function authenticates the exact membership, so a page opened earlier can still revoke during an exam. The web role receives no MCP read function. [Browser drill](../../tests/browser/mcp-connections.mjs)
+
 ## Provision and use
 
 Apply migration 0063 and configure separate short-lived database credentials for these roles. Use the ordinary PostgreSQL TLS settings when the database connection crosses a host boundary.
@@ -23,6 +29,11 @@ GRANT EXECUTE ON FUNCTION agent_tools.consent_mcp_lessons(text,uuid,text),
 GRANT EXECUTE ON FUNCTION agent_tools.list_mcp_lessons(text,uuid),
     agent_tools.read_mcp_lesson(text,uuid),
     agent_tools.authorize_mcp_lesson_delivery(text,uuid[]) TO learning_mcp_runtime;
+-- Browser management (migration 0089).
+GRANT USAGE ON SCHEMA agent_tools TO learning_web;
+GRANT EXECUTE ON FUNCTION agent_tools.consent_mcp_lessons(text,uuid,text),
+    agent_tools.revoke_mcp_lessons(text,uuid),
+    agent_tools.list_mcp_lesson_grants(text) TO learning_web;
 ```
 
 Build with `cargo build --locked -p matrix-mcp`. For consent, set `MATRIX_MCP_CONSENT_DATABASE_URL` and `MATRIX_SESSION_TOKEN` in the management process. Run `matrix-mcp consent PROGRAM_UUID pt-BR --confirm`. The JSON response contains the grant ID, token and expiry. Pass the token with `MATRIX_MCP_GRANT_TOKEN` and the scoped runtime connection with `MATRIX_MCP_DATABASE_URL` in the local host's environment.
@@ -36,7 +47,7 @@ matrix-mcp read matrix-learning://lessons/EDITION_UUID
 
 Configure an external host to run the absolute executable path with argument `serve`. The bundled `list` and `read` commands launch the server automatically and return protocol results as JSON. To withdraw access, use the management environment to run `matrix-mcp revoke GRANT_UUID`.
 
-Run `infrastructure/mcp/verify.sh` with the local PostgreSQL image and Rust executable built. The application restore drill checks the scoped read and the revocation step that follows point-in-time recovery. Streamable HTTP with OAuth, approved connections to outside MCP servers, browser consent management and additional resource types remain separate work. [Stdio drill](../../infrastructure/mcp/verify.sh) · [Application recovery](../../infrastructure/postgres/verify-app.sh)
+Run `infrastructure/mcp/verify.sh` with the local PostgreSQL image and Rust executable built. The application restore drill checks the scoped read and the revocation step that follows point-in-time recovery. Streamable HTTP with OAuth, approved connections to outside MCP servers and additional resource types remain separate work. [Stdio drill](../../infrastructure/mcp/verify.sh) · [Application recovery](../../infrastructure/postgres/verify-app.sh)
 
 ## Point-in-time recovery
 

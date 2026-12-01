@@ -33,6 +33,7 @@ pub struct Row {
     pub visibility_version: i64,
     pub eligible: bool,
     pub last_rationale: Option<String>,
+    pub access_profile: String,
 }
 
 #[derive(Clone)]
@@ -41,6 +42,7 @@ pub struct Draft {
     pub language: String,
     pub title: String,
     pub duration_seconds: String,
+    pub access_profile: String,
     pub task: String,
     pub request: String,
     pub csrf: String,
@@ -99,6 +101,24 @@ fn practical_base(program: &ProgramRow) -> String {
 
 fn localized_base(locale: Locale, program: &ProgramRow) -> String {
     format!("/{}{}", locale.code(), practical_base(program))
+}
+
+pub const TIMED_PROFILE: &str = "timed-practice/1";
+pub const CLOSED_BOOK_PROFILE: &str = "strict-practical-closed-book/1";
+
+fn access_profile_label(locale: Locale, profile: &str) -> String {
+    match profile {
+        TIMED_PROFILE => locale
+            .text("Timed practice", "Prática cronometrada")
+            .to_owned(),
+        CLOSED_BOOK_PROFILE => locale
+            .text(
+                "Strict practical · closed book",
+                "Prática estrita · sem consulta",
+            )
+            .to_owned(),
+        value => value.to_owned(),
+    }
 }
 
 fn duration_label(locale: Locale, seconds: i32) -> String {
@@ -311,6 +331,7 @@ fn index_screen(
                                                 <div><dt>{locale.text("Pinned lesson", "Aula fixada")}</dt><dd>{format!("{} · {} {}", row.edition_title, locale.text("revision", "revisão"), row.edition_revision)}</dd></div>
                                                 <div><dt>{locale.text("Scenario", "Cenário")}</dt><dd>{row.scenario_title}</dd></div>
                                                 <div><dt>{locale.text("Duration", "Duração")}</dt><dd>{duration_label(locale, row.duration_seconds)}</dd></div>
+                                                <div><dt>{locale.text("Access", "Acesso")}</dt><dd>{access_profile_label(locale, &row.access_profile)}</dd></div>
                                                 <div><dt>{locale.text("Eligibility", "Elegibilidade")}</dt><dd>{eligibility}</dd></div>
                                             </dl>
                                         </div>
@@ -342,6 +363,7 @@ fn create_screen(
         language,
         title,
         duration_seconds,
+        access_profile,
         task,
         request,
         csrf,
@@ -393,6 +415,22 @@ fn create_screen(
                             <label for="practical-duration">{locale.text("Exam duration in seconds", "Duração do simulado em segundos")}</label>
                             <input id="practical-duration" name="duration_seconds" type="number" min="5" max="7200" step="1"
                                 value=duration_seconds required aria-invalid=invalid.then_some("true")/>
+                        </div>
+                        <div class="blueprint-field">
+                            <label for="practical-access">{locale.text("Access profile", "Perfil de acesso")}</label>
+                            <select id="practical-access" name="access_profile" required
+                                aria-describedby="practical-access-help" aria-invalid=invalid.then_some("true")>
+                                <option value=TIMED_PROFILE selected=access_profile == TIMED_PROFILE>
+                                    {access_profile_label(locale, TIMED_PROFILE)}
+                                </option>
+                                <option value=CLOSED_BOOK_PROFILE selected=access_profile == CLOSED_BOOK_PROFILE>
+                                    {access_profile_label(locale, CLOSED_BOOK_PROFILE)}
+                                </option>
+                            </select>
+                            <small id="practical-access-help">{locale.text(
+                                "Closed book keeps only the exam and its terminal available until submission or the deadline.",
+                                "Sem consulta mantém disponíveis só a prova e o terminal dela até a entrega ou o prazo.",
+                            )}</small>
                         </div>
                     </div>
                 </section>
@@ -517,6 +555,7 @@ fn settings_panel(locale: Locale, row: &Row) -> AnyView {
                 <div><dt>{locale.text("Curriculum", "Currículo")}</dt><dd>{row.curriculum.clone()}</dd></div>
                 <div><dt>{locale.text("Edition language", "Idioma da edição")}</dt><dd>{row.language.clone()}</dd></div>
                 <div><dt>{locale.text("Duration", "Duração")}</dt><dd>{duration_label(locale, row.duration_seconds)}</dd></div>
+                <div><dt>{locale.text("Access profile", "Perfil de acesso")}</dt><dd>{access_profile_label(locale, &row.access_profile)}</dd></div>
             </dl>
         </section>
     }
@@ -722,6 +761,7 @@ mod tests {
             visibility_version: 7,
             eligible: false,
             last_rationale: Some("Released for the final review.".into()),
+            access_profile: CLOSED_BOOK_PROFILE.into(),
         }
     }
 
@@ -734,6 +774,7 @@ mod tests {
                 language: "en-US".into(),
                 title: String::new(),
                 duration_seconds: "1800".into(),
+                access_profile: TIMED_PROFILE.into(),
                 task: String::new(),
                 request: "request".into(),
                 csrf: "csrf".into(),
@@ -769,6 +810,7 @@ mod tests {
                 language: "en-US".into(),
                 title: "Routing practical".into(),
                 duration_seconds: "1800".into(),
+                access_profile: CLOSED_BOOK_PROFILE.into(),
                 task: "edition-public/broken-route/sha256-source".into(),
                 request: "request-token".into(),
                 csrf: "csrf-token".into(),
@@ -802,6 +844,9 @@ mod tests {
             "Restore reachability",
             "Objective: route-repair",
             "Candidate limit: 15 minutes",
+            "name=\"access_profile\" required",
+            "<option value=\"strict-practical-closed-book/1\" selected",
+            "Closed book keeps only the exam and its terminal available",
         ] {
             assert!(html.contains(expected), "missing {expected} in {html}");
         }
@@ -829,6 +874,7 @@ mod tests {
             "Released for the final review.",
             "New attempts are paused until the course is listed and the source is eligible.",
             "Withdraw practical exam",
+            "Strict practical · closed book",
         ] {
             assert!(html.contains(expected), "missing {expected} in {html}");
         }

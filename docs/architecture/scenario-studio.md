@@ -21,3 +21,5 @@ The qualification worker claims one job at a time. PostgreSQL issues a six-minut
 ## Local verification
 
 Run `VERIFY_SCENARIO_STUDIO=1 infrastructure/web/verify.sh` after building the web server. The fixture uses synthetic plain-text artifacts, a real Docker qualification run and separate manager, reviewer and learner memberships. The application recovery drill restores a synthetic qualification report and review. The terminal fingerprint is registered only after the restore point. [Web runbook](../../infrastructure/web/README.md) · [Laboratory operations](../../infrastructure/labs/README.md)
+
+A local model can propose a draft for the same contract. Rust composes the grading fields and validates the result before it reaches this studio. [Laboratory drafts from a local model](generated-laboratories.md)

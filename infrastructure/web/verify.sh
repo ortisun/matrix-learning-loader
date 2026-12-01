@@ -12,9 +12,10 @@ pid=
 proxy_pid=
 gateway_pid=
 broker_pid=
+model_pid=
 cleanup() {
     local child
-    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$pid"; do
+    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$model_pid" "$pid"; do
         if [[ -n $child ]]; then kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi
     done
     docker rm -fv "$name-excalidraw" >/dev/null 2>&1 || true
@@ -28,6 +29,9 @@ if [[ ${VERIFY_LEARNER_JOURNEY:-0} == 1 ]]; then
     unset RETRIEVAL_GENERATION_MODEL
 fi
 if [[ ${VERIFY_PRACTICAL_BLUEPRINT_STUDIO:-0} == 1 ]]; then export VERIFY_PRACTICAL_EXAM=1; fi
+if [[ ${VERIFY_GENERATED_LABS_OPENAI:-0} == 1 ]]; then export VERIFY_GENERATED_LABS=1; fi
+if [[ ${VERIFY_GENERATED_LABS:-0} == 1 ]]; then export VERIFY_SCENARIO_STUDIO=1; fi
+unset LABORATORY_GENERATION_MODEL
 if [[ ${VERIFY_PRACTICAL_EXAM:-0} == 1 ]]; then export VERIFY_LAB_TERMINAL=1; fi
 if [[ ${VERIFY_TERMINAL_METRICS:-0} == 1 ]]; then export VERIFY_LAB_TERMINAL=1; fi
 if [[ ${VERIFY_LAB_TERMINAL:-0} == 1 ]]; then export VERIFY_TERMINAL_TICKETS=1; fi
@@ -248,7 +252,18 @@ GRANT EXECUTE ON FUNCTION examination.author_practical_blueprints(text,uuid),
     examination.author_practical_blueprint(text,uuid,uuid),
     examination.author_practical_blueprint_candidates(text,uuid,text,text),
     examination.author_create_practical_blueprint(text,uuid,uuid,text,text,uuid,uuid,text,text,integer),
+    examination.author_create_practical_blueprint_with_profile(text,uuid,uuid,text,text,uuid,uuid,text,text,integer,text),
+    examination.author_practical_blueprints_with_profile(text,uuid),
+    examination.author_practical_blueprint_with_profile(text,uuid,uuid),
     examination.author_set_practical_blueprint_availability(text,uuid,uuid,bigint,uuid,boolean,text) TO web_test;
+GRANT USAGE ON SCHEMA agent_tools TO web_test;
+GRANT EXECUTE ON FUNCTION agent_tools.list_mcp_lesson_grants(text),
+    agent_tools.consent_mcp_lessons(text,uuid,text),
+    agent_tools.revoke_mcp_lessons(text,uuid) TO web_test;
+GRANT EXECUTE ON FUNCTION simulation.author_request_scenario_generation(text,uuid,uuid,uuid,text,boolean),
+    simulation.author_scenario_generation(text,uuid,uuid),
+    simulation.author_scenario_generation_sources(text,uuid,text),
+    simulation.scenario_generation_model_label(text) TO web_test;
 CREATE ROLE exam_grader_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA examination TO exam_grader_test;
 GRANT EXECUTE ON FUNCTION examination.prepare_submission(text,uuid),
@@ -351,6 +366,8 @@ db -v owner_token="$catalog_token" -v alternate_token="$token" \
     -v other_tenant_token="$strict_second_tenant_token" -v unrelated_token="$other_token" \
     < tests/sql/strict-examination.sql
 db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examination-deadline.sql
+db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/mcp-grant-listing.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/error-notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" \
@@ -514,6 +531,66 @@ else
     export LAB_TERMINAL_REGISTRATION_ENABLED=false LAB_TERMINAL_TICKETS_ENABLED=false LAB_TERMINAL_BROWSER_ENABLED=false
     unset TEST_TERMINAL_ORIGIN
 fi
+if [[ ${VERIFY_GENERATED_LABS_OPENAI:-0} == 1 ]]; then
+    # Live drill against a pinned OpenAI snapshot (ADR 0012). The key stays in
+    # the worker environment; the disposable database stores only the pin.
+    [[ -n ${MATRIX_AI_API_KEY:-} ]] || { echo 'MATRIX_AI_API_KEY is required' >&2; exit 1; }
+    openai_snapshot=${LABORATORY_OPENAI_SNAPSHOT:-gpt-5.5-2026-04-23}
+    db -v pw="$password" -v model="$openai_snapshot" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES ('86860000-0000-4000-8000-000000000087',:'model',
+    encode(digest('openai-model:'||:'model','sha256'),'hex'),'laboratory-draft/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic drill reviewer');
+INSERT INTO simulation.scenario_generation_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+VALUES ('laboratory-drafter','openai',:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    '86860000-0000-4000-8000-000000000087',true);
+CREATE ROLE laboratory_draft_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA simulation TO laboratory_draft_test;
+GRANT EXECUTE ON FUNCTION simulation.claim_scenario_generation(),
+    simulation.read_scenario_generation_source(uuid,uuid),
+    simulation.finish_scenario_generation(uuid,uuid,text,jsonb) TO laboratory_draft_test;
+SQL
+    cargo build --locked -p generation-worker --bin laboratory-draft-worker
+    export TEST_LABORATORY_DRAFT_BIN="$PWD/target/debug/laboratory-draft-worker"
+    export TEST_LABORATORY_DRAFT_DATABASE_URL="postgres://laboratory_draft_test:$password@127.0.0.1:$dbport/postgres"
+    export TEST_LABORATORY_MODEL_LIVE=1 TEST_LABORATORY_MODEL_LABEL="OpenAI · $openai_snapshot"
+    export LABORATORY_GENERATION_MODEL=laboratory-drafter
+elif [[ ${VERIFY_GENERATED_LABS:-0} == 1 ]]; then
+    # A deterministic loopback model stands in for a pinned local Ollama model.
+    laboratory_model=local/laboratory-drafter:1
+    laboratory_digest=$(openssl rand -hex 32)
+    export TEST_LABORATORY_MODEL_LOG="$tmp/laboratory-model.jsonl"
+    : > "$TEST_LABORATORY_MODEL_LOG"
+    node tests/browser/fake-laboratory-model.mjs "$laboratory_model" "$laboratory_digest" \
+        "$TEST_LABORATORY_MODEL_LOG" > "$tmp/laboratory-model" 2>&1 &
+    model_pid=$!
+    for ((attempt=0; attempt<50; attempt++)); do
+        TEST_LABORATORY_MODEL_ORIGIN=$(head -n 1 "$tmp/laboratory-model")
+        [[ $TEST_LABORATORY_MODEL_ORIGIN == http://127.0.0.1:* ]] && break
+        sleep .1
+    done
+    [[ $TEST_LABORATORY_MODEL_ORIGIN == http://127.0.0.1:* ]]
+    export TEST_LABORATORY_MODEL_ORIGIN
+    db -v pw="$password" -v model="$laboratory_model" -v digest="$laboratory_digest" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES ('86860000-0000-4000-8000-000000000086',:'model',:'digest','laboratory-draft/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic drill reviewer');
+INSERT INTO simulation.scenario_generation_model(model_id,provider_model,provider_digest,approval_id,enabled)
+VALUES ('laboratory-drafter',:'model',:'digest','86860000-0000-4000-8000-000000000086',true);
+CREATE ROLE laboratory_draft_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA simulation TO laboratory_draft_test;
+GRANT EXECUTE ON FUNCTION simulation.claim_scenario_generation(),
+    simulation.read_scenario_generation_source(uuid,uuid),
+    simulation.finish_scenario_generation(uuid,uuid,text,jsonb) TO laboratory_draft_test;
+SQL
+    cargo build --locked -p generation-worker --bin laboratory-draft-worker
+    export TEST_LABORATORY_DRAFT_BIN="$PWD/target/debug/laboratory-draft-worker"
+    export TEST_LABORATORY_DRAFT_DATABASE_URL="postgres://laboratory_draft_test:$password@127.0.0.1:$dbport/postgres"
+    export TEST_LABORATORY_MODEL_LABEL="Ollama · $laboratory_model"
+    export LABORATORY_GENERATION_MODEL=laboratory-drafter
+fi
 start_application() {
     : > "$tmp/server"
     DATABASE_URL="postgres://web_test:$password@127.0.0.1:$dbport/postgres" \
@@ -603,6 +680,32 @@ FROM (VALUES
     (:'short_id'::uuid,'Simulado prático com prazo curto',5)
 ) fixture(id,title,duration)
 CROSS JOIN content.approved_edition edition
+JOIN simulation.scenario scenario USING(program_id,curriculum_version,objective_id)
+WHERE edition.lesson_id='qa-reader' AND edition.locale='pt-BR'
+  AND scenario.specification->>'id'='qa-integrity';
+SQL
+    # A dedicated learner with two memberships takes the closed-book attempt,
+    # so its restriction cannot affect the learners used by other drills.
+    TEST_STRICT_PRACTICAL_BLUEPRINT=$(uuidgen | tr '[:upper:]' '[:lower:]')
+    TEST_STRICT_PRACTICAL_SESSION=$(openssl rand -hex 32)
+    TEST_STRICT_PRACTICAL_OTHER_SESSION=$(openssl rand -hex 32)
+    export TEST_STRICT_PRACTICAL_BLUEPRINT TEST_STRICT_PRACTICAL_SESSION TEST_STRICT_PRACTICAL_OTHER_SESSION
+    db -v blueprint_id="$TEST_STRICT_PRACTICAL_BLUEPRINT" -v session="$TEST_STRICT_PRACTICAL_SESSION" \
+        -v other_session="$TEST_STRICT_PRACTICAL_OTHER_SESSION" <<'SQL'
+WITH learner AS (SELECT gen_random_uuid() AS user_id,gen_random_uuid() AS home,gen_random_uuid() AS other),
+membership AS (
+    INSERT INTO identity.membership(tenant_id,user_id)
+    SELECT home,user_id FROM learner UNION ALL SELECT other,user_id FROM learner
+    RETURNING tenant_id,user_id
+)
+INSERT INTO identity.session(token_hash,tenant_id,user_id,expires_at)
+SELECT digest(CASE WHEN membership.tenant_id=learner.home THEN :'session' ELSE :'other_session' END,'sha256'),
+    membership.tenant_id,membership.user_id,now()+interval '2 hours'
+FROM membership JOIN learner ON learner.user_id=membership.user_id;
+INSERT INTO examination.practical_blueprint(id,edition_id,scenario_id,title,duration_seconds,available,access_profile)
+SELECT :'blueprint_id'::uuid,edition.edition_id,scenario.id,'Simulado prático sem consulta',120,true,
+    'strict-practical-closed-book/1'
+FROM content.approved_edition edition
 JOIN simulation.scenario scenario USING(program_id,curriculum_version,objective_id)
 WHERE edition.lesson_id='qa-reader' AND edition.locale='pt-BR'
   AND scenario.specification->>'id'='qa-integrity';

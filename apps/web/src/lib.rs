@@ -22,6 +22,8 @@ pub mod generated_diagram;
 #[cfg(feature = "ssr")]
 pub mod generated_flashcard;
 #[cfg(feature = "ssr")]
+pub mod generated_laboratory;
+#[cfg(feature = "ssr")]
 pub mod generated_lesson;
 mod lab;
 #[cfg(feature = "ssr")]
@@ -33,6 +35,8 @@ mod lesson_text;
 pub mod library;
 #[cfg(feature = "ssr")]
 pub mod library_generation;
+#[cfg(feature = "ssr")]
+pub mod mcp_connections;
 mod note;
 #[cfg(feature = "ssr")]
 pub mod personal_graph;
@@ -239,6 +243,9 @@ pub enum Page {
     AgentMemory(Box<agent_memory::MemoryPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
+    McpConnections(Box<mcp_connections::ConnectionsPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
     GeneratedDiagram(Box<generated_diagram::GeneratedDiagram>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
@@ -300,6 +307,9 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     ScenarioStudio(Box<scenario_studio::Screen>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    GeneratedLaboratory(Box<generated_laboratory::Screen>),
     LabList {
         edition: String,
         title: String,
@@ -419,6 +429,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::AgentMemory(page) => page.suffix(),
         #[cfg(feature = "ssr")]
+        Page::McpConnections(_) => "/connections/mcp".to_owned(),
+        #[cfg(feature = "ssr")]
         Page::GeneratedDiagram(draft) => format!(
             "/library/evidence/{}/generations/{}/diagrams/{}",
             draft.evidence_id, draft.receipt_id, draft.ordinal
@@ -476,6 +488,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         Page::PracticalBlueprintStudio(screen) => screen.path(),
         #[cfg(feature = "ssr")]
         Page::ScenarioStudio(screen) => screen.path(),
+        #[cfg(feature = "ssr")]
+        Page::GeneratedLaboratory(screen) => screen.path(),
         #[cfg(feature = "ssr")]
         Page::QuestionForm(form) => format!(
             "/admin/programs/{}/questions/new{}",
@@ -560,6 +574,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             <library_generation::LibraryGenerationScreen locale generation=*generation/>
         }.into_any(),
         #[cfg(feature = "ssr")]
+        Page::McpConnections(page) => view! {
+            <mcp_connections::ConnectionsScreen locale page=*page/>
+        }.into_any(),
+        #[cfg(feature = "ssr")]
         Page::AgentMemory(page) => view! {
             <agent_memory::AgentMemoryScreen locale page=*page/>
         }.into_any(),
@@ -622,6 +640,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::ScenarioStudio(screen) => view! {
             <scenario_studio::ScenarioStudioScreen locale screen=*screen/>
+        }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::GeneratedLaboratory(screen) => view! {
+            <generated_laboratory::GeneratedLaboratoryScreen locale screen=*screen/>
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::CreateCard {edition,title,id,csrf} => view! {

@@ -123,11 +123,11 @@ INSERT INTO examination.practical_blueprint(edition_id,scenario_id,title,duratio
 VALUES (:'approved_edition_id'::uuid,:'approved_scenario_id'::uuid,:'title',120,true);
 ```
 
-Add `access_profile` with `'strict-practical-closed-book/1'` to the insert for a closed-book practical exam. Migration 0083 adds the profile. Grant the learner web login `list_practical_blueprints_with_profile` and `read_practical_attempt_with_profile`, as in `verify.sh`. The server now calls those two functions.
+Add `access_profile` with `'strict-practical-closed-book/1'` to the insert for a closed-book practical exam. Migration 0083 adds the profile. Grant the learner web login `list_practical_blueprints_with_profile` and `read_practical_attempt_with_profile`, as in `verify.sh`. The server now calls those two functions. Migration 0084 lets the studio select the profile. Grant the web login `author_create_practical_blueprint_with_profile`, `author_practical_blueprints_with_profile` and `author_practical_blueprint_with_profile` before updating the server.
 
 The browser terminal and the registration worker must be enabled for new learner starts. Reuse the existing terminal broker and gateway setup. The learner opens **Practical exams** in **Practice exams**. Existing attempts retain their deadline and task across withdrawal. [Terminal runbook](../labs/README.md#browser-terminal-discovery) · [Practical exam architecture](../../docs/architecture/practical-examination.md)
 
-Run `VERIFY_PRACTICAL_EXAM=1 infrastructure/web/verify.sh` with a freshly built native server and WebAssembly module. The flag enables the real Docker worker, terminal broker, and gateway. It uses synthetic recipes in the disposable database.
+Run `VERIFY_PRACTICAL_EXAM=1 infrastructure/web/verify.sh` with a freshly built native server and WebAssembly module. The flag enables the real Docker worker, terminal broker, and gateway. It uses synthetic recipes in the disposable database. The closed-book drill uses its own learner with two memberships, so the restriction does not affect the other drills.
 
 Run `VERIFY_PRACTICAL_BLUEPRINT_STUDIO=1 infrastructure/web/verify.sh` to include catalog manager draft creation, publication, withdrawal and learner resumption with the practical runtime drill.
 
@@ -135,7 +135,7 @@ Run `VERIFY_PRACTICAL_BLUEPRINT_STUDIO=1 infrastructure/web/verify.sh` to includ
 
 Apply migrations `0077_scenario_studio.sql` through `0079_scenario_qualification_queue.sql` and grant the web login the scoped `simulation` studio functions listed in `verify.sh`. Managers open **Lab scenarios** in course authoring. Saving a draft queues the execution test. Independent content reviewers open the scenario queue from editorial review and can approve a revision after the worker records a pass. Studio role grants leave the existing operator-controlled terminal fingerprint allowlist private.
 
-Run `VERIFY_SCENARIO_STUDIO=1 infrastructure/web/verify.sh` to verify creation, the trusted Docker test, independent approval and learner visibility. The Docker host needs the same pinned image as the laboratory worker. [Scenario studio architecture](../../docs/architecture/scenario-studio.md)
+Run `VERIFY_SCENARIO_STUDIO=1 infrastructure/web/verify.sh` to verify creation, the trusted Docker test, independent approval and learner visibility. `VERIFY_GENERATED_LABS=1` adds a model-generated draft that is saved through the studio and qualified in Docker. [Generated laboratory drafts](../../docs/architecture/generated-laboratories.md) The Docker host needs the same pinned image as the laboratory worker. [Scenario studio architecture](../../docs/architecture/scenario-studio.md)
 
 ### Deadline worker
 

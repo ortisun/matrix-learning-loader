@@ -56,8 +56,10 @@ The PostgreSQL report derives its counts from one committed snapshot of the exis
 | `laboratory_work` | Provisioning, evidence capture and grading. The terminal drain deadline can delay capture. Expired attempts with sealed evidence can still require grading. |
 | `laboratory_cleanup` | Attempts awaiting runtime cleanup after completion, failure or expiry, including cleanup retries. Healthy learner sessions disappear from the active work counts until expiry or submission. |
 | `embedding_retry` | Retries for current public lesson inputs with missing embeddings, across registered models. The report excludes first-time indexing and has no per-item worker lease. |
+| `scenario_qualification` | Studio drafts waiting for the trusted container test, including delayed retries. A running job whose lease expired counts as ready because the next claim recovers it. |
+| `laboratory_generation` | Model-proposed laboratory drafts. Expired requests and requests out of retries are blocked until the next claim records their failure. |
 
-The scheduled collector records six rows per sampled minute, including empty workloads. Concurrent collectors keep the first committed observation for that minute. The database stores only workload labels, counts, timestamps and the oldest eligible age. The report exposes no learner, model, source, job, or lease identifiers. A missed collection interval leaves a gap.
+The scheduled collector records eight rows per sampled minute, including empty workloads. Concurrent collectors keep the first committed observation for that minute. The database stores only workload labels, counts, timestamps and the oldest eligible age. The report exposes no learner, model, source, job, or lease identifiers. A missed collection interval leaves a gap.
 
 ### Schedule collection and set permissions
 
@@ -104,6 +106,8 @@ The OpenTelemetry histogram `matrix.worker.execution.duration` measures elapsed 
 | `laboratory_work` | A provisioning, evidence capture or grading action. An acknowledged grade is a successful execution regardless of score. |
 | `laboratory_cleanup` | A cleanup attempt or its retry. Cleanup can run after grading or an earlier failed laboratory action. |
 | `embedding_projection` | An individual lesson projection attempt, including both first-time projection and retries. |
+| `scenario_qualification` | One claimed qualification run. A failure that schedules another attempt is `deferred`; the third failure is `failed`. |
+| `laboratory_generation` | One claimed draft request. Provider unavailability that requeues it is `deferred`; rejected model output is `failed`. |
 
 The outcome has five values. `succeeded` means the intended write was acknowledged. `deferred` means a retry was recorded. `failed` means a terminal failure or quarantine was recorded. `lost` means the worker observed stale or superseded authority. `error` means the worker encountered a technical failure after execution began. A lost database response can leave the authoritative result uncertain from the worker's perspective. Inspect the corresponding queue or result when diagnosing it.
 

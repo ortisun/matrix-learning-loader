@@ -14,7 +14,7 @@ function fixtureId(name) {
   return value;
 }
 
-function privateResponse(response, status = 200) {
+export function privateResponse(response, status = 200) {
   assert.equal(response.status(), status);
   assert.match(response.headers()["cache-control"] ?? "", /private, no-store/);
 }
@@ -34,7 +34,7 @@ function fixtureSql(query) {
   {encoding: "utf8", timeout: 30_000, stdio: "pipe"}).trim();
 }
 
-function runWorker() {
+export function runWorker() {
   assert(process.env.LAB_WORKER_DB, "LAB_WORKER_DB is required for practical examination grading");
   execFileSync(worker, ["--once"], {
     encoding: "utf8",
@@ -44,12 +44,12 @@ function runWorker() {
   });
 }
 
-function state(page, expected) {
+export function state(page, expected) {
   return page.locator(`#practical-exam[data-practical-state="${expected}"], `
     + `#practical-exam [data-practical-state="${expected}"]`);
 }
 
-async function workerUntil(page, expected) {
+export async function workerUntil(page, expected) {
   const deadline = performance.now() + 10_000;
   do {
     runWorker();
@@ -66,7 +66,7 @@ function startForm(page, blueprint) {
   return page.locator(`#practical-blueprints form:has(input[name="blueprint"][value="${blueprint}"])`);
 }
 
-async function postNative(page, control, endpoint, expected = 303) {
+export async function postNative(page, control, endpoint, expected = 303) {
   const [response] = await Promise.all([
     page.waitForResponse(candidate => candidate.url() === endpoint
       && candidate.request().method() === "POST"),
@@ -77,7 +77,7 @@ async function postNative(page, control, endpoint, expected = 303) {
   return response;
 }
 
-async function begin(page, base, blueprint) {
+export async function begin(page, base, blueprint) {
   const listUrl = new URL("/pt-BR/exams", base).href;
   const startUrl = new URL("/pt-BR/exams/practical/start", base).href;
   privateResponse(await page.goto(listUrl));
