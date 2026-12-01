@@ -179,6 +179,7 @@ try {
   await (await import("./retrieval-passages.mjs")).verifyRetrievalPassages(
     first, reader.context(), page, base, lessonByLocale.get("pt-BR"),
   );
+  await (await import("./mcp-connections.mjs")).verifyMcpConnections(first, reader.context(), base);
   if (process.env.VERIFY_LAB_TERMINAL === "1") {
     await (await import("./lab-terminal.mjs")).verifyLabTerminal(author, reader, lessonByLocale.get("pt-BR"));
   }

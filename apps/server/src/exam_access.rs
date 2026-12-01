@@ -70,6 +70,11 @@ pub(super) async fn enforce(
     {
         return next.run(request).await;
     }
+    // Revoking an MCP grant releases nothing and stays available during a
+    // closed-book exam. Its SQL function authenticates the exact membership.
+    if route == super::mcp_connections::REVOKE && posting {
+        return next.run(request).await;
+    }
     let public_catalog = matches!(route, "/{locale}" | "/{locale}/programs/{id}");
     let Some(token) = session_token(request.headers()).map(str::to_owned) else {
         return if public_catalog {
