@@ -1,0 +1,31 @@
+# Local development environment
+
+Run the whole platform on one machine with persistent data.
+
+```sh
+infrastructure/dev/up.sh            # build, migrate, seed once, start everything
+infrastructure/dev/up.sh --reset    # delete the local database first
+```
+
+Open <http://localhost:3330/dev/login> and choose a persona:
+
+| Persona | Role |
+|---|---|
+| `aluno` | Learner |
+| `gestor` | Catalog manager, also a learner |
+| `revisor` | Independent content reviewer |
+
+Requirements: Docker, Rust with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130, Node.js, `jq` and `openssl`. The script builds the PostgreSQL image if it is missing.
+
+## What the script does
+
+- Starts PostgreSQL 17 in the `matrix-dev-postgres` container with the `matrix-dev-data` volume on `127.0.0.1:55432`. Ctrl+C stops the processes and keeps the data.
+- Applies only new migrations and records their digests in `dev.applied_migration`. An edited migration stops the script; use `--reset`.
+- Creates the `matrix_dev_app` and `matrix_dev_reviewer` logins with every application privilege. They are not superusers, so row-level security applies, but they are **not least privilege**. Use them only locally.
+- Creates the `dev` schema with the personas and `dev.issue_session`. Migrations never create it, so the sign-in cannot work against another database.
+- Seeds once: the CKS and AWS Cloud Practitioner packages, approved by the reviewer login with the rationale "Local development seed - not editorially reviewed", the two CKS container labs with terminal access and a 20-minute practical exam.
+- Starts the server, terminal broker and gateway, laboratory and qualification workers, examination deadline worker and a same-origin proxy. With `MATRIX_AI_API_KEY` set, it also registers the pinned OpenAI snapshot for laboratory drafts, marked as not evaluated, and starts its worker.
+
+The sign-in page exists only when the server runs with `MATRIX_DEV_LOGIN=1` on a loopback address. It sets the normal `__Host-matrix` session cookie, which browsers accept on `http://localhost`. Use `localhost`, not `127.0.0.1`, so the terminal origin matches.
+
+Logs are in `infrastructure/dev/.state/logs/`. Change the public port with `MATRIX_DEV_PORT`.

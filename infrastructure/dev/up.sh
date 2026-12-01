@@ -1,0 +1,234 @@
+#!/usr/bin/env bash
+# Run the platform locally with persistent data.
+#
+#   infrastructure/dev/up.sh          build, migrate, seed once, start everything
+#   infrastructure/dev/up.sh --reset  delete the local database first
+#
+# Open http://localhost:3330/dev/login and choose a persona. Ctrl+C stops the
+# processes; the database container and its volume keep the data.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+state=infrastructure/dev/.state
+logs=$state/logs
+container=matrix-dev-postgres
+volume=matrix-dev-data
+db_port=${MATRIX_DEV_DB_PORT:-55432}
+public_port=${MATRIX_DEV_PORT:-3330}
+app_port=3001
+gateway_port=3002
+mkdir -p "$logs"
+
+if [[ ${1:-} == --reset ]]; then
+    docker rm -fv "$container" >/dev/null 2>&1 || true
+    docker volume rm "$volume" >/dev/null 2>&1 || true
+    rm -f "$state/password" "$state/host-id"
+    echo "Local database removed."
+fi
+
+for port in "$public_port" "$app_port" "$gateway_port"; do
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+        echo "Port $port is already in use. Set MATRIX_DEV_PORT or stop the other process." >&2
+        exit 1
+    fi
+done
+for tool in docker cargo node jq openssl; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
+done
+bindgen=$(command -v wasm-bindgen || echo "$HOME/.cargo/bin/wasm-bindgen")
+[[ -x $bindgen && $("$bindgen" --version) == "wasm-bindgen 0.2.130" ]] || {
+    echo "Install wasm-bindgen-cli 0.2.130: cargo install wasm-bindgen-cli --version 0.2.130 --locked" >&2
+    exit 1
+}
+docker image inspect matrix-learning-postgres:17.12 >/dev/null 2>&1 || infrastructure/postgres/build.sh
+
+[[ -s $state/password ]] || openssl rand -hex 24 > "$state/password"
+[[ -s $state/host-id ]] || uuidgen | tr '[:upper:]' '[:lower:]' > "$state/host-id"
+password=$(cat "$state/password")
+app_url="postgres://matrix_dev_app:$password@127.0.0.1:$db_port/postgres"
+reviewer_url="postgres://matrix_dev_reviewer:$password@127.0.0.1:$db_port/postgres"
+
+echo "Building..."
+cargo build --locked -p learning-server -p catalog-check -p examination-worker -p lab-worker \
+    -p terminal-broker -p terminal-gateway -p generation-worker 2>&1 | tail -1
+cargo build --locked --release -p learning-web --target wasm32-unknown-unknown --features hydrate 2>&1 | tail -1
+"$bindgen" --target web --remove-name-section --out-dir target/site/pkg \
+    target/wasm32-unknown-unknown/release/learning_web.wasm
+
+if ! docker container inspect "$container" >/dev/null 2>&1; then
+    docker run -d --name "$container" -p "127.0.0.1:$db_port:5432" -v "$volume:/var/lib/postgresql/data" \
+        -e POSTGRES_PASSWORD="$password" matrix-learning-postgres:17.12 >/dev/null
+fi
+docker start "$container" >/dev/null
+db() { docker exec -i "$container" psql -XqAt -v ON_ERROR_STOP=1 -U postgres "$@"; }
+for ((attempt=0; attempt<60; attempt++)); do
+    [[ $(db -c "SELECT current_setting('listen_addresses')<>''" 2>/dev/null) == t ]] && break
+    sleep 1
+done
+
+# Apply only new migrations and refuse edited ones.
+db -c "CREATE SCHEMA IF NOT EXISTS dev;
+       CREATE TABLE IF NOT EXISTS dev.applied_migration(
+           name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());
+       CREATE TABLE IF NOT EXISTS dev.seed(name text PRIMARY KEY, done_at timestamptz NOT NULL DEFAULT now());"
+applied=0
+for migration in migrations/*.sql; do
+    name=$(basename "$migration")
+    digest=$(shasum -a 256 "$migration" | cut -d' ' -f1)
+    recorded=$(db -v name="$name" <<'SQL'
+SELECT sha256 FROM dev.applied_migration WHERE name=:'name';
+SQL
+)
+    if [[ -z $recorded ]]; then
+        db < "$migration" >/dev/null
+        db -v name="$name" -v digest="$digest" <<'SQL'
+INSERT INTO dev.applied_migration(name,sha256) VALUES(:'name',:'digest');
+SQL
+        applied=$((applied+1))
+    elif [[ $recorded != "$digest" ]]; then
+        echo "Migration $name changed after it was applied. Run with --reset." >&2
+        exit 1
+    fi
+done
+echo "Migrations applied: $applied new."
+db -v pw="$password" -f - < infrastructure/dev/roles.sql >/dev/null
+db -f - < infrastructure/dev/dev-login.sql >/dev/null
+
+seeded() { [[ $(db -v name="$1" <<<"SELECT count(*) FROM dev.seed WHERE name=:'name';") == 1 ]]; }
+mark() { db -v name="$1" <<<"INSERT INTO dev.seed(name) VALUES(:'name') ON CONFLICT DO NOTHING;"; }
+catalog() { DATABASE_URL="$app_url" target/debug/catalog-check "$@" >/dev/null; }
+review() { DATABASE_URL="$reviewer_url" target/debug/catalog-check "$@" >/dev/null; }
+rationale='Local development seed - not editorially reviewed'
+
+# Import a program package as drafts, then approve it with the separate
+# reviewer login and list the program. Seeds are marked as unreviewed.
+seed_program() {
+    local package=$1 name=$2 program
+    program=$(jq -er '.program' "$package/coverage.json")
+    seeded "program:$program" && return
+    echo "Seeding $program..."
+    db -v program="$program" -v name="$name" <<'SQL'
+INSERT INTO catalog.program(program_id,name) VALUES(:'program',:'name') ON CONFLICT DO NOTHING;
+SQL
+    catalog --import "$package/coverage.json"
+    for lesson in "$package"/lessons/*.json; do catalog --lesson "$lesson"; done
+    for question in "$package"/questions/*.json; do catalog --practice "$question"; done
+    if [[ -d $package/blueprints ]]; then
+        for blueprint in "$package"/blueprints/*.json; do catalog --blueprint "$blueprint"; done
+    fi
+    while read -r edition; do
+        review --approve "$edition" "$rationale"
+    done < <(db -v program="$program" <<<"SELECT edition_id FROM content.lesson WHERE program_id=:'program' ORDER BY lesson_id,locale,revision;")
+    for question in "$package"/questions/*.json; do review --approve-practice "$question" "$rationale"; done
+    db -v program="$program" <<'SQL'
+UPDATE examination.blueprint SET available=true WHERE program_id=:'program';
+UPDATE catalog.program SET listed=true WHERE program_id=:'program';
+SQL
+    mark "program:$program"
+}
+seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
+seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
+
+# Container laboratories with terminal access, plus a timed practical exam.
+if ! seeded labs:cks; then
+    echo "Seeding laboratories..."
+    for lab in content/programs/cncf/cks/labs/binary-integrity.json \
+               content/programs/cncf/cks/labs/staging-integrity-troubleshooting.json; do
+        db -v spec="$(jq -c . "$lab")" <<'SQL'
+INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,specification,ttl_seconds,approved)
+SELECT 'cks','1.37',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,1800,true;
+INSERT INTO simulation.terminal_profile(scenario_fingerprint)
+SELECT digest((:'spec'::jsonb)::text,'sha256') ON CONFLICT DO NOTHING;
+SQL
+    done
+    db <<'SQL'
+INSERT INTO examination.practical_blueprint(edition_id,scenario_id,title,duration_seconds,available)
+SELECT edition.edition_id,scenario.id,'Prova prática: integridade de binários',1200,true
+FROM content.approved_edition AS edition
+JOIN simulation.scenario AS scenario USING(program_id,curriculum_version,objective_id)
+WHERE edition.program_id='cks' AND edition.objective_id='setup-5' AND edition.locale='pt-BR'
+  AND scenario.specification->>'id'='binary-integrity'
+ORDER BY edition.revision DESC LIMIT 1;
+SQL
+    mark labs:cks
+fi
+
+# Optional: laboratory drafts through OpenAI (ADR 0012) when a key is present.
+openai_snapshot=${LABORATORY_OPENAI_SNAPSHOT:-gpt-5.5-2026-04-23}
+if [[ -n ${MATRIX_AI_API_KEY:-} ]] && ! seeded openai:laboratory; then
+    db -v model="$openai_snapshot" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES (gen_random_uuid(),:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    'laboratory-draft/1',repeat('0',64),repeat('0',64),repeat('0',64),repeat('0',64),
+    'Local development - not evaluated');
+INSERT INTO simulation.scenario_generation_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+SELECT 'laboratory-drafter','openai',:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    approval.approval_id,true
+FROM retrieval.generation_model_approval AS approval
+WHERE approval.provider_model=:'model' AND approval.prompt_policy='laboratory-draft/1'
+ORDER BY approval.approved_at DESC LIMIT 1;
+SQL
+    mark openai:laboratory
+fi
+
+pids=()
+stop() {
+    trap - INT TERM EXIT
+    for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+    wait 2>/dev/null || true
+    echo "Stopped. Data is kept in the $volume volume."
+}
+trap stop INT TERM EXIT
+start() {
+    local name=$1
+    shift
+    "$@" > "$logs/$name.log" 2>&1 &
+    pids+=("$!")
+}
+
+broker_socket="$(cd "$state" && pwd -P)/broker.sock"
+rm -f "$broker_socket"
+host_id=$(cat "$state/host-id")
+origin="http://localhost:$public_port"
+
+start broker env LAB_TERMINAL_BROKER_SOCKET="$broker_socket" LAB_TERMINAL_GATEWAY_UID="$(id -u)" \
+    LAB_TERMINAL_BROKER_DATABASE_URL="$app_url" target/debug/terminal-broker
+for ((attempt=0; attempt<50; attempt++)); do [[ -S $broker_socket ]] && break; sleep .2; done
+start gateway env -u DATABASE_URL LAB_TERMINAL_BROKER_SOCKET="$broker_socket" \
+    LAB_TERMINAL_BROKER_UID="$(id -u)" LAB_TERMINAL_GATEWAY_ADDR="127.0.0.1:$gateway_port" \
+    target/debug/terminal-gateway
+server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_ADDR="127.0.0.1:$app_port"
+    MATRIX_DEV_LOGIN=1 LAB_TERMINAL_TICKETS_ENABLED=true LAB_TERMINAL_BROWSER_ENABLED=true
+    LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false)
+if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter); fi
+start server env "${server_env[@]}" target/debug/learning-server
+start lab-worker env DATABASE_URL="$app_url" LAB_TERMINAL_REGISTRATION_ENABLED=true LAB_HOST_ID="$host_id" \
+    target/debug/lab-worker
+start qualification env DATABASE_URL="$app_url" target/debug/lab-worker --qualification-loop
+start exam-worker env DATABASE_URL="$app_url" target/debug/examination-worker
+if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
+    start laboratory-drafts env DATABASE_URL="$app_url" target/debug/laboratory-draft-worker
+fi
+start proxy node infrastructure/dev/proxy.mjs "$public_port" "$app_port" "$gateway_port"
+
+ready=false
+for ((attempt=0; attempt<100; attempt++)); do
+    if curl -fsS -o /dev/null "$origin/dev/login" 2>/dev/null; then ready=true; break; fi
+    sleep .3
+done
+if [[ $ready != true ]]; then
+    echo "The application did not start. See $logs/." >&2
+    tail -5 "$logs"/proxy.log "$logs"/server.log >&2
+    exit 1
+fi
+cat <<EOF
+
+Matrix Learning is running locally.
+  Sign in:  $origin/dev/login
+  Catalog:  $origin/pt-BR
+  Logs:     $logs/
+  Database: postgres://postgres@127.0.0.1:$db_port (password in $state/password)
+Press Ctrl+C to stop.
+EOF
+wait

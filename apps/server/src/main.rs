@@ -3,6 +3,7 @@ mod assessment;
 mod authoring;
 mod blueprint_studio;
 mod catalog_admin;
+mod dev_login;
 mod diagrams;
 mod editorial;
 mod error_notebook;
@@ -457,6 +458,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // serves the redirect, session identity, and public application assets.
         .route("/", get(|| async { Redirect::temporary("/en-US") }))
         .route("/api/session", get(session))
+        .merge(
+            if dev_login::enabled(
+                &std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".into()),
+            ) {
+                dev_login::router()
+            } else {
+                Router::new()
+            },
+        )
         .route(
             "/style.css",
             get(|| async {
