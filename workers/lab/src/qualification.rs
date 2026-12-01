@@ -1,6 +1,6 @@
 use super::Result;
 use learning_lab::{Scenario, qualify_scenario};
-use learning_telemetry::WorkerTelemetry;
+use learning_telemetry::{ExecutionOutcome, WorkerTelemetry, Workload};
 use sqlx::{Connection, PgConnection, Row, postgres::PgRow};
 use std::{
     env, fmt,
@@ -91,8 +91,21 @@ impl fmt::Display for QualificationFailure {
 #[derive(Clone, Copy, Debug)]
 enum ClaimOutcome {
     Completed,
+    /// The queue recorded the failure and scheduled another attempt.
+    Retried(QualificationFailure),
     Failed(QualificationFailure),
     Lost,
+}
+
+impl ClaimOutcome {
+    fn execution(self) -> ExecutionOutcome {
+        match self {
+            Self::Completed => ExecutionOutcome::Succeeded,
+            Self::Retried(_) => ExecutionOutcome::Deferred,
+            Self::Failed(_) => ExecutionOutcome::Failed,
+            Self::Lost => ExecutionOutcome::Lost,
+        }
+    }
 }
 
 /// Qualification database failures exit nonzero, matching the ordinary lab
@@ -116,13 +129,31 @@ pub(super) async fn run(mode: Mode, telemetry: &WorkerTelemetry) -> Result<()> {
             continue;
         };
         let scenario_id = claim.scenario_id.clone();
-        let outcome = process_claim(&mut db, claim).await?;
+        let started = std::time::Instant::now();
+        let outcome = match process_claim(&mut db, claim).await {
+            Ok(outcome) => {
+                telemetry.record(
+                    Workload::ScenarioQualification,
+                    outcome.execution(),
+                    started,
+                );
+                outcome
+            }
+            Err(error) => {
+                telemetry.record(
+                    Workload::ScenarioQualification,
+                    ExecutionOutcome::Error,
+                    started,
+                );
+                return Err(error);
+            }
+        };
         match outcome {
             ClaimOutcome::Completed => println!(
                 "Qualified {scenario_id} under {}",
                 learning_lab::QUALIFICATION_CONTRACT
             ),
-            ClaimOutcome::Failed(failure) => {
+            ClaimOutcome::Retried(failure) | ClaimOutcome::Failed(failure) => {
                 eprintln!("Scenario qualification {scenario_id} failed ({failure})")
             }
             ClaimOutcome::Lost => {
@@ -132,7 +163,7 @@ pub(super) async fn run(mode: Mode, telemetry: &WorkerTelemetry) -> Result<()> {
         if let Mode::Requested(_) = mode {
             return match outcome {
                 ClaimOutcome::Completed => Ok(()),
-                ClaimOutcome::Failed(failure) => {
+                ClaimOutcome::Retried(failure) | ClaimOutcome::Failed(failure) => {
                     Err(format!("scenario qualification failed ({failure})").into())
                 }
                 ClaimOutcome::Lost => {
@@ -225,7 +256,8 @@ fn finish_outcome(status: &str) -> Result<ClaimOutcome> {
 
 fn failure_outcome(status: &str, failure: QualificationFailure) -> Result<ClaimOutcome> {
     match status {
-        "retry" | "failed" => Ok(ClaimOutcome::Failed(failure)),
+        "retry" => Ok(ClaimOutcome::Retried(failure)),
+        "failed" => Ok(ClaimOutcome::Failed(failure)),
         "lost" | "cancelled" => Ok(ClaimOutcome::Lost),
         "invalid" => Err("qualification failure code was rejected".into()),
         _ => Err(format!("invalid qualification failure status ({status})").into()),
@@ -431,7 +463,15 @@ mod tests {
         assert!(finish_outcome("created").is_err());
         assert!(matches!(
             failure_outcome("retry", QualificationFailure::ProviderTimeout).unwrap(),
-            ClaimOutcome::Failed(QualificationFailure::ProviderTimeout)
+            ClaimOutcome::Retried(QualificationFailure::ProviderTimeout)
+        ));
+        assert!(matches!(
+            ClaimOutcome::Retried(QualificationFailure::ProviderTimeout).execution(),
+            ExecutionOutcome::Deferred
+        ));
+        assert!(matches!(
+            ClaimOutcome::Failed(QualificationFailure::ProviderFailed).execution(),
+            ExecutionOutcome::Failed
         ));
         assert!(matches!(
             failure_outcome("failed", QualificationFailure::ProviderFailed).unwrap(),

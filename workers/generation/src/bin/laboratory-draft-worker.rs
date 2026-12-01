@@ -2,7 +2,7 @@ use generation_worker::{
     Ollama, PROVIDER_DEADLINE,
     laboratory::{self, Job, Outcome},
 };
-use learning_telemetry::WorkerTelemetry;
+use learning_telemetry::{ExecutionOutcome, WorkerTelemetry, Workload};
 use sqlx::{
     PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
@@ -11,7 +11,11 @@ use std::{env, process::ExitCode, time::Duration};
 
 const DATABASE_TIMEOUT: Duration = Duration::from_secs(5);
 
-async fn once(pool: &PgPool, provider: &Ollama) -> Result<&'static str, &'static str> {
+async fn once(
+    pool: &PgPool,
+    provider: &Ollama,
+    telemetry: &WorkerTelemetry,
+) -> Result<&'static str, &'static str> {
     let claimed: Option<String> =
         sqlx::query_scalar("SELECT simulation.claim_scenario_generation()::text")
             .fetch_one(pool)
@@ -25,7 +29,28 @@ async fn once(pool: &PgPool, provider: &Ollama) -> Result<&'static str, &'static
         return Ok("skipped");
     }
     let job: Job = serde_json::from_value(value).map_err(|_| "claim-decode")?;
-    let outcome = laboratory::draft(provider, &job).await;
+    let started = std::time::Instant::now();
+    let result = process(pool, provider, &job).await;
+    telemetry.record(Workload::LaboratoryGeneration, execution(&result), started);
+    result
+}
+
+fn execution(result: &Result<&'static str, &'static str>) -> ExecutionOutcome {
+    match result {
+        Ok("completed") => ExecutionOutcome::Succeeded,
+        Ok("provider_unavailable") => ExecutionOutcome::Deferred,
+        Ok(_) => ExecutionOutcome::Failed,
+        Err("finish-rejected") => ExecutionOutcome::Lost,
+        Err(_) => ExecutionOutcome::Error,
+    }
+}
+
+async fn process(
+    pool: &PgPool,
+    provider: &Ollama,
+    job: &Job,
+) -> Result<&'static str, &'static str> {
+    let outcome = laboratory::draft(provider, job).await;
     let document = match &outcome {
         Outcome::Completed(text) => Some(text.as_str()),
         _ => None,
@@ -69,7 +94,7 @@ async fn run(telemetry: &WorkerTelemetry) -> Result<(), &'static str> {
         if telemetry.is_shutting_down() {
             return Ok(());
         }
-        match once(&pool, &ollama).await {
+        match once(&pool, &ollama, telemetry).await {
             Ok("idle") if !run_once => {
                 if telemetry.sleep_or_shutdown(Duration::from_secs(2)).await {
                     return Ok(());
