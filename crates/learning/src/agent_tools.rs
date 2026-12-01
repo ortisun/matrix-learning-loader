@@ -11,6 +11,10 @@ use std::{fmt, time::Duration};
 
 pub const READ_APPROVED_PASSAGES_ID: &str = "learning.read_approved_passages";
 pub const READ_APPROVED_PASSAGES_VERSION: u16 = 1;
+pub const READ_APPROVED_LESSON_ID: &str = "learning.read_approved_lesson";
+pub const READ_APPROVED_LESSON_VERSION: u16 = 1;
+/// Characters of lesson body released to a laboratory draft request.
+pub const MAX_LESSON_EXCERPT_CHARS: usize = 6000;
 
 const MAX_INPUT_BYTES: usize = 192;
 const MAX_OUTPUT_BYTES: usize = 24 * 1024;
@@ -19,11 +23,18 @@ const MAX_OUTPUT_BYTES: usize = 24 * 1024;
 pub enum Permission {
     ConsentedGroundedDraftLease,
     StudyAccess,
+    ConsentedLaboratoryDraftLease,
+    CatalogAuthoring,
 }
 
 pub const REQUIRED_PERMISSIONS: &[Permission] = &[
     Permission::ConsentedGroundedDraftLease,
     Permission::StudyAccess,
+];
+
+pub const LABORATORY_DRAFT_PERMISSIONS: &[Permission] = &[
+    Permission::ConsentedLaboratoryDraftLease,
+    Permission::CatalogAuthoring,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +69,7 @@ pub struct CostEstimate {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ToolKind {
     ReadApprovedPassages,
+    ReadApprovedLesson,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,6 +159,15 @@ impl ToolDescriptor {
                     "lease_id": {"type": "string", "pattern": UUID_V4_PATTERN}
                 }
             }),
+            ToolKind::ReadApprovedLesson => json!({
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["request_id", "lease_id"],
+                "properties": {
+                    "request_id": {"type": "string", "pattern": UUID_V4_PATTERN},
+                    "lease_id": {"type": "string", "pattern": UUID_V4_PATTERN}
+                }
+            }),
         }
     }
 
@@ -170,6 +191,17 @@ impl ToolDescriptor {
                         },
                         "title": {"type": "string", "minLength": 1, "maxLength": 256},
                         "excerpt": {"type": "string", "minLength": 1, "maxLength": 1024}
+                    }
+                }
+            }),
+            ToolKind::ReadApprovedLesson => json!({
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["title", "excerpt"],
+                "properties": {
+                    "title": {"type": "string", "minLength": 1, "maxLength": 512},
+                    "excerpt": {
+                        "type": "string", "minLength": 1, "maxLength": MAX_LESSON_EXCERPT_CHARS
                     }
                 }
             }),
@@ -202,7 +234,32 @@ pub const READ_APPROVED_PASSAGES: ToolDescriptor = ToolDescriptor {
     publicly_advertised: false,
 };
 
-const REGISTRY: &[ToolDescriptor] = &[READ_APPROVED_PASSAGES];
+pub const READ_APPROVED_LESSON: ToolDescriptor = ToolDescriptor {
+    kind: ToolKind::ReadApprovedLesson,
+    id: READ_APPROVED_LESSON_ID,
+    version: READ_APPROVED_LESSON_VERSION,
+    description: "Read the title and a bounded body excerpt of the approved lesson cited by the current consented laboratory-draft lease.",
+    required_permissions: LABORATORY_DRAFT_PERMISSIONS,
+    side_effect: SideEffect::ReadOnly,
+    approval: Approval::OriginalExplicitConsent,
+    idempotency: Idempotency::PerLease,
+    timeout_ms: 5_000,
+    limits: ResourceLimits {
+        max_input_bytes: MAX_INPUT_BYTES,
+        max_output_bytes: 32 * 1024,
+        max_items: 1,
+        max_database_rows: 1,
+    },
+    cost: CostEstimate {
+        incremental_model_calls: 0,
+        estimated_microunits: 0,
+    },
+    errors: TOOL_ERRORS,
+    model_callable: false,
+    publicly_advertised: false,
+};
+
+const REGISTRY: &[ToolDescriptor] = &[READ_APPROVED_PASSAGES, READ_APPROVED_LESSON];
 
 pub fn descriptors() -> &'static [ToolDescriptor] {
     REGISTRY
@@ -255,9 +312,31 @@ pub struct ApprovedPassagesRequest {
     pub lease_id: ToolUuid,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawApprovedLessonRequest {
+    request_id: String,
+    lease_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApprovedLessonRequest {
+    pub request_id: ToolUuid,
+    pub lease_id: ToolUuid,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToolInvocation {
     ReadApprovedPassages(ApprovedPassagesRequest),
+    ReadApprovedLesson(ApprovedLessonRequest),
+}
+
+/// Lesson material released to one laboratory draft attempt.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LessonSource {
+    pub title: String,
+    pub excerpt: String,
 }
 
 pub fn dispatch(id: &str, version: u16, raw: &str) -> Result<ToolInvocation, ToolError> {
@@ -276,7 +355,34 @@ pub fn dispatch(id: &str, version: u16, raw: &str) -> Result<ToolInvocation, Too
                 },
             ))
         }
+        ToolKind::ReadApprovedLesson => {
+            let request: RawApprovedLessonRequest =
+                serde_json::from_str(raw).map_err(|_| ToolError::InvalidInput)?;
+            Ok(ToolInvocation::ReadApprovedLesson(ApprovedLessonRequest {
+                request_id: ToolUuid::parse(request.request_id)?,
+                lease_id: ToolUuid::parse(request.lease_id)?,
+            }))
+        }
     }
+}
+
+pub fn parse_approved_lesson_output(raw: &str) -> Result<LessonSource, ToolError> {
+    if raw.len() > READ_APPROVED_LESSON.limits.max_output_bytes {
+        return Err(ToolError::OutputTooLarge);
+    }
+    let source: LessonSource = serde_json::from_str(raw).map_err(|_| ToolError::InvalidOutput)?;
+    let title_chars = source.title.chars().count();
+    let excerpt_chars = source.excerpt.chars().count();
+    if source.title.trim().is_empty()
+        || title_chars > 512
+        || source.excerpt.trim().is_empty()
+        || excerpt_chars > MAX_LESSON_EXCERPT_CHARS
+        || source.title.contains('\0')
+        || source.excerpt.contains('\0')
+    {
+        return Err(ToolError::InvalidOutput);
+    }
+    Ok(source)
 }
 
 pub fn parse_approved_passages_output(raw: &str) -> Result<Vec<Source>, ToolError> {
@@ -352,7 +458,9 @@ mod tests {
     fn dispatch_accepts_only_the_registered_version_and_exact_input() {
         let raw = format!(r#"{{"job_id":"{JOB}","lease_id":"{LEASE}"}}"#);
         let invocation = dispatch(READ_APPROVED_PASSAGES_ID, 1, &raw).unwrap();
-        let ToolInvocation::ReadApprovedPassages(request) = invocation;
+        let ToolInvocation::ReadApprovedPassages(request) = invocation else {
+            panic!("wrong invocation");
+        };
         assert_eq!(request.job_id.as_str(), JOB);
         assert_eq!(request.lease_id.as_str(), LEASE);
         assert_eq!(format!("{:?}", request.lease_id), "ToolUuid([redacted])");
@@ -373,6 +481,56 @@ mod tests {
             ),
             Err(ToolError::InvalidInput)
         );
+    }
+
+    #[test]
+    fn laboratory_lesson_tool_has_its_own_permissions_and_bounded_output() {
+        let descriptor = resolve(READ_APPROVED_LESSON_ID, 1).unwrap();
+        assert_eq!(
+            descriptor.required_permissions,
+            LABORATORY_DRAFT_PERMISSIONS
+        );
+        assert!(!descriptor.model_callable && !descriptor.publicly_advertised);
+        assert_eq!(descriptor.cost.incremental_model_calls, 0);
+        assert_eq!(
+            descriptor.output_schema()["properties"]["excerpt"]["maxLength"],
+            MAX_LESSON_EXCERPT_CHARS
+        );
+        assert_eq!(descriptors().len(), 2);
+
+        let raw = format!(r#"{{"request_id":"{JOB}","lease_id":"{LEASE}"}}"#);
+        let ToolInvocation::ReadApprovedLesson(request) =
+            dispatch(READ_APPROVED_LESSON_ID, 1, &raw).unwrap()
+        else {
+            panic!("wrong invocation");
+        };
+        assert_eq!(request.request_id.as_str(), JOB);
+        assert_eq!(
+            dispatch(
+                READ_APPROVED_LESSON_ID,
+                1,
+                &format!(r#"{{"job_id":"{JOB}","lease_id":"{LEASE}"}}"#)
+            ),
+            Err(ToolError::InvalidInput),
+            "the grounded input shape must not dispatch the laboratory tool"
+        );
+
+        let lesson =
+            parse_approved_lesson_output(r#"{"title":"Verify","excerpt":"Body"}"#).unwrap();
+        assert_eq!(lesson.title, "Verify");
+        for invalid in [
+            r#"{"title":"","excerpt":"Body"}"#.to_owned(),
+            r#"{"title":"Verify","excerpt":"Body","extra":1}"#.to_owned(),
+            format!(
+                r#"{{"title":"Verify","excerpt":"{}"}}"#,
+                "a".repeat(MAX_LESSON_EXCERPT_CHARS + 1)
+            ),
+        ] {
+            assert!(
+                parse_approved_lesson_output(&invalid).is_err(),
+                "accepted {invalid}"
+            );
+        }
     }
 
     #[test]

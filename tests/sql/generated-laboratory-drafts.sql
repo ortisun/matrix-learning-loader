@@ -43,6 +43,9 @@ BEGIN
  ASSERT NOT has_function_privilege('web_test','simulation.claim_scenario_generation()','EXECUTE');
  ASSERT NOT has_function_privilege('web_test',
   'simulation.finish_scenario_generation(uuid,uuid,text,jsonb)','EXECUTE');
+ ASSERT NOT has_function_privilege('web_test',
+  'simulation.read_scenario_generation_source(uuid,uuid)','EXECUTE');
+ ASSERT NOT has_table_privilege('web_test','agent_tools.laboratory_execution','SELECT');
  ASSERT NOT has_table_privilege('web_test','simulation.scenario_generation_job','SELECT,INSERT,UPDATE,DELETE');
 
  PERFORM set_config('test.gld_program',(SELECT public_id::text FROM catalog.program WHERE program_id='cks'),true);
@@ -86,11 +89,30 @@ DECLARE
 BEGIN
  claimed:=simulation.claim_scenario_generation();
  ASSERT claimed->>'request_id'=first_request::text AND claimed->>'locale'='pt-BR'
-  AND claimed->>'source' LIKE 'https://%' AND length(claimed->>'lesson_body')>0
+  AND claimed->>'source' LIKE 'https://%'
   AND claimed->>'code'='generated-'||replace(first_request::text,'-','');
+ ASSERT NOT (claimed ? 'lesson_body') AND NOT (claimed ? 'lesson_title'),
+  'the claim must not release lesson text outside the registered tool';
+ ASSERT (SELECT executed_at IS NULL FROM agent_tools.laboratory_execution
+  WHERE request_id=first_request AND attempt_no=1
+   AND tool_id='learning.read_approved_lesson' AND tool_version=1),
+  'the claim records one authorization for the current attempt';
  ASSERT simulation.claim_scenario_generation() IS NULL,'a leased job was claimed twice';
  document:=jsonb_build_object('id',claimed->>'code','version',1,'objective',claimed->>'objective',
   'source',claimed->>'source','title','Synthetic generated draft');
+
+ -- The tool refuses an authorization from its own transaction, a foreign lease,
+ -- and completion before the source was read.
+ ASSERT simulation.read_scenario_generation_source(first_request,(claimed->>'lease')::uuid) IS NULL;
+ ASSERT NOT simulation.finish_scenario_generation(first_request,(claimed->>'lease')::uuid,'completed',document),
+  'a draft completed before its source was read';
+ UPDATE agent_tools.laboratory_execution
+ SET authorization_xid=(pg_current_xact_id()::text::bigint-1)::text::xid8
+ WHERE request_id=first_request;
+ ASSERT simulation.read_scenario_generation_source(first_request,gen_random_uuid()) IS NULL;
+ ASSERT (SELECT simulation.read_scenario_generation_source(first_request,(claimed->>'lease')::uuid)->>'title')
+  ='Synthetic reading fixture';
+ ASSERT (SELECT executed_at IS NOT NULL FROM agent_tools.laboratory_execution WHERE request_id=first_request);
  ASSERT NOT simulation.finish_scenario_generation(first_request,gen_random_uuid(),'completed',document),
   'a foreign lease finished the job';
  ASSERT NOT simulation.finish_scenario_generation(first_request,(claimed->>'lease')::uuid,'completed',
@@ -120,6 +142,8 @@ BEGIN
  ASSERT simulation.finish_scenario_generation(second_request,(claimed->>'lease')::uuid,'provider_unavailable',NULL);
  ASSERT (SELECT state='queued' AND attempts=1 FROM simulation.scenario_generation_job WHERE request_id=second_request);
  claimed:=simulation.claim_scenario_generation();
+ ASSERT (SELECT count(*)=2 FROM agent_tools.laboratory_execution WHERE request_id=second_request),
+  'each attempt receives its own tool authorization';
  ASSERT simulation.finish_scenario_generation(second_request,(claimed->>'lease')::uuid,'provider_unavailable',NULL);
  ASSERT (SELECT state='failed' AND failure='provider_unavailable' AND document IS NULL
   FROM simulation.scenario_generation_job WHERE request_id=second_request);
@@ -148,6 +172,22 @@ BEGIN
   expires_at=clock_timestamp()-interval '1 minute' WHERE request_id=stale;
  ASSERT simulation.claim_scenario_generation() IS NULL;
  ASSERT (SELECT state='failed' AND failure='expired' FROM simulation.scenario_generation_job WHERE request_id=stale);
+END $test$;
+
+-- A refused lesson tool ends the attempt without a document or provider call.
+DO $test$
+DECLARE refused uuid:=gen_random_uuid(); claimed jsonb;
+BEGIN
+ SET LOCAL ROLE web_test;
+ ASSERT simulation.author_request_scenario_generation(current_setting('test.gld_manager'),
+  current_setting('test.gld_program')::uuid,refused,current_setting('test.gld_edition')::uuid,'lab-drafter',true)='created';
+ RESET ROLE;
+ claimed:=simulation.claim_scenario_generation();
+ ASSERT claimed->>'request_id'=refused::text;
+ ASSERT NOT simulation.finish_scenario_generation(refused,(claimed->>'lease')::uuid,'unavailable','{}'::jsonb);
+ ASSERT simulation.finish_scenario_generation(refused,(claimed->>'lease')::uuid,'unavailable',NULL);
+ ASSERT (SELECT state='failed' AND failure='unavailable' AND document IS NULL
+  FROM simulation.scenario_generation_job WHERE request_id=refused);
 END $test$;
 
 ROLLBACK;

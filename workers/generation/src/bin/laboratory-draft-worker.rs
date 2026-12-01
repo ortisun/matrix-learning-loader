@@ -2,6 +2,10 @@ use generation_worker::{
     Ollama, PROVIDER_DEADLINE,
     laboratory::{self, Job, Outcome},
 };
+use learning_domain::agent_tools::{
+    self, LessonSource, READ_APPROVED_LESSON, READ_APPROVED_LESSON_ID,
+    READ_APPROVED_LESSON_VERSION, ToolError, ToolInvocation,
+};
 use learning_telemetry::{ExecutionOutcome, WorkerTelemetry, Workload};
 use sqlx::{
     PgPool,
@@ -45,12 +49,45 @@ fn execution(result: &Result<&'static str, &'static str>) -> ExecutionOutcome {
     }
 }
 
+/// Invoke the registered `learning.read_approved_lesson` tool. It runs in its
+/// own transaction after the claim committed the authorization record.
+async fn read_lesson(pool: &PgPool, job: &Job) -> Result<LessonSource, ToolError> {
+    let input =
+        serde_json::json!({"request_id": job.request_id, "lease_id": job.lease}).to_string();
+    let ToolInvocation::ReadApprovedLesson(request) = agent_tools::dispatch(
+        READ_APPROVED_LESSON_ID,
+        READ_APPROVED_LESSON_VERSION,
+        &input,
+    )?
+    else {
+        return Err(ToolError::Unavailable);
+    };
+    let call = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT simulation.read_scenario_generation_source($1::uuid,$2::uuid)::text",
+    )
+    .bind(request.request_id.as_str())
+    .bind(request.lease_id.as_str())
+    .fetch_one(pool);
+    let raw = tokio::time::timeout(READ_APPROVED_LESSON.timeout(), call)
+        .await
+        .map_err(|_| ToolError::TimedOut)?
+        .map_err(|_| ToolError::Unavailable)?
+        .ok_or(ToolError::PermissionDenied)?;
+    agent_tools::parse_approved_lesson_output(&raw)
+}
+
 async fn process(
     pool: &PgPool,
     provider: &Ollama,
     job: &Job,
 ) -> Result<&'static str, &'static str> {
-    let outcome = laboratory::draft(provider, job).await;
+    let outcome = match read_lesson(pool, job).await {
+        Ok(lesson) => laboratory::draft(provider, job, &lesson).await,
+        Err(error) => {
+            eprintln!("laboratory-draft-worker tool={READ_APPROVED_LESSON_ID} error={error}");
+            Outcome::SourceUnavailable
+        }
+    };
     let document = match &outcome {
         Outcome::Completed(text) => Some(text.as_str()),
         _ => None,

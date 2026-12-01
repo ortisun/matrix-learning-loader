@@ -552,6 +552,7 @@ VALUES ('laboratory-drafter',:'model',:'digest','86860000-0000-4000-8000-0000000
 CREATE ROLE laboratory_draft_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA simulation TO laboratory_draft_test;
 GRANT EXECUTE ON FUNCTION simulation.claim_scenario_generation(),
+    simulation.read_scenario_generation_source(uuid,uuid),
     simulation.finish_scenario_generation(uuid,uuid,text,jsonb) TO laboratory_draft_test;
 SQL
     cargo build --locked -p generation-worker --bin laboratory-draft-worker
