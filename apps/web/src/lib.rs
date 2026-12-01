@@ -35,6 +35,8 @@ mod lesson_text;
 pub mod library;
 #[cfg(feature = "ssr")]
 pub mod library_generation;
+#[cfg(feature = "ssr")]
+pub mod mcp_connections;
 mod note;
 #[cfg(feature = "ssr")]
 pub mod personal_graph;
@@ -241,6 +243,9 @@ pub enum Page {
     AgentMemory(Box<agent_memory::MemoryPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
+    McpConnections(Box<mcp_connections::ConnectionsPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
     GeneratedDiagram(Box<generated_diagram::GeneratedDiagram>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
@@ -424,6 +429,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::AgentMemory(page) => page.suffix(),
         #[cfg(feature = "ssr")]
+        Page::McpConnections(_) => "/connections/mcp".to_owned(),
+        #[cfg(feature = "ssr")]
         Page::GeneratedDiagram(draft) => format!(
             "/library/evidence/{}/generations/{}/diagrams/{}",
             draft.evidence_id, draft.receipt_id, draft.ordinal
@@ -565,6 +572,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::LibraryGeneration(generation) => view! {
             <library_generation::LibraryGenerationScreen locale generation=*generation/>
+        }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::McpConnections(page) => view! {
+            <mcp_connections::ConnectionsScreen locale page=*page/>
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::AgentMemory(page) => view! {

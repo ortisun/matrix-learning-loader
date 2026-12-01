@@ -255,6 +255,10 @@ GRANT EXECUTE ON FUNCTION examination.author_practical_blueprints(text,uuid),
     examination.author_practical_blueprints_with_profile(text,uuid),
     examination.author_practical_blueprint_with_profile(text,uuid,uuid),
     examination.author_set_practical_blueprint_availability(text,uuid,uuid,bigint,uuid,boolean,text) TO web_test;
+GRANT USAGE ON SCHEMA agent_tools TO web_test;
+GRANT EXECUTE ON FUNCTION agent_tools.list_mcp_lesson_grants(text),
+    agent_tools.consent_mcp_lessons(text,uuid,text),
+    agent_tools.revoke_mcp_lessons(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION simulation.author_request_scenario_generation(text,uuid,uuid,uuid,text,boolean),
     simulation.author_scenario_generation(text,uuid,uuid),
     simulation.author_scenario_generation_sources(text,uuid,text) TO web_test;
@@ -360,6 +364,7 @@ db -v owner_token="$catalog_token" -v alternate_token="$token" \
     < tests/sql/strict-examination.sql
 db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examination-deadline.sql
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/mcp-grant-listing.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/error-notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" \

@@ -145,6 +145,9 @@ fn index_screen(
                 <a class="memory-export" href=export_href download>
                     {locale.text("Export as JSON", "Exportar como JSON")}
                 </a>
+                <a class="memory-export" href=format!("/{}/connections/mcp", locale.code())>
+                    {locale.text("Assistant access to lessons", "Acesso de assistentes às aulas")}
+                </a>
             </div>
             {if empty {
                 view! {

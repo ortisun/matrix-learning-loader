@@ -18,6 +18,7 @@ mod labs;
 mod learner_dashboard;
 mod library;
 mod library_generation;
+mod mcp_connections;
 mod memory;
 mod notebook;
 mod personal_graph;
@@ -151,6 +152,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::Library(_)
         | Page::LibraryGeneration(_)
         | Page::AgentMemory(_)
+        | Page::McpConnections(_)
         | Page::GeneratedDiagram(_)
         | Page::GeneratedFlashcard(_)
         | Page::GeneratedLesson(_)
@@ -318,6 +320,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(library::router())
         .merge(library_generation::router())
         .merge(agent_memory::router())
+        .merge(mcp_connections::router())
         .merge(generated_diagrams::router())
         .merge(generated_flashcards::router())
         .merge(generated_lessons::router())
