@@ -1,0 +1,52 @@
+# Timed practical examinations
+
+A practical exam blueprint pins one approved scenario to an approved lesson edition. The program must be listed and the scenario fingerprint must be on the terminal allowlist before new attempts can start. Withdrawal stops new attempts. The owner can reopen an existing attempt and its result.
+
+Examination owns the published blueprint and the association to a simulation attempt. Simulation owns provisioning, terminal admission, the deadline, sealed evidence, deterministic grading and cleanup. The attempt stores the scope, deadline and exact scenario copy. Existing source identities continue to connect the grade to practical learning evidence.
+
+## Practical blueprint studio
+
+A catalog manager opens **Practical exams** in course authoring, selects a curriculum and content language, then chooses one approved lesson revision and terminal-allowlisted scenario. The form submits the exact edition, scenario and fingerprint shown on the selection. The manager sets a title and a duration within the scenario limit. A draft can be created while the course is unlisted. PostgreSQL stores the language and curriculum through the pinned edition, the exact scenario specification and its digest. A different task, title or duration uses a new blueprint identity.
+
+Publication and withdrawal are separate authenticated actions with a required reason. Publication rechecks the course listing and exact source eligibility. Withdrawal still works if the source becomes ineligible. PostgreSQL advances a visibility version on every availability change. Browser requests compare the current version and retain immutable attribution, reasons and request identity. An exact retry returns the recorded decision. The studio uses stored summaries and exposes no grading criteria or runtime specification. Existing operator entries can be managed from the same screen. [Web runbook](../../infrastructure/web/README.md#timed-practical-exams)
+
+When migrating older blueprints, an available blueprint or a recorded attempt provides evidence of prior release. A withdrawn legacy blueprint with neither marker appears as a draft until the next release. A later operator change advances the visibility version even when it has no browser rationale for that version.
+
+## Learner flow
+
+The **Practical exams** section of the exam catalog shows available titles and each learner's existing attempts. The practical exam page shows the fixed task, timer, runtime state and native submission control. The interface supports English and Brazilian Portuguese. Task text comes from the pinned scenario and remains the same when the interface language changes.
+
+Time starts when PostgreSQL queues the attempt, so runtime preparation consumes part of the configured duration. The countdown displays remaining server time and continues locally as an advisory clock. Each refresh recomputes remaining time against the same stored deadline. A learner can connect after the worker has registered the verified runtime. Submission requests capture and closes terminal input. During preparation of the submission, the page shows whether capture or grading is pending. Criterion scores appear only after the existing evaluator commits the result.
+
+The exact PostgreSQL deadline bounds terminal tickets, writer leases, the last admitted operation and sealing. The worker must confirm the freeze before that deadline. A learner can submit while time remains and still see an unscored expiration if capture misses the cutoff. Assessment from committed on-time evidence can finish after the deadline and after runtime cleanup. The host reaper schedules destruction using the same deadline rounded up to a whole second. Actual destruction also depends on the reaper interval and engine availability. Automatic submission at the deadline requires a host mechanism that can freeze guest changes independently of the application clock.
+
+## Authority and failure cases
+
+| Boundary | Enforcement |
+|---|---|
+| Attempt discovery and ownership | The session resolves to an exact tenant and learner. Existing attempts have a unique blueprint and membership pair. A concurrent or repeated start returns the same attempt and deadline. |
+| Theoretical closed-book mode | The practical routes remain subject to the study gate. PostgreSQL also denies direct learner operations during a closed-book theoretical attempt in any membership. The theoretical start gate still checks uncleaned simulation attempts. |
+| Practical closed-book mode | See [Closed-book practical profile](#closed-book-practical-profile). PostgreSQL admits only the active attempt's page, submission and terminal authority. |
+| Preparation and terminal | The existing allowlist, registered runtime, verified host, single writer lease, and exact session and attempt checks apply. A practical runtime reaches readiness only with terminal authority registered. |
+| Submission and expiry | A scoped PostgreSQL transition serializes with terminal admission. The provider pauses the runtime before the worker records the seal. Practical submissions require a seal before the cutoff and after the submission request and admitted terminal writes. |
+| Assessment material | The scoped page receives public task instructions, state, permitted actions and completed criterion scores. The worker retains the scenario validation requirements and captured material. The browser receives neither grading inputs nor provider identifiers. |
+| Recovery | A browser reload reopens the same attempt. The worker can grade committed evidence after runtime removal. A lost runtime without sealed evidence yields failure or expiration. |
+
+## Closed-book practical profile
+
+An operator sets `access_profile` to `strict-practical-closed-book/1` when creating a practical blueprint. Existing and studio-created blueprints use `timed-practice/1`. The profile is part of the immutable blueprint identity, and attempts read it through their pinned blueprint. The exam listing and the attempt page explain the restriction in both locales.
+
+The restriction applies from queue admission while the attempt is queued, provisioning or ready and its deadline has not passed. It ends at submission, expiry or a failed preparation. During that time, the learner can use only the exam catalog, this attempt's page and submission, and this attempt's terminal tickets, writer lease, I/O admission and retained terminal. Lessons, notes, search, other laboratories, generation, MCP access and other exams are refused in every membership. Another membership of the same learner cannot discover the attempt.
+
+Start takes the learner policy lock exclusively, like a closed-book theoretical start. It returns `busy` and starts no clock while the learner has an admitted web request, an uncleaned laboratory or a live terminal lease. Each restricted operation rechecks the policy after taking the shared lock, so neither kind of closed-book attempt can overlap the other.
+
+| Operation during the attempt | Result |
+|---|---|
+| Study route or another attempt's route | `423 Locked` notice that links back to the active attempt |
+| Practical start for another blueprint, theoretical start or ordinary laboratory request | `restricted` |
+| Terminal ticket, lease renewal, I/O admission or retention for this attempt | Existing terminal checks only |
+| The same operations for another laboratory | Denied |
+
+The catalog manager studio does not offer the closed-book profile yet. [SQL fixture](../../tests/sql/strict-practical-examination.sql)
+
+The current mode supports one task. Studio selection of the closed-book profile, multi-task or mixed exams and Kubernetes or VM execution remain separate work.

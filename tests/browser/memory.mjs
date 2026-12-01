@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+
+export async function verifyMemory(author, reader, lesson) {
+  await author.goto(lesson);
+  await author.getByRole("link", {name:"Criar cartão",exact:true}).click();
+  await author.getByLabel("Pergunta").fill("What is the scope of this fixture?");
+  await author.getByLabel("Resposta", {exact:true}).fill("A synthetic recall check.");
+  await author.getByLabel("Retenção desejada (%)").fill("93");
+  await author.getByRole("button", {name:"Criar cartão"}).click();
+  await author.getByRole("heading", {name:"What is the scope of this fixture?"}).waitFor();
+  assert.equal(await author.getByText("A synthetic recall check.").isVisible(),false);
+  await author.getByText("Revelar resposta").click();
+  const form = author.locator("form");
+  const action = new URL(await form.getAttribute("action"),author.url()).href;
+  const fields = {sequence:await form.locator("[name=sequence]").inputValue(),csrf:await form.locator("[name=csrf]").inputValue(),rating:"3"};
+  const [posted] = await Promise.all([
+    author.waitForResponse(r=>r.url()===action && r.request().method()==="POST"),
+    author.getByRole("button",{name:"Bom",exact:true}).click()
+  ]);
+  assert.equal(posted.status(),303);
+  await author.getByText("Nenhum cartão pendente.").waitFor();
+  await author.reload();
+  assert(await author.getByText(/Próxima revisão agendada/).isVisible());
+  const retries = await Promise.all([1,2].map(()=>author.request.post(action,{form:fields,maxRedirects:0})));
+  assert(retries.every(r=>r.status()===303));
+  assert.equal((await author.request.post(action,{form:{...fields,rating:"1"},maxRedirects:0})).status(),409);
+  await author.getByRole("link",{name:"Histórico de revisões"}).click();
+  assert(await author.getByRole("cell",{name:"Primeira revisão"}).isVisible());
+  assert(await author.getByRole("cell",{name:"Bom",exact:true}).isVisible());
+  await reader.goto(author.url());
+  assert(await reader.getByText("Nenhuma revisão registrada.").isVisible());
+  await reader.getByRole("link",{name:"Revisões diárias"}).click();
+  assert(await reader.getByText("Nenhum cartão pendente.").isVisible());
+  assert.equal(await reader.getByText(/Próxima revisão agendada/).count(),0);
+}

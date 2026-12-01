@@ -1,0 +1,15 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "lesson": "rbac-scope",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Designing a read-only workload identity",
+  "body": "A status collector needs to enumerate Pods in the reports namespace. Start with the work it performs. The collector requests a collection of Pods, so the permission under consideration is list on pods in the core API group. Reading one named Pod uses get. Repeatedly observing changes uses watch. Treat each as a separate requirement.\n\nAuthentication establishes the caller's identity. Authorization evaluates whether that caller can perform the requested operation. A service account supplies a workload identity. An RBAC role describes allowed operations, while a binding associates that description with a subject. Draw the decision as a chain: reports collector → RoleBinding in reports → Role permitting list on pods → Pods in reports. A RoleBinding can reference a ClusterRole and still grant applicable permissions only in its own namespace.\n\nWorked example: choose a Role in reports with apiGroups containing the empty string, resources containing pods, and verbs containing list. Bind it to the collector ServiceAccount in reports. Verify the allowed request, then test deletion and access to a second namespace. A correct result for the first request alone cannot establish least privilege. Other bindings can add permissions. If deletion succeeds, inspect the identity and all applicable bindings before changing the new Role.\n\nRetrieval practice: how would reading a single named Pod change the required verb? Sketch the binding if a collector in namespace tools must read Pods in reports. Explain why the binding belongs in reports and why the subject names tools. Then identify a denied operation that would test the boundary.",
+  "sources": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+  ]
+}

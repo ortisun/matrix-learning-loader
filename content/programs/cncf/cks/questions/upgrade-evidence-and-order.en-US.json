@@ -1,0 +1,42 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "upgrade-evidence-and-order",
+    "stem": "A fictional official advisory is confirmed to affect an HA kubeadm cluster at v1.36.8 and identifies v1.37.2 as fixed. Each node was last managed with kubeadm v1.36, and the recovery rehearsal and extension compatibility checks have passed. Which plan respects the evidence and ordering boundaries?",
+    "options": [
+      {
+        "id": "evidence-bounded-sequence",
+        "text": "Use the verified fixed target, change the first control-plane node with eligible kubeadm v1.37, validate the full gate, change remaining control-plane nodes one at a time, then drain and change one worker canary before bounded worker batches and final security validation."
+      },
+      {
+        "id": "workers-first",
+        "text": "Move every kubelet to v1.37 first so workers are protected before the control plane, even while each kubelet can still reach v1.36 API servers."
+      },
+      {
+        "id": "parallel-control-plane",
+        "text": "Change all control-plane nodes in parallel because HA removes the need for per-node gates, then treat a successful version query as sufficient validation."
+      },
+      {
+        "id": "scanner-only-patch",
+        "text": "Install whichever patch the scanner labels newest, without checking the official affected and fixed ranges, restore compatibility, PDBs, extension support, or workload evidence."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "evidence-bounded-sequence",
+    "correct_feedback": "This plan binds the destination to official remediation evidence, uses kubeadm within its allowed management skew, completes HA control-plane nodes sequentially with gates, and delays the drained worker canary until the control plane is healthy at the destination.",
+    "incorrect_feedback": "Recheck both evidence and order. A kubelet cannot be newer than a reachable API server, HA does not justify changing control-plane nodes in parallel, and neither a scanner label nor a version query replaces official applicability, rehearsed recovery, disruption controls, extension checks, and workload validation."
+  },
+  "references": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf",
+    "https://kubernetes.io/releases/version-skew-policy/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/#kubeadm-s-skew-against-kubernetes",
+    "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/",
+    "https://kubernetes.io/docs/reference/issues-security/official-cve-feed/"
+  ]
+}
