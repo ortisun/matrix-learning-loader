@@ -1119,6 +1119,7 @@ mod tests {
                     calendar: study_plan::CalendarDay::default(),
                 },
                 csrf: "csrf".into(),
+                activity_csrf: None,
                 request_id: "request".into(),
                 notice: None,
                 draft: None,

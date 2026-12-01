@@ -214,7 +214,7 @@ Run `VERIFY_STRICT_ITEM_HISTORY=1 infrastructure/web/verify.sh` to retain the sy
 
 ## Daily study plan
 
-Apply migrations `0036_study_plan.sql` through `0044_prerequisite_study_order.sql`. Grant the web login `USAGE` on schema `study_planner` and `EXECUTE` on the following functions.
+Apply migrations `0036_study_plan.sql` through `0044_prerequisite_study_order.sql` and `0085_study_activity_completion.sql`. Grant the web login `USAGE` on schema `study_planner` and `EXECUTE` on the following functions.
 
 - `study_planner.read_daily_plan(text,text)`
 - `study_planner.save_daily_plan(text,uuid,text,integer,text,integer,uuid,integer,integer,text)`
@@ -223,12 +223,15 @@ Apply migrations `0036_study_plan.sql` through `0044_prerequisite_study_order.sq
 - `study_planner.read_calendar(text)`
 - `study_planner.save_calendar(text,text,integer[],integer)`
 - `study_planner.save_calendar_plan(text,uuid,text,integer,text,integer,uuid,integer,integer,text,integer)`
+- `study_planner.complete_activity(text,uuid,uuid)`
 
 Open `/{locale}/study-plan` from the catalog or dashboard. Select a program and exact curriculum, choose the daily time budget, and optionally record a target date. Open `/{locale}/study-plan/calendar` to set the time zone and weekday minutes. Use a zone with an exact name in the PostgreSQL deployment's time zone data. Enter zero to mark a rest day. Generate today's plan and open its planned review batch. The regular FSRS memory permissions also apply to the planned route. [Study plan architecture](../../docs/architecture/study-plan.md)
 
 Open a generated plan again after graded practice or a completed laboratory to see the current recommendation. A comparable full-credit result can retire the earlier miss. The new recommendation uses the original plan and review batch. The browser harness verifies that the learner can complete a card before the grade and resume the same batch afterward.
 
 After saving a program and curriculum, the page shows up to seven future dates with published lesson links and projected review counts. The optional target date limits the range. A saved weekly calendar supplies the time zone and each day's minutes. Learners who use the legacy plan see UTC dates with the saved daily minutes. Remaining review backlog represents the current known due dates that could not fit within the displayed range.
+
+Select **Mark as studied** on today's activity to record it. The plan keeps the completed lesson and the next days start with the following one. The harness checks a forged form token, an anonymous request, another learner, and a retry from a tab opened before completion. [Activity completion](../../docs/architecture/study-plan.md#activity-completion)
 
 Approved curriculum prerequisites participate in the activity ranking. Editors can submit and approve exact revisions with the Rust CLI. The verification script exercises those commands under separate scopes and also checks the effect of an approved chain on a synthetic statistics curriculum. [Curriculum prerequisites](../../docs/architecture/curriculum-prerequisites.md)
 
