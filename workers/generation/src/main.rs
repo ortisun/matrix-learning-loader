@@ -155,7 +155,9 @@ async fn process_claimed(
         &tool_input,
     )
     .map_err(|_| "tool-input")?;
-    let ToolInvocation::ReadApprovedPassages(request) = invocation;
+    let ToolInvocation::ReadApprovedPassages(request) = invocation else {
+        return Err("tool-input");
+    };
     let descriptor =
         agent_tools::resolve(READ_APPROVED_PASSAGES_ID, READ_APPROVED_PASSAGES_VERSION)
             .map_err(|_| "tool-registry")?;

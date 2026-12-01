@@ -23,7 +23,7 @@ An approval covers one prompt policy. Laboratory drafts use `laboratory-draft/1`
 
 `simulation.author_request_scenario_generation` requires an authorized catalog manager, explicit consent, an approved lesson edition in English or Brazilian Portuguese with an HTTPS reference, and an enabled laboratory model. A manager can have one pending request. An exact retry replays, and a changed request under the same ID conflicts. Pending requests expire after ten minutes.
 
-`laboratory-draft-worker` claims one job with a two-minute lease. The claim rechecks the lesson approval, the model pin and the requester's catalog manager role before releasing the lesson title and up to 6,000 characters of its body. The lesson is sent as data in a separate message. The worker verifies the provider pin before and after inference, composes the document and records it. PostgreSQL accepts the result only for the current lease and only when its code, version, objective and source match the server scope. A provider failure retries once. Invalid output fails without a document.
+`laboratory-draft-worker` claims one job with a two-minute lease. The claim rechecks the lesson approval, the model pin and the requester's catalog manager role and authorizes the registered `learning.read_approved_lesson` tool for that attempt. The worker then invokes the tool, which releases the lesson title and up to 6,000 characters of its body and records the execution. The lesson is sent as data in a separate message. [Agent tool registry](agent-tools.md#laboratory-lesson-tool) The worker verifies the provider pin before and after inference, composes the document and records it. PostgreSQL accepts the result only for the current lease and only when its code, version, objective and source match the server scope. A provider failure retries once. Invalid output fails without a document.
 
 ## Studio intake
 
@@ -33,7 +33,7 @@ When the web process has `LABORATORY_GENERATION_MODEL`, **New draft** in Lab sce
 
 ## Deployment
 
-Apply migrations 0086 and 0087. Grant the web login `author_request_scenario_generation`, `author_scenario_generation` and `author_scenario_generation_sources`, and set `LABORATORY_GENERATION_MODEL` to the enabled registry ID. Give a dedicated worker login usage on `simulation` and execute on `claim_scenario_generation()` and `finish_scenario_generation(uuid,uuid,text,jsonb)`. Run `laboratory-draft-worker` with that login's `DATABASE_URL` and `LABORATORY_GENERATION_OLLAMA_ORIGIN`, an explicit loopback origin. Register the model only after recording a `laboratory-draft/1` approval.
+Apply migrations 0086 and 0087. Grant the web login `author_request_scenario_generation`, `author_scenario_generation` and `author_scenario_generation_sources`, and set `LABORATORY_GENERATION_MODEL` to the enabled registry ID. Give a dedicated worker login usage on `simulation` and execute on `claim_scenario_generation()`, `read_scenario_generation_source(uuid,uuid)` and `finish_scenario_generation(uuid,uuid,text,jsonb)`. Migration 0090 adds the tool. Run `laboratory-draft-worker` with that login's `DATABASE_URL` and `LABORATORY_GENERATION_OLLAMA_ORIGIN`, an explicit loopback origin. Register the model only after recording a `laboratory-draft/1` approval.
 
 ## Verification
 

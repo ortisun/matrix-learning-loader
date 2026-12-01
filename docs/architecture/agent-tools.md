@@ -2,7 +2,7 @@
 
 The initial Agent Tool Registry slice exposes one bounded read operation to the grounded-generation workflow. Retrieval owns the rule that selects current approved public lesson excerpts. The Agents capability owns the Rust descriptor, workflow dispatch, authorization record, and execution receipt. The generation worker consumes the result before it invokes the configured provider. [Foundation design](foundation.md) · [Grounded generation](grounded-generation.md)
 
-This slice addresses criterion 30 with one tool contract. General agent planning, external tool discovery and additional tool families remain later work.
+This slice addresses criterion 30 with two tool contracts. General agent planning, external tool discovery and additional tool families remain later work.
 
 ## Registered contract
 
@@ -29,6 +29,12 @@ The Rust registry contains a static descriptor with the following values.
 Each `generation::Source` carries the existing bounded fields `citation`, `source_id`, `revision`, `content_hash`, `title`, and `excerpt`. Rust rejects unknown fields, oversized values, unknown tool identifiers, and unsupported versions. Registry dispatch belongs to the grounded-generation worker after a successful claim. The database enforces the permissions declared by the registry. Provider output and retrieved text have no path to request another tool invocation.
 
 The registry provides fixed error classifications for invalid input, invalid output, resource limits and unavailable authority. The worker reports a bounded failure stage for storage failures and timeouts. Authority failures share the denied outcome across tenant, learner, lease, consent, examination and source-policy causes.
+
+## Laboratory lesson tool
+
+`learning.read_approved_lesson` version 1 serves the laboratory draft workflow. It takes exact v4 UUIDs for `request_id` and `lease_id` and returns `LessonSource`, a title of up to 512 characters and an excerpt of up to 6,000 characters. It requires `ConsentedLaboratoryDraftLease` and `CatalogAuthoring`, is read-only, has zero model cost, a five-second limit and per-lease idempotency, and is neither model-callable nor advertised.
+
+`simulation.claim_scenario_generation()` releases no lesson text. In the claim transaction it records an authorization row in `agent_tools.laboratory_execution` for the current attempt. `simulation.read_scenario_generation_source(uuid,uuid)` returns the lesson only for the current lease, when that authorization comes from an earlier transaction, the lesson approval, model pin and catalog manager role still hold, and the request has not expired. It records the first execution time and returns SQL `NULL` otherwise. `finish_scenario_generation` accepts a document only after that execution, and a refused read ends the attempt as `unavailable` without a provider call. The ledger follows its generation request on deletion. [Laboratory drafts](generated-laboratories.md)
 
 ## Invocation and authorization
 

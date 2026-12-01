@@ -2,6 +2,7 @@
 //! composed document validated by the studio parser before it is stored.
 
 use crate::{Ollama, OllamaError, PROVIDER_DEADLINE};
+use learning_domain::agent_tools::LessonSource;
 use learning_lab::generated::{self, Proposal, Scope};
 use serde::Deserialize;
 use std::future::Future;
@@ -17,8 +18,6 @@ pub struct Job {
     pub code: String,
     pub provider_model: String,
     pub provider_digest: String,
-    pub lesson_title: String,
-    pub lesson_body: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -27,6 +26,8 @@ pub enum Outcome {
     Completed(String),
     ProviderUnavailable,
     InvalidOutput,
+    /// The registered lesson tool refused or failed; no provider call was made.
+    SourceUnavailable,
 }
 
 impl Outcome {
@@ -35,6 +36,7 @@ impl Outcome {
             Self::Completed(_) => "completed",
             Self::ProviderUnavailable => "provider_unavailable",
             Self::InvalidOutput => "invalid_output",
+            Self::SourceUnavailable => "unavailable",
         }
     }
 }
@@ -69,13 +71,11 @@ impl DraftProvider for Ollama {
     }
 }
 
-pub async fn draft(provider: &impl DraftProvider, job: &Job) -> Outcome {
-    let Ok(prompt) = generated::prompt(
-        &job.locale,
-        &job.objective,
-        &job.lesson_title,
-        &job.lesson_body,
-    ) else {
+/// `lesson` is the output of the registered `learning.read_approved_lesson`
+/// tool for this job's current lease.
+pub async fn draft(provider: &impl DraftProvider, job: &Job, lesson: &LessonSource) -> Outcome {
+    let Ok(prompt) = generated::prompt(&job.locale, &job.objective, &lesson.title, &lesson.excerpt)
+    else {
         return Outcome::InvalidOutput;
     };
     let call = provider.propose(&job.provider_model, &job.provider_digest, &prompt);
@@ -133,8 +133,13 @@ mod tests {
             code: "generated-00000000000040008000000000000001".into(),
             provider_model: "local/model:1".into(),
             provider_digest: "a".repeat(64),
-            lesson_title: "Verify a release".into(),
-            lesson_body: "Compare the published digest before installing.".into(),
+        }
+    }
+
+    fn lesson() -> LessonSource {
+        LessonSource {
+            title: "Verify a release".into(),
+            excerpt: "Compare the published digest before installing.".into(),
         }
     }
 
@@ -145,7 +150,7 @@ mod tests {
             reply,
             calls: AtomicUsize::new(0),
         };
-        let outcome = draft(&fake, &job()).await;
+        let outcome = draft(&fake, &job(), &lesson()).await;
         assert_eq!(fake.calls.load(Ordering::Relaxed), 1);
         outcome
     }
