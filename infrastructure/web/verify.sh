@@ -29,6 +29,7 @@ if [[ ${VERIFY_LEARNER_JOURNEY:-0} == 1 ]]; then
     unset RETRIEVAL_GENERATION_MODEL
 fi
 if [[ ${VERIFY_PRACTICAL_BLUEPRINT_STUDIO:-0} == 1 ]]; then export VERIFY_PRACTICAL_EXAM=1; fi
+if [[ ${VERIFY_GENERATED_LABS_OPENAI:-0} == 1 ]]; then export VERIFY_GENERATED_LABS=1; fi
 if [[ ${VERIFY_GENERATED_LABS:-0} == 1 ]]; then export VERIFY_SCENARIO_STUDIO=1; fi
 unset LABORATORY_GENERATION_MODEL
 if [[ ${VERIFY_PRACTICAL_EXAM:-0} == 1 ]]; then export VERIFY_LAB_TERMINAL=1; fi
@@ -261,7 +262,8 @@ GRANT EXECUTE ON FUNCTION agent_tools.list_mcp_lesson_grants(text),
     agent_tools.revoke_mcp_lessons(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION simulation.author_request_scenario_generation(text,uuid,uuid,uuid,text,boolean),
     simulation.author_scenario_generation(text,uuid,uuid),
-    simulation.author_scenario_generation_sources(text,uuid,text) TO web_test;
+    simulation.author_scenario_generation_sources(text,uuid,text),
+    simulation.scenario_generation_model_label(text) TO web_test;
 CREATE ROLE exam_grader_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA examination TO exam_grader_test;
 GRANT EXECUTE ON FUNCTION examination.prepare_submission(text,uuid),
@@ -526,7 +528,32 @@ else
     export LAB_TERMINAL_REGISTRATION_ENABLED=false LAB_TERMINAL_TICKETS_ENABLED=false LAB_TERMINAL_BROWSER_ENABLED=false
     unset TEST_TERMINAL_ORIGIN
 fi
-if [[ ${VERIFY_GENERATED_LABS:-0} == 1 ]]; then
+if [[ ${VERIFY_GENERATED_LABS_OPENAI:-0} == 1 ]]; then
+    # Live drill against a pinned OpenAI snapshot (ADR 0012). The key stays in
+    # the worker environment; the disposable database stores only the pin.
+    [[ -n ${MATRIX_AI_API_KEY:-} ]] || { echo 'MATRIX_AI_API_KEY is required' >&2; exit 1; }
+    openai_snapshot=${LABORATORY_OPENAI_SNAPSHOT:-gpt-5.5-2026-04-23}
+    db -v pw="$password" -v model="$openai_snapshot" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES ('86860000-0000-4000-8000-000000000087',:'model',
+    encode(digest('openai-model:'||:'model','sha256'),'hex'),'laboratory-draft/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic drill reviewer');
+INSERT INTO simulation.scenario_generation_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+VALUES ('laboratory-drafter','openai',:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    '86860000-0000-4000-8000-000000000087',true);
+CREATE ROLE laboratory_draft_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA simulation TO laboratory_draft_test;
+GRANT EXECUTE ON FUNCTION simulation.claim_scenario_generation(),
+    simulation.read_scenario_generation_source(uuid,uuid),
+    simulation.finish_scenario_generation(uuid,uuid,text,jsonb) TO laboratory_draft_test;
+SQL
+    cargo build --locked -p generation-worker --bin laboratory-draft-worker
+    export TEST_LABORATORY_DRAFT_BIN="$PWD/target/debug/laboratory-draft-worker"
+    export TEST_LABORATORY_DRAFT_DATABASE_URL="postgres://laboratory_draft_test:$password@127.0.0.1:$dbport/postgres"
+    export TEST_LABORATORY_MODEL_LIVE=1 TEST_LABORATORY_MODEL_LABEL="OpenAI · $openai_snapshot"
+    export LABORATORY_GENERATION_MODEL=laboratory-drafter
+elif [[ ${VERIFY_GENERATED_LABS:-0} == 1 ]]; then
     # A deterministic loopback model stands in for a pinned local Ollama model.
     laboratory_model=local/laboratory-drafter:1
     laboratory_digest=$(openssl rand -hex 32)
@@ -558,6 +585,7 @@ SQL
     cargo build --locked -p generation-worker --bin laboratory-draft-worker
     export TEST_LABORATORY_DRAFT_BIN="$PWD/target/debug/laboratory-draft-worker"
     export TEST_LABORATORY_DRAFT_DATABASE_URL="postgres://laboratory_draft_test:$password@127.0.0.1:$dbport/postgres"
+    export TEST_LABORATORY_MODEL_LABEL="Ollama · $laboratory_model"
     export LABORATORY_GENERATION_MODEL=laboratory-drafter
 fi
 start_application() {

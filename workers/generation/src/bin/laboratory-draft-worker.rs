@@ -1,6 +1,6 @@
 use generation_worker::{
-    Ollama, PROVIDER_DEADLINE,
-    laboratory::{self, Job, Outcome},
+    Ollama, OpenAi, PROVIDER_DEADLINE,
+    laboratory::{self, Job, OPENAI_DEADLINE, Outcome},
 };
 use learning_domain::agent_tools::{
     self, LessonSource, READ_APPROVED_LESSON, READ_APPROVED_LESSON_ID,
@@ -15,9 +15,16 @@ use std::{env, process::ExitCode, time::Duration};
 
 const DATABASE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Adapters configured for this process. A job names the provider of its
+/// pinned model; an unconfigured provider is unavailable for that job.
+struct Providers {
+    ollama: Option<Ollama>,
+    openai: Option<OpenAi>,
+}
+
 async fn once(
     pool: &PgPool,
-    provider: &Ollama,
+    provider: &Providers,
     telemetry: &WorkerTelemetry,
 ) -> Result<&'static str, &'static str> {
     let claimed: Option<String> =
@@ -78,11 +85,15 @@ async fn read_lesson(pool: &PgPool, job: &Job) -> Result<LessonSource, ToolError
 
 async fn process(
     pool: &PgPool,
-    provider: &Ollama,
+    provider: &Providers,
     job: &Job,
 ) -> Result<&'static str, &'static str> {
     let outcome = match read_lesson(pool, job).await {
-        Ok(lesson) => laboratory::draft(provider, job, &lesson).await,
+        Ok(lesson) => match (job.provider.as_str(), &provider.ollama, &provider.openai) {
+            ("ollama", Some(ollama), _) => laboratory::draft(ollama, job, &lesson).await,
+            ("openai", _, Some(openai)) => laboratory::draft(openai, job, &lesson).await,
+            _ => Outcome::ProviderUnavailable,
+        },
         Err(error) => {
             eprintln!("laboratory-draft-worker tool={READ_APPROVED_LESSON_ID} error={error}");
             Outcome::SourceUnavailable
@@ -114,8 +125,23 @@ async fn run(telemetry: &WorkerTelemetry) -> Result<(), &'static str> {
         [argument] if argument == "--once" => true,
         _ => return Err("argument"),
     };
-    let origin = env::var("LABORATORY_GENERATION_OLLAMA_ORIGIN").map_err(|_| "provider-origin")?;
-    let ollama = Ollama::new(&origin, PROVIDER_DEADLINE).map_err(|_| "provider-origin")?;
+    let ollama = match env::var("LABORATORY_GENERATION_OLLAMA_ORIGIN") {
+        Ok(origin) => Some(Ollama::new(&origin, PROVIDER_DEADLINE).map_err(|_| "provider-origin")?),
+        Err(env::VarError::NotPresent) => None,
+        Err(_) => return Err("provider-origin"),
+    };
+    // ADR 0012: the key stays in this process and is never logged.
+    let openai = match env::var("MATRIX_AI_API_KEY") {
+        Ok(key) => Some(
+            OpenAi::new(key, OPENAI_DEADLINE + Duration::from_secs(5)).map_err(|_| "openai-key")?,
+        ),
+        Err(env::VarError::NotPresent) => None,
+        Err(_) => return Err("openai-key"),
+    };
+    if ollama.is_none() && openai.is_none() {
+        return Err("provider-configuration");
+    }
+    let providers = Providers { ollama, openai };
     let database = env::var("DATABASE_URL").map_err(|_| "database-url")?;
     let options = database
         .parse::<PgConnectOptions>()
@@ -131,7 +157,7 @@ async fn run(telemetry: &WorkerTelemetry) -> Result<(), &'static str> {
         if telemetry.is_shutting_down() {
             return Ok(());
         }
-        match once(&pool, &ollama, telemetry).await {
+        match once(&pool, &providers, telemetry).await {
             Ok("idle") if !run_once => {
                 if telemetry.sleep_or_shutdown(Duration::from_secs(2)).await {
                     return Ok(());

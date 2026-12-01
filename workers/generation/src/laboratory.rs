@@ -1,7 +1,12 @@
 //! Laboratory draft generation: one claimed job, one provider call, one
 //! composed document validated by the studio parser before it is stored.
 
-use crate::{Ollama, OllamaError, PROVIDER_DEADLINE};
+use crate::{Ollama, OllamaError, OpenAi, OpenAiError, PROVIDER_DEADLINE};
+use std::time::Duration;
+
+/// Hosted reasoning models need longer than the local default, but must still
+/// finish inside the two-minute job lease.
+pub const OPENAI_DEADLINE: Duration = Duration::from_secs(90);
 use learning_domain::agent_tools::LessonSource;
 use learning_lab::generated::{self, Proposal, Scope};
 use serde::Deserialize;
@@ -16,6 +21,7 @@ pub struct Job {
     pub objective: String,
     pub source: String,
     pub code: String,
+    pub provider: String,
     pub provider_model: String,
     pub provider_digest: String,
 }
@@ -47,6 +53,10 @@ pub enum ProviderFailure {
 }
 
 pub trait DraftProvider {
+    fn deadline(&self) -> Duration {
+        PROVIDER_DEADLINE
+    }
+
     fn propose(
         &self,
         model: &str,
@@ -73,13 +83,33 @@ impl DraftProvider for Ollama {
 
 /// `lesson` is the output of the registered `learning.read_approved_lesson`
 /// tool for this job's current lease.
+impl DraftProvider for OpenAi {
+    fn deadline(&self) -> Duration {
+        OPENAI_DEADLINE
+    }
+
+    async fn propose(
+        &self,
+        model: &str,
+        digest: &str,
+        prompt: &generated::Prompt,
+    ) -> Result<String, ProviderFailure> {
+        self.generate(model, digest, &prompt.system, &prompt.user, &prompt.schema)
+            .await
+            .map_err(|error| match error {
+                OpenAiError::InvalidResponse => ProviderFailure::InvalidResponse,
+                _ => ProviderFailure::Unavailable,
+            })
+    }
+}
+
 pub async fn draft(provider: &impl DraftProvider, job: &Job, lesson: &LessonSource) -> Outcome {
     let Ok(prompt) = generated::prompt(&job.locale, &job.objective, &lesson.title, &lesson.excerpt)
     else {
         return Outcome::InvalidOutput;
     };
     let call = provider.propose(&job.provider_model, &job.provider_digest, &prompt);
-    let raw = match tokio::time::timeout(PROVIDER_DEADLINE, call).await {
+    let raw = match tokio::time::timeout(provider.deadline(), call).await {
         Ok(Ok(raw)) => raw,
         Ok(Err(ProviderFailure::InvalidResponse)) => return Outcome::InvalidOutput,
         _ => return Outcome::ProviderUnavailable,
@@ -131,6 +161,7 @@ mod tests {
             objective: "supply-chain-1".into(),
             source: "https://kubernetes.io/docs/tasks/tools/".into(),
             code: "generated-00000000000040008000000000000001".into(),
+            provider: "ollama".into(),
             provider_model: "local/model:1".into(),
             provider_digest: "a".repeat(64),
         }

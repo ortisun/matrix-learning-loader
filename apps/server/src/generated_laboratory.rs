@@ -97,19 +97,38 @@ async fn sources(
         .collect())
 }
 
+/// Name the provider and pinned model that will receive the lesson (ADR 0012).
+async fn provider_label(pool: &PgPool, model: &LaboratoryGenerationModel) -> Result<String> {
+    let row: Option<(String, String)> = sqlx::query_as(
+        "SELECT provider,provider_model FROM simulation.scenario_generation_model_label($1)",
+    )
+    .bind(&model.0)
+    .fetch_optional(pool)
+    .await
+    .map_err(catalog_admin::database_error)?;
+    match row {
+        Some((provider, snapshot)) if provider == "openai" => Ok(format!("OpenAI · {snapshot}")),
+        Some((_, tag)) => Ok(format!("Ollama · {tag}")),
+        None => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
+}
+
 async fn request_screen(
     pool: &PgPool,
     token: &str,
     program: ProgramRow,
     curriculum: String,
+    model: &LaboratoryGenerationModel,
     notice: Option<Notice>,
 ) -> Result<Screen> {
     if !learning_lab::authoring::valid_scope(&curriculum) {
         return Err(StatusCode::NOT_FOUND);
     }
     let sources = sources(pool, token, &program.public_id, &curriculum).await?;
+    let provider_label = provider_label(pool, model).await?;
     let request = scenario_studio::new_request()?;
     Ok(Screen::Request {
+        provider_label,
         csrf: request_key(token, &program.public_id, &request),
         program,
         curriculum,
@@ -129,10 +148,10 @@ async fn open_request(
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let program = authoring::program(&pool, token, &id).await?;
-    if model.is_none() {
+    let Some(Extension(model)) = model else {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
-    }
-    let screen = request_screen(&pool, token, program, query.curriculum, None).await?;
+    };
+    let screen = request_screen(&pool, token, program, query.curriculum, &model, None).await?;
     Ok(render(lang, Page::GeneratedLaboratory(Box::new(screen))))
 }
 
@@ -205,7 +224,8 @@ async fn request(
         "unauthenticated" => return Err(StatusCode::UNAUTHORIZED),
         _ => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
-    let screen = request_screen(&pool, token, program, form.curriculum, Some(notice)).await?;
+    let screen =
+        request_screen(&pool, token, program, form.curriculum, &model, Some(notice)).await?;
     Ok((
         http,
         render(lang, Page::GeneratedLaboratory(Box::new(screen))),
