@@ -24,7 +24,9 @@ function runDraftWorker() {
     env: {
       ...process.env,
       DATABASE_URL: process.env.TEST_LABORATORY_DRAFT_DATABASE_URL,
-      LABORATORY_GENERATION_OLLAMA_ORIGIN: process.env.TEST_LABORATORY_MODEL_ORIGIN,
+      ...(process.env.TEST_LABORATORY_MODEL_ORIGIN
+        ? {LABORATORY_GENERATION_OLLAMA_ORIGIN: process.env.TEST_LABORATORY_MODEL_ORIGIN}
+        : {}),
     },
   }).trim();
 }
@@ -45,13 +47,16 @@ export async function verifyGeneratedLaboratory(managerContext, learnerContext, 
     // The studio offers the generation path only when a drafting model is configured.
     privateResponse(await manager.goto(`${studio}/new?curriculum=${CURRICULUM}`));
     await manager.getByRole("link", {
-      name: "Gerar um rascunho a partir de uma aula aprovada com o modelo local", exact: true,
+      name: "Gerar um rascunho a partir de uma aula aprovada com o modelo configurado", exact: true,
     }).click();
     await manager.locator("#scenario-generation").waitFor();
     const generateUrl = manager.url();
     privateResponse(await learner.goto(generateUrl), 403);
 
     const form = manager.locator("#scenario-generation form");
+    const live = process.env.TEST_LABORATORY_MODEL_LIVE === "1";
+    await form.getByText(`Enviar esta aula aprovada para ${process.env.TEST_LABORATORY_MODEL_LABEL}.`,
+      {exact: true}).waitFor();
     const option = form.locator("select[name='edition'] option", {hasText: LESSON_TITLE})
       .filter({hasText: "pt-BR"});
     assert.equal(await option.count(), 1, "the approved pt-BR fixture lesson must be offered once");
@@ -82,19 +87,27 @@ export async function verifyGeneratedLaboratory(managerContext, learnerContext, 
     assert.match(runDraftWorker(), /status=completed/);
     privateResponse(await manager.reload());
     assert.equal(await receipt.getAttribute("data-generation-state"), "completed");
-    await receipt.getByRole("heading", {name: "Confirme o pacote de política aprovado"}).waitFor();
-    assert.equal(await receipt.locator(".scenario-generated-files li").count(), 2);
-    assert.equal(await receipt.locator('li[data-approved="true"] code').textContent(), "policy-b.yaml");
+    const title = (await receipt.locator("#generated-title").textContent()).trim();
+    assert(title.length > 0);
+    const candidates = await receipt.locator(".scenario-generated-files li").count();
+    assert(candidates >= 2 && candidates <= 4, `unexpected candidate count ${candidates}`);
+    assert.equal(await receipt.locator('li[data-approved="true"]').count(), 1);
     assert.match(await receipt.locator(".scenario-generated-instructions").textContent(),
       /\/work\/release[\s\S]*\/work\/checksum/);
-
-    // The lesson travels as data in the user message, never in the instructions.
-    const calls = readFileSync(process.env.TEST_LABORATORY_MODEL_LOG, "utf8").trim().split("\n")
-      .map(line => JSON.parse(line));
-    assert.equal(calls.length, 1);
-    assert.equal(JSON.parse(calls[0].user).lesson_title, LESSON_TITLE);
-    assert(!calls[0].system.includes(LESSON_TITLE));
-    assert.equal(calls[0].schema.additionalProperties, false);
+    if (live) {
+      console.log(`Live model proposed "${title}" with ${candidates} candidates.`);
+    } else {
+      assert.equal(title, "Confirme o pacote de política aprovado");
+      assert.equal(candidates, 2);
+      assert.equal(await receipt.locator('li[data-approved="true"] code').textContent(), "policy-b.yaml");
+      // The lesson travels as data in the user message, never in the instructions.
+      const calls = readFileSync(process.env.TEST_LABORATORY_MODEL_LOG, "utf8").trim().split("\n")
+        .map(line => JSON.parse(line));
+      assert.equal(calls.length, 1);
+      assert.equal(JSON.parse(calls[0].user).lesson_title, LESSON_TITLE);
+      assert(!calls[0].system.includes(LESSON_TITLE));
+      assert.equal(calls[0].schema.additionalProperties, false);
+    }
 
     // Saving goes through the existing studio path and queues the runtime test.
     const save = manager.locator("#scenario-generation-save");
@@ -109,7 +122,7 @@ export async function verifyGeneratedLaboratory(managerContext, learnerContext, 
     privateResponse(await manager.reload());
     assert.equal(await state.getAttribute("data-state"), "passed");
     const labs = await learnerContext.request.get(new URL(`/${LOCALE}/lessons/${edition}/labs`, base).href);
-    assert(!(await labs.text()).includes("Confirme o pacote de política aprovado"),
+    assert(!(await labs.text()).includes(title),
       "a qualified draft stays private until independent approval");
     assert.deepEqual(errors, []);
   } finally {

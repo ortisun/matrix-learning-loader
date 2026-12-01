@@ -37,6 +37,34 @@ BEGIN
  EXCEPTION WHEN check_violation THEN rejected:=true; END;
  ASSERT rejected,'laboratory model pin was mutable';
 
+ -- ADR 0012: an OpenAI entry pins a dated snapshot through its derived digest.
+ INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+  prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer) VALUES
+  (md5('gld-openai')::uuid,'gpt-5.5-2026-04-23',
+   encode(digest('openai-model:gpt-5.5-2026-04-23','sha256'),'hex'),'laboratory-draft/1',
+   repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic reviewer'),
+  (md5('gld-openai-alias')::uuid,'gpt-5.5',encode(digest('openai-model:gpt-5.5','sha256'),'hex'),
+   'laboratory-draft/1',repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic reviewer');
+ rejected:=false;
+ BEGIN
+  INSERT INTO simulation.scenario_generation_model(model_id,provider,provider_model,provider_digest,approval_id)
+  VALUES('openai-alias','openai','gpt-5.5',encode(digest('openai-model:gpt-5.5','sha256'),'hex'),
+   md5('gld-openai-alias')::uuid);
+ EXCEPTION WHEN check_violation THEN rejected:=true; END;
+ ASSERT rejected,'an undated OpenAI alias was registered';
+ INSERT INTO simulation.scenario_generation_model(model_id,provider,provider_model,provider_digest,approval_id)
+ VALUES('openai-drafter','openai','gpt-5.5-2026-04-23',
+  encode(digest('openai-model:gpt-5.5-2026-04-23','sha256'),'hex'),md5('gld-openai')::uuid);
+ rejected:=false;
+ BEGIN
+  UPDATE simulation.scenario_generation_model SET provider='ollama' WHERE model_id='openai-drafter';
+ EXCEPTION WHEN check_violation THEN rejected:=true; END;
+ ASSERT rejected,'a model provider was mutable';
+ ASSERT (SELECT provider='openai' AND provider_model='gpt-5.5-2026-04-23'
+  FROM simulation.scenario_generation_model_label('openai-drafter')) IS NULL,
+  'a disabled model must not be offered';
+ ASSERT (SELECT provider='ollama' FROM simulation.scenario_generation_model_label('lab-drafter'));
+
  ASSERT has_function_privilege('web_test',
   'simulation.author_request_scenario_generation(text,uuid,uuid,uuid,text,boolean)','EXECUTE');
  ASSERT has_function_privilege('web_test','simulation.author_scenario_generation(text,uuid,uuid)','EXECUTE');
@@ -46,6 +74,7 @@ BEGIN
  ASSERT NOT has_function_privilege('web_test',
   'simulation.read_scenario_generation_source(uuid,uuid)','EXECUTE');
  ASSERT NOT has_table_privilege('web_test','agent_tools.laboratory_execution','SELECT');
+ ASSERT has_function_privilege('web_test','simulation.scenario_generation_model_label(text)','EXECUTE');
  ASSERT NOT has_table_privilege('web_test','simulation.scenario_generation_job','SELECT,INSERT,UPDATE,DELETE');
 
  PERFORM set_config('test.gld_program',(SELECT public_id::text FROM catalog.program WHERE program_id='cks'),true);
@@ -91,6 +120,7 @@ BEGIN
  ASSERT claimed->>'request_id'=first_request::text AND claimed->>'locale'='pt-BR'
   AND claimed->>'source' LIKE 'https://%'
   AND claimed->>'code'='generated-'||replace(first_request::text,'-','');
+ ASSERT claimed->>'provider'='ollama','the claim names the provider of the pinned model';
  ASSERT NOT (claimed ? 'lesson_body') AND NOT (claimed ? 'lesson_title'),
   'the claim must not release lesson text outside the registered tool';
  ASSERT (SELECT executed_at IS NULL FROM agent_tools.laboratory_execution

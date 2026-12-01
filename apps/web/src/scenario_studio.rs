@@ -508,8 +508,8 @@ fn create_screen(
             {generation.then(|| view! {
                 <p class="scenario-generation-link">
                     <a href=generate>{locale.text(
-                        "Generate a draft from an approved lesson with the local model",
-                        "Gerar um rascunho a partir de uma aula aprovada com o modelo local",
+                        "Generate a draft from an approved lesson with the configured model",
+                        "Gerar um rascunho a partir de uma aula aprovada com o modelo configurado",
                     )}</a>
                 </p>
             })}

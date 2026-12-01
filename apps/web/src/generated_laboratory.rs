@@ -46,6 +46,9 @@ pub enum Screen {
     Request {
         program: ProgramRow,
         curriculum: String,
+        /// Provider and pinned model that will receive the lesson, for example
+        /// `OpenAI · gpt-5.5-2026-04-23`.
+        provider_label: String,
         sources: Vec<Source>,
         request: String,
         csrf: String,
@@ -113,8 +116,8 @@ fn notice_view(locale: Locale, notice: Option<Notice>) -> Option<AnyView> {
                 "Selecione uma aula aprovada.",
             ),
             Notice::ConsentRequired => locale.text(
-                "Confirm that the lesson may be sent to the local model.",
-                "Confirme que a aula pode ser enviada ao modelo local.",
+                "Confirm that the lesson may be sent to the configured model.",
+                "Confirme que a aula pode ser enviada ao modelo configurado.",
             ),
             Notice::Busy => locale.text(
                 "Another draft request is still pending. Open it or wait for it to expire.",
@@ -133,10 +136,12 @@ fn notice_view(locale: Locale, notice: Option<Notice>) -> Option<AnyView> {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn request_screen(
     locale: Locale,
     program: ProgramRow,
     curriculum: String,
+    provider_label: String,
     sources: Vec<Source>,
     request: String,
     csrf: String,
@@ -159,8 +164,8 @@ fn request_screen(
                     <h1>{locale.text("Generate a lab draft", "Gerar rascunho de laboratório")}</h1>
                 </div>
                 <p>{locale.text(
-                    "The local model proposes candidate files and a short context. The platform sets the grading rules, and the draft still needs a passing runtime test and independent review.",
-                    "O modelo local propõe arquivos candidatos e um contexto curto. A plataforma define as regras de correção, e o rascunho ainda precisa passar no teste de execução e na revisão independente.",
+                    "The configured model proposes candidate files and a short context. The platform sets the grading rules, and the draft still needs a passing runtime test and independent review.",
+                    "O modelo configurado propõe arquivos candidatos e um contexto curto. A plataforma define as regras de correção, e o rascunho ainda precisa passar no teste de execução e na revisão independente.",
                 )}</p>
             </header>
             {notice}
@@ -187,10 +192,10 @@ fn request_screen(
                 </div>
                 <label class="scenario-consent">
                     <input type="checkbox" name="consent" value="true" required/>
-                    <span>{locale.text(
-                        "Send this approved lesson to the configured local model.",
-                        "Enviar esta aula aprovada ao modelo local configurado.",
-                    )}</span>
+                    <span>{format!("{} {provider_label}.", locale.text(
+                        "Send this approved lesson to",
+                        "Enviar esta aula aprovada para",
+                    ))}</span>
                 </label>
                 <button class="exam-primary" type="submit" disabled=!has_sources>
                     {locale.text("Request draft", "Solicitar rascunho")}
@@ -317,11 +322,21 @@ pub fn GeneratedLaboratoryScreen(locale: Locale, screen: Screen) -> AnyView {
         Screen::Request {
             program,
             curriculum,
+            provider_label,
             sources,
             request,
             csrf,
             notice,
-        } => request_screen(locale, program, curriculum, sources, request, csrf, notice),
+        } => request_screen(
+            locale,
+            program,
+            curriculum,
+            provider_label,
+            sources,
+            request,
+            csrf,
+            notice,
+        ),
         Screen::Receipt {
             program,
             curriculum,
@@ -363,6 +378,7 @@ mod tests {
         let screen = Screen::Request {
             program: program(),
             curriculum: "1.37".into(),
+            provider_label: "OpenAI · gpt-5.5-2026-04-23".into(),
             sources: vec![Source {
                 edition_id: "edition".into(),
                 title: "Verify releases".into(),
@@ -386,6 +402,7 @@ mod tests {
         assert!(html.contains("name=\"consent\" value=\"true\" required"));
         assert!(html.contains("<option value=\"edition\">supply-chain-1 · Verify releases · revisão 2 · pt-BR</option>"));
         assert!(html.contains("Confirme que a aula pode ser enviada"));
+        assert!(html.contains("Enviar esta aula aprovada para OpenAI · gpt-5.5-2026-04-23."));
     }
 
     #[test]
