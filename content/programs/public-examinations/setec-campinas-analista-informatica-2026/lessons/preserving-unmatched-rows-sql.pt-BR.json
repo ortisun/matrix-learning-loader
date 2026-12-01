@@ -1,0 +1,15 @@
+{
+  "program": "setec-campinas-analista-informatica-2026",
+  "curriculum_version": "edital-01-2026-r2",
+  "objective": "specific-db-sql-joins",
+  "lesson": "preserving-unmatched-rows-sql",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Como preservar linhas sem correspondência em relatórios SQL",
+  "body": "Uma central de serviços guarda setores em sectors(id PRIMARY KEY, name) e chamados em tickets(id PRIMARY KEY, sector_id, status). Um relatório costuma exigir duas decisões diferentes: quais linhas correspondem entre si e quais entidades precisam continuar visíveis quando não há correspondência. Um INNER JOIN devolve os pares encontrados. Um LEFT JOIN também preserva cada linha da entrada à esquerda; quando nenhum chamado corresponde ao setor, as colunas do chamado recebem NULL.\n\nPara listar somente os setores sem chamados, preserve primeiro os setores e depois selecione as linhas estendidas com valores nulos:\n\n```sql\nSELECT s.id, s.name\nFROM sectors AS s\nLEFT JOIN tickets AS t ON t.sector_id = s.id\nWHERE t.id IS NULL;\n```\n\nO teste usa t.id porque essa coluna identifica um chamado real e não é nula quando existe correspondência. Um INNER JOIN não consegue produzir a linha do setor sem chamado. Se a condição WHERE for removida, o resultado incluirá todos os setores e cada chamado correspondente, não apenas os setores sem chamados.\n\nA posição de um filtro altera o relatório. Para contar chamados abertos e manter os setores que têm zero chamados abertos, coloque o predicado de situação na condição da junção:\n\n```sql\nSELECT s.id, s.name, COUNT(t.id) AS open_tickets\nFROM sectors AS s\nLEFT JOIN tickets AS t\n  ON t.sector_id = s.id AND t.status = 'open'\nGROUP BY s.id, s.name;\n```\n\nO mesmo predicado em WHERE rejeitaria a linha estendida com valores nulos e removeria o setor sem chamado aberto. COUNT(*) conta as linhas de entrada, inclusive a linha preservada do setor. COUNT(t.id) conta apenas as linhas cujo identificador de chamado não é nulo; por isso, um setor sem correspondência recebe zero.\n\nPrática de recuperação: para cada requisito, nomeie as entidades que precisam permanecer visíveis, escolha a entrada à esquerda, identifique a condição de correspondência e decida se um predicado descreve a correspondência ou filtra o resultado concluído. Por fim, confira um setor sem chamados e outro com chamados em situação diferente.",
+  "sources": [
+    "https://anexos-r2.selecao.net.br/uploads/815/concursos/109/anexos/52b446b1-6df2-4a0c-a457-2215b9f5b58f.pdf",
+    "https://www.postgresql.org/docs/19/tutorial-join.html",
+    "https://www.postgresql.org/docs/19/functions-aggregate.html"
+  ]
+}

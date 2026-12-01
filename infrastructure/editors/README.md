@@ -1,0 +1,29 @@
+# Self-hosted lesson diagram editors
+
+Build the Excalidraw wrapper with the lock file, then start the two editors on independent loopback origins.
+
+```sh
+npm ci --ignore-scripts --prefix integrations/excalidraw
+npm run build --prefix integrations/excalidraw
+docker compose -f infrastructure/editors/compose.yaml up -d --build
+```
+
+Start learning-server with EXCALIDRAW_ORIGIN=http://localhost:8091 and DRAWIO_ORIGIN=http://localhost:8092. Visit the platform at http://127.0.0.1:3000. The host distinction isolates the platform's host-only session cookie from both editor services. Set PLATFORM_ORIGIN before starting Compose if the parent application uses a different origin. Production deployments need separate HTTPS hostnames, restricted editor egress, TLS termination and their own reviewed frame policies. Keep PostgreSQL credentials exclusively in the platform process.
+
+The diagram page requires an active session and an approved lesson edition. The editor appears inside a sandboxed frame. The bridge validates both the sending window and the configured origin, loads the native scene using the provider protocol and submits an explicitly saved document using the scoped form token. The Excalidraw wrapper bundles the official npm editor, React and local fonts. Its static host restricts connections and assets through CSP. Draw.io uses its official Docker distribution and JSON embed protocol. Editor code and third-party iframe interoperability are isolated from Rust authorization, revision control and persistence.
+
+The current lesson workspace offers one drawing per editor, author, tenant and lesson edition. Each changed save appends a PostgreSQL revision. An identical retry reuses the existing revision. Concurrent writes to the same revision key are arbitrated by the database. A stale write returns 409 with the submitted drawing available for review. Download retrieves the exact saved UTF-8 document with an attachment disposition. Document size is capped at four MiB. Uncompressed and compressed Draw.io pages are parsed with node, page and inflated-size bounds. Database policies scope all revisions to the authenticated tenant and author.
+
+## Reproduce the browser check
+
+Follow the web experiment build steps and build the Excalidraw wrapper above. Run:
+
+```sh
+VERIFY_EDITORS=1 infrastructure/web/verify.sh
+```
+
+The harness builds the static editor image and starts both editors on ephemeral loopback ports. It exercises the real editors, tests access with two accounts, and checks native download, stale writes and invalid input. Private fixture data and database containers are removed on exit.
+
+The Library generation drill can also start both editors with `VERIFY_GENERATED_DIAGRAM_EDITORS=1`. It creates a native evidence map from a cited draft, opens it in each editor and saves a second revision. The retry and conflict checks compare that revision with the downloaded native file. [Generated maps and scoped grants](../../docs/architecture/generated-diagrams.md#deployment-and-verification)
+
+The Rust provider validator handles native scene envelopes. Content sanitization of generated SVG previews, image attachment quotas, multi-document libraries, autosave, offline diagram recovery and administrative editor deployment hardening remain separate release requirements.

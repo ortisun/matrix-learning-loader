@@ -1,0 +1,194 @@
+use learning_domain::assessment::{
+    SINGLE_CHOICE_EXACT_POLICY, SingleChoiceEvaluator, SingleChoiceGrading, SingleChoicePrompt,
+};
+use learning_domain::authoring::is_https_reference;
+use serde::Deserialize;
+use sqlx::PgPool;
+use std::{env, error::Error, fs, path::Path};
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Draft {
+    program: String,
+    curriculum_version: String,
+    objective: String,
+    revision: i32,
+    locale: String,
+    prompt: SingleChoicePrompt,
+    grading: SingleChoiceGrading,
+    references: Vec<String>,
+}
+
+fn load(path: &Path) -> Result<Draft> {
+    let draft: Draft = serde_json::from_str(&fs::read_to_string(path)?)?;
+    if draft.revision < 1
+        || !matches!(draft.locale.as_str(), "en-US" | "pt-BR")
+        || draft.references.is_empty()
+        || draft.references.len() > 32
+        || draft
+            .references
+            .iter()
+            .any(|reference| !is_https_reference(reference))
+    {
+        return Err("invalid assessment revision, locale or references".into());
+    }
+    SingleChoiceEvaluator::new(draft.prompt.clone(), draft.grading.clone())?;
+    Ok(draft)
+}
+
+pub async fn import(path: &Path) -> Result<()> {
+    let draft = load(path)?;
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let key = draft.grading.import_material();
+    let material = serde_json::json!({
+        "stem": draft.prompt.stem, "options": draft.prompt.options, "references": draft.references,
+        "correct_option_id": key.correct_option_id, "correct_feedback": key.correct_feedback,
+        "incorrect_feedback": key.incorrect_feedback
+    });
+    let status: String = sqlx::query_scalar(
+        "SELECT status FROM assessment.store_practice_draft($1,$2,$3,$4,$5,$6,$7::jsonb)",
+    )
+    .bind(&draft.program)
+    .bind(&draft.curriculum_version)
+    .bind(&draft.objective)
+    .bind(&draft.prompt.id)
+    .bind(draft.revision)
+    .bind(&draft.locale)
+    .bind(material.to_string())
+    .fetch_one(&pool)
+    .await?;
+    match status.as_str() {
+        "created" | "replayed" => {}
+        "conflict" => return Err("assessment revision already contains different material".into()),
+        "invalid" => return Err("invalid assessment draft".into()),
+        _ => return Err("unexpected assessment import status".into()),
+    }
+    println!(
+        "Imported assessment draft {} revision {} ({})",
+        draft.prompt.id, draft.revision, draft.locale
+    );
+    Ok(())
+}
+
+async fn matches_import(draft: &Draft, db: &mut sqlx::PgConnection) -> Result<bool> {
+    let options = serde_json::to_string(&draft.prompt.options)?;
+    let key = draft.grading.import_material();
+    let matched = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(
+             SELECT FROM assessment.item_version i JOIN assessment.item_key k
+                   USING(program_id,curriculum_version,objective_id,item_id,revision,locale)
+              WHERE i.program_id=$1 AND i.curriculum_version=$2 AND i.objective_id=$3 AND i.item_id=$4
+                AND i.revision=$5 AND i.locale=$6 AND i.stem=$7 AND i.options=$8::jsonb
+                AND i.policy=$9 AND i.authoritative_references=$10
+                AND k.correct_option_id=$11 AND k.correct_feedback=$12 AND k.incorrect_feedback=$13
+         )",
+    )
+    .bind(&draft.program).bind(&draft.curriculum_version).bind(&draft.objective)
+    .bind(&draft.prompt.id).bind(draft.revision).bind(&draft.locale)
+    .bind(&draft.prompt.stem).bind(options).bind(SINGLE_CHOICE_EXACT_POLICY).bind(&draft.references)
+    .bind(key.correct_option_id).bind(key.correct_feedback).bind(key.incorrect_feedback)
+    .fetch_one(db).await?;
+    Ok(matched)
+}
+
+pub async fn approve(path: &Path, rationale: &str) -> Result<()> {
+    let draft = load(path)?;
+    let rationale = rationale.trim();
+    if rationale.is_empty() || rationale.chars().count() > 8192 {
+        return Err(
+            "expected a nonempty assessment review rationale of at most 8192 characters".into(),
+        );
+    }
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let mut tx = pool.begin().await?;
+    if !matches_import(&draft, &mut tx).await? {
+        return Err("reviewed file does not match the imported assessment draft".into());
+    }
+    let inserted = sqlx::query(
+        "INSERT INTO assessment.approval(
+            program_id,curriculum_version,objective_id,item_id,revision,locale,rationale
+         ) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
+    )
+    .bind(&draft.program)
+    .bind(&draft.curriculum_version)
+    .bind(&draft.objective)
+    .bind(&draft.prompt.id)
+    .bind(draft.revision)
+    .bind(&draft.locale)
+    .bind(rationale)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    tx.commit().await?;
+    if inserted == 1 {
+        println!(
+            "Approved assessment {} revision {} ({})",
+            draft.prompt.id, draft.revision, draft.locale
+        );
+    } else {
+        println!(
+            "Assessment {} revision {} ({}) was already approved",
+            draft.prompt.id, draft.revision, draft.locale
+        );
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn cks_question_editions_keep_the_same_choices_and_grading_key() {
+        let directory =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs/cncf/cks/questions");
+        for entry in fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|extension| extension != "json") {
+                continue;
+            }
+            let draft = load(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            let translation_locale = if draft.locale == "en-US" {
+                "pt-BR"
+            } else {
+                "en-US"
+            };
+            let translation_path =
+                directory.join(format!("{}.{translation_locale}.json", draft.prompt.id));
+            let translation = load(&translation_path)
+                .unwrap_or_else(|error| panic!("{}: {error}", translation_path.display()));
+
+            assert_eq!(translation.locale, translation_locale);
+            assert_eq!(draft.program, translation.program);
+            assert_eq!(draft.curriculum_version, translation.curriculum_version);
+            assert_eq!(draft.objective, translation.objective);
+            assert_eq!(draft.revision, translation.revision);
+            assert_eq!(draft.prompt.id, translation.prompt.id);
+            assert_eq!(
+                draft
+                    .prompt
+                    .options
+                    .iter()
+                    .map(|option| &option.id)
+                    .collect::<BTreeSet<_>>(),
+                translation
+                    .prompt
+                    .options
+                    .iter()
+                    .map(|option| &option.id)
+                    .collect::<BTreeSet<_>>(),
+                "option identifiers differ for {}",
+                draft.prompt.id,
+            );
+            assert_eq!(
+                draft.grading.import_material().correct_option_id,
+                translation.grading.import_material().correct_option_id,
+                "grading key differs for {}",
+                draft.prompt.id
+            );
+        }
+    }
+}

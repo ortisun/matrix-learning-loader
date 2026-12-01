@@ -1,0 +1,36 @@
+# Matrix Learning Loader
+
+A universal learning platform for studying, practicing, assessing and retaining knowledge. The first program is CKS. The Rust workspace includes a bilingual lesson reader, private notes and diagrams, FSRS reviews and an experimental container laboratory. PostgreSQL stores published editions, learner artifacts, review history and lab results. The CKS curriculum inventory tracks editorial coverage.
+
+## Start here
+
+- [Product requirements and release acceptance criteria](docs/MASTER_PROMPT.md)
+- [System architecture, domain ownership and dependency graph](docs/architecture/foundation.md)
+- [Architectural decision](docs/adr/0001-foundation.md)
+- [Threat model and isolation tests](docs/security/threat-model.md)
+- [Validation plan and prioritized backlog](docs/discovery/delivery.md)
+- [Container laboratory workflow and verification](infrastructure/labs/README.md)
+- [Browser terminal architecture and authority](docs/architecture/lab-terminal.md)
+- [Learner interface and responsive browser checks](docs/architecture/learner-interface.md)
+- [Flashcards and FSRS scheduling](docs/architecture/memory.md)
+- [Theoretical practice and editorial workflow](docs/architecture/theoretical-assessment.md)
+- [Practical evidence and next study activity](docs/architecture/practical-record.md)
+- [Learner dashboard and recurring mistakes](docs/architecture/learner-evidence.md)
+- [Daily study plans and bounded FSRS reviews](docs/architecture/study-plan.md)
+- [Self-hosted Excalidraw and Draw.io editors](infrastructure/editors/README.md)
+- [Bilingual web application and session isolation experiment](infrastructure/web/README.md)
+- [Authorized retrieval architecture](docs/adr/0004-authorized-retrieval.md)
+- [PostgreSQL image and recovery drills](infrastructure/postgres/README.md)
+- [Import curricula and draft lessons](docs/content-authoring/import.md)
+- [CKS source review and coverage status](content/programs/cncf/cks/README.md)
+
+## Run the inventory check
+
+With a Rust toolchain supporting edition 2024, run from the repository root:
+
+```sh
+cargo test --workspace --locked
+cargo run --locked -p catalog-check -- content/programs/cncf/cks/coverage.json
+```
+
+The checker reads a local authoring file and counts structurally valid competency mappings. Use the authoring workflow to import a draft and record its editorial approval before readers can open it.

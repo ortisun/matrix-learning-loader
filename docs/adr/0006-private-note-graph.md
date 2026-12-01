@@ -1,0 +1,11 @@
+# ADR 0006 — Keep personal links authoritative in Workspace
+
+Accepted for private relationships between saved contextual notes.
+
+Workspace owns the note, owner membership, direction, relation kind and creation time. A relationship has a stable UUID. Its two composite foreign keys bind each endpoint to the same tenant and author. Deleting either note cascades through the canonical relationship. An identical creation request for the same direction and kind replays the same relationship.
+
+Use one shared Apache AGE graph named `personal_knowledge` for this projection. Keep it separate from the public curriculum projection. Graph vertices identify private notes by UUID and exact owner. Graph relationships reference canonical link UUIDs. Canonical titles and provenance resolve on read. Note bodies, drafts, and revisions stay in Workspace tables. Updates to the projection occur in the canonical mutation transaction. A failed projection rolls back the relationship mutation.
+
+The web role receives only the four scoped functions. A read verifies the session, membership, strict-exam policy and current note visibility before crossing into AGE. A fixed parameterized query constrains both endpoints and the relationship to that membership. Returned relationship IDs and directions must match the relational records before the read can hydrate adjacent notes. Withdrawing a lesson hides its note and incident relationships from navigation until the edition is available again. The link remains owned throughout that interval. [AGE parameter binding](https://age.apache.org/age-manual/master/advanced/prepared_statements.html) · [PostgreSQL row security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html)
+
+We considered storing authoritative relationships directly in AGE, alongside a graph per learner. A relational authority makes composite ownership, uniqueness and cascading lifecycle constraints enforceable alongside the existing notes. The shared projection avoids per-learner schema creation. Direct traversal from raw AGE labels stays outside the web role. Extend the same boundary to new personal entity types only after defining their canonical identity and deletion behavior. Cross-learner sharing and capacity under representative graph sizes need separate qualification.

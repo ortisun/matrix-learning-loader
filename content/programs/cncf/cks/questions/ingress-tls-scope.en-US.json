@@ -1,0 +1,28 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "ingress-tls-scope",
+    "stem": "An Ingress in namespace ingress-study has `portal.example.test` in both `spec.tls.hosts` and `spec.rules.host`, references Secret `portal-edge-tls`, and routes to Service `training-portal-private`. The requirement is authenticated TLS from the client to the ingress edge only. Which interpretation is correct?",
+    "options": [
+      {"id": "edge-boundary", "text": "Keep the TLS Secret in ingress-study with `tls.crt` and `tls.key`, use a certificate whose SAN matches `portal.example.test`, and treat redirects or backend TLS as separate controller-specific configuration and validation."},
+      {"id": "cluster-secret", "text": "Store the TLS Secret once in a central namespace because an Ingress can reference a TLS Secret and Service from any namespace."},
+      {"id": "automatic-reencrypt", "text": "Adding `spec.tls` guarantees an HTTP-to-HTTPS redirect and a separately verified TLS connection from every ingress controller to the Service."},
+      {"id": "unrelated-hosts", "text": "The TLS host and rule host should be different so that SNI chooses the certificate while the Host header selects an unrelated application name."}
+    ]
+  },
+  "grading": {
+    "correct_option_id": "edge-boundary",
+    "correct_feedback": "The Secret and Service references are namespaced, the certificate identity must match the public hostname, and the portable Ingress TLS model protects the client-to-edge leg. Redirect and backend encryption behavior require explicit controller-specific design and independent checks.",
+    "incorrect_feedback": "Separate scope, identity, and transport legs. Keep the Secret and Service with the Ingress, match the certificate SAN and both host fields to the client hostname, and do not infer redirects or backend TLS from `spec.tls`."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls",
+    "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets",
+    "https://kubernetes.io/docs/reference/kubernetes-api/networking/ingress-v1/",
+    "https://www.rfc-editor.org/rfc/rfc9525.html"
+  ]
+}
