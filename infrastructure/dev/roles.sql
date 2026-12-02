@@ -7,6 +7,12 @@ FROM unnest(ARRAY['matrix_dev_app','matrix_dev_reviewer']) AS role
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname=role)
 \gexec
 
+-- The password in .state is authoritative: reapply it so a lost or
+-- regenerated state directory still matches the kept database volume.
+SELECT format('ALTER ROLE %I PASSWORD %L', role, :'pw')
+FROM unnest(ARRAY['matrix_dev_app','matrix_dev_reviewer']) AS role
+\gexec
+
 SELECT format('GRANT USAGE ON SCHEMA %1$I TO matrix_dev_app,matrix_dev_reviewer;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %1$I TO matrix_dev_app,matrix_dev_reviewer;
 GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA %1$I TO matrix_dev_app,matrix_dev_reviewer;
