@@ -34,13 +34,25 @@ pub(super) fn queue_redirect(code: &str) -> Response {
     notebook::private(Redirect::to(&format!("/{code}/reviews")).into_response())
 }
 
+#[derive(Deserialize)]
+pub struct CardSource {
+    highlight: Option<String>,
+}
+
 pub async fn new_card(
     State(pool): State<PgPool>,
     Path((code, edition)): Path<(String, String)>,
+    Query(source): Query<CardSource>,
     headers: HeaderMap,
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = token(&headers)?;
+    let (question, answer) = match source.highlight {
+        Some(id) => super::highlights::card_prefill(&pool, token, &id)
+            .await
+            .unwrap_or_default(),
+        None => Default::default(),
+    };
     let mut tx = notebook::scoped(&pool, token).await?;
     let title = notebook::context(&mut tx, &edition, lang).await?;
     let id: String = sqlx::query_scalar("SELECT gen_random_uuid()::text")
@@ -56,6 +68,8 @@ pub async fn new_card(
             title,
             id,
             csrf,
+            question,
+            answer,
         },
     )))
 }

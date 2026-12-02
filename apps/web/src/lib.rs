@@ -25,6 +25,9 @@ pub mod generated_flashcard;
 pub mod generated_laboratory;
 #[cfg(feature = "ssr")]
 pub mod generated_lesson;
+#[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
+mod highlight_marks;
+pub mod highlights_page;
 mod lab;
 #[cfg(feature = "ssr")]
 mod lab_policy;
@@ -337,7 +340,12 @@ pub enum Page {
         title: String,
         id: String,
         csrf: String,
+        question: String,
+        answer: String,
     },
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Highlights(highlights_page::HighlightLibrary),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     CreateVisualCard {
@@ -391,6 +399,8 @@ pub enum Page {
         revision: i32,
         #[serde(default)]
         study: Option<lesson_page::StudyTime>,
+        #[serde(default)]
+        highlights: Option<String>,
     },
 }
 
@@ -414,6 +424,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             .map_or_else(|| "/exams".to_owned(), |id| format!("/exams/{id}")),
         #[cfg(feature = "ssr")]
         Page::MistakeIndex(_) => "/mistakes".to_owned(),
+        #[cfg(feature = "ssr")]
+        Page::Highlights(_) => "/highlights".to_owned(),
         #[cfg(feature = "ssr")]
         Page::MistakeDetail(detail) => format!("/mistakes/{}", detail.id),
         #[cfg(feature = "ssr")]
@@ -651,12 +663,16 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             <generated_laboratory::GeneratedLaboratoryScreen locale screen=*screen/>
         }.into_any(),
         #[cfg(feature = "ssr")]
-        Page::CreateCard {edition,title,id,csrf} => view! {
+        Page::Highlights(library) => view! {
+            <highlights_page::HighlightLibraryScreen locale library/>
+        }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::CreateCard {edition,title,id,csrf,question,answer} => view! {
             <a href=format!("/{}/lessons/{edition}",locale.code())>{title}</a>
             <h1>{locale.text("Create flashcard","Criar cartão")}</h1>
             <form method="post"><input type="hidden" name="id" value=id/><input type="hidden" name="csrf" value=csrf/>
-            <label for="question">{locale.text("Question","Pergunta")}</label><textarea id="question" name="question" required maxlength=8000></textarea>
-            <label for="answer">{locale.text("Answer","Resposta")}</label><textarea id="answer" name="answer" required maxlength=32000></textarea>
+            <label for="question">{locale.text("Question","Pergunta")}</label><textarea id="question" name="question" required maxlength=8000>{question}</textarea>
+            <label for="answer">{locale.text("Answer","Resposta")}</label><textarea id="answer" name="answer" required maxlength=32000>{answer}</textarea>
             <label for="target">{locale.text("Desired retention (%)","Retenção desejada (%)")}</label>
             <input type="number" id="target" name="target" min="70" max="99" value="90" required/>
             <button>{locale.text("Create flashcard","Criar cartão")}</button></form>
@@ -731,6 +747,7 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             </section><a href=format!("/{}/reviews",locale.code())>{locale.text("Daily reviews","Revisões diárias")}</a>
             <p><a href=format!("/{}/exams", locale.code())>{locale.text("Timed practice", "Simulados")}</a></p>
             <p><a href=format!("/{}/mistakes", locale.code())>{locale.text("Error notebook", "Caderno de erros")}</a></p>
+            <p><a href=format!("/{}/highlights", locale.code())>{locale.text("My highlights", "Minhas marcações")}</a></p>
             <p><a href=format!("/{}/dashboard", locale.code())>{locale.text("Performance", "Desempenho")}</a></p>
             <p><a href=format!("/{}/study-plan", locale.code())>{locale.text("Study plan", "Plano de estudos")}</a></p>
             <p><a href=format!("/{}/library", locale.code())>{locale.text("Knowledge library", "Biblioteca de conhecimento")}</a></p>
@@ -787,8 +804,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             })}
             <note::Editor locale revision body csrf draft_key history/>
         }.into_any(),
-        Page::Lesson {edition,program,title,body,sources,revision,study} => view! {
-            <lesson_page::LessonScreen locale edition program title body sources revision study/>
+        Page::Lesson {edition,program,title,body,sources,revision,study,highlights} => view! {
+            <lesson_page::LessonScreen locale edition program title body sources revision study highlights/>
         }.into_any(),
     };
     view! {
@@ -821,6 +838,7 @@ mod tests {
             sources: vec![],
             revision: 1,
             study: None,
+            highlights: None,
         };
         let html = render(Locale::English, page);
         assert!(html.contains("<p>Read the example."));
@@ -1261,7 +1279,9 @@ pub fn hydrate() {
         exam_autosave::mount(&document, locale);
         return;
     }
-    if study_timer::mount(&document) {
+    let timed = study_timer::mount(&document);
+    let marked = highlight_marks::mount(&document, locale.code());
+    if timed || marked {
         return;
     }
     visual_preview::mount(&document, locale);

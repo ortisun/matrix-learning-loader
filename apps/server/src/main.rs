@@ -14,6 +14,7 @@ mod generated_flashcards;
 mod generated_laboratory;
 mod generated_lessons;
 mod generation;
+mod highlights;
 mod http_telemetry;
 mod labs;
 mod learner_dashboard;
@@ -124,6 +125,7 @@ async fn lesson(
         Some(token) => study_time::totals(&pool, token, &id).await,
         None => None,
     };
+    let highlights = session_token(&headers).map(highlights::key);
     Ok(render(
         locale,
         Page::Lesson {
@@ -137,15 +139,19 @@ async fn lesson(
             sources,
             revision,
             study,
+            highlights,
         },
     ))
 }
 
 fn render(locale: Locale, page: Page) -> Response {
     let scripts = match &page {
-        Page::CreateVisualCard { .. } | Page::Lesson { study: Some(_), .. } => {
-            r#"<script type="module" src="/bootstrap.js"></script>"#.to_owned()
-        }
+        Page::CreateVisualCard { .. }
+        | Page::Lesson { study: Some(_), .. }
+        | Page::Lesson {
+            highlights: Some(_),
+            ..
+        } => r#"<script type="module" src="/bootstrap.js"></script>"#.to_owned(),
         Page::ExamSession(session) if session.state == "active" => {
             r#"<script type="module" src="/bootstrap.js"></script>"#.to_owned()
         }
@@ -171,6 +177,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::CreateCard { .. }
         | Page::ReviewQueue { .. }
         | Page::ReviewHistory(_)
+        | Page::Highlights(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)
         | Page::AuthorCurriculum(_)
@@ -331,6 +338,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(agent_memory::router())
         .merge(mcp_connections::router())
         .merge(study_time::router())
+        .merge(highlights::router())
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
         .merge(generated_flashcards::router())

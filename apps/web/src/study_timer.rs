@@ -88,7 +88,7 @@ impl Counter {
                     counter.render();
                 }
                 // Signed out, closed-book exam or a changed page: stop quietly.
-                Err(Some(status)) if matches!(status, 401 | 403 | 404 | 422 | 423) => {
+                Err(Some(401 | 403 | 404 | 422 | 423)) => {
                     counter.stopped.set(true);
                 }
                 Err(_) => {}

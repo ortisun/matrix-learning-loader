@@ -60,6 +60,7 @@ pub fn LessonScreen(
     sources: Vec<String>,
     revision: i32,
     study: Option<StudyTime>,
+    highlights: Option<String>,
 ) -> AnyView {
     let document = lesson_text::parse(&body);
     let minutes = lesson_text::reading_minutes(document.words);
@@ -171,6 +172,14 @@ pub fn LessonScreen(
         .into_any()
     });
     let copy = lesson_text::render_blocks(document.blocks, locale, &assets);
+    let (marking, overlays) = match highlights {
+        Some(csrf) => {
+            let (rail, overlays) =
+                crate::highlights_page::lesson_tools(locale, edition.clone(), csrf);
+            (Some(rail), Some(overlays))
+        }
+        None => (None, None),
+    };
     view! {
         <div class="reading-progress" aria-hidden="true"></div>
         <article class="lesson-page" data-edition=edition>
@@ -180,9 +189,11 @@ pub fn LessonScreen(
                 <div class="lesson-copy">{copy}</div>
                 <aside class="lesson-rail" aria-label=locale.text("Study tools", "Ferramentas de estudo")>
                     {practice}
+                    {marking}
                     {reading}
                 </aside>
             </div>
+            {overlays}
         </article>
     }
     .into_any()
@@ -199,6 +210,7 @@ mod tests {
                 program=Link { id: "program-uuid".into(), title: "CKA".into() }
                 title="DNS".into() revision=2
                 study=Some(StudyTime { lesson_seconds: 3900, topic_seconds: 7260, today_seconds: 45, csrf: "seal".into() })
+                highlights=Some("hl-seal".into())
                 body="## First\n\nText with [docs](https://kubernetes.io/docs/).\n\n![Path](asset:dns.svg \"Query path\")\n\n## Second\n\nMore.".into()
                 sources=vec!["https://www.rfc-editor.org/rfc/rfc1034".into(), "http://insecure.example".into()]/>
         }
@@ -214,6 +226,10 @@ mod tests {
         assert!(html.contains("1 h 05 min"));
         assert!(html.contains("2 h 01 min"));
         assert!(html.contains("45 s"));
+        assert!(html.contains("id=\"lesson-highlights\""));
+        assert!(html.contains("data-csrf=\"hl-seal\""));
+        assert!(html.contains("id=\"hl-toolbar\""));
+        assert_eq!(html.matches("class=\"hl-swatch-button\"").count(), 8);
     }
 
     #[test]
