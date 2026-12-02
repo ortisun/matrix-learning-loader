@@ -178,7 +178,6 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::ReviewQueue { .. }
         | Page::ReviewHistory(_)
         | Page::Highlights(_)
-        | Page::HighlightReview(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)
         | Page::AuthorCurriculum(_)

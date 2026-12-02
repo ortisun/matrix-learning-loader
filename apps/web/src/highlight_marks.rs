@@ -47,6 +47,7 @@ fn is_space(unit: u16) -> bool {
 /// Wrap `[start, end)` in marks, one per text node it crosses.
 fn wrap(document: &Document, index: &Index, start: usize, end: usize, mark: &Highlight) -> bool {
     let mut first = true;
+    let mut last: Option<Element> = None;
     for (node, offset, length) in &index.nodes {
         let (offset, length) = (*offset, *length);
         if offset + length <= start || offset >= end {
@@ -73,7 +74,8 @@ fn wrap(document: &Document, index: &Index, start: usize, end: usize, mark: &Hig
         };
         let _ = element.set_attribute("class", "hl");
         let _ = element.set_attribute("data-highlight", &mark.id);
-        let _ = element.set_attribute("data-color", &mark.color);
+        let _ = element.set_attribute("data-category", &mark.category);
+        let _ = element.set_attribute("data-style", &mark.style);
         if mark.note.is_some() {
             let _ = element.set_attribute("data-note", "true");
         }
@@ -86,6 +88,13 @@ fn wrap(document: &Document, index: &Index, start: usize, end: usize, mark: &Hig
         };
         let _ = parent.insert_before(&element, Some(&target));
         let _ = element.append_child(&target);
+        last = Some(element);
+    }
+    // The last segment carries the numbered note badge.
+    if mark.note.is_some()
+        && let Some(last) = last
+    {
+        let _ = last.set_attribute("data-note-end", "true");
     }
     !first
 }
@@ -113,6 +122,33 @@ struct Pending {
     quote: String,
     prefix: String,
     suffix: String,
+    section: Option<String>,
+    position: i16,
+}
+
+/// What happens after a highlight is created from the toolbar.
+#[derive(Clone, Copy, PartialEq)]
+enum Then {
+    Nothing,
+    EditNote,
+    MakeCard,
+}
+
+/// Id of the last `##` heading at or before `node`, with its 1-based number.
+fn section_of(root: &Element, node: &Node) -> Option<(String, usize)> {
+    let headings = root.query_selector_all("h2[id]").ok()?;
+    let mut found = None;
+    for position in 0..headings.length() {
+        let heading = headings.item(position)?;
+        // DOCUMENT_POSITION_FOLLOWING: the node comes after this heading.
+        if heading.is_same_node(Some(node)) || heading.compare_document_position(node) & 4 != 0 {
+            let heading: Element = heading.dyn_into().ok()?;
+            found = heading
+                .get_attribute("id")
+                .map(|id| (id, position as usize + 1));
+        }
+    }
+    found
 }
 
 struct State {
@@ -128,7 +164,10 @@ struct State {
     marks: RefCell<Vec<(Highlight, bool)>>,
     pending: RefCell<Option<Pending>>,
     open: RefCell<Option<String>>,
-    color: RefCell<String>,
+    /// Category chosen in the editor, and the one the toolbar offers first.
+    category: RefCell<String>,
+    last_category: RefCell<String>,
+    style: RefCell<String>,
 }
 
 fn label(rail: &Element, name: &str) -> String {
@@ -207,7 +246,13 @@ impl State {
             let _ = button.set_attribute("type", "button");
             let _ = button.set_attribute("class", "hl-item");
             let _ = button.set_attribute("data-highlight", &mark.id);
-            let _ = button.set_attribute("data-color", &mark.color);
+            let _ = button.set_attribute("data-category", &mark.category);
+            let _ = button.set_attribute("data-style", &mark.style);
+            if let Ok(kind) = self.document.create_element("small") {
+                let _ = kind.set_attribute("class", "hl-kind");
+                kind.set_text_content(Some(&self.describe(mark)));
+                let _ = button.append_child(&kind);
+            }
             let excerpt: String = mark.quote.chars().take(140).collect();
             let excerpt = if excerpt.len() < mark.quote.len() {
                 format!("{excerpt}…")
@@ -245,14 +290,44 @@ impl State {
             .set_attribute("data-count", &marks.len().to_string());
     }
 
+    /// "§02 · 40% · Exam trap · underlined" for the rail.
+    fn describe(&self, mark: &Highlight) -> String {
+        let mut parts = Vec::new();
+        if let Some(section) = &mark.section
+            && let Ok(headings) = self.root.query_selector_all("h2[id]")
+        {
+            for position in 0..headings.length() {
+                if let Some(heading) = headings
+                    .item(position)
+                    .and_then(|node| node.dyn_into::<Element>().ok())
+                    && heading.get_attribute("id").as_deref() == Some(section.as_str())
+                {
+                    parts.push(format!("§{:02}", position + 1));
+                }
+            }
+        }
+        if let Some(position) = mark.position {
+            parts.push(format!("{position}%"));
+        }
+        let mut kind = label(&self.rail, &mark.category);
+        if mark.style == "underline" {
+            kind = format!("{kind} · {}", label(&self.rail, "underlined"));
+        }
+        parts.push(kind);
+        parts.join(" · ")
+    }
+
     fn hide_toolbar(&self) {
         let _ = self.toolbar.set_attribute("hidden", "");
         self.pending.replace(None);
     }
 
-    fn place(&self, element: &HtmlElement, top: f64, left: f64) {
-        let window = web_sys::window();
-        let (x, y) = window
+    /// Position a floating panel in document coordinates, kept inside the
+    /// viewport. `centered` panels are centred on `left` (the toolbar uses
+    /// `translateX(-50%)`); others start at `left`. Call after unhiding, so
+    /// the width is known.
+    fn place(&self, element: &HtmlElement, top: f64, left: f64, centered: bool) {
+        let (x, y) = web_sys::window()
             .map(|window| {
                 (
                     window.scroll_x().unwrap_or(0.0),
@@ -260,11 +335,17 @@ impl State {
                 )
             })
             .unwrap_or((0.0, 0.0));
-        let width = self
+        let viewport = self
             .document
             .document_element()
             .map_or(1024.0, |root| f64::from(root.client_width()));
-        let left = (left + x).clamp(x + 12.0, x + (width - 12.0).max(12.0));
+        let width = f64::from(element.offset_width()).min(viewport - 16.0);
+        let (low, high) = if centered {
+            (8.0 + width / 2.0, viewport - 8.0 - width / 2.0)
+        } else {
+            (8.0, viewport - 8.0 - width)
+        };
+        let left = x + left.clamp(low, high.max(low));
         let style = element.style();
         let _ = style.set_property("top", &format!("{}px", (top + y).max(0.0)));
         let _ = style.set_property("left", &format!("{left}px"));
@@ -324,18 +405,30 @@ impl State {
             return;
         }
         let text = &found.text;
+        let section = section_of(&self.root, &start_node).map(|(id, _)| id);
+        let position = (start * 100 / text.len().max(1)).min(100) as i16;
         self.pending.replace(Some(Pending {
             quote: String::from_utf16_lossy(&text[start..end]),
             prefix: String::from_utf16_lossy(&text[start.saturating_sub(CONTEXT)..start]),
             suffix: String::from_utf16_lossy(&text[end..(end + CONTEXT).min(text.len())]),
+            section,
+            position,
         }));
+        let offered = self.last_category.borrow().clone();
+        press(
+            &self.toolbar,
+            "[data-kind='create']",
+            "data-category",
+            &offered,
+        );
         let rect = range.get_bounding_client_rect();
+        let _ = self.toolbar.remove_attribute("hidden");
         self.place(
             &self.toolbar,
-            rect.top() - 52.0,
+            rect.top() - 56.0,
             rect.left() + rect.width() / 2.0,
+            true,
         );
-        let _ = self.toolbar.remove_attribute("hidden");
     }
 
     fn insert(&self, mark: Highlight) {
@@ -352,20 +445,19 @@ impl State {
             .map(|(mark, _)| mark.clone())
     }
 
-    fn set_editor_color(&self, color: &str) {
-        self.color.replace(color.to_owned());
-        if let Ok(buttons) = self.editor.query_selector_all("[data-kind='edit']") {
-            for position in 0..buttons.length() {
-                if let Some(button) = buttons
-                    .item(position)
-                    .and_then(|node| node.dyn_into::<Element>().ok())
-                {
-                    let pressed = button.get_attribute("data-color").as_deref() == Some(color);
-                    let _ = button
-                        .set_attribute("aria-pressed", if pressed { "true" } else { "false" });
-                }
-            }
-        }
+    fn set_editor_category(&self, category: &str) {
+        self.category.replace(category.to_owned());
+        press(
+            &self.editor,
+            "[data-kind='edit']",
+            "data-category",
+            category,
+        );
+    }
+
+    fn set_editor_style(&self, style: &str) {
+        self.style.replace(style.to_owned());
+        press(&self.editor, "[data-style]", "data-style", style);
     }
 
     fn open_editor(&self, id: &str, focus_note: bool) {
@@ -386,7 +478,8 @@ impl State {
                 ),
             );
         }
-        self.set_editor_color(&mark.color);
+        self.set_editor_category(&mark.category);
+        self.set_editor_style(&mark.style);
         let note = self.note_field();
         if let Some(note) = &note {
             note.set_value(mark.note.as_deref().unwrap_or(""));
@@ -402,11 +495,11 @@ impl State {
                     .ok()
                     .flatten()
             });
+        let _ = self.editor.remove_attribute("hidden");
         if let Some(anchor) = anchor {
             let rect = anchor.get_bounding_client_rect();
-            self.place(&self.editor, rect.bottom() + 10.0, rect.left());
+            self.place(&self.editor, rect.bottom() + 10.0, rect.left(), false);
         }
-        let _ = self.editor.remove_attribute("hidden");
         if focus_note {
             if let Some(note) = note {
                 let _ = note.focus();
@@ -459,14 +552,49 @@ impl State {
     }
 }
 
-fn create(state: &Rc<State>, color: &str, then_edit: bool) {
+/// Set `aria-pressed` on the buttons under `scope` whose `attribute` equals `value`.
+fn press(scope: &Element, selector: &str, attribute: &str, value: &str) {
+    if let Ok(buttons) = scope.query_selector_all(selector) {
+        for position in 0..buttons.length() {
+            if let Some(button) = buttons
+                .item(position)
+                .and_then(|node| node.dyn_into::<Element>().ok())
+            {
+                let pressed = button.get_attribute(attribute).as_deref() == Some(value);
+                let _ =
+                    button.set_attribute("aria-pressed", if pressed { "true" } else { "false" });
+            }
+        }
+    }
+}
+
+fn copy(state: &Rc<State>) {
     let Some(pending) = state.pending.borrow_mut().take() else {
         return;
     };
     let _ = state.toolbar.set_attribute("hidden", "");
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let promise = window.navigator().clipboard().write_text(&pending.quote);
+    let state = Rc::clone(state);
+    spawn_local(async move {
+        if JsFuture::from(promise).await.is_ok() {
+            state.announce(&label(&state.rail, "copied"));
+        }
+    });
+}
+
+fn create(state: &Rc<State>, category: &str, style: &str, then: Then) {
+    let Some(pending) = state.pending.borrow_mut().take() else {
+        return;
+    };
+    let _ = state.toolbar.set_attribute("hidden", "");
+    state.last_category.replace(category.to_owned());
     let body = serde_json::json!({
         "csrf": state.csrf, "quote": pending.quote, "prefix": pending.prefix,
-        "suffix": pending.suffix, "color": color,
+        "suffix": pending.suffix, "category": category, "style": style,
+        "section": pending.section, "position": pending.position,
     })
     .to_string();
     let url = format!("/api/lessons/{}/highlights", state.edition);
@@ -488,8 +616,17 @@ fn create(state: &Rc<State>, color: &str, then_edit: bool) {
                 let id = mark.id.clone();
                 state.insert(mark);
                 state.announce(&label(&state.rail, "saved"));
-                if then_edit {
-                    state.open_editor(&id, true);
+                match then {
+                    Then::EditNote => state.open_editor(&id, true),
+                    Then::MakeCard => {
+                        if let Some(window) = web_sys::window() {
+                            let _ = window.location().assign(&format!(
+                                "/{}/lessons/{}/cards/new?highlight={id}",
+                                state.locale, state.edition
+                            ));
+                        }
+                    }
+                    Then::Nothing => {}
                 }
             }
             None => state.announce(&label(&state.rail, "failed")),
@@ -506,7 +643,8 @@ fn change(state: &Rc<State>, action: &'static str) {
         .map(|field| field.value())
         .unwrap_or_default();
     let body = serde_json::json!({
-        "csrf": state.csrf, "action": action, "color": *state.color.borrow(), "note": note,
+        "csrf": state.csrf, "action": action, "category": *state.category.borrow(),
+        "style": *state.style.borrow(), "note": note,
     })
     .to_string();
     let url = format!("/api/highlights/{id}");
@@ -602,7 +740,9 @@ pub fn mount(document: &Document, locale: &str) -> bool {
         marks: RefCell::new(Vec::new()),
         pending: RefCell::new(None),
         open: RefCell::new(None),
-        color: RefCell::new("yellow".to_owned()),
+        category: RefCell::new("concept".to_owned()),
+        last_category: RefCell::new("concept".to_owned()),
+        style: RefCell::new("highlight".to_owned()),
     });
 
     for event in ["mouseup", "keyup", "touchend"] {
@@ -626,20 +766,30 @@ pub fn mount(document: &Document, locale: &str) -> bool {
     {
         let state_ref = Rc::clone(&state);
         listen(&state.toolbar, "click", move |event| {
-            if let Some(color) = closest_attribute(&event, "[data-color]", "data-color") {
-                create(&state_ref, &color, false);
-            } else if closest_attribute(&event, "[data-action]", "data-action").as_deref()
-                == Some("note")
-            {
-                create(&state_ref, "yellow", true);
+            if let Some(category) = closest_attribute(&event, "[data-category]", "data-category") {
+                create(&state_ref, &category, "highlight", Then::Nothing);
+                return;
+            }
+            let offered = state_ref.last_category.borrow().clone();
+            match closest_attribute(&event, "[data-action]", "data-action").as_deref() {
+                Some("underline") => create(&state_ref, &offered, "underline", Then::Nothing),
+                Some("note") => create(&state_ref, &offered, "highlight", Then::EditNote),
+                Some("card") => create(&state_ref, &offered, "highlight", Then::MakeCard),
+                Some("copy") => copy(&state_ref),
+                _ => {}
             }
         });
     }
     {
         let state_ref = Rc::clone(&state);
         listen(&state.editor, "click", move |event| {
-            if let Some(color) = closest_attribute(&event, "[data-kind='edit']", "data-color") {
-                state_ref.set_editor_color(&color);
+            if let Some(category) = closest_attribute(&event, "[data-kind='edit']", "data-category")
+            {
+                state_ref.set_editor_category(&category);
+                return;
+            }
+            if let Some(style) = closest_attribute(&event, "[data-style]", "data-style") {
+                state_ref.set_editor_style(&style);
                 return;
             }
             match closest_attribute(&event, "[data-action]", "data-action").as_deref() {

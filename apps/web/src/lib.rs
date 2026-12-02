@@ -348,9 +348,6 @@ pub enum Page {
     Highlights(highlights_page::HighlightLibrary),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
-    HighlightReview(highlights_page::HighlightReview),
-    #[cfg(feature = "ssr")]
-    #[serde(skip)]
     CreateVisualCard {
         edition: String,
         title: String,
@@ -429,8 +426,6 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         Page::MistakeIndex(_) => "/mistakes".to_owned(),
         #[cfg(feature = "ssr")]
         Page::Highlights(_) => "/highlights".to_owned(),
-        #[cfg(feature = "ssr")]
-        Page::HighlightReview(_) => "/highlights/review".to_owned(),
         #[cfg(feature = "ssr")]
         Page::MistakeDetail(detail) => format!("/mistakes/{}", detail.id),
         #[cfg(feature = "ssr")]
@@ -670,10 +665,6 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::Highlights(library) => view! {
             <highlights_page::HighlightLibraryScreen locale library/>
-        }.into_any(),
-        #[cfg(feature = "ssr")]
-        Page::HighlightReview(review) => view! {
-            <highlights_page::HighlightReviewScreen locale review/>
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::CreateCard {edition,title,id,csrf,question,answer} => view! {

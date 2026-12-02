@@ -4,6 +4,11 @@ BEGIN;
 -- (the exact passage plus up to 64 characters of context on each side), so it
 -- survives re-rendering and usually a new revision of the lesson. It belongs to
 -- the lesson identity and locale, not to one edition.
+--
+-- The category says why the passage matters: a key concept, a command or
+-- syntax, an exam trap, or a doubt. Each category has one colour in the
+-- interface. Section and position (0-100 % through the lesson text) locate it
+-- for display and lesson-order sorting; the quote remains the anchor.
 CREATE TABLE workspace.highlight (
     highlight_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
@@ -17,7 +22,10 @@ CREATE TABLE workspace.highlight (
     quote text NOT NULL CHECK (length(quote) BETWEEN 1 AND 2000 AND quote=btrim(quote)),
     prefix text NOT NULL DEFAULT '' CHECK (length(prefix)<=64),
     suffix text NOT NULL DEFAULT '' CHECK (length(suffix)<=64),
-    color text NOT NULL CHECK (color IN ('yellow','green','blue','pink')),
+    category text NOT NULL CHECK (category IN ('concept','command','trap','doubt')),
+    style text NOT NULL DEFAULT 'highlight' CHECK (style IN ('highlight','underline')),
+    section text CHECK (section IS NULL OR section ~ '^[a-z0-9][a-z0-9-]{0,95}$'),
+    position smallint CHECK (position IS NULL OR position BETWEEN 0 AND 100),
     note text CHECK (note IS NULL OR length(note) BETWEEN 1 AND 4000),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -35,8 +43,10 @@ CREATE FUNCTION workspace.highlight_json(mark workspace.highlight)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $function$
     SELECT jsonb_build_object(
         'id', mark.highlight_id, 'quote', mark.quote, 'prefix', mark.prefix, 'suffix', mark.suffix,
-        'color', mark.color, 'note', mark.note,
+        'category', mark.category, 'style', mark.style, 'section', mark.section, 'position', mark.position,
+        'note', mark.note,
         'created_at', to_char(mark.created_at AT TIME ZONE 'UTC','YYYY-MM-DD'),
+        'age_days', (clock_timestamp() AT TIME ZONE 'UTC')::date - (mark.created_at AT TIME ZONE 'UTC')::date,
         'review_count', mark.review_count,
         'objective', mark.objective_id,
         'edition', coalesce(latest.edition_id, mark.edition_id),
@@ -70,7 +80,8 @@ $function$;
 -- Returns {status: created|restricted|unauthenticated|not_found|invalid, highlight}.
 CREATE FUNCTION workspace.save_highlight(
     session_token text, requested_edition uuid, passage text, before_text text, after_text text,
-    requested_color text, requested_note text
+    requested_category text, requested_style text, requested_note text,
+    requested_section text, requested_position smallint
 )
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $function$
 DECLARE authority record; lesson record; made workspace.highlight;
@@ -81,9 +92,13 @@ BEGIN
     IF NOT FOUND THEN RETURN jsonb_build_object('status','not_found'); END IF;
     passage:=btrim(passage);
     requested_note:=workspace.clean_highlight_note(requested_note);
+    requested_style:=coalesce(requested_style,'highlight');
     IF passage IS NULL OR length(passage) NOT BETWEEN 1 AND 2000
        OR length(coalesce(before_text,''))>64 OR length(coalesce(after_text,''))>64
-       OR requested_color IS NULL OR requested_color NOT IN ('yellow','green','blue','pink')
+       OR requested_category IS NULL OR requested_category NOT IN ('concept','command','trap','doubt')
+       OR requested_style NOT IN ('highlight','underline')
+       OR requested_section IS NOT NULL AND requested_section !~ '^[a-z0-9][a-z0-9-]{0,95}$'
+       OR requested_position IS NOT NULL AND requested_position NOT BETWEEN 0 AND 100
        OR length(coalesce(requested_note,''))>4000 THEN
         RETURN jsonb_build_object('status','invalid');
     END IF;
@@ -92,19 +107,22 @@ BEGIN
         RETURN jsonb_build_object('status','invalid');
     END IF;
     INSERT INTO workspace.highlight(tenant_id,learner_id,program_id,curriculum_version,lesson_id,objective_id,
-        locale,edition_id,quote,prefix,suffix,color,note)
+        locale,edition_id,quote,prefix,suffix,category,style,section,position,note)
     VALUES(authority.tenant_id,authority.learner_id,lesson.program_id,lesson.curriculum_version,lesson.lesson_id,
         lesson.objective_id,lesson.locale,lesson.edition_id,passage,coalesce(before_text,''),
-        coalesce(after_text,''),requested_color,requested_note)
+        coalesce(after_text,''),requested_category,requested_style,requested_section,requested_position,
+        requested_note)
     RETURNING * INTO made;
     RETURN jsonb_build_object('status','created','highlight',workspace.highlight_json(made));
 END
 $function$;
 
--- Change colour and note (NULL colour keeps it), mark as reviewed, or remove.
+-- Change category, style and note (NULL category or style keeps it), mark as
+-- reviewed, or remove.
 -- Returns {status: updated|reviewed|removed|restricted|unauthenticated|not_found|invalid, highlight}.
 CREATE FUNCTION workspace.change_highlight(
-    session_token text, requested_highlight uuid, action text, requested_color text, requested_note text
+    session_token text, requested_highlight uuid, action text,
+    requested_category text, requested_style text, requested_note text
 )
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $function$
 DECLARE authority record; changed workspace.highlight;
@@ -124,12 +142,14 @@ BEGIN
           AND (mark.tenant_id, mark.learner_id)=(authority.tenant_id, authority.learner_id)
         RETURNING * INTO changed;
     ELSIF action='update' THEN
-        IF requested_color IS NOT NULL AND requested_color NOT IN ('yellow','green','blue','pink')
+        IF requested_category IS NOT NULL AND requested_category NOT IN ('concept','command','trap','doubt')
+           OR requested_style IS NOT NULL AND requested_style NOT IN ('highlight','underline')
            OR length(coalesce(requested_note,''))>4000 THEN
             RETURN jsonb_build_object('status','invalid');
         END IF;
         UPDATE workspace.highlight AS mark
-        SET color=coalesce(requested_color, mark.color), note=requested_note, updated_at=clock_timestamp()
+        SET category=coalesce(requested_category, mark.category), style=coalesce(requested_style, mark.style),
+            note=requested_note, updated_at=clock_timestamp()
         WHERE mark.highlight_id=requested_highlight
           AND (mark.tenant_id, mark.learner_id)=(authority.tenant_id, authority.learner_id)
         RETURNING * INTO changed;
@@ -152,7 +172,7 @@ BEGIN
     SELECT edition.* INTO lesson FROM content.approved_edition AS edition WHERE edition.edition_id=requested_edition;
     IF NOT FOUND THEN RETURN jsonb_build_object('status','not_found'); END IF;
     RETURN jsonb_build_object('status','ok','highlights', coalesce((
-        SELECT jsonb_agg(workspace.highlight_json(mark) ORDER BY mark.created_at)
+        SELECT jsonb_agg(workspace.highlight_json(mark) ORDER BY mark.position NULLS LAST, mark.created_at)
         FROM workspace.highlight AS mark
         WHERE (mark.tenant_id, mark.learner_id)=(authority.tenant_id, authority.learner_id)
           AND (mark.program_id, mark.curriculum_version, mark.lesson_id, mark.locale)
@@ -161,37 +181,62 @@ BEGIN
 END
 $function$;
 
--- Every highlight of the learner, newest first, optionally filtered by colour,
--- text, or only those due for review. Also returns the due count.
+-- The learner's highlights with filters, an order and the counts the filter
+-- panel shows. Filters: categories (NULL or empty = all), program public id,
+-- text in quote or note, only those with a note, only those due for review.
+-- Order: recent (newest first), lesson (lesson, then position) or category.
+-- Counts ignore the category filter so every checkbox shows its own total.
 CREATE FUNCTION workspace.highlight_library(
-    session_token text, requested_color text, search text, due_only boolean, row_limit integer
+    session_token text, requested_categories text[], requested_program uuid, search text,
+    with_note boolean, due_only boolean, ordering text, row_limit integer
 )
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $function$
 DECLARE authority record; pattern text;
 BEGIN
     SELECT * INTO STRICT authority FROM workspace.mistake_authority(session_token, false);
     IF authority.status<>'authorized' THEN RETURN jsonb_build_object('status', authority.status); END IF;
+    IF ordering IS NOT NULL AND ordering NOT IN ('recent','lesson','category') THEN
+        RETURN jsonb_build_object('status','invalid');
+    END IF;
     pattern:=CASE WHEN nullif(btrim(search),'') IS NULL THEN NULL
         ELSE '%'||replace(replace(replace(left(btrim(search),200),'\','\\'),'%','\%'),'_','\_')||'%' END;
-    RETURN jsonb_build_object('status','ok',
-        'total', (SELECT count(*) FROM workspace.highlight AS mark
-            WHERE (mark.tenant_id, mark.learner_id)=(authority.tenant_id, authority.learner_id)),
-        'due', (SELECT count(*) FROM workspace.highlight AS mark
+    RETURN (
+        WITH owned AS (
+            SELECT mark.*, workspace.highlight_due(mark) AS due FROM workspace.highlight AS mark
             WHERE (mark.tenant_id, mark.learner_id)=(authority.tenant_id, authority.learner_id)
-              AND workspace.highlight_due(mark)),
-        'highlights', coalesce((
-            SELECT jsonb_agg(workspace.highlight_json(picked) ORDER BY
-                CASE WHEN due_only THEN picked.last_reviewed_at END ASC NULLS FIRST, picked.created_at DESC)
-            FROM (
-                SELECT mark.* FROM workspace.highlight AS mark
-                WHERE (mark.tenant_id, mark.learner_id)=(authority.tenant_id, authority.learner_id)
-                  AND (requested_color IS NULL OR mark.color=requested_color)
-                  AND (pattern IS NULL OR mark.quote ILIKE pattern OR mark.note ILIKE pattern)
-                  AND (NOT coalesce(due_only,false) OR workspace.highlight_due(mark))
-                ORDER BY CASE WHEN due_only THEN mark.last_reviewed_at END ASC NULLS FIRST, mark.created_at DESC
-                LIMIT greatest(1, least(coalesce(row_limit,500), 1000))
-            ) AS picked
-        ), '[]'::jsonb));
+        ), scoped AS (
+            SELECT owned.* FROM owned
+            LEFT JOIN catalog.public_program AS program ON program.program_id=owned.program_id
+            WHERE (requested_program IS NULL OR program.public_id=requested_program)
+              AND (pattern IS NULL OR owned.quote ILIKE pattern OR owned.note ILIKE pattern)
+              AND (NOT coalesce(with_note,false) OR owned.note IS NOT NULL)
+              AND (NOT coalesce(due_only,false) OR owned.due)
+        ), ranked AS (
+            SELECT scoped.highlight_id, row_number() OVER (ORDER BY
+                CASE WHEN due_only THEN scoped.last_reviewed_at END ASC NULLS FIRST,
+                CASE WHEN ordering='category'
+                    THEN array_position(ARRAY['concept','command','trap','doubt'], scoped.category) END,
+                CASE WHEN ordering='lesson' THEN scoped.program_id END,
+                CASE WHEN ordering='lesson' THEN scoped.lesson_id END,
+                CASE WHEN ordering='lesson' THEN scoped.position END NULLS LAST,
+                scoped.created_at DESC, scoped.highlight_id) AS ordinal
+            FROM scoped
+            WHERE coalesce(cardinality(requested_categories),0)=0 OR scoped.category=ANY(requested_categories)
+        )
+        SELECT jsonb_build_object('status','ok',
+            'total', (SELECT count(*) FROM owned),
+            'lessons', (SELECT count(DISTINCT (owned.program_id, owned.lesson_id)) FROM owned),
+            'due', (SELECT count(*) FROM owned WHERE owned.due),
+            'categories', (SELECT jsonb_object_agg(kind, (SELECT count(*) FROM scoped WHERE scoped.category=kind))
+                FROM unnest(ARRAY['concept','command','trap','doubt']) AS kind),
+            'programs', coalesce((SELECT jsonb_agg(jsonb_build_object('id',program.public_id,'name',program.name,
+                    'count',counted.total) ORDER BY counted.total DESC, program.name)
+                FROM (SELECT owned.program_id, count(*) AS total FROM owned GROUP BY owned.program_id) AS counted
+                JOIN catalog.public_program AS program USING (program_id)), '[]'::jsonb),
+            'highlights', coalesce((SELECT jsonb_agg(workspace.highlight_json(mark) ORDER BY ranked.ordinal)
+                FROM ranked JOIN workspace.highlight AS mark USING (highlight_id)
+                WHERE ranked.ordinal<=greatest(1, least(coalesce(row_limit,500), 1000))), '[]'::jsonb))
+    );
 END
 $function$;
 
@@ -213,10 +258,10 @@ $function$;
 REVOKE ALL ON workspace.highlight FROM PUBLIC;
 REVOKE ALL ON FUNCTION workspace.highlight_json(workspace.highlight), workspace.highlight_due(workspace.highlight),
     workspace.clean_highlight_note(text),
-    workspace.save_highlight(text,uuid,text,text,text,text,text),
-    workspace.change_highlight(text,uuid,text,text,text),
+    workspace.save_highlight(text,uuid,text,text,text,text,text,text,text,smallint),
+    workspace.change_highlight(text,uuid,text,text,text,text),
     workspace.lesson_highlights(text,uuid),
-    workspace.highlight_library(text,text,text,boolean,integer),
+    workspace.highlight_library(text,text[],uuid,text,boolean,boolean,text,integer),
     workspace.read_highlight(text,uuid) FROM PUBLIC;
 
 COMMIT;

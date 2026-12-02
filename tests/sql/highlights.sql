@@ -5,10 +5,10 @@ SELECT set_config('test.hl_other', :'other_token', true) AS other_token \gset
 
 DO $test$
 BEGIN
- ASSERT has_function_privilege('web_test','workspace.save_highlight(text,uuid,text,text,text,text,text)','EXECUTE');
- ASSERT has_function_privilege('web_test','workspace.change_highlight(text,uuid,text,text,text)','EXECUTE');
+ ASSERT has_function_privilege('web_test','workspace.save_highlight(text,uuid,text,text,text,text,text,text,text,smallint)','EXECUTE');
+ ASSERT has_function_privilege('web_test','workspace.change_highlight(text,uuid,text,text,text,text)','EXECUTE');
  ASSERT has_function_privilege('web_test','workspace.lesson_highlights(text,uuid)','EXECUTE');
- ASSERT has_function_privilege('web_test','workspace.highlight_library(text,text,text,boolean,integer)','EXECUTE');
+ ASSERT has_function_privilege('web_test','workspace.highlight_library(text,text[],uuid,text,boolean,boolean,text,integer)','EXECUTE');
  ASSERT has_function_privilege('web_test','workspace.read_highlight(text,uuid)','EXECUTE');
  ASSERT NOT has_table_privilege('web_test','workspace.highlight','SELECT,INSERT,UPDATE,DELETE');
  INSERT INTO content.lesson(program_id,curriculum_version,objective_id,lesson_id,revision,locale,title,body,source_urls)
@@ -22,6 +22,7 @@ BEGIN
  PERFORM set_config('test.hl_v1',(SELECT edition_id::text FROM content.lesson WHERE lesson_id='qa-hl' AND revision=1),true);
  PERFORM set_config('test.hl_v2',(SELECT edition_id::text FROM content.lesson WHERE lesson_id='qa-hl' AND revision=2),true);
  PERFORM set_config('test.hl_b',(SELECT edition_id::text FROM content.lesson WHERE lesson_id='qa-hl-other'),true);
+ PERFORM set_config('test.hl_program',(SELECT public_id::text FROM catalog.program WHERE program_id='cks'),true);
  PERFORM set_config('test.hl_draft',(SELECT edition_id::text FROM content.lesson WHERE lesson_id='qa-hl-draft'),true);
 END $test$;
 
@@ -31,58 +32,82 @@ DECLARE owner text:=current_setting('test.hl_owner'); other text:=current_settin
  v1 uuid:=current_setting('test.hl_v1')::uuid; v2 uuid:=current_setting('test.hl_v2')::uuid;
  b uuid:=current_setting('test.hl_b')::uuid; result jsonb; first uuid; second uuid; library jsonb;
 BEGIN
- result:=workspace.save_highlight(owner,v1,'  binds a name  ','certificate ',' to a key','yellow',' ');
+ result:=workspace.save_highlight(owner,v1,'  binds a name  ','certificate ',' to a key','concept',NULL,' ','first-section',12::smallint);
  ASSERT result->>'status'='created', result::text;
  ASSERT result#>>'{highlight,quote}'='binds a name','the passage is trimmed';
  ASSERT result#>'{highlight,note}'='null'::jsonb,'a blank note is stored as no note';
+ ASSERT result#>>'{highlight,style}'='highlight' AND result#>>'{highlight,section}'='first-section'
+    AND (result#>>'{highlight,position}')::int=12 AND (result#>>'{highlight,age_days}')::int=0;
  ASSERT result#>>'{highlight,edition}'=v2::text,'links point to the newest approved revision';
  ASSERT result#>>'{highlight,lesson_title}'='Highlight A v2';
  first:=(result#>>'{highlight,id}')::uuid;
- result:=workspace.save_highlight(owner,v2,'public key','a ','.','blue','Asymmetric pair');
+ result:=workspace.save_highlight(owner,v2,'public key','a ','.','command','underline','Asymmetric pair',NULL,80::smallint);
  second:=(result#>>'{highlight,id}')::uuid;
- PERFORM workspace.save_highlight(owner,b,'Other lesson','','','pink',NULL);
- ASSERT workspace.save_highlight(owner,v1,'x','','','purple',NULL)->>'status'='invalid','unknown colour';
- ASSERT workspace.save_highlight(owner,v1,'   ','','','yellow',NULL)->>'status'='invalid','blank passage';
- ASSERT workspace.save_highlight(owner,v1,repeat('x',2001),'','','yellow',NULL)->>'status'='invalid','passage too long';
- ASSERT workspace.save_highlight(owner,v1,'x',repeat('p',65),'','yellow',NULL)->>'status'='invalid','context too long';
- ASSERT workspace.save_highlight(owner,current_setting('test.hl_draft')::uuid,'Draft','','','yellow',NULL)->>'status'='not_found';
- ASSERT workspace.save_highlight('short',v1,'x','','','yellow',NULL)->>'status'='unauthenticated';
+ PERFORM workspace.save_highlight(owner,b,'Other lesson','','','doubt',NULL,NULL,NULL,NULL);
+ ASSERT workspace.save_highlight(owner,v1,'x','','','purple',NULL,NULL,NULL,NULL)->>'status'='invalid','unknown category';
+ ASSERT workspace.save_highlight(owner,v1,'x','','','trap','bold',NULL,NULL,NULL)->>'status'='invalid','unknown style';
+ ASSERT workspace.save_highlight(owner,v1,'x','','','trap',NULL,NULL,'Bad Section',NULL)->>'status'='invalid','section must be a heading id';
+ ASSERT workspace.save_highlight(owner,v1,'x','','','trap',NULL,NULL,NULL,101::smallint)->>'status'='invalid','position is a percentage';
+ ASSERT workspace.save_highlight(owner,v1,'   ','','','concept',NULL,NULL,NULL,NULL)->>'status'='invalid','blank passage';
+ ASSERT workspace.save_highlight(owner,v1,repeat('x',2001),'','','concept',NULL,NULL,NULL,NULL)->>'status'='invalid','passage too long';
+ ASSERT workspace.save_highlight(owner,v1,'x',repeat('p',65),'','concept',NULL,NULL,NULL,NULL)->>'status'='invalid','context too long';
+ ASSERT workspace.save_highlight(owner,current_setting('test.hl_draft')::uuid,'Draft','','','concept',NULL,NULL,NULL,NULL)->>'status'='not_found';
+ ASSERT workspace.save_highlight('short',v1,'x','','','concept',NULL,NULL,NULL,NULL)->>'status'='unauthenticated';
 
  result:=workspace.lesson_highlights(owner,v1);
  ASSERT jsonb_array_length(result->'highlights')=2,'both revisions of the lesson share highlights';
+ ASSERT result#>>'{highlights,0,quote}'='binds a name','the lesson lists highlights in reading order';
  ASSERT jsonb_array_length(workspace.lesson_highlights(owner,b)->'highlights')=1;
  ASSERT jsonb_array_length(workspace.lesson_highlights(other,v1)->'highlights')=0,'highlights are private';
 
- ASSERT workspace.change_highlight(other,first,'update','green','stolen')->>'status'='not_found';
- ASSERT workspace.change_highlight(other,first,'remove',NULL,NULL)->>'status'='not_found';
- result:=workspace.change_highlight(owner,first,'update','green','Subject and key');
- ASSERT result->>'status'='updated' AND result#>>'{highlight,color}'='green'
-    AND result#>>'{highlight,note}'='Subject and key';
- result:=workspace.change_highlight(owner,first,'update',NULL,NULL);
- ASSERT result#>>'{highlight,color}'='green' AND result#>'{highlight,note}'='null'::jsonb,
-    'a NULL colour keeps it and an empty note clears it';
- ASSERT workspace.change_highlight(owner,first,'update','purple',NULL)->>'status'='invalid';
- ASSERT workspace.change_highlight(owner,first,'archive',NULL,NULL)->>'status'='invalid';
+ ASSERT workspace.change_highlight(other,first,'update','trap',NULL,'stolen')->>'status'='not_found';
+ ASSERT workspace.change_highlight(other,first,'remove',NULL,NULL,NULL)->>'status'='not_found';
+ result:=workspace.change_highlight(owner,first,'update','trap','underline','Subject and key');
+ ASSERT result->>'status'='updated' AND result#>>'{highlight,category}'='trap'
+    AND result#>>'{highlight,style}'='underline' AND result#>>'{highlight,note}'='Subject and key';
+ result:=workspace.change_highlight(owner,first,'update',NULL,NULL,NULL);
+ ASSERT result#>>'{highlight,category}'='trap' AND result#>>'{highlight,style}'='underline'
+    AND result#>'{highlight,note}'='null'::jsonb,
+    'NULL category and style keep them and an empty note clears it';
+ ASSERT workspace.change_highlight(owner,first,'update','purple',NULL,NULL)->>'status'='invalid';
+ ASSERT workspace.change_highlight(owner,first,'update',NULL,'bold',NULL)->>'status'='invalid';
+ ASSERT workspace.change_highlight(owner,first,'archive',NULL,NULL,NULL)->>'status'='invalid';
 
- library:=workspace.highlight_library(owner,NULL,NULL,false,500);
- ASSERT (library->>'total')::int=3 AND (library->>'due')::int=3, library::text;
- ASSERT jsonb_array_length(workspace.highlight_library(owner,'blue',NULL,false,500)->'highlights')=1;
- ASSERT jsonb_array_length(workspace.highlight_library(owner,NULL,'asymmetric',false,500)->'highlights')=1,
+ library:=workspace.highlight_library(owner,NULL,NULL,NULL,false,false,'recent',500);
+ ASSERT (library->>'total')::int=3 AND (library->>'due')::int=3 AND (library->>'lessons')::int=2, library::text;
+ ASSERT library#>>'{highlights,0,quote}'='Other lesson','recent order puts the newest first';
+ ASSERT library->'categories'='{"concept":0,"command":1,"trap":1,"doubt":1}'::jsonb, library->>'categories';
+ ASSERT jsonb_array_length(library->'programs')=1 AND (library#>>'{programs,0,count}')::int=3;
+ library:=workspace.highlight_library(owner,ARRAY['trap','doubt'],NULL,NULL,false,false,'category',500);
+ ASSERT jsonb_array_length(library->'highlights')=2 AND library#>>'{highlights,0,category}'='trap',
+    'several categories filter together and sort by meaning';
+ ASSERT (library#>>'{categories,command}')::int=1,'counts ignore the category filter';
+ library:=workspace.highlight_library(owner,NULL,NULL,NULL,false,false,'lesson',500);
+ ASSERT library#>>'{highlights,0,quote}'='binds a name' AND library#>>'{highlights,1,quote}'='public key',
+    'lesson order follows the position in the lesson';
+ ASSERT jsonb_array_length(workspace.highlight_library(owner,NULL,NULL,NULL,true,false,'recent',500)->'highlights')=1,
+    'only highlights with a note';
+ ASSERT jsonb_array_length(workspace.highlight_library(owner,NULL,
+    current_setting('test.hl_program')::uuid,NULL,false,false,'recent',500)->'highlights')=3;
+ ASSERT jsonb_array_length(workspace.highlight_library(owner,NULL,gen_random_uuid(),NULL,false,false,'recent',500)
+    ->'highlights')=0,'a program filter narrows to that track';
+ ASSERT jsonb_array_length(workspace.highlight_library(owner,NULL,NULL,'asymmetric',false,false,'recent',500)->'highlights')=1,
     'search covers notes, case-insensitively';
- ASSERT jsonb_array_length(workspace.highlight_library(owner,NULL,'%',false,500)->'highlights')=0,
+ ASSERT jsonb_array_length(workspace.highlight_library(owner,NULL,NULL,'%',false,false,'recent',500)->'highlights')=0,
     'search wildcards are literal';
- ASSERT (workspace.highlight_library(other,NULL,NULL,false,500)->>'total')::int=0;
+ ASSERT workspace.highlight_library(owner,NULL,NULL,NULL,false,false,'sideways',500)->>'status'='invalid';
+ ASSERT (workspace.highlight_library(other,NULL,NULL,NULL,false,false,'recent',500)->>'total')::int=0;
 
- result:=workspace.change_highlight(owner,second,'review',NULL,NULL);
+ result:=workspace.change_highlight(owner,second,'review',NULL,NULL,NULL);
  ASSERT result->>'status'='reviewed' AND (result#>>'{highlight,review_count}')::int=1;
- library:=workspace.highlight_library(owner,NULL,NULL,true,500);
+ library:=workspace.highlight_library(owner,NULL,NULL,NULL,false,true,'recent',500);
  ASSERT (library->>'due')::int=2 AND jsonb_array_length(library->'highlights')=2,
     'a reviewed highlight leaves the due list';
  ASSERT workspace.read_highlight(owner,second)->>'quote'='public key';
  ASSERT workspace.read_highlight(other,second) IS NULL;
 
- ASSERT workspace.change_highlight(owner,second,'remove',NULL,NULL)->>'status'='removed';
- ASSERT workspace.change_highlight(owner,second,'remove',NULL,NULL)->>'status'='not_found';
+ ASSERT workspace.change_highlight(owner,second,'remove',NULL,NULL,NULL)->>'status'='removed';
+ ASSERT workspace.change_highlight(owner,second,'remove',NULL,NULL,NULL)->>'status'='not_found';
 END $test$;
 RESET ROLE;
 
@@ -117,8 +142,8 @@ DO $test$
 DECLARE owner text:=current_setting('test.hl_owner');
 BEGIN
  ASSERT workspace.lesson_highlights(owner,current_setting('test.hl_v1')::uuid)->>'status'='restricted';
- ASSERT workspace.highlight_library(owner,NULL,NULL,false,10)->>'status'='restricted';
- ASSERT workspace.save_highlight(owner,current_setting('test.hl_v1')::uuid,'x','','','yellow',NULL)->>'status'='restricted';
+ ASSERT workspace.highlight_library(owner,NULL,NULL,NULL,false,false,'recent',10)->>'status'='restricted';
+ ASSERT workspace.save_highlight(owner,current_setting('test.hl_v1')::uuid,'x','','','concept',NULL,NULL,NULL,NULL)->>'status'='restricted';
  ASSERT workspace.read_highlight(owner,(SELECT NULL::uuid)) IS NULL;
 END $test$;
 RESET ROLE;
