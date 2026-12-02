@@ -1,10 +1,23 @@
-use learning_domain::authoring::LessonDraft;
+use learning_domain::authoring::{LessonDraft, referenced_figures, validate_svg};
 use sqlx::PgPool;
 use std::{error::Error, path::Path};
 
 pub async fn import(path: &Path) -> Result<(), Box<dyn Error>> {
     let draft: LessonDraft = serde_json::from_slice(&std::fs::read(path)?)?;
     draft.validate()?;
+    // Figures live in the package's assets/ directory next to lessons/.
+    let assets = path
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("lesson file must be inside a package lessons/ directory")?
+        .join("assets");
+    let mut figures = Vec::new();
+    for name in referenced_figures(&draft.body) {
+        let bytes = std::fs::read(assets.join(&name))
+            .map_err(|_| format!("missing figure assets/{name}"))?;
+        validate_svg(&bytes).map_err(|reason| format!("figure {name}: {reason}"))?;
+        figures.push((name, bytes));
+    }
     let pool = PgPool::connect(&std::env::var("DATABASE_URL")?).await?;
     let mut tx = pool.begin().await?;
     let status = sqlx::query_scalar::<_, String>(
@@ -28,6 +41,41 @@ pub async fn import(path: &Path) -> Result<(), Box<dyn Error>> {
         }
         "invalid" => return Err("invalid lesson draft".into()),
         _ => return Err("unexpected lesson storage status".into()),
+    }
+    if !figures.is_empty() {
+        let edition: String = sqlx::query_scalar(
+            "SELECT edition_id::text FROM content.lesson WHERE program_id=$1 AND curriculum_version=$2
+               AND lesson_id=$3 AND revision=$4 AND locale=$5",
+        )
+        .bind(&draft.program)
+        .bind(&draft.curriculum_version)
+        .bind(&draft.lesson)
+        .bind(draft.revision)
+        .bind(&draft.locale)
+        .fetch_one(&mut *tx)
+        .await?;
+        for (name, bytes) in &figures {
+            let status: String = sqlx::query_scalar(
+                "SELECT content.attach_lesson_asset($1::uuid,$2,'image/svg+xml',$3)",
+            )
+            .bind(&edition)
+            .bind(name)
+            .bind(bytes)
+            .fetch_one(&mut *tx)
+            .await?;
+            match status.as_str() {
+                "created" | "replayed" => {}
+                "conflict" => {
+                    return Err(format!("figure {name} differs from the stored revision").into());
+                }
+                "approved" => {
+                    return Err(
+                        format!("figure {name} cannot be added to an approved edition").into(),
+                    );
+                }
+                _ => return Err(format!("figure {name} was rejected").into()),
+            }
+        }
     }
     tx.commit().await?;
     println!(

@@ -150,6 +150,7 @@ GRANT EXECUTE ON FUNCTION content.can_review(text),content.reviewer_queue(text),
 GRANT INSERT(tenant_id,author_id,edition_id,body),UPDATE(body) ON workspace.note TO web_test;
 GRANT USAGE ON SCHEMA content TO web_test;
 GRANT SELECT ON content.approved_edition, content.published_lesson TO web_test;
+GRANT EXECUTE ON FUNCTION content.read_lesson_asset(text,uuid,text) TO web_test;
 CREATE ROLE reviewer_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA content TO reviewer_test;
 GRANT SELECT ON content.lesson TO reviewer_test;
@@ -367,6 +368,8 @@ db -v owner_token="$catalog_token" -v alternate_token="$token" \
     < tests/sql/strict-examination.sql
 db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examination-deadline.sql
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
+db -v learner_token="$other_token" -v manager_token="$catalog_token" -v reviewer_token="$review_token" \
+    -f - < tests/sql/lesson-assets.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/mcp-grant-listing.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/error-notebook.sql

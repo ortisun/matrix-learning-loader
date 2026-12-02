@@ -43,7 +43,7 @@ try {
     await lessonPage.getByRole("heading", {name: "Synthetic reading fixture"}).waitFor();
     assert(await lessonPage.getByText("Synthetic paragraph.").isVisible());
     lessonByLocale.set(locale, lessonPage.url());
-    assert.equal(await lessonPage.getByRole("link", {name: "https://kubernetes.io/docs/"}).getAttribute("href"), "https://kubernetes.io/docs/");
+    assert.equal(await lessonPage.locator('.lesson-sources a[href="https://kubernetes.io/docs/"]').count(), 1);
   }
   await verifyReadinessBeforePractice(first, page, base);
   const noteUrl = lessonByLocale.get("pt-BR") + "/note";

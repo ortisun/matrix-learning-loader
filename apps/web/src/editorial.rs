@@ -174,7 +174,7 @@ pub fn ReviewScreen(locale: Locale, review: Review) -> AnyView {
         <section class="editorial-material" aria-labelledby="review-content-title">
             <h2 id="review-content-title">{locale.text("Lesson content", "Conteúdo da aula")}</h2>
             <div class="editorial-copy lesson-copy">
-                {super::lesson_text::render_lesson_text(&body)}
+                {super::lesson_text::render_lesson_text(&body, locale, &item.edition_id)}
             </div>
             <div class="editorial-references">
                 <h3>{locale.text("References", "Referências")}</h3>

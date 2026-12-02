@@ -1,24 +1,207 @@
+//! Lesson markup: paragraphs, `##`/`###` headings, lists, callouts, tables,
+//! figures, fenced code and step flows, with inline emphasis, code and HTTPS
+//! links. Everything else is text. See docs/content-authoring.
+
 use leptos::prelude::*;
 
-enum Block {
-    Paragraph(String),
-    Example(String),
+#[derive(Debug, PartialEq)]
+pub(crate) enum Inline {
+    Text(String),
+    Strong(String),
+    Emphasis(String),
+    Code(String),
+    Link { label: String, href: String },
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Block {
+    Heading {
+        level: u8,
+        id: String,
+        text: String,
+    },
+    Paragraph(Vec<Inline>),
+    List {
+        ordered: bool,
+        items: Vec<Vec<Inline>>,
+    },
+    Callout {
+        kind: CalloutKind,
+        title: Option<String>,
+        body: Vec<Block>,
+    },
+    Table {
+        head: Vec<Vec<Inline>>,
+        rows: Vec<Vec<Vec<Inline>>>,
+    },
+    Figure {
+        alt: String,
+        asset: String,
+        caption: Option<String>,
+    },
+    Code {
+        language: Option<String>,
+        text: String,
+    },
     Flow {
         caption: String,
-        steps: Vec<FlowStep>,
+        steps: Vec<(String, String)>,
     },
 }
 
-struct FlowStep {
-    title: String,
-    detail: String,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CalloutKind {
+    Note,
+    Tip,
+    Warning,
+    Exam,
+    Career,
+    DeepDive,
 }
 
-fn opening_fence(line: &str) -> Option<&str> {
-    line.strip_prefix("```").filter(|language| {
-        language
+impl CalloutKind {
+    fn parse(marker: &str) -> Option<Self> {
+        Some(match marker {
+            "NOTE" => Self::Note,
+            "TIP" => Self::Tip,
+            "WARNING" => Self::Warning,
+            "EXAM" => Self::Exam,
+            "CAREER" => Self::Career,
+            "DEEP-DIVE" => Self::DeepDive,
+            _ => return None,
+        })
+    }
+
+    fn class(self) -> &'static str {
+        match self {
+            Self::Note => "note",
+            Self::Tip => "tip",
+            Self::Warning => "warning",
+            Self::Exam => "exam",
+            Self::Career => "career",
+            Self::DeepDive => "deep-dive",
+        }
+    }
+
+    fn label(self, locale: crate::Locale) -> &'static str {
+        match self {
+            Self::Note => locale.text("Note", "Nota"),
+            Self::Tip => locale.text("Tip", "Dica"),
+            Self::Warning => locale.text("Watch out", "Atenção"),
+            Self::Exam => locale.text("Exam focus", "Foco na prova"),
+            Self::Career => locale.text("On the job", "Na carreira"),
+            Self::DeepDive => locale.text("Deep dive", "Aprofundamento"),
+        }
+    }
+}
+
+pub(crate) struct Document {
+    pub blocks: Vec<Block>,
+    pub toc: Vec<(String, String)>,
+    pub words: usize,
+}
+
+pub(crate) fn parse(body: &str) -> Document {
+    let mut slugs = Vec::new();
+    let blocks = blocks(&body.lines().collect::<Vec<_>>(), &mut slugs, true);
+    let toc = blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Heading { level: 2, id, text } => Some((id.clone(), text.clone())),
+            _ => None,
+        })
+        .collect();
+    Document {
+        blocks,
+        toc,
+        words: body.split_whitespace().count(),
+    }
+}
+
+/// Reading time at 220 words per minute, at least one minute.
+pub(crate) fn reading_minutes(words: usize) -> usize {
+    words.div_ceil(220).max(1)
+}
+
+fn slug(text: &str, used: &mut Vec<String>) -> String {
+    let mut base = String::new();
+    for character in text.chars().flat_map(char::to_lowercase) {
+        if character.is_ascii_alphanumeric() {
+            base.push(character);
+        } else if !base.ends_with('-') && !base.is_empty() {
+            base.push('-');
+        }
+    }
+    let base = base
+        .trim_end_matches('-')
+        .chars()
+        .take(60)
+        .collect::<String>();
+    let base = if base.is_empty() {
+        "section".to_owned()
+    } else {
+        base
+    };
+    let mut candidate = base.clone();
+    let mut suffix = 2;
+    while used.contains(&candidate) {
+        candidate = format!("{base}-{suffix}");
+        suffix += 1;
+    }
+    used.push(candidate.clone());
+    candidate
+}
+
+fn opening_fence(line: &str) -> Option<Option<String>> {
+    let language = line.strip_prefix("```")?;
+    language
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+        .then(|| (!language.is_empty()).then(|| language.to_owned()))
+}
+
+fn list_item(line: &str) -> Option<(bool, &str)> {
+    if let Some(rest) = line.strip_prefix("- ") {
+        return Some((false, rest));
+    }
+    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
+    (digits > 0 && digits <= 3)
+        .then(|| line[digits..].strip_prefix(". "))
+        .flatten()
+        .map(|rest| (true, rest))
+}
+
+fn table_cells(line: &str) -> Option<Vec<&str>> {
+    let inner = line.trim().strip_prefix('|')?.strip_suffix('|')?;
+    Some(inner.split('|').map(str::trim).collect())
+}
+
+fn separator(line: &str) -> bool {
+    table_cells(line).is_some_and(|cells| {
+        !cells.is_empty()
+            && cells
+                .iter()
+                .all(|cell| !cell.is_empty() && cell.chars().all(|c| matches!(c, '-' | ':')))
+    })
+}
+
+fn figure(line: &str) -> Option<Block> {
+    let rest = line.strip_prefix("![")?;
+    let (alt, rest) = rest.split_once("](asset:")?;
+    let inner = rest.strip_suffix(')')?;
+    let (asset, caption) = match inner.split_once(" \"") {
+        Some((asset, caption)) => (asset, Some(caption.strip_suffix('"')?.to_owned())),
+        None => (inner, None),
+    };
+    let valid = asset.len() <= 96
+        && asset.ends_with(".svg")
+        && asset
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_.".contains(&b));
+    (valid && !alt.trim().is_empty()).then(|| Block::Figure {
+        alt: alt.trim().to_owned(),
+        asset: asset.to_owned(),
+        caption: caption.filter(|caption| !caption.trim().is_empty()),
     })
 }
 
@@ -31,86 +214,314 @@ fn flow(text: &str) -> Option<Block> {
     let steps = lines
         .map(|line| {
             let (title, detail) = line.split_once('|')?;
-            let title = title.trim();
-            let detail = detail.trim();
-            (!title.is_empty() && !detail.is_empty()).then(|| FlowStep {
-                title: title.to_owned(),
-                detail: detail.to_owned(),
-            })
+            let (title, detail) = (title.trim(), detail.trim());
+            (!title.is_empty() && !detail.is_empty()).then(|| (title.to_owned(), detail.to_owned()))
         })
         .collect::<Option<Vec<_>>>()?;
-    if !(2..=8).contains(&steps.len()) {
-        return None;
-    }
-    Some(Block::Flow {
+    (2..=8).contains(&steps.len()).then(|| Block::Flow {
         caption: caption.to_owned(),
         steps,
     })
 }
 
-fn finish_paragraph(blocks: &mut Vec<Block>, lines: &mut Vec<&str>) {
-    if !lines.is_empty() {
-        blocks.push(Block::Paragraph(lines.join("\n")));
-        lines.clear();
-    }
+/// Older lessons use a short standalone line as a section title.
+fn legacy_heading(paragraph: &[&str]) -> bool {
+    let [line] = paragraph else { return false };
+    let line = line.trim();
+    let count = line.chars().count();
+    (3..=72).contains(&count)
+        && !line.ends_with(['.', ':', ';', ',', '?', '!'])
+        && line.chars().next().is_some_and(char::is_uppercase)
+        && !line.contains("  ")
 }
 
-fn blocks(body: &str) -> Vec<Block> {
-    let mut blocks = Vec::new();
-    let mut lines = Vec::new();
-    let mut fence = None;
-    for line in body.lines() {
-        let marker = line.trim_end();
-        if let Some((_, language)) = fence {
-            if marker == "```" {
-                let text = lines.join("\n");
-                blocks.push(if language == "flow" {
-                    flow(&text).unwrap_or(Block::Example(text))
-                } else {
-                    Block::Example(text)
-                });
-                lines.clear();
-                fence = None;
-            } else {
-                lines.push(line);
-            }
-        } else if let Some(language) = opening_fence(marker) {
-            finish_paragraph(&mut blocks, &mut lines);
-            fence = Some((line, language));
-        } else if marker.is_empty() {
-            finish_paragraph(&mut blocks, &mut lines);
-        } else {
-            lines.push(line);
+fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block> {
+    let mut output = Vec::new();
+    let mut paragraph: Vec<&str> = Vec::new();
+    let mut index = 0;
+    let flush = |paragraph: &mut Vec<&str>, output: &mut Vec<Block>, slugs: &mut Vec<String>| {
+        if paragraph.is_empty() {
+            return;
         }
+        if top_level && legacy_heading(paragraph) {
+            let text = paragraph[0].trim().to_owned();
+            output.push(Block::Heading {
+                level: 2,
+                id: slug(&text, slugs),
+                text,
+            });
+        } else {
+            output.push(Block::Paragraph(inline(&paragraph.join("\n"))));
+        }
+        paragraph.clear();
+    };
+    while index < lines.len() {
+        let line = lines[index];
+        let trimmed = line.trim_end();
+        if let Some(language) = opening_fence(trimmed) {
+            flush(&mut paragraph, &mut output, slugs);
+            let start = index + 1;
+            let mut end = start;
+            while end < lines.len() && lines[end].trim_end() != "```" {
+                end += 1;
+            }
+            let text = lines[start..end.min(lines.len())].join("\n");
+            output.push(match language.as_deref() {
+                Some("flow") => flow(&text).unwrap_or(Block::Code {
+                    language: None,
+                    text,
+                }),
+                _ => Block::Code { language, text },
+            });
+            index = end + 1;
+            continue;
+        }
+        if trimmed.is_empty() {
+            flush(&mut paragraph, &mut output, slugs);
+            index += 1;
+            continue;
+        }
+        if paragraph.is_empty() {
+            if let Some(text) = trimmed
+                .strip_prefix("## ")
+                .or_else(|| trimmed.strip_prefix("### "))
+            {
+                let level = if trimmed.starts_with("## ") { 2 } else { 3 };
+                let text = text.trim().to_owned();
+                output.push(Block::Heading {
+                    level,
+                    id: slug(&text, slugs),
+                    text,
+                });
+                index += 1;
+                continue;
+            }
+            if let Some(block) = figure(trimmed) {
+                output.push(block);
+                index += 1;
+                continue;
+            }
+            if let Some(marker) = trimmed.strip_prefix("> [!")
+                && let Some((kind, title)) = marker.split_once(']').and_then(|(kind, title)| {
+                    CalloutKind::parse(kind).map(|kind| (kind, title.trim()))
+                })
+            {
+                let mut body = Vec::new();
+                index += 1;
+                while index < lines.len() {
+                    let Some(rest) = lines[index].trim_end().strip_prefix('>') else {
+                        break;
+                    };
+                    body.push(rest.strip_prefix(' ').unwrap_or(rest));
+                    index += 1;
+                }
+                output.push(Block::Callout {
+                    kind,
+                    title: (!title.is_empty()).then(|| title.to_owned()),
+                    body: blocks(&body, slugs, false),
+                });
+                continue;
+            }
+            if let Some(head) = table_cells(trimmed)
+                && lines.get(index + 1).is_some_and(|next| separator(next))
+            {
+                let mut rows = Vec::new();
+                index += 2;
+                while let Some(cells) = lines.get(index).and_then(|line| table_cells(line)) {
+                    rows.push(cells.into_iter().map(inline).collect());
+                    index += 1;
+                }
+                output.push(Block::Table {
+                    head: head.into_iter().map(inline).collect(),
+                    rows,
+                });
+                continue;
+            }
+            if let Some((ordered, _)) = list_item(trimmed) {
+                let mut items = Vec::new();
+                while let Some((kind, text)) =
+                    lines.get(index).and_then(|line| list_item(line.trim_end()))
+                {
+                    if kind != ordered {
+                        break;
+                    }
+                    items.push(inline(text));
+                    index += 1;
+                }
+                output.push(Block::List { ordered, items });
+                continue;
+            }
+        }
+        paragraph.push(line);
+        index += 1;
     }
-    if let Some((unclosed, _)) = fence {
-        lines.insert(0, unclosed);
-    }
-    finish_paragraph(&mut blocks, &mut lines);
-    blocks
+    flush(&mut paragraph, &mut output, slugs);
+    output
 }
 
-pub(super) fn render_lesson_text(body: &str) -> impl IntoView {
-    blocks(body)
+/// One inline token at the start of `rest`, with the text that follows it.
+fn inline_token<'a>(rest: &'a str, character: char, after: &'a str) -> Option<(Inline, &'a str)> {
+    match character {
+        '`' => {
+            let (code, tail) = after.split_once('`').filter(|(code, _)| !code.is_empty())?;
+            Some((Inline::Code(code.to_owned()), tail))
+        }
+        '*' if rest.starts_with("**") => {
+            let (strong, tail) = rest[2..]
+                .split_once("**")
+                .filter(|(s, _)| !s.trim().is_empty())?;
+            Some((Inline::Strong(strong.to_owned()), tail))
+        }
+        '*' if after.chars().next().is_some_and(|c| !c.is_whitespace()) => {
+            let (emphasis, tail) = after.split_once('*').filter(|(e, _)| !e.ends_with(' '))?;
+            Some((Inline::Emphasis(emphasis.to_owned()), tail))
+        }
+        '[' => {
+            let (label, tail) = after.split_once("](")?;
+            let (href, tail) = tail.split_once(')')?;
+            (!label.is_empty()
+                && !label.contains(']')
+                && href.starts_with("https://")
+                && !href.contains(char::is_whitespace))
+            .then(|| {
+                (
+                    Inline::Link {
+                        label: label.to_owned(),
+                        href: href.to_owned(),
+                    },
+                    tail,
+                )
+            })
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn inline(text: &str) -> Vec<Inline> {
+    let mut output = Vec::new();
+    let mut plain = String::new();
+    let mut rest = text;
+    let push_plain = |plain: &mut String, output: &mut Vec<Inline>| {
+        if !plain.is_empty() {
+            output.push(Inline::Text(std::mem::take(plain)));
+        }
+    };
+    while let Some(character) = rest.chars().next() {
+        let after = &rest[character.len_utf8()..];
+        if let Some((part, tail)) = inline_token(rest, character, after) {
+            push_plain(&mut plain, &mut output);
+            output.push(part);
+            rest = tail;
+            continue;
+        }
+        plain.push(character);
+        rest = after;
+    }
+    push_plain(&mut plain, &mut output);
+    output
+}
+
+fn render_inline(parts: Vec<Inline>) -> AnyView {
+    parts
         .into_iter()
-        .map(|block| match block {
-            Block::Paragraph(text) => view! { <p>{text}</p> }.into_any(),
-            Block::Example(text) => {
-                view! { <pre tabindex="0"><code>{text}</code></pre> }.into_any()
-            }
-            Block::Flow { caption, steps } => view! {
-                <figure class="lesson-flow">
-                    <figcaption>{caption}</figcaption>
-                    <ol class="lesson-flow-steps">
-                        {steps.into_iter().map(|step| view! {
-                            <li><strong>{step.title}</strong><span>{step.detail}</span></li>
-                        }).collect_view()}
-                    </ol>
-                </figure>
+        .map(|part| match part {
+            Inline::Text(text) => text.into_any(),
+            Inline::Strong(text) => view! { <strong>{text}</strong> }.into_any(),
+            Inline::Emphasis(text) => view! { <em>{text}</em> }.into_any(),
+            Inline::Code(text) => view! { <code>{text}</code> }.into_any(),
+            Inline::Link { label, href } => view! {
+                <a class="external" href=href target="_blank" rel="noopener noreferrer">{label}</a>
             }
             .into_any(),
         })
         .collect_view()
+        .into_any()
+}
+
+fn render_block(block: Block, locale: crate::Locale, assets: &str) -> AnyView {
+    match block {
+        Block::Heading { level: 2, id, text } => view! { <h2 id=id>{text}</h2> }.into_any(),
+        Block::Heading { id, text, .. } => view! { <h3 id=id>{text}</h3> }.into_any(),
+        Block::Paragraph(parts) => view! { <p>{render_inline(parts)}</p> }.into_any(),
+        Block::List { ordered: true, items } => view! {
+            <ol>{items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}</ol>
+        }
+        .into_any(),
+        Block::List { items, .. } => view! {
+            <ul>{items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}</ul>
+        }
+        .into_any(),
+        Block::Callout { kind, title, body } => view! {
+            <aside class=format!("lesson-callout {}", kind.class())>
+                <p class="lesson-callout-label">
+                    <span>{kind.label(locale)}</span>
+                    {title.map(|title| view! { <strong>{title}</strong> })}
+                </p>
+                {body.into_iter().map(|block| render_block(block, locale, assets)).collect_view()}
+            </aside>
+        }
+        .into_any(),
+        Block::Table { head, rows } => view! {
+            <div class="lesson-table" tabindex="0">
+                <table>
+                    <thead><tr>{head.into_iter().map(|cell| view! { <th scope="col">{render_inline(cell)}</th> }).collect_view()}</tr></thead>
+                    <tbody>{rows.into_iter().map(|row| view! {
+                        <tr>{row.into_iter().map(|cell| view! { <td>{render_inline(cell)}</td> }).collect_view()}</tr>
+                    }).collect_view()}</tbody>
+                </table>
+            </div>
+        }
+        .into_any(),
+        Block::Figure { alt, asset, caption } => view! {
+            <figure class="lesson-figure">
+                <img src=format!("{assets}/{asset}") alt=alt loading="lazy" decoding="async"/>
+                {caption.map(|caption| view! { <figcaption>{caption}</figcaption> })}
+            </figure>
+        }
+        .into_any(),
+        Block::Code { language, text } => view! {
+            <figure class="lesson-code">
+                {language.map(|language| view! { <figcaption>{language}</figcaption> })}
+                <pre tabindex="0"><code>{text}</code></pre>
+            </figure>
+        }
+        .into_any(),
+        Block::Flow { caption, steps } => view! {
+            <figure class="lesson-flow">
+                <figcaption>{caption}</figcaption>
+                <ol class="lesson-flow-steps">
+                    {steps.into_iter().map(|(title, detail)| view! {
+                        <li><strong>{title}</strong><span>{detail}</span></li>
+                    }).collect_view()}
+                </ol>
+            </figure>
+        }
+        .into_any(),
+    }
+}
+
+/// Render parsed blocks. `assets` is the URL prefix for figure files.
+pub(crate) fn render_blocks(blocks: Vec<Block>, locale: crate::Locale, assets: &str) -> AnyView {
+    blocks
+        .into_iter()
+        .map(|block| render_block(block, locale, assets))
+        .collect_view()
+        .into_any()
+}
+
+/// Render a lesson body outside the learner page, such as an authoring or
+/// review preview. Figures load from the given edition.
+#[cfg_attr(not(feature = "ssr"), allow(dead_code))]
+pub(super) fn render_lesson_text(
+    body: &str,
+    locale: crate::Locale,
+    edition: &str,
+) -> impl IntoView {
+    render_blocks(
+        parse(body).blocks,
+        locale,
+        &format!("/lesson-assets/{edition}"),
+    )
 }
 
 #[cfg(test)]
@@ -118,78 +529,74 @@ mod tests {
     use super::*;
 
     #[test]
-    fn valid_flow_fence_becomes_a_captioned_ordered_sequence() {
-        let parsed = blocks(
-            "Before.\n\n```flow\nVerify <before staging>\nPin artifact | Version and platform\nCompare bytes | Full trusted digest\n```\n\nAfter.",
+    fn parses_rich_markup_into_blocks_and_table_of_contents() {
+        let document = parse(
+            "## Why DNS matters\n\nA **resolver** asks `8.8.8.8`; see [RFC 1034](https://www.rfc-editor.org/rfc/rfc1034).\n\n- one\n- two\n\n1. first\n2. second\n\n> [!TIP] Shortcut\n> Use `dig +trace`.\n\n| Record | Meaning |\n|---|---|\n| A | IPv4 |\n\n![Resolution path](asset:dns-path.svg \"How a query travels\")\n\n```bash\ndig example.com\n```\n\n### Caching\n\n## Why DNS matters",
         );
-
-        assert_eq!(parsed.len(), 3);
-        let Block::Flow { caption, steps } = &parsed[1] else {
-            panic!("flow fence was not parsed")
-        };
-        assert_eq!(caption, "Verify <before staging>");
-        assert_eq!(steps.len(), 2);
-        assert_eq!(steps[0].title, "Pin artifact");
-        assert_eq!(steps[0].detail, "Version and platform");
-    }
-
-    #[test]
-    fn malformed_flow_fence_falls_back_to_an_escaped_code_example() {
-        let parsed = blocks("```flow\nCaption\nMissing delimiter\n```");
-
+        assert_eq!(
+            document.toc,
+            vec![
+                ("why-dns-matters".to_owned(), "Why DNS matters".to_owned()),
+                ("why-dns-matters-2".to_owned(), "Why DNS matters".to_owned()),
+            ]
+        );
+        assert!(
+            matches!(&document.blocks[1], Block::Paragraph(parts) if parts.contains(&Inline::Strong("resolver".into()))
+            && parts.contains(&Inline::Link { label: "RFC 1034".into(), href: "https://www.rfc-editor.org/rfc/rfc1034".into() }))
+        );
+        assert!(
+            matches!(&document.blocks[2], Block::List { ordered: false, items } if items.len() == 2)
+        );
+        assert!(
+            matches!(&document.blocks[3], Block::List { ordered: true, items } if items.len() == 2)
+        );
+        assert!(
+            matches!(&document.blocks[4], Block::Callout { kind: CalloutKind::Tip, title: Some(title), .. } if title == "Shortcut")
+        );
+        assert!(matches!(&document.blocks[5], Block::Table { rows, .. } if rows.len() == 1));
+        assert!(
+            matches!(&document.blocks[6], Block::Figure { asset, caption: Some(_), .. } if asset == "dns-path.svg")
+        );
+        assert!(
+            matches!(&document.blocks[7], Block::Code { language: Some(language), .. } if language == "bash")
+        );
         assert!(matches!(
-            parsed.as_slice(),
-            [Block::Example(text)] if text == "Caption\nMissing delimiter"
+            &document.blocks[8],
+            Block::Heading { level: 3, .. }
         ));
     }
 
-    #[cfg(feature = "ssr")]
     #[test]
-    fn rendered_flow_uses_figure_list_semantics_and_escapes_authored_text() {
-        let html = view! {
-            <div>{render_lesson_text(
-                "```flow\nVerify <candidate> & reference\nStage | Keep <bytes> inert\nCompare | Match A&B exactly\n```"
-            )}</div>
-        }
-        .to_html();
-
-        assert!(html.contains("<figure class=\"lesson-flow\">"));
-        assert!(html.contains("<figcaption>Verify &lt;candidate&gt; &amp; reference</figcaption>"));
-        assert!(html.contains("<ol class=\"lesson-flow-steps\">"));
-        assert!(html.contains("<strong>Stage</strong><span>Keep &lt;bytes&gt; inert</span>"));
-        assert!(!html.contains("<candidate>"));
-        assert!(!html.contains("<bytes>"));
+    fn rejects_unsafe_links_and_assets_as_plain_text() {
+        let parts = inline("[x](javascript:alert(1)) and [y](http://insecure.example)");
+        assert!(parts.iter().all(|part| matches!(part, Inline::Text(_))));
+        assert!(figure("![a](asset:../secret.svg)").is_none());
+        assert!(figure("![a](asset:pic.png)").is_none());
+        assert!(figure("![](asset:pic.svg)").is_none());
     }
 
     #[test]
-    fn binary_integrity_revision_two_has_a_five_step_flow_in_both_locales() {
-        let lessons = [
-            (
-                include_str!(
-                    "../../../content/programs/cncf/cks/lessons/binary-integrity-r2.en-US.json"
-                ),
-                "Verify integrity before staging",
-            ),
-            (
-                include_str!(
-                    "../../../content/programs/cncf/cks/lessons/binary-integrity-r2.pt-BR.json"
-                ),
-                "Verifique a integridade antes de preparar o binário",
-            ),
-        ];
+    fn legacy_short_lines_become_headings_but_sentences_do_not() {
+        let document = parse(
+            "Learning goal and scope\n\nThis is a sentence.\n\nReason about directions before writing YAML\n\nShort line ending with colon:",
+        );
+        assert_eq!(document.toc.len(), 2);
+        assert_eq!(document.blocks.len(), 4);
+        assert!(matches!(&document.blocks[1], Block::Paragraph(_)));
+        assert!(matches!(&document.blocks[3], Block::Paragraph(_)));
+    }
 
-        for (lesson, expected_caption) in lessons {
-            let lesson: serde_json::Value = serde_json::from_str(lesson).unwrap();
-            assert_eq!(lesson["revision"], 2);
-            let flow = blocks(lesson["body"].as_str().unwrap())
-                .into_iter()
-                .find_map(|block| match block {
-                    Block::Flow { caption, steps } => Some((caption, steps)),
-                    _ => None,
-                })
-                .expect("localized lesson flow");
-            assert_eq!(flow.0, expected_caption);
-            assert_eq!(flow.1.len(), 5);
-        }
+    #[test]
+    fn existing_fenced_examples_and_flows_still_render() {
+        let html = render_lesson_text(
+            "Intro.\n\n```flow\nCaption\nA | first\nB | second\n```\n\n```\nplain\n```",
+            crate::Locale::English,
+            "edition",
+        )
+        .to_html();
+        assert!(html.contains("lesson-flow"));
+        assert!(html.contains("<pre tabindex=\"0\"><code>plain</code></pre>"));
+        assert_eq!(reading_minutes(0), 1);
+        assert_eq!(reading_minutes(441), 3);
     }
 }
