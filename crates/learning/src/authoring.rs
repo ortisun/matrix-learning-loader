@@ -4,7 +4,7 @@
 //! retain the original document when storing metadata outside these fields.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use url::Url;
 
 #[derive(Serialize, Deserialize)]
@@ -17,8 +17,14 @@ pub struct Inventory {
 #[derive(Serialize, Deserialize)]
 pub struct Domain {
     pub id: String,
+    /// Optional display title per locale, such as `{"en-US": "Cluster Setup"}`.
+    /// It names the course module in the learner outline.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub title: BTreeMap<String, String>,
     pub objectives: Vec<Objective>,
 }
+
+const TITLE_LOCALES: [&str; 2] = ["en-US", "pt-BR"];
 
 #[derive(Serialize, Deserialize)]
 pub struct Objective {
@@ -39,6 +45,13 @@ impl Inventory {
                 || domain.objectives.is_empty()
             {
                 return Err("each domain needs a unique ID and at least one objective");
+            }
+            if domain.title.iter().any(|(locale, title)| {
+                !TITLE_LOCALES.contains(&locale.as_str())
+                    || !valid_text(title)
+                    || title.chars().count() > 120
+            }) {
+                return Err("domain titles need a supported locale and 1 to 120 characters");
             }
             for objective in &domain.objectives {
                 if !valid_text(&objective.id)
@@ -114,6 +127,27 @@ mod tests {
 
     const INVENTORY: &str = include_str!("../../../content/programs/cncf/cks/coverage.json");
     const LESSON: &str = include_str!("../../../content/programs/cncf/cks/lessons/rbac.en-US.json");
+
+    #[test]
+    fn domain_titles_are_optional_and_validated() {
+        let mut inventory: Inventory = serde_json::from_str(INVENTORY).unwrap();
+        assert!(
+            inventory
+                .domains
+                .iter()
+                .all(|domain| domain.title.contains_key("pt-BR"))
+        );
+        inventory.domains[0]
+            .title
+            .insert("fr-FR".into(), "Mise en place".into());
+        assert!(inventory.inventory().is_err());
+        inventory.domains[0].title.clear();
+        assert_eq!(inventory.inventory(), Ok(26));
+        inventory.domains[0]
+            .title
+            .insert("en-US".into(), " ".into());
+        assert!(inventory.inventory().is_err());
+    }
 
     #[test]
     fn actual_cks_inventory_and_lessons_remain_valid() {

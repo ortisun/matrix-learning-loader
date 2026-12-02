@@ -223,6 +223,7 @@ fn inventory(program: &ProgramRow, version: &str, rows: &[ObjectiveInput]) -> Op
         } else {
             domains.push(Domain {
                 id: domain.to_owned(),
+                title: Default::default(),
                 objectives: vec![objective],
             });
         }

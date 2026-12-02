@@ -1,6 +1,10 @@
 //! Lesson markup: paragraphs, `##`/`###` headings, lists, callouts, tables,
 //! figures, fenced code and step flows, with inline emphasis, code and HTTPS
 //! links. Everything else is text. See docs/content-authoring.
+//!
+//! The learner page lifts two blocks into the lesson header: the opening
+//! paragraph before the first `##` section (the lead) and the first
+//! `> [!OBJECTIVES]` list.
 
 use leptos::prelude::*;
 
@@ -57,6 +61,7 @@ pub(crate) enum CalloutKind {
     Exam,
     Career,
     DeepDive,
+    Objectives,
 }
 
 impl CalloutKind {
@@ -68,6 +73,7 @@ impl CalloutKind {
             "EXAM" => Self::Exam,
             "CAREER" => Self::Career,
             "DEEP-DIVE" => Self::DeepDive,
+            "OBJECTIVES" => Self::Objectives,
             _ => return None,
         })
     }
@@ -80,6 +86,7 @@ impl CalloutKind {
             Self::Exam => "exam",
             Self::Career => "career",
             Self::DeepDive => "deep-dive",
+            Self::Objectives => "objectives",
         }
     }
 
@@ -91,14 +98,62 @@ impl CalloutKind {
             Self::Exam => locale.text("Exam focus", "Foco na prova"),
             Self::Career => locale.text("On the job", "Na carreira"),
             Self::DeepDive => locale.text("Deep dive", "Aprofundamento"),
+            Self::Objectives => objectives_label(locale),
         }
     }
+}
+
+pub(crate) fn objectives_label(locale: crate::Locale) -> &'static str {
+    locale.text(
+        "By the end you will be able to",
+        "Ao final você será capaz de",
+    )
 }
 
 pub(crate) struct Document {
     pub blocks: Vec<Block>,
     pub toc: Vec<(String, String)>,
     pub words: usize,
+}
+
+/// The parts of a lesson body that the learner page shows in its header.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Front {
+    pub lead: Option<Vec<Inline>>,
+    pub objectives: Vec<Vec<Inline>>,
+}
+
+impl Document {
+    /// Remove the lead and the first objectives list from the body. The lead
+    /// is the opening paragraph when a `##` section follows it, so a short
+    /// lesson without sections keeps its only paragraph in the body.
+    pub(crate) fn take_front(&mut self) -> Front {
+        let mut front = Front::default();
+        let has_section = self
+            .blocks
+            .iter()
+            .any(|block| matches!(block, Block::Heading { level: 2, .. }));
+        if has_section
+            && matches!(self.blocks.first(), Some(Block::Paragraph(_)))
+            && let Block::Paragraph(parts) = self.blocks.remove(0)
+        {
+            front.lead = Some(parts);
+        }
+        let found = self.blocks.iter().position(|block| {
+            matches!(block, Block::Callout { kind: CalloutKind::Objectives, body, .. }
+                if body.iter().any(|inner| matches!(inner, Block::List { .. })))
+        });
+        if let Some(position) = found
+            && let Block::Callout { body, .. } = self.blocks.remove(position)
+        {
+            for block in body {
+                if let Block::List { items, .. } = block {
+                    front.objectives.extend(items);
+                }
+            }
+        }
+        front
+    }
 }
 
 pub(crate) fn parse(body: &str) -> Document {
@@ -421,7 +476,7 @@ pub(crate) fn inline(text: &str) -> Vec<Inline> {
     output
 }
 
-fn render_inline(parts: Vec<Inline>) -> AnyView {
+pub(crate) fn render_inline(parts: Vec<Inline>) -> AnyView {
     parts
         .into_iter()
         .map(|part| match part {
@@ -584,6 +639,32 @@ mod tests {
         assert_eq!(document.blocks.len(), 4);
         assert!(matches!(&document.blocks[1], Block::Paragraph(_)));
         assert!(matches!(&document.blocks[3], Block::Paragraph(_)));
+    }
+
+    #[test]
+    fn lead_and_objectives_move_to_the_header() {
+        let mut document = parse(
+            "Opening *idea*.\n\n> [!OBJECTIVES]\n> - Explain isolation\n> - Write a policy\n\n## First\n\nBody.",
+        );
+        let front = document.take_front();
+        assert_eq!(
+            front.lead,
+            Some(vec![
+                Inline::Text("Opening ".into()),
+                Inline::Emphasis("idea".into()),
+                Inline::Text(".".into())
+            ])
+        );
+        assert_eq!(front.objectives.len(), 2);
+        assert!(matches!(
+            &document.blocks[0],
+            Block::Heading { level: 2, .. }
+        ));
+        assert_eq!(document.blocks.len(), 2);
+
+        let mut short = parse("Synthetic paragraph.");
+        assert_eq!(short.take_front(), Front::default());
+        assert_eq!(short.blocks.len(), 1);
     }
 
     #[test]

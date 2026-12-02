@@ -19,6 +19,7 @@ mod http_telemetry;
 mod labs;
 mod learner_dashboard;
 mod lesson_assets;
+mod lesson_context;
 mod library;
 mod library_generation;
 mod mcp_connections;
@@ -126,6 +127,10 @@ async fn lesson(
         None => None,
     };
     let highlights = session_token(&headers).map(highlights::key);
+    let context = match session_token(&headers) {
+        Some(token) => lesson_context::load(&pool, token, &id).await,
+        None => Default::default(),
+    };
     Ok(render(
         locale,
         Page::Lesson {
@@ -140,6 +145,7 @@ async fn lesson(
             revision,
             study,
             highlights,
+            context: Box::new(context),
         },
     ))
 }

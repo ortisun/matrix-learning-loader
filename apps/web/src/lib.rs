@@ -34,6 +34,8 @@ mod lab_policy;
 #[cfg(feature = "ssr")]
 pub mod learner_dashboard;
 pub mod lesson_page;
+#[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
+mod lesson_reader;
 mod lesson_text;
 #[cfg(feature = "ssr")]
 pub mod library;
@@ -402,6 +404,8 @@ pub enum Page {
         study: Option<lesson_page::StudyTime>,
         #[serde(default)]
         highlights: Option<String>,
+        #[serde(default)]
+        context: Box<lesson_page::LessonContext>,
     },
 }
 
@@ -807,8 +811,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             })}
             <note::Editor locale revision body csrf draft_key history/>
         }.into_any(),
-        Page::Lesson {edition,program,title,body,sources,revision,study,highlights} => view! {
-            <lesson_page::LessonScreen locale edition program title body sources revision study highlights/>
+        Page::Lesson {edition,program,title,body,sources,revision,study,highlights,context} => view! {
+            <lesson_page::LessonScreen locale edition program title body sources revision study highlights context=*context/>
         }.into_any(),
     };
     let class = match layout {
@@ -853,6 +857,7 @@ mod tests {
             revision: 1,
             study: None,
             highlights: None,
+            context: Box::default(),
         };
         let html = render(Locale::English, page);
         assert!(html.contains("<p>Read the example."));
@@ -1293,9 +1298,10 @@ pub fn hydrate() {
         exam_autosave::mount(&document, locale);
         return;
     }
+    let reading = lesson_reader::mount(&document);
     let timed = study_timer::mount(&document);
     let marked = highlight_marks::mount(&document, locale.code());
-    if timed || marked {
+    if reading || timed || marked {
         return;
     }
     visual_preview::mount(&document, locale);

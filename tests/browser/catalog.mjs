@@ -44,6 +44,7 @@ try {
     assert(await lessonPage.getByText("Synthetic paragraph.").isVisible());
     lessonByLocale.set(locale, lessonPage.url());
     assert.equal(await lessonPage.locator('.lesson-sources a[href="https://kubernetes.io/docs/"]').count(), 1);
+    await verifyLessonLayout(lessonPage, locale);
     // The study counter renders on the server and advances locally while active.
     const timer = lessonPage.locator("#study-timer");
     await timer.waitFor();
@@ -252,6 +253,34 @@ try {
   console.log("SSR, hydration and keyboard interaction passed in both locales.");
 } finally {
   await browser.close();
+}
+
+// The course outline marks the open lesson, the notes column switches tabs by
+// pointer and keyboard, and focus mode hides both side columns.
+async function verifyLessonLayout(lessonPage, locale) {
+  const english = locale === "en-US";
+  const outline = lessonPage.getByRole("navigation", {name: english ? "Course contents" : "Conteúdo do curso"});
+  const current = outline.locator('a[aria-current="page"]');
+  assert.match(await current.textContent(), /^\d+\.\d+Synthetic reading fixture/);
+  assert.equal(await outline.locator("details[open]").count(), 1);
+  const tabs = lessonPage.getByRole("tablist", {name: english ? "Kind of note" : "Tipo de anotação"});
+  await tabs.waitFor();
+  const noteTab = tabs.getByRole("tab", {name: english ? /^Note/ : /^Nota/});
+  await noteTab.click();
+  assert.equal(await noteTab.getAttribute("aria-selected"), "true");
+  assert(await lessonPage.locator("#notes-note").isVisible());
+  assert(await lessonPage.locator("#notes-highlights").isHidden());
+  await lessonPage.keyboard.press("ArrowLeft");
+  const first = tabs.getByRole("tab").first();
+  assert.equal(await first.getAttribute("aria-selected"), "true");
+  assert(await lessonPage.evaluate(element => element === document.activeElement, await first.elementHandle()));
+  assert(await lessonPage.locator("#notes-highlights").isVisible());
+  const focus = lessonPage.getByRole("button", {name: english ? "Focus mode" : "Modo foco"});
+  await focus.click();
+  assert.equal(await focus.getAttribute("aria-pressed"), "true");
+  assert(await outline.isHidden());
+  await focus.click();
+  assert(await outline.isVisible());
 }
 
 // Select a passage, highlight it with a meaning, change it to an underlined

@@ -263,6 +263,7 @@ GRANT EXECUTE ON FUNCTION workspace.save_highlight(text,uuid,text,text,text,text
     workspace.change_highlight(text,uuid,text,text,text,text), workspace.lesson_highlights(text,uuid),
     workspace.highlight_library(text,text[],uuid,text,boolean,boolean,text,integer),
     workspace.read_highlight(text,uuid) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.lesson_outline(text,uuid) TO web_test;
 GRANT USAGE ON SCHEMA agent_tools TO web_test;
 GRANT EXECUTE ON FUNCTION agent_tools.list_mcp_lesson_grants(text),
     agent_tools.consent_mcp_lessons(text,uuid,text),
@@ -376,6 +377,7 @@ db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examina
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/study-time.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlights.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/lesson-outline.sql
 db -v learner_token="$other_token" -v manager_token="$catalog_token" -v reviewer_token="$review_token" \
     -f - < tests/sql/lesson-assets.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/mcp-grant-listing.sql

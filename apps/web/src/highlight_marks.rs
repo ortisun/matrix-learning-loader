@@ -278,11 +278,12 @@ impl State {
             let _ = item.append_child(&button);
             let _ = list.append_child(&item);
         }
-        if let Ok(Some(count)) = self.rail.query_selector("[data-part='count']") {
+        // The count sits in the "Highlights" tab, outside the panel.
+        if let Ok(Some(count)) = self.document.query_selector("[data-highlight-count]") {
             count.set_text_content(Some(&if marks.is_empty() {
                 String::new()
             } else {
-                format!("({})", marks.len())
+                marks.len().to_string()
             }));
         }
         let _ = self

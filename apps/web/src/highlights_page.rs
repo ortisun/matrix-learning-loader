@@ -117,8 +117,9 @@ fn age_label(locale: Locale, days: i32) -> String {
     }
 }
 
-/// Hidden toolbar, editor and rail list that `highlight_marks` drives on the
-/// lesson page. The labels live here so the browser module stays language-free.
+/// The highlights panel of the lesson's "Notes" column, plus the hidden
+/// toolbar and editor that `highlight_marks` drives. The labels live here so
+/// the browser module stays language-free. The count is shown in the tab.
 pub fn lesson_tools(locale: Locale, edition: String, csrf: String) -> (AnyView, AnyView) {
     let swatches = |kind: &'static str| {
         CATEGORIES
@@ -133,7 +134,7 @@ pub fn lesson_tools(locale: Locale, edition: String, csrf: String) -> (AnyView, 
             .collect_view()
     };
     let rail = view! {
-        <section class="lesson-highlights" id="lesson-highlights" aria-labelledby="lesson-highlights-title"
+        <div class="lesson-highlights" id="lesson-highlights"
             data-edition=edition.clone() data-csrf=csrf
             data-label-concept=category_label(locale, "concept")
             data-label-command=category_label(locale, "command")
@@ -146,9 +147,6 @@ pub fn lesson_tools(locale: Locale, edition: String, csrf: String) -> (AnyView, 
             data-label-copied=locale.text("Passage copied.", "Trecho copiado.")
             data-label-failed=locale.text("Could not save the highlight. Try again.", "Não foi possível salvar o destaque. Tente novamente.")
             data-label-orphan=locale.text("Not found in this revision", "Não encontrado nesta revisão")>
-            <h2 id="lesson-highlights-title">
-                {locale.text("Highlights", "Destaques")}" "<span data-part="count"></span>
-            </h2>
             <ul class="hl-legend">{CATEGORIES.into_iter().map(|category| view! {
                 <li data-category=category><span aria-hidden="true"></span>{category_label(locale, category)}</li>
             }).collect_view()}</ul>
@@ -156,10 +154,7 @@ pub fn lesson_tools(locale: Locale, edition: String, csrf: String) -> (AnyView, 
                 "Select a passage to highlight, underline, annotate or turn it into a flashcard.",
                 "Selecione um trecho para destacar, sublinhar, anotar ou criar um cartão.")}</p>
             <ol class="hl-list"></ol>
-            <a class="hl-all" href=format!("/{}/highlights", locale.code())>
-                {locale.text("All highlights and notes", "Ver todos os destaques")}
-            </a>
-        </section>
+        </div>
     }
     .into_any();
     let overlays = view! {
