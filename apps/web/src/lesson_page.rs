@@ -70,16 +70,8 @@ pub fn LessonScreen(
             locale.text("Personal note", "Nota pessoal"),
             "✎",
         ),
-        (
-            format!("{base}/diagrams/excalidraw"),
-            "Excalidraw",
-            "◇",
-        ),
-        (
-            format!("{base}/diagrams/drawio"),
-            "Draw.io",
-            "▦",
-        ),
+        (format!("{base}/diagrams/excalidraw"), "Excalidraw", "◇"),
+        (format!("{base}/diagrams/drawio"), "Draw.io", "▦"),
     ];
     let sources: Vec<_> = sources
         .into_iter()
