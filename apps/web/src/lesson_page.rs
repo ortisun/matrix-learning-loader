@@ -1,5 +1,27 @@
 use crate::{Link, Locale, lesson_text};
 use leptos::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// Active study time for the signed-in learner, in seconds.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StudyTime {
+    pub lesson_seconds: i64,
+    pub topic_seconds: i64,
+    pub today_seconds: i64,
+    pub csrf: String,
+}
+
+/// Compact duration such as `45 s`, `12 min` or `1 h 05 min`.
+pub fn study_duration(seconds: i64) -> String {
+    let seconds = seconds.max(0);
+    if seconds < 60 {
+        format!("{seconds} s")
+    } else if seconds < 3600 {
+        format!("{} min", seconds / 60)
+    } else {
+        format!("{} h {:02} min", seconds / 3600, (seconds % 3600) / 60)
+    }
+}
 
 fn source_label(url: &str) -> (String, String) {
     let rest = url.trim_start_matches("https://");
@@ -37,6 +59,7 @@ pub fn LessonScreen(
     body: String,
     sources: Vec<String>,
     revision: i32,
+    study: Option<StudyTime>,
 ) -> AnyView {
     let document = lesson_text::parse(&body);
     let minutes = lesson_text::reading_minutes(document.words);
@@ -89,7 +112,24 @@ pub fn LessonScreen(
             <p class="lesson-meta">
                 <span>{format!("{minutes} {}", locale.text("min read", "min de leitura"))}</span>
                 <span>{format!("{} {revision}", locale.text("Revision", "Revisão"))}</span>
-                <span id="study-timer" class="study-timer" data-edition=edition.clone()></span>
+                {study.map(|study| {
+                    let lesson_label = locale.text("on this lesson", "nesta aula");
+                    let topic_label = locale.text("on this topic", "neste tema");
+                    let today_label = locale.text("today", "hoje");
+                    view! {
+                        <span id="study-timer" class="study-timer" data-edition=edition.clone()
+                            data-csrf=study.csrf data-lesson=study.lesson_seconds.to_string()
+                            data-topic=study.topic_seconds.to_string() data-today=study.today_seconds.to_string()
+                            data-label-lesson=lesson_label data-label-topic=topic_label data-label-today=today_label
+                            role="timer" aria-live="off">
+                            <b data-part="lesson">{study_duration(study.lesson_seconds)}</b>" "{lesson_label}
+                            <i aria-hidden="true">" · "</i>
+                            <b data-part="topic">{study_duration(study.topic_seconds)}</b>" "{topic_label}
+                            <i aria-hidden="true">" · "</i>
+                            <b data-part="today">{study_duration(study.today_seconds)}</b>" "{today_label}
+                        </span>
+                    }
+                })}
             </p>
         </header>
     }
@@ -158,6 +198,7 @@ mod tests {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
                 program=Link { id: "program-uuid".into(), title: "CKA".into() }
                 title="DNS".into() revision=2
+                study=Some(StudyTime { lesson_seconds: 3900, topic_seconds: 7260, today_seconds: 45, csrf: "seal".into() })
                 body="## First\n\nText with [docs](https://kubernetes.io/docs/).\n\n![Path](asset:dns.svg \"Query path\")\n\n## Second\n\nMore.".into()
                 sources=vec!["https://www.rfc-editor.org/rfc/rfc1034".into(), "http://insecure.example".into()]/>
         }
@@ -169,6 +210,18 @@ mod tests {
         assert!(!html.contains("insecure.example"));
         assert!(html.contains("href=\"/en-US/lessons/edition-uuid/labs\""));
         assert!(html.contains("id=\"study-timer\""));
+        assert!(html.contains("data-csrf=\"seal\""));
+        assert!(html.contains("1 h 05 min"));
+        assert!(html.contains("2 h 01 min"));
+        assert!(html.contains("45 s"));
+    }
+
+    #[test]
+    fn study_durations_are_compact() {
+        assert_eq!(study_duration(-5), "0 s");
+        assert_eq!(study_duration(59), "59 s");
+        assert_eq!(study_duration(720), "12 min");
+        assert_eq!(study_duration(3900), "1 h 05 min");
     }
 
     #[test]
