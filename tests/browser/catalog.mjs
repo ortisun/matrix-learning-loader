@@ -63,6 +63,7 @@ try {
     assert.equal((await lessonPage.request.post(new URL(`/api/lessons/${edition}/study-time`, base).href, {
       data: {seconds: 5, csrf: "forged"},
     })).status(), 403);
+    if (locale === "en-US") await verifyHighlights(lessonPage, base, edition);
   }
   await verifyReadinessBeforePractice(first, page, base);
   const noteUrl = lessonByLocale.get("pt-BR") + "/note";
@@ -252,3 +253,83 @@ try {
 } finally {
   await browser.close();
 }
+
+// Select a passage, highlight it, annotate it, and find it again after a
+// reload, in "My highlights", in the review and in the Markdown export.
+async function verifyHighlights(lessonPage, base, edition) {
+  const rail = lessonPage.locator("#lesson-highlights");
+  await lessonPage.waitForSelector('#lesson-highlights[data-ready="true"]');
+  const selectWord = async word => {
+    await lessonPage.evaluate(target => {
+      const copy = document.querySelector(".lesson-copy");
+      const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const at = walker.currentNode.data.indexOf(target);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(walker.currentNode, at);
+        range.setEnd(walker.currentNode, at + target.length);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        copy.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}));
+        return;
+      }
+      throw new Error("passage not found: " + target);
+    }, word);
+  };
+  await selectWord("Synthetic paragraph");
+  const toolbar = lessonPage.locator("#hl-toolbar");
+  await toolbar.waitFor();
+  await toolbar.getByRole("button", {name: "Highlight in green"}).click();
+  await lessonPage.locator('mark.hl[data-color="green"]').waitFor();
+  assert.equal(await lessonPage.locator("mark.hl").textContent(), "Synthetic paragraph");
+  assert.equal(await rail.getAttribute("data-count"), "1");
+  await lessonPage.getByRole("status").filter({hasText: "Highlight saved."}).waitFor();
+
+  await rail.getByRole("button", {name: /Synthetic paragraph/}).click();
+  const editor = lessonPage.getByRole("dialog", {name: "Highlight"});
+  await editor.waitFor();
+  await editor.getByRole("button", {name: "Highlight in blue"}).click();
+  await editor.getByLabel("Note").fill("Fixture note for review");
+  await editor.getByRole("button", {name: "Save"}).click();
+  await lessonPage.locator('mark.hl[data-color="blue"][data-note]').waitFor();
+  assert(await editor.isHidden());
+
+  // Forged writes are refused; anchoring survives a reload.
+  assert.equal((await lessonPage.request.post(new URL(`/api/lessons/${edition}/highlights`, base).href, {
+    data: {csrf: "forged", quote: "x", color: "yellow"},
+  })).status(), 403);
+  await lessonPage.reload();
+  await lessonPage.waitForSelector('#lesson-highlights[data-ready="true"]');
+  assert.equal(await lessonPage.locator('mark.hl[data-color="blue"]').textContent(), "Synthetic paragraph");
+
+  await lessonPage.goto(new URL("/en-US/highlights", base).href);
+  await lessonPage.getByRole("heading", {name: "My highlights", level: 1}).waitFor();
+  assert.equal(await lessonPage.locator(".hl-card-note").textContent(), "Fixture note for review");
+  const open = await lessonPage.getByRole("link", {name: "Open in lesson"}).getAttribute("href");
+  assert.match(open, new RegExp(`/en-US/lessons/${edition}#hl-`));
+  const card = await lessonPage.getByRole("link", {name: "Create flashcard"}).getAttribute("href");
+  const cardPage = await lessonPage.request.get(new URL(card, base).href);
+  assert.equal(cardPage.status(), 200);
+  const cardHtml = await cardPage.text();
+  assert(cardHtml.includes(">Fixture note for review</textarea>"), "note prefills the question");
+  assert(cardHtml.includes(">Synthetic paragraph</textarea>"), "passage prefills the answer");
+
+  const exported = await lessonPage.request.get(new URL("/en-US/highlights/export.md", base).href);
+  assert.equal(exported.status(), 200);
+  assert.match(exported.headers()["content-type"], /text\/markdown/);
+  assert((await exported.text()).includes("> Synthetic paragraph"));
+
+  await lessonPage.getByRole("link", {name: /Review highlights \(1\)/}).click();
+  await lessonPage.getByRole("heading", {name: "Highlight review"}).waitFor();
+  await lessonPage.getByRole("button", {name: "Reviewed — next"}).click();
+  await lessonPage.getByText("Nothing to review now.", {exact: false}).waitFor();
+
+  await lessonPage.goto(new URL("/en-US/highlights", base).href);
+  await lessonPage.locator(".hl-card-edit summary").click();
+  await lessonPage.getByRole("button", {name: "Delete highlight"}).click();
+  await lessonPage.getByText("No highlights yet.", {exact: false}).waitFor();
+  await lessonPage.goto(new URL(open, base).href);
+}
+
