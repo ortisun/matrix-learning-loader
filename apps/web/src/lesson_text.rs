@@ -301,41 +301,41 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
                 index += 1;
                 continue;
             }
-            if let Some(marker) = trimmed.strip_prefix("> [!") {
-                if let Some((kind, title)) = marker.split_once(']').and_then(|(kind, title)| {
+            if let Some(marker) = trimmed.strip_prefix("> [!")
+                && let Some((kind, title)) = marker.split_once(']').and_then(|(kind, title)| {
                     CalloutKind::parse(kind).map(|kind| (kind, title.trim()))
-                }) {
-                    let mut body = Vec::new();
+                })
+            {
+                let mut body = Vec::new();
+                index += 1;
+                while index < lines.len() {
+                    let Some(rest) = lines[index].trim_end().strip_prefix('>') else {
+                        break;
+                    };
+                    body.push(rest.strip_prefix(' ').unwrap_or(rest));
                     index += 1;
-                    while index < lines.len() {
-                        let Some(rest) = lines[index].trim_end().strip_prefix('>') else {
-                            break;
-                        };
-                        body.push(rest.strip_prefix(' ').unwrap_or(rest));
-                        index += 1;
-                    }
-                    output.push(Block::Callout {
-                        kind,
-                        title: (!title.is_empty()).then(|| title.to_owned()),
-                        body: blocks(&body, slugs, false),
-                    });
-                    continue;
                 }
+                output.push(Block::Callout {
+                    kind,
+                    title: (!title.is_empty()).then(|| title.to_owned()),
+                    body: blocks(&body, slugs, false),
+                });
+                continue;
             }
-            if let Some(head) = table_cells(trimmed) {
-                if lines.get(index + 1).is_some_and(|next| separator(next)) {
-                    let mut rows = Vec::new();
-                    index += 2;
-                    while let Some(cells) = lines.get(index).and_then(|line| table_cells(line)) {
-                        rows.push(cells.into_iter().map(inline).collect());
-                        index += 1;
-                    }
-                    output.push(Block::Table {
-                        head: head.into_iter().map(inline).collect(),
-                        rows,
-                    });
-                    continue;
+            if let Some(head) = table_cells(trimmed)
+                && lines.get(index + 1).is_some_and(|next| separator(next))
+            {
+                let mut rows = Vec::new();
+                index += 2;
+                while let Some(cells) = lines.get(index).and_then(|line| table_cells(line)) {
+                    rows.push(cells.into_iter().map(inline).collect());
+                    index += 1;
                 }
+                output.push(Block::Table {
+                    head: head.into_iter().map(inline).collect(),
+                    rows,
+                });
+                continue;
             }
             if let Some((ordered, _)) = list_item(trimmed) {
                 let mut items = Vec::new();
@@ -359,6 +359,44 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
     output
 }
 
+/// One inline token at the start of `rest`, with the text that follows it.
+fn inline_token<'a>(rest: &'a str, character: char, after: &'a str) -> Option<(Inline, &'a str)> {
+    match character {
+        '`' => {
+            let (code, tail) = after.split_once('`').filter(|(code, _)| !code.is_empty())?;
+            Some((Inline::Code(code.to_owned()), tail))
+        }
+        '*' if rest.starts_with("**") => {
+            let (strong, tail) = rest[2..]
+                .split_once("**")
+                .filter(|(s, _)| !s.trim().is_empty())?;
+            Some((Inline::Strong(strong.to_owned()), tail))
+        }
+        '*' if after.chars().next().is_some_and(|c| !c.is_whitespace()) => {
+            let (emphasis, tail) = after.split_once('*').filter(|(e, _)| !e.ends_with(' '))?;
+            Some((Inline::Emphasis(emphasis.to_owned()), tail))
+        }
+        '[' => {
+            let (label, tail) = after.split_once("](")?;
+            let (href, tail) = tail.split_once(')')?;
+            (!label.is_empty()
+                && !label.contains(']')
+                && href.starts_with("https://")
+                && !href.contains(char::is_whitespace))
+            .then(|| {
+                (
+                    Inline::Link {
+                        label: label.to_owned(),
+                        href: href.to_owned(),
+                    },
+                    tail,
+                )
+            })
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn inline(text: &str) -> Vec<Inline> {
     let mut output = Vec::new();
     let mut plain = String::new();
@@ -370,48 +408,11 @@ pub(crate) fn inline(text: &str) -> Vec<Inline> {
     };
     while let Some(character) = rest.chars().next() {
         let after = &rest[character.len_utf8()..];
-        if character == '`' {
-            if let Some((code, tail)) = after.split_once('`').filter(|(code, _)| !code.is_empty()) {
-                push_plain(&mut plain, &mut output);
-                output.push(Inline::Code(code.to_owned()));
-                rest = tail;
-                continue;
-            }
-        } else if let Some(inner) = rest.strip_prefix("**") {
-            if let Some((strong, tail)) =
-                inner.split_once("**").filter(|(s, _)| !s.trim().is_empty())
-            {
-                push_plain(&mut plain, &mut output);
-                output.push(Inline::Strong(strong.to_owned()));
-                rest = tail;
-                continue;
-            }
-        } else if character == '*' && after.chars().next().is_some_and(|c| !c.is_whitespace()) {
-            if let Some((emphasis, tail)) = after.split_once('*').filter(|(e, _)| !e.ends_with(' '))
-            {
-                push_plain(&mut plain, &mut output);
-                output.push(Inline::Emphasis(emphasis.to_owned()));
-                rest = tail;
-                continue;
-            }
-        } else if character == '[' {
-            if let Some((label, tail)) = after.split_once("](") {
-                if let Some((href, tail)) = tail.split_once(')') {
-                    if !label.is_empty()
-                        && !label.contains(']')
-                        && href.starts_with("https://")
-                        && !href.contains(char::is_whitespace)
-                    {
-                        push_plain(&mut plain, &mut output);
-                        output.push(Inline::Link {
-                            label: label.to_owned(),
-                            href: href.to_owned(),
-                        });
-                        rest = tail;
-                        continue;
-                    }
-                }
-            }
+        if let Some((part, tail)) = inline_token(rest, character, after) {
+            push_plain(&mut plain, &mut output);
+            output.push(part);
+            rest = tail;
+            continue;
         }
         plain.push(character);
         rest = after;
