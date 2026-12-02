@@ -6,6 +6,20 @@ The interface follows the design canvas ("Matrix Learning Loader"). Inter sets t
 
 The application shell has a left navigation in two groups, Study and Assessment, marking the current section with `aria-current`. Lesson pages use a compact icon rail, timed exams and lab attempts a focus layout without navigation, and narrow screens a scrollable strip under the top bar. The navigation follows `<main>` in the document so keyboard users reach the page first.
 
+## Home
+
+Signed-in learners land on the home ("Painel") at `/{locale}`; visitors, and sessions that cannot read it during a strict exam, keep the program catalog. `workspace.home_dashboard(session, locale)` returns, from evidence already stored:
+
+- active study seconds per UTC day for 22 weeks, 30-day totals against the previous 30 days, and the current and best streaks of days with at least one minute of study;
+- flashcards due now, all cards, and the reviews and "again" ratings of the last 30 days (retention is the share of reviews not rated "again");
+- tracks: programs in the study plan or with study time, with published lessons in the page's language, lessons started and the last lesson opened. The study plan's program is the focus, otherwise the most recently studied one;
+- for the focus program, each curriculum domain with its weight, lessons started and the score of theoretical practice answers in it;
+- submitted timed examinations, the last lesson studied, an active laboratory attempt, the latest error notebook entries and the study plan's target date and daily minutes.
+
+The server adds the readiness evaluation of the focus program (the same evaluator as the readiness page) when that program has a readiness profile. Without enough evidence, cards show a dash and say what is missing instead of estimating. The design's global search box is not shown yet because there is no search across lessons, notes and flashcards.
+
+Deployment: apply migration 0096 and grant the web login `EXECUTE` on `workspace.home_dashboard(text,text)`.
+
 ## Lesson page
 
 A lesson page has three columns, in the document order reading column, notes, course outline; the grid places the outline on the left so keyboard users reach the lesson first.

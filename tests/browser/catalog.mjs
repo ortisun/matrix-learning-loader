@@ -65,6 +65,7 @@ try {
       data: {seconds: 5, csrf: "forged"},
     })).status(), 403);
     if (locale === "en-US") await verifyHighlights(lessonPage, base, edition);
+    await verifyHome(first, base, locale);
   }
   await verifyReadinessBeforePractice(first, page, base);
   const noteUrl = lessonByLocale.get("pt-BR") + "/note";
@@ -253,6 +254,31 @@ try {
   console.log("SSR, hydration and keyboard interaction passed in both locales.");
 } finally {
   await browser.close();
+}
+
+// A signed-in learner's home is the Painel: indicators, the program they just
+// studied as a track, and the resume link back to that lesson.
+async function verifyHome(context, base, locale) {
+  const english = locale === "en-US";
+  const home = await context.newPage();
+  const errors = [];
+  home.on("pageerror", error => errors.push(error.message));
+  try {
+    const response = await home.goto(base + "/" + locale);
+    assert.equal(response.status(), 200);
+    assert.match(response.headers()["cache-control"] ?? "", /no-store/);
+    await home.getByRole("heading", {level: 1, name: english ? /^Hello\./ : /^Olá\./}).waitFor();
+    const indicators = home.getByRole("region", {name: english ? "Key indicators" : "Indicadores principais"});
+    assert.equal(await indicators.locator(".home-kpi").count(), 4);
+    const tracks = home.getByRole("region", {name: english ? "Your tracks" : "Suas trilhas"});
+    assert.match(await tracks.textContent(), /Certified Kubernetes Security Specialist/);
+    const resume = home.getByRole("region", {name: english ? "Pick up where you left off" : "Continue de onde parou"});
+    await resume.getByRole("link", {name: /Synthetic reading fixture/}).waitFor();
+    assert.equal(await home.locator("nav.app-nav a[aria-current=page]").getAttribute("data-nav"), "home");
+    assert.deepEqual(errors, []);
+  } finally {
+    await home.close();
+  }
 }
 
 // The course outline marks the open lesson, the notes column switches tabs by

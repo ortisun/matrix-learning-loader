@@ -28,6 +28,8 @@ pub mod generated_lesson;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
 mod highlight_marks;
 pub mod highlights_page;
+#[cfg(feature = "ssr")]
+pub mod home_page;
 mod lab;
 #[cfg(feature = "ssr")]
 mod lab_policy;
@@ -349,6 +351,9 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Highlights(highlights_page::HighlightLibrary),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Home(Box<home_page::HomeDashboard>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     CreateVisualCard {
@@ -673,6 +678,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         Page::Highlights(library) => view! {
             <highlights_page::HighlightLibraryScreen locale library/>
         }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::Home(home) => view! { <home_page::HomeScreen locale home=*home/> }.into_any(),
         #[cfg(feature = "ssr")]
         Page::CreateCard {edition,title,id,csrf,question,answer} => view! {
             <a href=format!("/{}/lessons/{edition}",locale.code())>{title}</a>

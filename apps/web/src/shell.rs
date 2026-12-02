@@ -41,6 +41,8 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::ReviewHistory(_) | Page::CreateCard { .. } => "reviews",
         #[cfg(feature = "ssr")]
+        Page::Home(_) => "home",
+        #[cfg(feature = "ssr")]
         Page::Highlights(_) => "highlights",
         #[cfg(feature = "ssr")]
         Page::StudyPlan(_) | Page::StudyCalendar(_) | Page::PlannedReviews(_) => "plan",
