@@ -15,6 +15,7 @@ mod generated_laboratory;
 mod generated_lessons;
 mod generation;
 mod highlights;
+mod home;
 mod http_telemetry;
 mod labs;
 mod learner_dashboard;
@@ -79,10 +80,24 @@ async fn page(
         )?,
         None => (false, false),
     };
+    let programs = links(programs);
+    // Signed-in learners get their home; visitors and sessions that cannot
+    // read it (for example during a strict exam) get the catalog.
+    if let Some(token) = session_token(&headers)
+        && let Some(mut home) = home::load(&pool, token, locale).await
+    {
+        home.programs = programs;
+        home.can_manage = can_manage;
+        home.can_review = can_review;
+        return Ok(notebook::private(render(
+            locale,
+            Page::Home(Box::new(home)),
+        )));
+    }
     Ok(render(
         locale,
         Page::Catalog {
-            programs: links(programs),
+            programs,
             can_manage,
             can_review,
         },
@@ -184,6 +199,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::ReviewQueue { .. }
         | Page::ReviewHistory(_)
         | Page::Highlights(_)
+        | Page::Home(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)
         | Page::AuthorCurriculum(_)
