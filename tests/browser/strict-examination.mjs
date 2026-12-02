@@ -177,7 +177,8 @@ async function verifyStatic(request, base) {
     "/style.css",
     "/bootstrap.js",
     "/pkg/learning_web.js",
-    "/ui-assets/instrument-sans-latin.woff2",
+    "/ui-assets/inter-latin.woff2",
+    "/ui-assets/sora-latin.woff2",
   ]) {
     assert.equal((await request.get(new URL(path, base).href)).status(), 200, `${path} stays available`);
   }
