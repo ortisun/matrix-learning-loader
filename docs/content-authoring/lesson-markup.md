@@ -10,12 +10,29 @@ Lesson bodies are plain text with a small markup. The renderer interprets only t
 | `**bold**`, `*italic*`, `` `code` `` | Inline emphasis and code |
 | `[label](https://…)` | External link, HTTPS only, opens in a new tab |
 | `> [!KIND] Optional title` followed by `> text` lines | Callout. `KIND` is `NOTE`, `TIP`, `WARNING`, `EXAM`, `CAREER` or `DEEP-DIVE`; the body may contain paragraphs and lists |
+| `> [!OBJECTIVES]` followed by `> - outcome` lines | Learning outcomes, shown in the lesson header as "By the end you will be able to" |
 | `\| a \| b \|` header, `\|---\|---\|` separator, then rows | Table |
 | `![Alt text](asset:name.svg "Caption")` on its own line | Figure |
 | Fenced block with a language such as ` ```yaml ` | Code block labelled with the language |
 | Fenced ` ```flow ` block: caption line, then 2–8 `Step \| detail` lines | Step diagram |
 
-The learner page adds the reading time, numbered section contents, a practice rail and a "Further reading" list built from the lesson's sources.
+The learner page lifts two parts of the body into the lesson header:
+
+- **Lead.** When the body opens with a paragraph and has at least one `##` section, that first paragraph becomes the lead under the title. Write it as one or two sentences that say what the learner will understand or be able to do. A body without `##` sections keeps its paragraphs in place.
+- **Objectives.** The first `> [!OBJECTIVES]` callout that contains a list becomes the outcomes box. Write each item as an observable action ("Write a policy that admits one source and port"). Other forms of the callout render in the text like any other callout.
+
+```text
+By default every Pod can reach every other Pod. This lesson shows when a Pod becomes isolated and how to admit one source.
+
+> [!OBJECTIVES]
+> - Explain when a Pod becomes isolated for ingress and egress.
+> - Write a policy that admits a single source and port.
+
+## The isolation model
+…
+```
+
+The page also adds the reading time, the number of labs and practice questions, the curriculum version, numbered sections, a "Practice this lesson" list, a "Further reading" list built from the lesson's sources and links to the previous and next lessons. The [course outline](../architecture/learner-interface.md#lesson-page) numbers modules and lessons from the curriculum inventory.
 
 ## Figures
 

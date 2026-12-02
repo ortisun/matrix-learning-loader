@@ -6,6 +6,18 @@ The interface follows the design canvas ("Matrix Learning Loader"). Inter sets t
 
 The application shell has a left navigation in two groups, Study and Assessment, marking the current section with `aria-current`. Lesson pages use a compact icon rail, timed exams and lab attempts a focus layout without navigation, and narrow screens a scrollable strip under the top bar. The navigation follows `<main>` in the document so keyboard users reach the page first.
 
+## Lesson page
+
+A lesson page has three columns, in the document order reading column, notes, course outline; the grid places the outline on the left so keyboard users reach the lesson first.
+
+- **Course outline.** `workspace.lesson_outline(session, edition)` returns the program, the curriculum version and its modules. Modules are the inventory's domains in inventory order, titled from the inventory or derived from the domain ID; domains without lessons in the page's language are left out. Lessons are the published lessons in that language, ordered by their objective's position and then by lesson ID, with the learner's active study seconds from `workspace.study_time`. The page numbers them `module.lesson`, opens the current module, lists the current lesson's sections, and marks lessons with at least one minute of study as started. "Started" is not completion: a completion rule needs its own decision.
+- **Reading column.** A top bar with the breadcrumb and the reading options (text size and focus mode, which hides both side columns and the navigation; both are remembered in the browser). The header shows module and lesson position, the title, the lead, the reading time, lab and question counts, revision, curriculum version, the study timer and the objectives box. After the text come further reading, a lab call to action when the lesson has labs, "Practice this lesson" and links to the previous and next lessons.
+- **Notes.** Tabs for highlights, the personal note (an excerpt and a link to the editor) and drawings (the latest Excalidraw and Draw.io revisions, and links to start one). The server renders every panel with a heading; `lesson_reader` turns them into ARIA tabs with arrow-key, Home and End navigation.
+
+The outline, note, drawings and counts are read best effort: if one read fails, the lesson still renders without that part. Below 80rem the notes move under the text; below 60rem the outline follows them.
+
+Deployment: apply migration 0095 and grant the web login `EXECUTE` on `workspace.lesson_outline(text,uuid)`.
+
 For future screens, apply the frontend-design skill to the visual hierarchy, frontend-ui-engineering to responsive implementation and keyboard interaction, and browser-testing-with-devtools to runtime inspection when available. The repository's Playwright harness runs a real Chromium browser and exercises the Leptos application with PostgreSQL-backed synthetic attempts. Keep first-party interaction logic in Rust.
 
 ## Browser acceptance

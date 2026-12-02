@@ -1,3 +1,9 @@
+//! Learner lesson page: course outline, reading column with its header, and
+//! the "Notes" column with highlights, the personal note and drawings.
+//!
+//! The document order is reading column, notes, outline; the grid places the
+//! outline on the left so keyboard users reach the lesson first.
+
 use crate::{Link, Locale, lesson_text};
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -50,6 +56,390 @@ fn source_label(url: &str) -> (String, String) {
     )
 }
 
+/// Course outline from `workspace.lesson_outline`: modules are curriculum
+/// domains, lessons are published lessons in the page's language.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Outline {
+    pub program: String,
+    pub program_name: String,
+    pub version: String,
+    /// Lesson identity of the page, shared by its revisions.
+    pub lesson: String,
+    #[serde(default)]
+    pub modules: Vec<OutlineModule>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OutlineModule {
+    pub id: String,
+    pub position: i32,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub weight: Option<f64>,
+    #[serde(default)]
+    pub lessons: Vec<OutlineLesson>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OutlineLesson {
+    pub edition: String,
+    pub lesson: String,
+    pub title: String,
+    /// Active study seconds recorded by the learner on this lesson.
+    #[serde(default)]
+    pub seconds: i64,
+}
+
+/// A lesson counts as started after one minute of active study.
+pub const STARTED_SECONDS: i64 = 60;
+
+/// Where the page sits in the outline: module and lesson numbers from 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub module: usize,
+    pub lesson: usize,
+    pub lessons: usize,
+}
+
+impl Outline {
+    pub fn place(&self) -> Option<Place> {
+        self.modules.iter().enumerate().find_map(|(module, entry)| {
+            let lesson = entry
+                .lessons
+                .iter()
+                .position(|item| item.lesson == self.lesson)?;
+            Some(Place {
+                module: module + 1,
+                lesson: lesson + 1,
+                lessons: entry.lessons.len(),
+            })
+        })
+    }
+
+    /// Lessons in course order with their "module.lesson" numbers.
+    fn numbered(&self) -> Vec<(String, &OutlineLesson)> {
+        self.modules
+            .iter()
+            .enumerate()
+            .flat_map(|(module, entry)| {
+                entry
+                    .lessons
+                    .iter()
+                    .enumerate()
+                    .map(move |(lesson, item)| (format!("{}.{}", module + 1, lesson + 1), item))
+            })
+            .collect()
+    }
+
+    /// Previous and next lessons around the page, in course order.
+    #[allow(clippy::type_complexity)]
+    pub fn neighbours(
+        &self,
+    ) -> (
+        Option<(String, OutlineLesson)>,
+        Option<(String, OutlineLesson)>,
+    ) {
+        let numbered = self.numbered();
+        let Some(index) = numbered
+            .iter()
+            .position(|(_, item)| item.lesson == self.lesson)
+        else {
+            return (None, None);
+        };
+        let pick = |at: Option<usize>| {
+            at.and_then(|at| numbered.get(at))
+                .map(|(number, item)| (number.clone(), (*item).clone()))
+        };
+        (pick(index.checked_sub(1)), pick(Some(index + 1)))
+    }
+
+    pub fn started(&self) -> (usize, usize) {
+        let lessons = self.modules.iter().flat_map(|module| &module.lessons);
+        let total = lessons.clone().count();
+        let started = lessons
+            .filter(|item| item.seconds >= STARTED_SECONDS)
+            .count();
+        (started, total)
+    }
+}
+
+/// Display name of a module: the inventory title, or one derived from its id.
+pub fn module_label(module: &OutlineModule) -> String {
+    if let Some(title) = module
+        .title
+        .as_deref()
+        .filter(|title| !title.trim().is_empty())
+    {
+        return title.to_owned();
+    }
+    let words = module.id.replace(['-', '_'], " ");
+    let mut characters = words.trim().chars();
+    match characters.next() {
+        Some(first) => first.to_uppercase().chain(characters).collect(),
+        None => module.id.clone(),
+    }
+}
+
+/// The learner's personal note on the lesson, shortened for the panel.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NoteSummary {
+    pub excerpt: String,
+    pub revision: i32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DrawingSummary {
+    /// `excalidraw` or `drawio`.
+    pub provider: String,
+    pub revision: i32,
+    /// UTC date of the latest save, `YYYY-MM-DD`.
+    pub saved_on: String,
+}
+
+/// Everything the page shows around the lesson text. Every part is optional:
+/// a failed read leaves the lesson readable.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LessonContext {
+    #[serde(default)]
+    pub outline: Option<Outline>,
+    #[serde(default)]
+    pub note: Option<NoteSummary>,
+    #[serde(default)]
+    pub drawings: Vec<DrawingSummary>,
+    #[serde(default)]
+    pub labs: i64,
+    #[serde(default)]
+    pub questions: i64,
+}
+
+/// Plain-text excerpt of a Markdown note: markup characters removed,
+/// whitespace collapsed, at most `limit` characters.
+pub fn note_excerpt(body: &str, limit: usize) -> String {
+    let plain = body
+        .lines()
+        .map(|line| line.trim_start_matches(['#', '>', '-', '*', ' ']).trim())
+        .filter(|line| !line.is_empty() && !line.starts_with("```"))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace(['*', '`', '_'], "");
+    let collapsed = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.chars().count() <= limit {
+        collapsed
+    } else {
+        let cut: String = collapsed.chars().take(limit).collect();
+        format!("{}…", cut.trim_end())
+    }
+}
+
+fn count_label(
+    locale: Locale,
+    count: i64,
+    one: (&'static str, &'static str),
+    many: (&'static str, &'static str),
+) -> String {
+    let (english, portuguese) = if count == 1 { one } else { many };
+    format!("{count} {}", locale.text(english, portuguese))
+}
+
+fn provider_name(provider: &str) -> &'static str {
+    if provider == "drawio" {
+        "Draw.io"
+    } else {
+        "Excalidraw"
+    }
+}
+
+const ICON_FOCUS: &str = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
+const ICON_CHECK: &str = "M5 12.5 10 17 19 7";
+const ICON_LAB: &str = "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3";
+
+fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) -> AnyView {
+    let (started, total) = outline.started();
+    let percent = (started * 100).checked_div(total).unwrap_or(0);
+    let current = outline.lesson.clone();
+    let base = format!("/{}/lessons", locale.code());
+    let modules = outline
+        .modules
+        .into_iter()
+        .enumerate()
+        .map(|(index, module)| {
+            let number = index + 1;
+            let label = module_label(&module);
+            let here = module.lessons.iter().any(|item| item.lesson == current);
+            let done = module.lessons.iter().filter(|item| item.seconds >= STARTED_SECONDS).count();
+            let size = module.lessons.len();
+            let lessons = module
+                .lessons
+                .into_iter()
+                .enumerate()
+                .map(|(position, item)| {
+                    let is_current = item.lesson == current;
+                    let started = item.seconds >= STARTED_SECONDS;
+                    let state = if is_current { "current" } else if started { "started" } else { "new" };
+                    let status = started.then(|| {
+                        format!(
+                            "{} · {}",
+                            locale.text("Started", "Iniciada"),
+                            study_duration(item.seconds)
+                        )
+                    });
+                    let tooltip = status.clone();
+                    let sections = (is_current && !toc.is_empty()).then(|| {
+                        view! {
+                            <ol class="outline-sections">
+                                {toc.iter().enumerate().map(|(at, (id, text))| view! {
+                                    <li><a href=format!("#{id}")><span>{format!("{:02}", at + 1)}</span>{text.clone()}</a></li>
+                                }).collect_view()}
+                            </ol>
+                        }
+                        .into_any()
+                    });
+                    view! {
+                        <li data-state=state>
+                            <a href=format!("{base}/{}", item.edition) aria-current=is_current.then_some("page")
+                                title=tooltip>
+                                <span class="outline-number">{format!("{number}.{}", position + 1)}</span>
+                                <span class="outline-title">{item.title}</span>
+                                {status.map(|status| view! { <span class="dashboard-sr-only">{format!(" ({status})")}</span> })}
+                            </a>
+                            {sections}
+                        </li>
+                    }
+                    .into_any()
+                })
+                .collect_view();
+            view! {
+                <li class="outline-module" class:here=here>
+                    <details open=here>
+                        <summary>
+                            <span class="outline-module-title">{format!("{number}. {label}")}</span>
+                            <span class="outline-module-count">{format!("{done}/{size}")}</span>
+                        </summary>
+                        <ol>{lessons}</ol>
+                    </details>
+                </li>
+            }
+            .into_any()
+        })
+        .collect_view();
+    view! {
+        <nav class="lesson-outline" aria-labelledby="lesson-outline-title">
+            <div class="outline-head">
+                <p class="outline-eyebrow" id="lesson-outline-title">{locale.text("Course contents", "Conteúdo do curso")}</p>
+                <a class="outline-program" href=format!("/{}/programs/{}", locale.code(), outline.program)>{outline.program_name}</a>
+                <div class="outline-progress">
+                    <span class="outline-bar" aria-hidden="true"><span style=format!("width:{percent}%")></span></span>
+                    <span>{format!("{started} {} {total} {}", locale.text("of", "de"),
+                        locale.text("lessons started", "aulas iniciadas"))}</span>
+                </div>
+            </div>
+            <ol class="outline-modules">{modules}</ol>
+        </nav>
+    }
+    .into_any()
+}
+
+fn notes_view(
+    locale: Locale,
+    base: &str,
+    highlights: Option<AnyView>,
+    note: Option<NoteSummary>,
+    drawings: Vec<DrawingSummary>,
+) -> AnyView {
+    let drawing_count = drawings.len();
+    let note_count = usize::from(note.is_some());
+    let tab = |id: &'static str, label: &'static str, count: Option<String>, selected: bool| {
+        let counter = match count {
+            Some(count) => view! { <span class="notes-count">{count}</span> }.into_any(),
+            None => view! { <span class="notes-count" data-highlight-count=""></span> }.into_any(),
+        };
+        view! {
+            <button type="button" role="tab" id=format!("notes-tab-{id}") aria-controls=format!("notes-{id}")
+                aria-selected=if selected { "true" } else { "false" } tabindex=if selected { "0" } else { "-1" }>
+                {label}" "{counter}
+            </button>
+        }
+    };
+    let count = |value: usize| {
+        if value > 0 {
+            value.to_string()
+        } else {
+            String::new()
+        }
+    };
+    let note_panel = match note {
+        Some(note) => view! {
+            <article class="notes-card">
+                <p>{note.excerpt}</p>
+                <p class="notes-meta">
+                    <a href=format!("{base}/note")>{locale.text("Open note", "Abrir nota")}</a>
+                    <span>{format!("{} {}", locale.text("Revision", "Revisão"), note.revision)}</span>
+                </p>
+            </article>
+        }
+        .into_any(),
+        None => view! {
+            <p class="notes-empty">{locale.text(
+                "Explain this lesson in your own words. Your note stays private.",
+                "Explique esta aula com suas palavras. Sua nota é privada.")}</p>
+            <a class="notes-action" href=format!("{base}/note")>{locale.text("Write a note", "Escrever nota")}</a>
+        }
+        .into_any(),
+    };
+    let saved: Vec<String> = drawings
+        .iter()
+        .map(|drawing| drawing.provider.clone())
+        .collect();
+    let drawing_panel = view! {
+        <ul class="notes-drawings">
+            {drawings.into_iter().map(|drawing| {
+                let name = provider_name(&drawing.provider);
+                view! {
+                    <li><a href=format!("{base}/diagrams/{}", drawing.provider)>
+                        <span class="notes-drawing-thumb" data-provider=drawing.provider.clone() aria-hidden="true"></span>
+                        <span><b>{name}</b><small>{format!("{} {} · {}", locale.text("Revision", "Revisão"),
+                            drawing.revision, drawing.saved_on)}</small></span>
+                    </a></li>
+                }
+            }).collect_view()}
+        </ul>
+        <p class="notes-new">
+            {["excalidraw", "drawio"].into_iter().filter(|provider| !saved.iter().any(|item| item == provider)).map(|provider| view! {
+                <a class="notes-action" href=format!("{base}/diagrams/{provider}")>
+                    {format!("+ {}", provider_name(provider))}
+                </a>
+            }).collect_view()}
+        </p>
+    };
+    view! {
+        <aside class="lesson-notes" aria-labelledby="lesson-notes-title" data-tabs="off">
+            <div class="notes-head">
+                <h2 id="lesson-notes-title">{locale.text("Notes", "Anotações")}</h2>
+                <a href=format!("/{}/highlights", locale.code())>{locale.text("See all", "Ver todas")}</a>
+            </div>
+            <div class="notes-tabs" role="tablist" aria-label=locale.text("Kind of note", "Tipo de anotação") hidden>
+                {tab("highlights", locale.text("Highlights", "Destaques"), None, true)}
+                {tab("note", locale.text("Note", "Nota"), Some(count(note_count)), false)}
+                {tab("drawings", locale.text("Drawings", "Desenhos"), Some(count(drawing_count)), false)}
+            </div>
+            <section class="notes-panel" id="notes-highlights" aria-labelledby="notes-tab-highlights">
+                <h3 class="notes-panel-title">{locale.text("Highlights", "Destaques")}</h3>
+                {highlights}
+            </section>
+            <section class="notes-panel" id="notes-note" aria-labelledby="notes-tab-note">
+                <h3 class="notes-panel-title">{locale.text("Note", "Nota")}</h3>
+                {note_panel}
+            </section>
+            <section class="notes-panel" id="notes-drawings" aria-labelledby="notes-tab-drawings">
+                <h3 class="notes-panel-title">{locale.text("Drawings", "Desenhos")}</h3>
+                {drawing_panel}
+            </section>
+        </aside>
+    }
+    .into_any()
+}
+
 #[component]
 pub fn LessonScreen(
     locale: Locale,
@@ -61,13 +451,32 @@ pub fn LessonScreen(
     revision: i32,
     study: Option<StudyTime>,
     highlights: Option<String>,
+    #[prop(optional)] context: LessonContext,
 ) -> AnyView {
-    let document = lesson_text::parse(&body);
+    let mut document = lesson_text::parse(&body);
+    let front = document.take_front();
     let minutes = lesson_text::reading_minutes(document.words);
     let base = format!("/{}/lessons/{edition}", locale.code());
     let assets = format!("/lesson-assets/{edition}");
-    let toc = document.toc;
-    let has_toc = toc.len() >= 2;
+    let toc = document.toc.clone();
+    let LessonContext {
+        outline,
+        note,
+        drawings,
+        labs,
+        questions,
+    } = context;
+    let place = outline.as_ref().and_then(Outline::place);
+    let module = outline
+        .as_ref()
+        .zip(place)
+        .and_then(|(outline, place)| outline.modules.get(place.module - 1))
+        .map(module_label);
+    let (previous, next) = outline
+        .as_ref()
+        .map(Outline::neighbours)
+        .unwrap_or_default();
+    let version = outline.as_ref().map(|outline| outline.version.clone());
     let practice = [
         (
             format!("{base}/assessments"),
@@ -94,59 +503,123 @@ pub fn LessonScreen(
             locale.text("Personal note", "Nota pessoal"),
             "✎",
         ),
-        (format!("{base}/diagrams/excalidraw"), "Excalidraw", "◇"),
-        (format!("{base}/diagrams/drawio"), "Draw.io", "▦"),
     ];
     let sources: Vec<_> = sources
         .into_iter()
         .filter(|url| url.starts_with("https://"))
         .collect();
 
+    let program_href = format!("/{}/programs/{}", locale.code(), program.id);
+    let topbar = view! {
+        <div class="lesson-topbar">
+            <nav class="lesson-trail" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
+                <a href=program_href>{program.title}</a>
+                {module.clone().map(|module| view! { <span aria-hidden="true">"›"</span><span>{module}</span> })}
+                <span aria-hidden="true">"›"</span>
+                <span aria-current="page">{match place {
+                    Some(place) => format!("{} {}.{}", locale.text("Lesson", "Aula"), place.module, place.lesson),
+                    None => locale.text("Lesson", "Aula").to_owned(),
+                }}</span>
+            </nav>
+            <div class="lesson-tools" role="group" aria-label=locale.text("Reading options", "Opções de leitura") hidden>
+                <button type="button" data-reader="size" aria-label=locale.text("Text size", "Tamanho do texto")
+                    title=locale.text("Text size", "Tamanho do texto")>"Aa"</button>
+                <button type="button" data-reader="focus" aria-pressed="false"
+                    aria-label=locale.text("Focus mode", "Modo foco") title=locale.text("Focus mode", "Modo foco")>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_FOCUS></path></svg>
+                </button>
+            </div>
+        </div>
+    }
+    .into_any();
+
+    let eyebrow = place.zip(module.clone()).map(|(place, module)| {
+        format!(
+            "{} {} · {} · {} {} {} {}",
+            locale.text("Module", "Módulo"),
+            place.module,
+            module,
+            locale.text("Lesson", "Aula"),
+            place.lesson,
+            locale.text("of", "de"),
+            place.lessons
+        )
+    });
+    let objectives = (!front.objectives.is_empty()).then(|| {
+        view! {
+            <section class="lesson-objectives" aria-labelledby="lesson-objectives-title">
+                <h2 id="lesson-objectives-title">{lesson_text::objectives_label(locale)}</h2>
+                <ul>{front.objectives.into_iter().map(|item| view! {
+                    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_CHECK></path></svg>
+                        <span>{lesson_text::render_inline(item)}</span></li>
+                }).collect_view()}</ul>
+            </section>
+        }
+    });
     let hero = view! {
         <header class="lesson-hero">
-            <nav class="lesson-trail" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
-                <a href=format!("/{}/programs/{}", locale.code(), program.id)>{program.title}</a>
-                <span aria-hidden="true">"/"</span>
-                <span>{locale.text("Lesson", "Aula")}</span>
-            </nav>
+            {eyebrow.map(|eyebrow| view! { <p class="lesson-eyebrow">{eyebrow}</p> })}
             <h1>{title}</h1>
-            <p class="lesson-meta">
-                <span>{format!("{minutes} {}", locale.text("min read", "min de leitura"))}</span>
-                <span>{format!("{} {revision}", locale.text("Revision", "Revisão"))}</span>
-                {study.map(|study| {
-                    let lesson_label = locale.text("on this lesson", "nesta aula");
-                    let topic_label = locale.text("on this topic", "neste tema");
-                    let today_label = locale.text("today", "hoje");
-                    view! {
-                        <span id="study-timer" class="study-timer" data-edition=edition.clone()
-                            data-csrf=study.csrf data-lesson=study.lesson_seconds.to_string()
-                            data-topic=study.topic_seconds.to_string() data-today=study.today_seconds.to_string()
-                            data-label-lesson=lesson_label data-label-topic=topic_label data-label-today=today_label
-                            role="timer" aria-live="off">
-                            <b data-part="lesson">{study_duration(study.lesson_seconds)}</b>" "{lesson_label}
-                            <i aria-hidden="true">" · "</i>
-                            <b data-part="topic">{study_duration(study.topic_seconds)}</b>" "{topic_label}
-                            <i aria-hidden="true">" · "</i>
-                            <b data-part="today">{study_duration(study.today_seconds)}</b>" "{today_label}
-                        </span>
-                    }
-                })}
-            </p>
+            {front.lead.map(|lead| view! { <p class="lesson-lead">{lesson_text::render_inline(lead)}</p> })}
+            <ul class="lesson-meta">
+                <li>{format!("{minutes} {}", locale.text("min read", "min de leitura"))}</li>
+                {(labs > 0).then(|| view! { <li>{count_label(locale, labs, ("lab", "lab"), ("labs", "labs"))}</li> })}
+                {(questions > 0).then(|| view! { <li>{count_label(locale, questions,
+                    ("question", "questão"), ("questions", "questões"))}</li> })}
+                <li>{format!("{} {revision}", locale.text("Revision", "Revisão"))}</li>
+                {version.map(|version| view! { <li>{format!("{} {version}", locale.text("Curriculum", "Currículo"))}</li> })}
+            </ul>
+            {study.map(|study| {
+                let lesson_label = locale.text("on this lesson", "nesta aula");
+                let topic_label = locale.text("on this topic", "neste tema");
+                let today_label = locale.text("today", "hoje");
+                view! {
+                    <p id="study-timer" class="study-timer" data-edition=edition.clone()
+                        data-csrf=study.csrf data-lesson=study.lesson_seconds.to_string()
+                        data-topic=study.topic_seconds.to_string() data-today=study.today_seconds.to_string()
+                        data-label-lesson=lesson_label data-label-topic=topic_label data-label-today=today_label
+                        role="timer" aria-live="off">
+                        <b data-part="lesson">{study_duration(study.lesson_seconds)}</b>" "{lesson_label}
+                        <i aria-hidden="true">" · "</i>
+                        <b data-part="topic">{study_duration(study.topic_seconds)}</b>" "{topic_label}
+                        <i aria-hidden="true">" · "</i>
+                        <b data-part="today">{study_duration(study.today_seconds)}</b>" "{today_label}
+                    </p>
+                }
+            })}
+            {objectives}
         </header>
     }
     .into_any();
-    let contents = has_toc.then(|| {
+
+    // Without an outline, the sections stay listed above the text.
+    let contents = (outline.is_none() && toc.len() >= 2).then(|| {
         view! {
             <nav class="lesson-toc" aria-labelledby="lesson-toc-title">
                 <details open>
                     <summary id="lesson-toc-title">{locale.text("On this page", "Nesta aula")}</summary>
-                    <ol>{toc.into_iter().map(|(id, text)| view! {
-                        <li><a href=format!("#{id}")>{text}</a></li>
+                    <ol>{toc.iter().map(|(id, text)| view! {
+                        <li><a href=format!("#{id}")>{text.clone()}</a></li>
                     }).collect_view()}</ol>
                 </details>
             </nav>
         }
-        .into_any()
+    });
+    let lab = (labs > 0).then(|| {
+        view! {
+            <section class="lesson-lab" aria-labelledby="lesson-lab-title">
+                <div>
+                    <p class="lesson-lab-eyebrow">{locale.text("Hands-on lab · automatic checks", "Lab prático · correção automática")}</p>
+                    <h2 id="lesson-lab-title">{locale.text("Practise on a real cluster", "Pratique num cluster real")}</h2>
+                    <p>{count_label(locale, labs, ("laboratory for this lesson", "laboratório para esta aula"),
+                        ("laboratories for this lesson", "laboratórios para esta aula"))}</p>
+                </div>
+                <a class="lesson-lab-start" href=format!("{base}/labs")>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_LAB></path></svg>
+                    {locale.text("Open the labs", "Abrir os labs")}
+                </a>
+            </section>
+        }
     });
     let practice = view! {
         <section class="lesson-practice" aria-labelledby="lesson-practice-title">
@@ -171,6 +644,29 @@ pub fn LessonScreen(
         }
         .into_any()
     });
+    let lesson_base = format!("/{}/lessons", locale.code());
+    let neighbour = |item: Option<(String, OutlineLesson)>, rel: &'static str| {
+        item.map(|(number, item)| {
+            let label = if rel == "prev" {
+                locale.text("← Previous", "← Anterior")
+            } else {
+                locale.text("Next →", "Próxima →")
+            };
+            view! {
+                <a class=format!("lesson-{rel}") rel=rel href=format!("{lesson_base}/{}", item.edition)>
+                    <span>{label}</span><b>{format!("{number} {}", item.title)}</b>
+                </a>
+            }
+        })
+    };
+    let pager = (previous.is_some() || next.is_some()).then(|| {
+        view! {
+            <nav class="lesson-pager" aria-label=locale.text("Lessons", "Aulas")>
+                {neighbour(previous, "prev")}
+                {neighbour(next, "next")}
+            </nav>
+        }
+    });
     let copy = lesson_text::render_blocks(document.blocks, locale, &assets);
     let (marking, overlays) = match highlights {
         Some(csrf) => {
@@ -180,21 +676,32 @@ pub fn LessonScreen(
         }
         None => (None, None),
     };
+    let notes = marking
+        .is_some()
+        .then(|| notes_view(locale, &base, marking, note, drawings));
+    let has_outline = outline.is_some();
+    let has_notes = notes.is_some();
+    let outline = outline.map(|outline| outline_view(locale, outline, toc));
     view! {
         <div class="reading-progress" aria-hidden="true"></div>
-        <article class="lesson-page" data-edition=edition>
-            {hero}
-            <div class="lesson-grid" class:without-toc=!has_toc>
-                {contents}
-                <div class="lesson-copy">{copy}</div>
-                <aside class="lesson-rail" aria-label=locale.text("Study tools", "Ferramentas de estudo")>
-                    {practice}
-                    {marking}
+        <div class="lesson-layout" class:without-outline=!has_outline class:without-notes=!has_notes
+            data-focus="off">
+            <div class="lesson-main">
+                {topbar}
+                <article class="lesson-page" data-edition=edition>
+                    {hero}
+                    {contents}
+                    <div class="lesson-copy">{copy}</div>
                     {reading}
-                </aside>
+                    {lab}
+                    {practice}
+                    {pager}
+                </article>
             </div>
+            {notes}
+            {outline}
             {overlays}
-        </article>
+        </div>
     }
     .into_any()
 }
@@ -203,33 +710,166 @@ pub fn LessonScreen(
 mod tests {
     use super::*;
 
+    fn lesson(edition: &str, lesson: &str, title: &str, seconds: i64) -> OutlineLesson {
+        OutlineLesson {
+            edition: edition.into(),
+            lesson: lesson.into(),
+            title: title.into(),
+            seconds,
+        }
+    }
+
+    fn outline() -> Outline {
+        Outline {
+            program: "program-uuid".into(),
+            program_name: "CKA".into(),
+            version: "1.37".into(),
+            lesson: "dns".into(),
+            modules: vec![
+                OutlineModule {
+                    id: "cluster-architecture".into(),
+                    position: 1,
+                    title: None,
+                    weight: Some(25.0),
+                    lessons: vec![lesson("e-1", "rbac", "RBAC", 600)],
+                },
+                OutlineModule {
+                    id: "services".into(),
+                    position: 3,
+                    title: Some("Services and networking".into()),
+                    weight: Some(20.0),
+                    lessons: vec![
+                        lesson("e-2", "services", "Services", 30),
+                        lesson("e-3", "dns", "DNS", 90),
+                        lesson("e-4", "ingress", "Ingress", 0),
+                    ],
+                },
+            ],
+        }
+    }
+
     #[test]
-    fn lesson_page_has_contents_figures_sources_and_practice() {
+    fn outline_numbers_lessons_and_finds_neighbours() {
+        let outline = outline();
+        assert_eq!(
+            outline.place(),
+            Some(Place {
+                module: 2,
+                lesson: 2,
+                lessons: 3
+            })
+        );
+        let (previous, next) = outline.neighbours();
+        assert_eq!(
+            previous.map(|(number, item)| (number, item.title)),
+            Some(("2.1".into(), "Services".into()))
+        );
+        assert_eq!(
+            next.map(|(number, item)| (number, item.title)),
+            Some(("2.3".into(), "Ingress".into()))
+        );
+        assert_eq!(outline.started(), (2, 4));
+        assert_eq!(module_label(&outline.modules[0]), "Cluster architecture");
+        assert_eq!(module_label(&outline.modules[1]), "Services and networking");
+        let first = Outline {
+            lesson: "rbac".into(),
+            ..outline
+        };
+        assert_eq!(first.neighbours().0, None);
+    }
+
+    #[test]
+    fn lesson_page_has_outline_header_notes_and_practice() {
+        let context = LessonContext {
+            outline: Some(outline()),
+            note: Some(NoteSummary {
+                excerpt: "My words".into(),
+                revision: 3,
+            }),
+            drawings: vec![DrawingSummary {
+                provider: "drawio".into(),
+                revision: 2,
+                saved_on: "2026-12-01".into(),
+            }],
+            labs: 2,
+            questions: 6,
+        };
         let html = view! {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
                 program=Link { id: "program-uuid".into(), title: "CKA".into() }
                 title="DNS".into() revision=2
                 study=Some(StudyTime { lesson_seconds: 3900, topic_seconds: 7260, today_seconds: 45, csrf: "seal".into() })
                 highlights=Some("hl-seal".into())
-                body="## First\n\nText with [docs](https://kubernetes.io/docs/).\n\n![Path](asset:dns.svg \"Query path\")\n\n## Second\n\nMore.".into()
+                context
+                body="Every Service gets a name.\n\n> [!OBJECTIVES]\n> - Trace a query\n\n## First\n\nText with [docs](https://kubernetes.io/docs/).\n\n![Path](asset:dns.svg \"Query path\")\n\n## Second\n\nMore.".into()
                 sources=vec!["https://www.rfc-editor.org/rfc/rfc1034".into(), "http://insecure.example".into()]/>
         }
         .to_html();
-        assert!(html.contains("href=\"#first\""));
+        // Header: eyebrow, lead, counts and objectives.
+        assert!(html.contains("Module 2 · Services and networking · Lesson 2 of 3"));
+        assert!(html.contains("class=\"lesson-lead\">Every Service gets a name."));
+        assert!(html.contains("2 labs"));
+        assert!(html.contains("6 questions"));
+        assert!(html.contains("Curriculum 1.37"));
+        assert!(html.contains("By the end you will be able to"));
+        assert!(html.contains("Trace a query"));
+        assert!(html.contains(">Lesson 2.2</span>"));
+        // Outline: numbering, current lesson with its sections, started state.
+        assert!(html.contains("2. Services and networking"));
+        assert!(html.contains("href=\"/en-US/lessons/e-3\" aria-current=\"page\""));
+        assert!(html.contains("href=\"#first\"><span>01</span>First"));
+        assert!(html.contains("2 of 4 lessons started"));
+        assert!(!html.contains("class=\"lesson-toc\""));
+        // Pager.
+        assert!(html.contains("rel=\"prev\" href=\"/en-US/lessons/e-2\""));
+        assert!(html.contains("2.3 Ingress"));
+        // Text, figures, sources and practice.
         assert!(html.contains("src=\"/lesson-assets/edition-uuid/dns.svg\""));
         assert!(html.contains("target=\"_blank\" rel=\"noopener noreferrer\""));
         assert!(html.contains("rfc-editor.org"));
         assert!(!html.contains("insecure.example"));
         assert!(html.contains("href=\"/en-US/lessons/edition-uuid/labs\""));
+        assert!(html.contains("Open the labs"));
+        // Study timer.
         assert!(html.contains("id=\"study-timer\""));
         assert!(html.contains("data-csrf=\"seal\""));
         assert!(html.contains("1 h 05 min"));
         assert!(html.contains("2 h 01 min"));
         assert!(html.contains("45 s"));
+        // Notes column: highlights, the note and drawings.
         assert!(html.contains("id=\"lesson-highlights\""));
         assert!(html.contains("data-csrf=\"hl-seal\""));
+        assert!(html.contains("data-highlight-count"));
         assert!(html.contains("id=\"hl-toolbar\""));
         assert_eq!(html.matches("class=\"hl-swatch-button\"").count(), 8);
+        assert!(html.contains("My words"));
+        assert!(html.contains("Revision 2 · 2026-12-01"));
+        assert!(html.contains("href=\"/en-US/lessons/edition-uuid/diagrams/excalidraw\""));
+        assert_eq!(html.matches("role=\"tab\"").count(), 3);
+    }
+
+    #[test]
+    fn lesson_without_outline_keeps_its_contents_list() {
+        let html = view! {
+            <LessonScreen locale=Locale::Portuguese edition="e".into()
+                program=Link { id: "p".into(), title: "CKS".into() }
+                title="T".into() revision=1 study=None highlights=None
+                body="## Um\n\nA.\n\n## Dois\n\nB.".into() sources=vec![]/>
+        }
+        .to_html();
+        assert!(html.contains("class=\"lesson-toc\""));
+        assert!(!html.contains("lesson-outline"));
+        assert!(!html.contains("lesson-notes"));
+        assert!(html.contains(">Aula</span>"));
+    }
+
+    #[test]
+    fn note_excerpts_are_plain_and_short() {
+        assert_eq!(
+            note_excerpt("# Title\n\n- **bold** `code`\n\n```\nx\n```", 100),
+            "Title bold code x"
+        );
+        assert_eq!(note_excerpt("abcdef", 3), "abc…");
     }
 
     #[test]
