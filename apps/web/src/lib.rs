@@ -53,6 +53,7 @@ pub mod question_studio;
 pub mod readiness;
 #[cfg(feature = "ssr")]
 pub mod scenario_studio;
+pub mod shell;
 #[cfg(feature = "ssr")]
 pub mod study_plan;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
@@ -408,6 +409,8 @@ pub enum Page {
 fn Home(locale: Locale, page: Page) -> impl IntoView {
     let (expanded, set_expanded) = signal(false);
     let listing = format!("/{}", locale.code());
+    let layout = shell::layout_of(&page);
+    let section = shell::section_of(&page);
     let language_path = match &page {
         Page::LabAttempt(lab) => format!("/labs/{}", lab.id),
         #[cfg(feature = "ssr")]
@@ -808,14 +811,25 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             <lesson_page::LessonScreen locale edition program title body sources revision study highlights/>
         }.into_any(),
     };
+    let class = match layout {
+        shell::Layout::Full => "app",
+        shell::Layout::Compact => "app app-compact",
+        shell::Layout::Focus => "app app-focus",
+    };
     view! {
-        <header><span class="wordmark"><span class="matrix-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>"Matrix"</b><span class="product-name">"Learning Loader"</span></span>
-            <nav aria-label=locale.text("Language", "Idioma")>
-                <a lang="en-US" href=format!("/en-US{language_path}") aria-current=(locale == Locale::English).then_some("page")>"English"</a>
-                <a lang="pt-BR" href=format!("/pt-BR{language_path}") aria-current=(locale == Locale::Portuguese).then_some("page")>"Português"</a>
-            </nav>
-        </header>
-        <main>{main}</main>
+        <div class=class>
+            <header class="app-top">
+                {(layout == shell::Layout::Focus).then(|| view! {
+                    <span class="wordmark"><span class="matrix-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>"Matrix"</b><span class="product-name">"Learning Loader"</span></span>
+                })}
+                <nav class="app-language" aria-label=locale.text("Language", "Idioma")>
+                    <a lang="en-US" href=format!("/en-US{language_path}") aria-current=(locale == Locale::English).then_some("page")>"English"</a>
+                    <a lang="pt-BR" href=format!("/pt-BR{language_path}") aria-current=(locale == Locale::Portuguese).then_some("page")>"Português"</a>
+                </nav>
+            </header>
+            <main>{main}</main>
+            {(layout != shell::Layout::Focus).then(|| shell::navigation(locale, section))}
+        </div>
     }
 }
 

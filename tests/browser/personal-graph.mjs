@@ -49,13 +49,14 @@ async function mapIdentityFromNote(page, noteUrl, locale, body) {
   const input = page.getByLabel(locale === "pt-BR" ? "Sua nota" : "Your note", {exact: true});
   const label = locale === "pt-BR" ? "Mapa de conhecimento" : "Knowledge map";
   if ((await input.inputValue()).trim() === "") {
-    assert.equal(await page.getByRole("link", {name: label, exact: true}).count(), 0,
+    assert.equal(await page.locator("main").getByRole("link", {name: label, exact: true}).count(), 0,
       "an unsaved contextual note must not expose a graph focus URL");
     await input.fill(body);
     await nativePost(page, page.locator("form:has(textarea[name=body])"),
       locale === "pt-BR" ? "Salvar nota" : "Save note", noteUrl);
   }
-  const link = page.getByRole("link", {name: label, exact: true});
+  // The page's own link, not the one in the application navigation.
+  const link = page.locator("main").getByRole("link", {name: label, exact: true});
   assert.equal(await link.count(), 1);
   const path = new URL(await link.getAttribute("href"), noteUrl).pathname;
   const match = path.match(new RegExp(`^/${locale}/knowledge-map/(${UUID})$`));
