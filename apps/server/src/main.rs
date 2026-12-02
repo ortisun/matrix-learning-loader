@@ -33,6 +33,7 @@ mod retrieval_evidence;
 mod scenario_studio;
 mod search;
 mod study_plan;
+mod study_time;
 mod terminal;
 mod visual_cards;
 mod visual_png;
@@ -113,11 +114,16 @@ async fn program(
 async fn lesson(
     State(pool): State<PgPool>,
     Path((code, id)): Path<(String, String)>,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let locale = locale(&code)?;
     let (program_id,program_name,title,body,sources,revision): (String,String,String,String,Vec<String>,i32) = sqlx::query_as(
         "SELECT p.public_id::text,p.name,l.title,l.body,l.source_urls,l.revision FROM content.approved_edition l JOIN catalog.public_program p USING (program_id) WHERE l.edition_id::text=$1 AND l.locale=$2")
         .bind(&id).bind(locale.code()).fetch_optional(&pool).await.map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?.ok_or(StatusCode::NOT_FOUND)?;
+    let study = match session_token(&headers) {
+        Some(token) => study_time::totals(&pool, token, &id).await,
+        None => None,
+    };
     Ok(render(
         locale,
         Page::Lesson {
@@ -130,13 +136,14 @@ async fn lesson(
             body,
             sources,
             revision,
+            study,
         },
     ))
 }
 
 fn render(locale: Locale, page: Page) -> Response {
     let scripts = match &page {
-        Page::CreateVisualCard { .. } => {
+        Page::CreateVisualCard { .. } | Page::Lesson { study: Some(_), .. } => {
             r#"<script type="module" src="/bootstrap.js"></script>"#.to_owned()
         }
         Page::ExamSession(session) if session.state == "active" => {
@@ -323,6 +330,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(library_generation::router())
         .merge(agent_memory::router())
         .merge(mcp_connections::router())
+        .merge(study_time::router())
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
         .merge(generated_flashcards::router())

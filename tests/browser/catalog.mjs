@@ -44,6 +44,25 @@ try {
     assert(await lessonPage.getByText("Synthetic paragraph.").isVisible());
     lessonByLocale.set(locale, lessonPage.url());
     assert.equal(await lessonPage.locator('.lesson-sources a[href="https://kubernetes.io/docs/"]').count(), 1);
+    // The study counter renders on the server and advances locally while active.
+    const timer = lessonPage.locator("#study-timer");
+    await timer.waitFor();
+    const before = await timer.locator('[data-part="lesson"]').textContent();
+    await lessonPage.mouse.move(200, 300);
+    await lessonPage.waitForFunction(initial => {
+      const node = document.querySelector('#study-timer [data-part="lesson"]');
+      return node && node.textContent !== initial;
+    }, before, {timeout: 5_000});
+    const edition = await timer.getAttribute("data-edition");
+    const csrf = await timer.getAttribute("data-csrf");
+    const beat = await lessonPage.request.post(new URL(`/api/lessons/${edition}/study-time`, base).href, {
+      data: {seconds: 5, csrf},
+    });
+    assert.equal(beat.status(), 200);
+    assert.equal((await beat.json()).status, "recorded");
+    assert.equal((await lessonPage.request.post(new URL(`/api/lessons/${edition}/study-time`, base).href, {
+      data: {seconds: 5, csrf: "forged"},
+    })).status(), 403);
   }
   await verifyReadinessBeforePractice(first, page, base);
   const noteUrl = lessonByLocale.get("pt-BR") + "/note";

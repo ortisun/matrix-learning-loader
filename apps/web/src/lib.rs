@@ -30,7 +30,7 @@ mod lab;
 mod lab_policy;
 #[cfg(feature = "ssr")]
 pub mod learner_dashboard;
-mod lesson_page;
+pub mod lesson_page;
 mod lesson_text;
 #[cfg(feature = "ssr")]
 pub mod library;
@@ -52,6 +52,8 @@ pub mod readiness;
 pub mod scenario_studio;
 #[cfg(feature = "ssr")]
 pub mod study_plan;
+#[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
+mod study_timer;
 mod terminal;
 #[cfg(any(test, all(feature = "hydrate", target_arch = "wasm32")))]
 mod visual_preview;
@@ -387,6 +389,8 @@ pub enum Page {
         body: String,
         sources: Vec<String>,
         revision: i32,
+        #[serde(default)]
+        study: Option<lesson_page::StudyTime>,
     },
 }
 
@@ -783,8 +787,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             })}
             <note::Editor locale revision body csrf draft_key history/>
         }.into_any(),
-        Page::Lesson {edition,program,title,body,sources,revision} => view! {
-            <lesson_page::LessonScreen locale edition program title body sources revision/>
+        Page::Lesson {edition,program,title,body,sources,revision,study} => view! {
+            <lesson_page::LessonScreen locale edition program title body sources revision study/>
         }.into_any(),
     };
     view! {
@@ -816,6 +820,7 @@ mod tests {
             body: "Read the example.\n\n```yaml\nmetadata:\n  name: <fixture>&\n\n  label: test\n```\n\nCheck the result.".into(),
             sources: vec![],
             revision: 1,
+            study: None,
         };
         let html = render(Locale::English, page);
         assert!(html.contains("<p>Read the example."));
@@ -1254,6 +1259,9 @@ pub fn hydrate() {
     }
     if exam_countdown::mount(&document) {
         exam_autosave::mount(&document, locale);
+        return;
+    }
+    if study_timer::mount(&document) {
         return;
     }
     visual_preview::mount(&document, locale);
