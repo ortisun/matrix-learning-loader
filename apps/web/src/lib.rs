@@ -30,6 +30,7 @@ mod lab;
 mod lab_policy;
 #[cfg(feature = "ssr")]
 pub mod learner_dashboard;
+mod lesson_page;
 mod lesson_text;
 #[cfg(feature = "ssr")]
 pub mod library;
@@ -783,16 +784,7 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             <note::Editor locale revision body csrf draft_key history/>
         }.into_any(),
         Page::Lesson {edition,program,title,body,sources,revision} => view! {
-            <a href=format!("/{}/programs/{}",locale.code(),program.id)>{program.title}</a>
-            <article><h1>{title}</h1><small>{format!("{} {}",locale.text("Revision","Revisão"),revision)}</small>
-            <div class="lesson-copy">{lesson_text::render_lesson_text(&body)}</div>
-            <h2>{locale.text("References","Referências")}</h2>
-            <ul>{sources.into_iter().filter(|url| url.starts_with("https://")).map(|url| view! {
-                <li><a href=url>{url.clone()}</a></li>
-            }).collect_view()}</ul><p><a href=format!("/{}/lessons/{edition}/assessments",locale.code())>{locale.text("Theoretical practice","Prática teórica")}</a></p><p><a href=format!("/{}/lessons/{edition}/labs",locale.code())>{locale.text("Laboratories","Laboratórios")}</a></p><p><a href=format!("/{}/lessons/{edition}/cards/new",locale.code())>{locale.text("Create flashcard","Criar cartão")}</a></p><p><a href=format!("/{}/lessons/{edition}/cards/visual/new",locale.code())>{locale.text("Create visual flashcard","Criar cartão visual")}</a></p><a href=format!("/{}/lessons/{edition}/note",locale.code())>{locale.text("Personal note","Nota pessoal")}</a><nav aria-label=locale.text("Diagram editors","Editores de diagramas")>
-                <a href=format!("/{}/lessons/{edition}/diagrams/excalidraw",locale.code())>"Excalidraw"</a>
-                <a href=format!("/{}/lessons/{edition}/diagrams/drawio",locale.code())>"Draw.io"</a>
-            </nav></article>
+            <lesson_page::LessonScreen locale edition program title body sources revision/>
         }.into_any(),
     };
     view! {
@@ -826,11 +818,11 @@ mod tests {
             revision: 1,
         };
         let html = render(Locale::English, page);
-        assert!(html.contains("<p>Read the example.</p>"));
+        assert!(html.contains("<p>Read the example."));
         assert!(
             html.contains("<code>metadata:\n  name: &lt;fixture&gt;&amp;\n\n  label: test</code>")
         );
-        assert!(html.contains("<p>Check the result.</p>"));
+        assert!(html.contains("<p>Check the result."));
         assert!(!html.contains("<fixture>"));
     }
 

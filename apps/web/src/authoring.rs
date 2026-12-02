@@ -562,7 +562,7 @@ pub fn PreviewScreen(locale: Locale, preview: LessonPreview) -> AnyView {
                         </span>
                     </header>
                     <div class="authoring-copy lesson-copy">
-                        {super::lesson_text::render_lesson_text(&body)}
+                        {super::lesson_text::render_lesson_text(&body, locale, &lesson.edition_id)}
                     </div>
                     <section class="authoring-sources" aria-labelledby="preview-sources-title">
                         <h3 id="preview-sources-title">{locale.text("References", "Referências")}</h3>

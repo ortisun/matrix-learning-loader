@@ -213,3 +213,143 @@ mod tests {
         assert!(serde_json::from_value::<LessonDraft>(document).is_err());
     }
 }
+
+/// Largest lesson figure accepted by the importer and storage.
+pub const MAX_FIGURE_BYTES: usize = 256 * 1024;
+
+/// Figure names referenced by `![alt](asset:name.svg "caption")` lines.
+pub fn referenced_figures(body: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in body.lines().map(str::trim) {
+        let Some(rest) = line.strip_prefix("![") else {
+            continue;
+        };
+        let Some((_, rest)) = rest.split_once("](asset:") else {
+            continue;
+        };
+        let Some(inner) = rest.strip_suffix(')') else {
+            continue;
+        };
+        let name = inner.split_once(" \"").map_or(inner, |(name, _)| name);
+        if valid_figure_name(name) && !names.iter().any(|known| known == name) {
+            names.push(name.to_owned());
+        }
+    }
+    names
+}
+
+pub fn valid_figure_name(name: &str) -> bool {
+    name.len() <= 96
+        && name.ends_with(".svg")
+        && name
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        && name.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"-_.".contains(&byte)
+        })
+}
+
+/// Reject figures that could run code or load external material. Delivery
+/// also sends a restrictive Content-Security-Policy; this keeps unsafe files
+/// out of storage in the first place.
+pub fn validate_svg(bytes: &[u8]) -> Result<(), &'static str> {
+    if bytes.is_empty() || bytes.len() > MAX_FIGURE_BYTES {
+        return Err("figure is empty or larger than 256 KiB");
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| "figure is not UTF-8")?;
+    let lower = text.to_ascii_lowercase();
+    if !lower.contains("<svg") || !lower.contains("viewbox") {
+        return Err("figure must be an SVG document with a viewBox");
+    }
+    for forbidden in [
+        "<script",
+        "<foreignobject",
+        "<iframe",
+        "<object",
+        "<embed",
+        "<image",
+        "javascript:",
+        "@import",
+        "<!entity",
+        "<!doctype",
+    ] {
+        if lower.contains(forbidden) {
+            return Err("figure contains a forbidden element or reference");
+        }
+    }
+    let bytes = lower.as_bytes();
+    for (index, window) in bytes.windows(3).enumerate() {
+        // Event handler attributes: whitespace, then `on` and a letter.
+        if window[0].is_ascii_whitespace() && &window[1..] == b"on" {
+            let rest = &bytes[index + 3..];
+            let name_len = rest
+                .iter()
+                .take_while(|byte| byte.is_ascii_alphabetic())
+                .count();
+            if name_len > 0
+                && rest[name_len..]
+                    .iter()
+                    .find(|byte| !byte.is_ascii_whitespace())
+                    == Some(&b'=')
+            {
+                return Err("figure contains an event handler attribute");
+            }
+        }
+    }
+    for attribute in ["href=\"", "href='"] {
+        let mut rest = lower.as_str();
+        while let Some(position) = rest.find(attribute) {
+            rest = &rest[position + attribute.len()..];
+            if !rest.starts_with('#') {
+                return Err("figure links outside itself");
+            }
+        }
+    }
+    let mut rest = lower.as_str();
+    while let Some(position) = rest.find("url(") {
+        rest = rest[position + 4..].trim_start_matches(['"', '\'', ' ']);
+        if !rest.starts_with('#') {
+            return Err("figure references an external resource");
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod figure_tests {
+    use super::*;
+
+    const SAFE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200"><defs><marker id="a"/></defs><path d="M0 0" marker-end="url(#a)"/><use href="#a"/><text font-family="system-ui">DNS</text></svg>"##;
+
+    #[test]
+    fn accepts_self_contained_svg() {
+        assert_eq!(validate_svg(SAFE.as_bytes()), Ok(()));
+    }
+
+    #[test]
+    fn rejects_active_or_external_content() {
+        for unsafe_svg in [
+            r##"<svg viewBox="0 0 1 1"><script>alert(1)</script></svg>"##,
+            r##"<svg viewBox="0 0 1 1" onload="x()"></svg>"##,
+            r##"<svg viewBox="0 0 1 1"><a href="https://example.com">x</a></svg>"##,
+            r##"<svg viewBox="0 0 1 1"><rect style="fill:url(https://x)"/></svg>"##,
+            r##"<svg viewBox="0 0 1 1"><foreignObject/></svg>"##,
+            r##"<svg viewBox="0 0 1 1"><image href="#x"/></svg>"##,
+            r##"<svg><rect/></svg>"##,
+            "",
+        ] {
+            assert!(
+                validate_svg(unsafe_svg.as_bytes()).is_err(),
+                "accepted {unsafe_svg}"
+            );
+        }
+        assert!(validate_svg(&vec![b' '; MAX_FIGURE_BYTES + 1]).is_err());
+    }
+
+    #[test]
+    fn finds_referenced_figures_once_and_ignores_invalid_names() {
+        let body = "Intro\n\n![A](asset:dns-path.svg \"Caption\")\n![B](asset:dns-path.svg)\n![C](asset:../x.svg)\n![D](asset:pic.png)\n  ![E](asset:tls-1.svg)";
+        assert_eq!(referenced_figures(body), ["dns-path.svg", "tls-1.svg"]);
+    }
+}
