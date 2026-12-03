@@ -1,4 +1,5 @@
 mod blueprint;
+mod deck;
 mod lesson;
 mod practice;
 mod prerequisites;
@@ -121,6 +122,25 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 .parse()?,
             digest.to_str().ok_or("invalid prerequisite digest")?,
             rationale.to_str().ok_or("invalid review rationale")?,
+        )
+        .await;
+    }
+    if first == "--deck" {
+        let path = args.next().ok_or("expected a deck file")?;
+        if args.next().is_some() {
+            return Err("expected one deck file".into());
+        }
+        return deck::import(path.as_ref()).await;
+    }
+    if first == "--approve-deck" {
+        let path = args.next().ok_or("expected a reviewed deck file")?;
+        let rationale = args.next().ok_or("expected a review rationale")?;
+        if args.next().is_some() {
+            return Err("unexpected approval arguments".into());
+        }
+        return deck::approve(
+            path.as_ref(),
+            rationale.to_str().ok_or("invalid rationale")?,
         )
         .await;
     }

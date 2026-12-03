@@ -120,6 +120,13 @@ SQL
         review --approve "$edition" "$rationale"
     done < <(db -v program="$program" <<<"SELECT edition_id FROM content.lesson WHERE program_id=:'program' ORDER BY lesson_id,locale,revision;")
     for question in "$package"/questions/*.json; do review --approve-practice "$question" "$rationale"; done
+    if [[ -d $package/flashcards ]]; then
+        for deck in "$package"/flashcards/*.json; do
+            [[ -e $deck ]] || continue
+            catalog --deck "$deck"
+            review --approve-deck "$deck" "$rationale"
+        done
+    fi
     db -v program="$program" <<'SQL'
 UPDATE examination.blueprint SET available=true WHERE program_id=:'program';
 UPDATE catalog.program SET listed=true WHERE program_id=:'program';

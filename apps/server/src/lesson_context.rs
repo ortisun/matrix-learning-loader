@@ -3,7 +3,7 @@
 //! of labs and practice questions. Each read is best effort, so a failure here
 //! never hides the lesson itself.
 
-use super::{assessment, editorial, highlights, lesson_completion, notebook};
+use super::{assessment, editorial, highlights, lesson_completion, lesson_decks, notebook};
 use learning_web::lesson_page::{
     Completion, DrawingSummary, LessonContext, NoteSummary, Outline, note_excerpt,
 };
@@ -79,15 +79,22 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
         completion: None,
         quiz,
         pending_cards: 0,
+        decks: Vec::new(),
+        deck_key: String::new(),
     })
 }
 
 pub(super) async fn load(pool: &PgPool, token: &str, edition: &str) -> LessonContext {
-    let (mut outline, workspace, completed, pending) = tokio::join!(
+    let (mut outline, workspace, completed, pending, decks) = tokio::join!(
         outline(pool, token, edition),
         workspace(pool, token, edition),
         lesson_completion::completed(pool, token),
-        highlights::without_cards(pool, token, edition)
+        highlights::without_cards(pool, token, edition),
+        lesson_decks::list(pool, token, edition)
+    );
+    let deck_key = lesson_decks::key(
+        token,
+        &editorial::canonical_id(edition).unwrap_or_else(|_| edition.to_owned()),
     );
     let mut completed_on = None;
     if let Some(outline) = outline.as_mut() {
@@ -116,6 +123,8 @@ pub(super) async fn load(pool: &PgPool, token: &str, edition: &str) -> LessonCon
                 &editorial::canonical_id(edition).unwrap_or_else(|_| edition.to_owned()),
             ),
         }),
+        decks,
+        deck_key,
         pending_cards: pending
             .iter()
             .filter(|highlight| {

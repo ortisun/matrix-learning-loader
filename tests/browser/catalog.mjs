@@ -254,6 +254,7 @@ try {
   );
   await verifyHighlightCards(first, lessonByLocale.get("en-US"), base);
   await verifyNotebook(first, base);
+  await verifyCuratedDeck(first, lessonByLocale.get("en-US"));
   await verifyLessonQuestions(first, lessonByLocale.get("en-US"));
   assert.deepEqual(errors, []);
   console.log("SSR, hydration and keyboard interaction passed in both locales.");
@@ -356,6 +357,25 @@ async function verifyNotebook(context, base) {
       maxRedirects: 0,
     });
     assert.equal(bad.status(), 403);
+  } finally {
+    await page.close();
+  }
+}
+
+// A curated deck on the lesson page copies its cards into the learner's
+// reviews once; adding again changes nothing.
+async function verifyCuratedDeck(context, lessonUrl) {
+  const page = await context.newPage();
+  try {
+    await page.goto(lessonUrl);
+    const decks = page.getByRole("region", {name: "Flashcard decks"});
+    assert.match(await decks.textContent(), /Synthetic RBAC deck.*2 cards/);
+    await decks.getByRole("button", {name: "Add to my reviews"}).click();
+    await page.waitForURL(/#lesson-decks$/);
+    await decks.getByText("In your reviews").waitFor();
+    assert.equal(await decks.getByRole("button").count(), 0);
+    const queue = await page.request.get(new URL("/en-US/reviews", lessonUrl).href);
+    assert.match(await queue.text(), /Cards due: \d+/);
   } finally {
     await page.close();
   }
