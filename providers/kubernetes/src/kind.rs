@@ -39,6 +39,8 @@ const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 
 pub(crate) struct KindCluster {
     name: String,
+    /// Worker nodes besides the control plane.
+    workers: u8,
     kubeconfig: PathBuf,
     _private_directory: TempDir,
     docker_target: DockerTarget,
@@ -47,6 +49,14 @@ pub(crate) struct KindCluster {
 
 impl KindCluster {
     pub(crate) fn launch() -> Result<Self> {
+        Self::launch_with_workers(0)
+    }
+
+    /// A cluster with a control plane and `workers` worker nodes (0 or 1).
+    pub(crate) fn launch_with_workers(workers: u8) -> Result<Self> {
+        if workers > 1 {
+            return Err(message("at most one worker node is supported"));
+        }
         let docker_target = DockerTarget::resolve()?;
         verify_kind_version(&docker_target)?;
         cached_node_image(&docker_target)?;
@@ -57,6 +67,7 @@ impl KindCluster {
         let kubeconfig = private_directory.path().join("kubeconfig");
         let mut cluster = Self {
             name,
+            workers,
             kubeconfig,
             _private_directory: private_directory,
             docker_target,
@@ -102,6 +113,65 @@ impl KindCluster {
             .env("no_proxy", "127.0.0.1,localhost");
         let output = run_bounded(command, input, KUBECTL_TIMEOUT, "kubectl")?;
         String::from_utf8(output).map_err(|_| message("kubectl returned non-UTF-8 output"))
+    }
+
+    /// Like `kubectl`, but returns whether the command succeeded instead of
+    /// failing, and waits up to `timeout`.
+    pub(crate) fn kubectl_status(
+        &self,
+        args: &[&str],
+        input: Option<&[u8]>,
+        timeout: Duration,
+    ) -> Result<(bool, String)> {
+        if !self.active {
+            return Err(message("Kind cluster is not active"));
+        }
+        validate_kubectl_args(args)?;
+        let context = format!("kind-{}", self.name);
+        let mut command = Command::new("kubectl");
+        command
+            .arg("--kubeconfig")
+            .arg(&self.kubeconfig)
+            .arg("--context")
+            .arg(context)
+            .args(args)
+            .env("KUBECONFIG", &self.kubeconfig)
+            .env("KUBECTL_KUBERC", "false")
+            .env("NO_PROXY", "127.0.0.1,localhost")
+            .env("no_proxy", "127.0.0.1,localhost");
+        let captured = run_captured(command, input, timeout, "kubectl")?;
+        Ok((
+            captured.status.success(),
+            String::from_utf8_lossy(&captured.stdout).into_owned(),
+        ))
+    }
+
+    /// Run a shell script as root on a kind node (`control-plane` or `worker`).
+    pub(crate) fn node_shell(
+        &self,
+        worker: bool,
+        script: &str,
+        timeout: Duration,
+    ) -> Result<(bool, String)> {
+        if !self.active {
+            return Err(message("Kind cluster is not active"));
+        }
+        if worker && self.workers == 0 {
+            return Err(message("the cluster has no worker node"));
+        }
+        let node = if worker {
+            format!("{}-worker", self.name)
+        } else {
+            format!("{}-control-plane", self.name)
+        };
+        let mut command = Command::new("docker");
+        self.docker_target.apply(&mut command);
+        command.args(["exec", "-i", &node, "sh", "-s"]);
+        let captured = run_captured(command, Some(script.as_bytes()), timeout, "node shell")?;
+        Ok((
+            captured.status.success(),
+            String::from_utf8_lossy(&captured.stdout).into_owned(),
+        ))
     }
 
     pub(crate) fn destroy(&mut self) -> Result<()> {
@@ -152,9 +222,13 @@ impl KindCluster {
             .arg(&self.kubeconfig)
             .args(["--config=-", "--wait", CREATE_WAIT])
             .env("KUBECONFIG", &self.kubeconfig);
+        let config = format!(
+            "{KIND_CONFIG}{}",
+            "- role: worker\n".repeat(usize::from(self.workers))
+        );
         run_bounded(
             command,
-            Some(KIND_CONFIG.as_bytes()),
+            Some(config.as_bytes()),
             CREATE_TIMEOUT,
             "kind create cluster",
         )?;
@@ -509,11 +583,29 @@ fn validate_kubectl_args(args: &[&str]) -> Result<()> {
 }
 
 fn run_bounded(
-    mut command: Command,
+    command: Command,
     input: Option<&[u8]>,
     timeout: Duration,
     label: &'static str,
 ) -> Result<Vec<u8>> {
+    let captured = run_captured(command, input, timeout, label)?;
+    if !captured.status.success() {
+        return Err(message(format!(
+            "{label} failed with status {}",
+            captured.status
+        )));
+    }
+    Ok(captured.stdout)
+}
+
+/// Run a command under the input, output and wall-clock bounds and return its
+/// status and output without judging the status.
+fn run_captured(
+    mut command: Command,
+    input: Option<&[u8]>,
+    timeout: Duration,
+    label: &'static str,
+) -> Result<Captured> {
     if input.is_some_and(|bytes| bytes.len() > MAX_INPUT_BYTES) {
         return Err(message("Kubernetes command input exceeds 128 KiB"));
     }
@@ -578,13 +670,7 @@ fn run_bounded(
     // not returned to the caller (they may contain paths or object content).
     join_reader(stderr_reader)?;
     input_result?;
-    if !captured.status.success() {
-        return Err(message(format!(
-            "{label} failed with status {}",
-            captured.status
-        )));
-    }
-    Ok(captured.stdout)
+    Ok(captured)
 }
 
 fn wait_for_io(
