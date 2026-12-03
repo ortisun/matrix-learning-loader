@@ -392,6 +392,7 @@ async function verifyCodeBlocks(context, lessonPage, base) {
     await page.getByRole("button", {name: /^Cop(y|ied)$/}).click();
     await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "kind: NetworkPolicy");
     await verifySimulation(page);
+    await verifyNetworkSimulation(page);
   } finally {
     await page.close();
   }
@@ -421,6 +422,22 @@ async function verifySimulation(page) {
   const steps = simulation.locator(".sim-step");
   assert.match(await steps.last().textContent(), /Rollout stalled/);
   assert.match(await steps.last().textContent(), /Available in the Service: 4 \/ min\. 4/);
+}
+
+// The NetworkPolicy simulation explains each source's verdict and
+// re-evaluates every source when a policy is switched on or off.
+async function verifyNetworkSimulation(page) {
+  const simulation = page.locator('figure[data-simulation="network-policy"]');
+  const table = simulation.getByRole("table", {name: "Requests to payments:8443"});
+  const row = name => table.getByRole("row", {name: new RegExp(`^${name}`)});
+  assert.match(await row("checkout").textContent(), /Allowed.*Allowed by allow-checkout\./);
+  assert.match(await row("reports").textContent(), /Blocked.*payments is isolated by allow-checkout/);
+  assert.match(await row("prometheus").textContent(), /Blocked/);
+  await simulation.getByRole("checkbox", {name: /allow-observability/}).check();
+  await row("prometheus").filter({hasText: "Allowed by allow-observability."}).waitFor();
+  await simulation.getByRole("checkbox", {name: /allow-checkout/}).uncheck();
+  await simulation.getByRole("checkbox", {name: /allow-observability/}).uncheck();
+  await row("reports").filter({hasText: "No policy selects payments"}).waitFor();
 }
 
 // The course outline marks the open lesson, the notes column switches tabs by

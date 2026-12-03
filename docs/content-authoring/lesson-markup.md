@@ -75,6 +75,27 @@ readiness: fails
 ```
 ````
 
+### NetworkPolicy
+
+A `network-policy` simulation lists namespaces, Pods, the destination and the policies; the page shows, for every other Pod, whether a request to the destination's port is allowed and why, and the learner switches policies on and off. Policies follow the Kubernetes ingress rules: a Pod is isolated once a policy selects it, policies only add permissions, a Pod selector alone means the policy's namespace, selectors in one peer combine with AND and separate peers with OR.
+
+````text
+```simulation
+network-policy
+namespace: observability team=obs
+pod: shop/payments tier=payments
+pod: shop/checkout tier=checkout
+pod: observability/prometheus app=prometheus
+target: payments 8443
+policy: shop/default-deny on * off
+policy: shop/allow-checkout on tier=payments from pods tier=checkout port 8443
+policy: shop/allow-observability on tier=payments from namespaces team=obs off
+policy: shop/allow-scraper on tier=payments from namespaces team=obs pods app=prometheus or pods tier=checkout port 9090
+```
+````
+
+Selectors are `*` or `key=value[,key=value]`. A policy line without `from` only isolates; `from all` admits every source; `port N` may repeat; `off` starts the policy switched off; lines with the same policy name add rules. At most 8 policies and 12 Pods.
+
 ## Figures
 
 Store figures as SVG files in the package's `assets/` directory, next to `lessons/`. Names use lowercase letters, digits, `-`, `_` and `.`, end in `.svg` and have at most 96 characters.

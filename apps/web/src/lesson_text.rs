@@ -66,7 +66,7 @@ pub(crate) enum Block {
         steps: Vec<(String, String)>,
     },
     /// An interactive simulation (ADR 0014).
-    Simulation(learning_domain::simulation::RollingUpdate),
+    Simulation(crate::lesson_simulation::Simulation),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -438,8 +438,8 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
                     file: None,
                     text,
                 }),
-                Some("simulation") => match crate::lesson_simulation::parse(&text) {
-                    Some(update) => Block::Simulation(update),
+                Some("simulation") => match crate::lesson_simulation::parse_simulation(&text) {
+                    Some(simulation) => Block::Simulation(simulation),
                     None => Block::Code {
                         language,
                         file,
@@ -707,7 +707,12 @@ fn render_block(block: Block, render: &Render) -> AnyView {
             render.groups.set(key);
             lesson_code::render_group(files, locale, key)
         }
-        Block::Simulation(update) => simulation_figure(locale, update),
+        Block::Simulation(crate::lesson_simulation::Simulation::Rolling(update)) => {
+            simulation_figure(locale, update)
+        }
+        Block::Simulation(crate::lesson_simulation::Simulation::Network(network)) => {
+            network_figure(locale, network)
+        }
         Block::Flow { caption, steps } => view! {
             <figure class="lesson-flow">
                 <figcaption>{caption}</figcaption>
@@ -757,6 +762,48 @@ fn simulation_figure(
             <p class="sim-note">{locale.text(
                 "Simplified model: new Pods become ready in one step and no Pod fails after starting. Nothing runs on a cluster.",
                 "Modelo simplificado: Pods novos ficam prontos em um passo e nenhum falha depois de subir. Nada roda num cluster.")}</p>
+        </figure>
+    }
+    .into_any()
+}
+
+fn network_figure(
+    locale: crate::Locale,
+    network: learning_domain::simulation::network_policy::Network,
+) -> AnyView {
+    let rows = crate::lesson_simulation::verdict_rows(locale, &network);
+    let spec = crate::lesson_simulation::network_spec(&network);
+    let caption = format!(
+        "{} {}:{}",
+        locale.text("Requests to", "Requisições para"),
+        network.target,
+        network.port
+    );
+    view! {
+        <figure class="lesson-simulation" data-simulation="network-policy" data-spec=spec>
+            <figcaption>{locale.text("Simulation · NetworkPolicy", "Simulação · NetworkPolicy")}</figcaption>
+            <fieldset class="sim-policies">
+                <legend>{locale.text("Policies applied", "Políticas aplicadas")}</legend>
+                {network.policies.iter().enumerate().map(|(index, policy)| view! {
+                    <label><input type="checkbox" name="policy" value=index.to_string() checked=policy.enabled disabled/>
+                        <code>{policy.name.clone()}</code>
+                        <small>{crate::lesson_simulation::describe_policy(locale, policy)}</small></label>
+                }).collect_view()}
+            </fieldset>
+            <div class="lesson-table" tabindex="0">
+                <table class="sim-verdicts">
+                    <caption>{caption}</caption>
+                    <thead><tr>
+                        <th scope="col">{locale.text("Source", "Origem")}</th>
+                        <th scope="col">{locale.text("Result", "Resultado")}</th>
+                        <th scope="col">{locale.text("Why", "Por quê")}</th>
+                    </tr></thead>
+                    <tbody inner_html=rows></tbody>
+                </table>
+            </div>
+            <p class="sim-note">{locale.text(
+                "Ingress rules only. The model assumes a network plugin that enforces NetworkPolicy; nothing runs on a cluster.",
+                "Só regras de entrada. O modelo supõe um plugin de rede que aplica NetworkPolicy; nada roda num cluster.")}</p>
         </figure>
     }
     .into_any()

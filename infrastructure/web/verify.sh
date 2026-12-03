@@ -242,6 +242,18 @@ rolling-update
 replicas: 4
 max-surge: 1
 max-unavailable: 1
+```
+
+```simulation
+network-policy
+namespace: observability team=obs
+pod: shop/payments tier=payments
+pod: shop/checkout tier=checkout
+pod: shop/reports tier=reports
+pod: observability/prometheus app=prometheus
+target: payments 8443
+policy: shop/allow-checkout on tier=payments from pods tier=checkout port 8443
+policy: shop/allow-observability on tier=payments from namespaces team=obs off
 ```$body$, ARRAY['https://kubernetes.io/docs/']);
 INSERT INTO content.approval (program_id,curriculum_version,lesson_id,locale,revision,rationale)
 VALUES ('cks','1.37','qa-code','en-US',1,'Synthetic code markup fixture');
