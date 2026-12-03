@@ -23,6 +23,7 @@ mod learner_dashboard;
 mod lesson_assets;
 mod lesson_completion;
 mod lesson_context;
+mod lesson_decks;
 mod library;
 mod library_generation;
 mod mcp_connections;
@@ -366,6 +367,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(study_time::router())
         .merge(highlights::router())
         .merge(lesson_completion::router())
+        .merge(lesson_decks::router())
         .merge(documents::router())
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())

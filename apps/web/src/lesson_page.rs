@@ -230,6 +230,53 @@ pub struct LessonContext {
     /// Highlights of this lesson without a flashcard yet.
     #[serde(default)]
     pub pending_cards: usize,
+    /// Curated decks for the lesson's objective (ADR 0016).
+    #[serde(default)]
+    pub decks: Vec<LessonDeck>,
+    #[serde(default)]
+    pub deck_key: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LessonDeck {
+    pub deck: String,
+    pub title: String,
+    pub revision: i32,
+    pub cards: i64,
+    /// Cards of this deck already in the learner's reviews.
+    pub added: i64,
+}
+
+fn decks_view(locale: Locale, base: &str, decks: Vec<LessonDeck>, key: String) -> AnyView {
+    view! {
+        <section class="lesson-decks" id="lesson-decks" aria-labelledby="lesson-decks-title">
+            <h2 id="lesson-decks-title">{locale.text("Flashcard decks", "Baralhos de flashcards")}</h2>
+            <ul>{decks.into_iter().map(|deck| {
+                let missing = (deck.cards - deck.added).max(0);
+                let status = if missing == 0 {
+                    view! { <span class="lesson-deck-done">{locale.text("In your reviews", "Nas suas revisões")}</span> }.into_any()
+                } else {
+                    view! {
+                        <form method="post" action=format!("{base}/decks/{}", deck.deck)>
+                            <input type="hidden" name="csrf" value=key.clone()/>
+                            <button type="submit">{if deck.added == 0 {
+                                locale.text("Add to my reviews", "Adicionar às revisões").to_owned()
+                            } else {
+                                format!("{} ({missing})", locale.text("Add new cards", "Adicionar cartões novos"))
+                            }}</button>
+                        </form>
+                    }.into_any()
+                };
+                view! {
+                    <li>
+                        <span><b>{deck.title}</b><small>{format!("{} {}", deck.cards, locale.text("cards", "cartões"))}</small></span>
+                        {status}
+                    </li>
+                }
+            }).collect_view()}</ul>
+        </section>
+    }
+    .into_any()
 }
 
 /// One single-choice question in the lesson, with the learner's latest result.
@@ -601,6 +648,8 @@ pub fn LessonScreen(
         completion,
         quiz,
         pending_cards,
+        decks,
+        deck_key,
     } = context;
     let place = outline.as_ref().and_then(Outline::place);
     let module = outline
@@ -813,6 +862,7 @@ pub fn LessonScreen(
         .into_any()
     });
     let quiz = (!quiz.is_empty()).then(|| quiz_view(locale, &base, quiz));
+    let decks = (!decks.is_empty()).then(|| decks_view(locale, &base, decks, deck_key));
     let lesson_base = format!("/{}/lessons", locale.code());
     let neighbour = |item: Option<(String, OutlineLesson)>, rel: &'static str| {
         item.map(|(number, item)| {
@@ -874,6 +924,7 @@ pub fn LessonScreen(
                     <div class="lesson-copy">{copy}</div>
                     {reading}
                     {quiz}
+                    {decks}
                     {lab}
                     {practice}
                     {completion}
@@ -982,6 +1033,23 @@ mod tests {
             }),
             quiz: vec![],
             pending_cards: 2,
+            decks: vec![
+                LessonDeck {
+                    deck: "dns".into(),
+                    title: "DNS".into(),
+                    revision: 1,
+                    cards: 3,
+                    added: 0,
+                },
+                LessonDeck {
+                    deck: "rbac".into(),
+                    title: "RBAC".into(),
+                    revision: 1,
+                    cards: 2,
+                    added: 2,
+                },
+            ],
+            deck_key: "deck-seal".into(),
         };
         let html = view! {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
@@ -1041,6 +1109,10 @@ mod tests {
         assert_eq!(html.matches("role=\"tab\"").count(), 3);
         assert!(html.contains("action=\"/en-US/lessons/edition-uuid/highlight-cards\""));
         assert!(html.contains("Make flashcards from highlights (2)"));
+        assert!(html.contains("action=\"/en-US/lessons/edition-uuid/decks/dns\""));
+        assert!(html.contains("Add to my reviews"));
+        assert!(html.contains("In your reviews"));
+        assert!(html.contains("name=\"csrf\" value=\"deck-seal\""));
     }
 
     #[test]

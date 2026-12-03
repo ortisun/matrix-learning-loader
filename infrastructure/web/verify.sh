@@ -92,6 +92,8 @@ CREATE ROLE author_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA curriculum, content TO author_test;
 GRANT SELECT ON curriculum.objective TO author_test;
 GRANT SELECT, INSERT ON content.lesson TO author_test;
+GRANT SELECT, INSERT ON content.deck_version TO author_test;
+GRANT EXECUTE ON FUNCTION content.store_deck_draft(text,text,text,text,integer,text,text,jsonb) TO author_test;
 GRANT INSERT, SELECT ON curriculum.inventory TO author_test;
 GRANT EXECUTE ON FUNCTION curriculum.store_inventory(text,text,jsonb),
     content.store_lesson_draft(text,text,text,text,integer,text,text,text,text[]) TO author_test;
@@ -153,7 +155,8 @@ GRANT SELECT ON content.approved_edition, content.published_lesson TO web_test;
 GRANT EXECUTE ON FUNCTION content.read_lesson_asset(text,uuid,text) TO web_test;
 CREATE ROLE reviewer_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA content TO reviewer_test;
-GRANT SELECT ON content.lesson TO reviewer_test;
+GRANT SELECT ON content.lesson, content.deck_version TO reviewer_test;
+GRANT INSERT (program_id,curriculum_version,deck_id,locale,revision,rationale) ON content.deck_approval TO reviewer_test;
 GRANT INSERT (program_id,curriculum_version,lesson_id,locale,revision,rationale) ON content.approval TO reviewer_test;
 WITH member AS (INSERT INTO identity.membership VALUES (:'tenant',gen_random_uuid()) RETURNING *)
 INSERT INTO identity.session SELECT digest(:'token','sha256'), tenant_id, user_id, now() + interval '1 hour', null FROM member;
@@ -218,6 +221,24 @@ while read -r edition; do
     DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve "$edition" 'Synthetic browser acceptance fixture'
 done < <(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='qa-reader'")
 [[ $(db -c "SELECT count(*) FROM content.approval WHERE reviewer='reviewer_test'") == 2 ]]
+# Curated deck fixture: imported by the author, approved by the reviewer.
+cat > "$tmp/deck.json" <<'JSON'
+{"program":"cks","curriculum_version":"1.37","objective":"cluster-hardening-1","deck":"qa-rbac-basics","revision":1,
+ "locale":"en-US","title":"Synthetic RBAC deck","cards":[
+ {"id":"role-scope","front":"Which object grants permissions inside one namespace?","back":"A Role, bound with a RoleBinding.","references":["https://kubernetes.io/docs/reference/access-authn-authz/rbac/"]},
+ {"id":"verbs","front":"Name the read verbs of RBAC.","back":"get, list and watch.","references":[]}]}
+JSON
+DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --deck "$tmp/deck.json"
+DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --deck "$tmp/deck.json"
+if DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve-deck "$tmp/deck.json" 'author cannot approve'; then
+    echo "Author could approve a deck" >&2; exit 1
+fi
+sed 's/get, list and watch/get and list/' "$tmp/deck.json" > "$tmp/deck-changed.json"
+if DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve-deck "$tmp/deck-changed.json" 'changed file'; then
+    echo "A changed deck file was approved" >&2; exit 1
+fi
+DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve-deck "$tmp/deck.json" 'Synthetic deck fixture'
+[[ $(db -c "SELECT count(*) FROM content.published_deck WHERE deck_id='qa-rbac-basics'") == 1 ]]
 # Code markup fixture: two named files as tabs and a numbered marker.
 db <<'SQL'
 INSERT INTO content.lesson (program_id,curriculum_version,lesson_id,objective_id,revision,locale,title,body,source_urls)
@@ -305,6 +326,7 @@ GRANT EXECUTE ON FUNCTION workspace.save_highlight(text,uuid,text,text,text,text
     workspace.read_highlight(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.home_dashboard(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION memory.card_decks(text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION memory.lesson_decks(text,uuid), memory.adopt_deck(text,uuid,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.link_highlight_card(text,uuid,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.set_lesson_completion(text,uuid,boolean),
     workspace.completed_lessons(text) TO web_test;
@@ -423,6 +445,7 @@ db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < test
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/study-time.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlights.sql
 db -f - < tests/sql/notebook.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curated-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql

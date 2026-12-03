@@ -3,6 +3,7 @@ pub mod assessment;
 pub mod authoring;
 pub mod citation_diagram;
 pub mod citation_flashcard;
+pub mod deck;
 pub mod examination;
 pub mod generation;
 pub mod generation_eval;

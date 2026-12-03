@@ -61,6 +61,19 @@ A draft identifies its program, curriculum version, objective, stable lesson ID,
 
 The [CKS package inventory](../../content/programs/cncf/cks/README.md#draft-coverage-by-objective) lists the lessons and practice items awaiting review. Import verifies the authoring contract and curriculum objective reference. Published coverage requires independent editorial approval and release.
 
+## Import and approve a flashcard deck
+
+A curated deck (`flashcards/<deck>.<locale>.json`, see [ADR 0016](../adr/0016-curated-flashcard-decks.md) and the Kubernetes authoring guide for the format) holds 1 to 60 cards for one objective. Import the draft with the authoring login and approve the exact file with the reviewer login:
+
+```sh
+cargo run --locked -p catalog-check -- --deck content/programs/cncf/cka/flashcards/dns-coredns.en-US.json
+cargo run --locked -p catalog-check -- --approve-deck content/programs/cncf/cka/flashcards/dns-coredns.en-US.json "Reviewed against the cited sources"
+```
+
+`catalog-check` validates IDs, lengths and HTTPS references before storing the draft. Replaying the same file is accepted; different cards under the same revision conflict. Approval fails when the file differs from the stored draft. The newest approved revision of each deck in a listed program appears on the lessons of its objective and language, where a learner adds it to their reviews. The local development environment imports and approves every deck under a package's `flashcards/` directory.
+
+Deployment: apply migration 0101. Grant the authoring login `SELECT, INSERT` on `content.deck_version` and `EXECUTE` on `content.store_deck_draft(text,text,text,text,integer,text,text,jsonb)`; the reviewer login `SELECT` on `content.deck_version` and `INSERT (program_id,curriculum_version,deck_id,locale,revision,rationale)` on `content.deck_approval`; and the web login `EXECUTE` on `memory.lesson_decks(text,uuid)` and `memory.adopt_deck(text,uuid,text)`.
+
 ## Import an examination blueprint
 
 Import the curriculum and the exact referenced question editions first. A `timed-exam-blueprint/1` document supplies a new UUID, program, curriculum version, locale, title, duration in seconds and an ordered array of one to fifty question references. Each reference identifies an objective, item and revision within the selected curriculum and language. Specify `objective_minimum_bps` for a 0–100 objective scale with a qualification threshold, or omit it for raw practice credit. [Timed examination scoring](../architecture/timed-examination.md#finalization-and-scoring)
