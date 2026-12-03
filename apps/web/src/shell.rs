@@ -43,6 +43,8 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::Home(_) => "home",
         #[cfg(feature = "ssr")]
+        Page::Notebook(_) | Page::NoteEditor(_) => "notebook",
+        #[cfg(feature = "ssr")]
         Page::Highlights(_) => "highlights",
         #[cfg(feature = "ssr")]
         Page::StudyPlan(_) | Page::StudyCalendar(_) | Page::PlannedReviews(_) => "plan",
@@ -77,7 +79,7 @@ struct Item {
     icon: &'static str,
 }
 
-const STUDY: [Item; 6] = [
+const STUDY: [Item; 7] = [
     Item {
         key: "home",
         path: "",
@@ -105,6 +107,13 @@ const STUDY: [Item; 6] = [
         english: "Knowledge map",
         portuguese: "Mapa de conhecimento",
         icon: "M6 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 6h8M7 8l4 8M17 8l-4 8",
+    },
+    Item {
+        key: "notebook",
+        path: "/notebook",
+        english: "Notebook",
+        portuguese: "Caderno",
+        icon: "M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M10 8h6M10 12h6",
     },
     Item {
         key: "highlights",

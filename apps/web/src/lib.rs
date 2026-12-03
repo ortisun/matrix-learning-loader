@@ -49,6 +49,8 @@ pub mod library_generation;
 pub mod mcp_connections;
 mod note;
 #[cfg(feature = "ssr")]
+pub mod notebook_page;
+#[cfg(feature = "ssr")]
 pub mod personal_graph;
 #[cfg(feature = "ssr")]
 pub mod practical_blueprint_studio;
@@ -374,6 +376,12 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Home(Box<home_page::HomeDashboard>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Notebook(Box<notebook_page::NotebookIndex>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    NoteEditor(Box<notebook_page::NoteEditor>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     CreateVisualCard {
@@ -708,6 +716,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::Home(home) => view! { <home_page::HomeScreen locale home=*home/> }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::Notebook(index) => view! { <notebook_page::NotebookScreen locale index=*index/> }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::NoteEditor(editor) => view! { <notebook_page::NoteEditorScreen locale editor=*editor/> }.into_any(),
         #[cfg(feature = "ssr")]
         Page::CreateCard {edition,title,id,csrf,question,answer,highlight} => view! {
             <a href=format!("/{}/lessons/{edition}",locale.code())>{title}</a>
