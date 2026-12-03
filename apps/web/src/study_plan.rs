@@ -1330,6 +1330,9 @@ mod tests {
                 answer: "</p><script>alert(1)</script>".into(), sequence: 7,
                 csrf: "card-csrf".into(), mistake_entry: Some("mistake-uuid".into()),
                 visual: None,
+                kind: String::new(),
+                intervals: Vec::new(),
+                source: None,
             }),
             reveal: false,
         }/> }
@@ -1382,6 +1385,9 @@ mod tests {
                 visual: Some(visual_recall::VisualRecall {
                     width: 640, height: 480, description: "Diagrama de rede".into(),
                 }),
+                kind: String::new(),
+                intervals: Vec::new(),
+                source: None,
             }),
             reveal: false,
         }/> }

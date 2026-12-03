@@ -9,7 +9,12 @@ export async function verifyMemory(author, reader, lesson) {
   await author.getByRole("button", {name:"Criar cartão"}).click();
   await author.getByRole("heading", {name:"What is the scope of this fixture?"}).waitFor();
   assert.equal(await author.getByText("A synthetic recall check.").isVisible(),false);
+  assert(await author.getByText("Pergunta e resposta",{exact:true}).isVisible());
+  assert.equal(await author.getByRole("list",{name:"Para hoje"}).getByRole("listitem").count(),2);
+  // Each rating shows the interval it would schedule.
   await author.getByText("Revelar resposta").click();
+  await author.getByText("A synthetic recall check.").waitFor();
+  assert.match(await author.locator("#interval-3").textContent(), /^\d+ (dia|dias|meses|anos)$/);
   const form = author.locator("form");
   const action = new URL(await form.getAttribute("action"),author.url()).href;
   const fields = {sequence:await form.locator("[name=sequence]").inputValue(),csrf:await form.locator("[name=csrf]").inputValue(),rating:"3"};

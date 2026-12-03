@@ -476,6 +476,9 @@ async fn reviews(
             sequence: card.sequence,
             mistake_entry: card.mistake_entry,
             visual,
+            kind: String::new(),
+            intervals: Vec::new(),
+            source: None,
         };
         let reveal = query.expose_answer(&mut card);
         (Some(card), reveal)
