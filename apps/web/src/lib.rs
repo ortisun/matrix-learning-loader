@@ -57,6 +57,8 @@ pub mod question_studio;
 #[cfg(feature = "ssr")]
 pub mod readiness;
 #[cfg(feature = "ssr")]
+pub mod review_page;
+#[cfg(feature = "ssr")]
 pub mod scenario_studio;
 pub mod shell;
 #[cfg(feature = "ssr")]
@@ -137,6 +139,15 @@ pub struct Recall {
     pub mistake_entry: Option<String>,
     #[serde(default)]
     pub visual: Option<visual_recall::VisualRecall>,
+    /// `basic`, `cloze` or `visual`.
+    #[serde(default)]
+    pub kind: String,
+    /// Days until the next review for Again, Hard, Good and Easy.
+    #[serde(default)]
+    pub intervals: Vec<i32>,
+    /// The lesson the card was made from.
+    #[serde(default)]
+    pub source: Option<Link>,
 }
 
 #[cfg(feature = "ssr")]
@@ -372,6 +383,10 @@ pub enum Page {
     ReviewQueue {
         card: Option<Recall>,
         due_count: i64,
+        #[serde(default)]
+        new_count: i64,
+        #[serde(default)]
+        review_count: i64,
         next_due: Option<String>,
         reveal: bool,
     },
@@ -719,32 +734,9 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             }}
         }.into_any(),
         #[cfg(feature = "ssr")]
-        Page::ReviewQueue {card,due_count,next_due,reveal} => view! {
-            <h1>{locale.text("Daily reviews","Revisões diárias")}</h1>
-            {card.map(|c| if c.visual.is_some() {
-                let reveal_href = format!("/{}/reviews?reveal={}", locale.code(), c.id);
-                let action = format!("/{}/reviews/{}", locale.code(), c.id);
-                view! {
-                    <p>{format!("{}: {due_count}",locale.text("Cards due","Cartões para revisar"))}</p>
-                    {visual_recall::review_card(locale, c, reveal, reveal_href, action, "visual-review-card")}
-                }.into_any()
-            } else { view!{
-                <p>{format!("{}: {due_count}",locale.text("Cards due","Cartões para revisar"))}</p>
-                <section><h2>{c.question}</h2>{c.mistake_entry.map(|id|view!{
-                    <a class="mistake-origin-link" href=format!("/{}/mistakes/{id}",locale.code())>
-                        {locale.text("View original mistake","Ver erro de origem")}
-                    </a>})}<details><summary>{locale.text("Reveal answer","Revelar resposta")}</summary>
-                <p>{c.answer}</p><form method="post" action=format!("/{}/reviews/{}",locale.code(),c.id)>
-                <input type="hidden" name="sequence" value=c.sequence/><input type="hidden" name="csrf" value=c.csrf/>
-                <fieldset><legend>{locale.text("How well did you recall it?","Como foi sua recordação?")}</legend>
-                {[(1,locale.text("Again","Errei")),(2,locale.text("Hard","Difícil")),(3,locale.text("Good","Bom")),(4,locale.text("Easy","Fácil"))].into_iter().map(|(n,label)|view!{
-                    <button type="submit" name="rating" value=n>{label}</button>
-                }).collect_view()}</fieldset></form></details></section>
-            }.into_any() })}
-            {(due_count==0).then(||view!{<p>{locale.text("No cards due.","Nenhum cartão pendente.")}</p>})}
-            <a href=format!("/{}/reviews/history",locale.code())>{locale.text("Review history","Histórico de revisões")}</a>
-            {next_due.map(|date|view!{<p>{format!("{}: {date} UTC",locale.text("Next scheduled review","Próxima revisão agendada"))}</p>})}
-        }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::ReviewQueue {card,due_count,new_count,review_count,next_due,reveal} =>
+            review_page::review_screen(locale, card, due_count, new_count, review_count, next_due, reveal),
         Page::Catalog { programs, can_manage, can_review } => view! {
             <h1>{locale.text("Learning programs", "Programas de estudo")}</h1>
             <section>
@@ -1065,8 +1057,13 @@ mod tests {
                     csrf: "review-csrf".into(),
                     mistake_entry: Some("mistake-uuid".into()),
                     visual: None,
+                    kind: String::new(),
+                    intervals: Vec::new(),
+                    source: None,
                 }),
                 due_count: 1,
+                new_count: 0,
+                review_count: 1,
                 next_due: None,
                 reveal: false,
             },
@@ -1245,8 +1242,13 @@ mod tests {
                         height: 500,
                         description: "A labeled network diagram".into(),
                     }),
+                    kind: String::new(),
+                    intervals: Vec::new(),
+                    source: None,
                 }),
                 due_count: 1,
+                new_count: 0,
+                review_count: 1,
                 next_due: None,
                 reveal: false,
             },
@@ -1273,17 +1275,22 @@ mod tests {
                     csrf: "review-csrf".into(),
                     mistake_entry: None,
                     visual: None,
+                    kind: String::new(),
+                    intervals: Vec::new(),
+                    source: None,
                 }),
                 due_count: 1,
+                new_count: 0,
+                review_count: 1,
                 next_due: None,
                 reveal: false,
             },
         );
 
-        assert!(html.contains("<details>"));
+        assert!(html.contains("<details class=\"review-answer\">"));
         assert!(html.contains("<summary>Reveal answer</summary>"));
         assert!(html.contains("Text answer"));
-        assert!(html.contains("name=\"rating\" value=\"4\">Easy"));
+        assert!(html.contains("name=\"rating\" value=\"4\" data-rating=\"4\">Easy"));
     }
 }
 

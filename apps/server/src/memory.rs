@@ -5,7 +5,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
 };
-use fsrs::{FSRS, MemoryState};
+use fsrs::{FSRS, MemoryState, NextStates};
 use learning_web::{Page, Recall};
 use serde::Deserialize;
 use sqlx::{PgPool, Postgres, Row, Transaction};
@@ -190,23 +190,43 @@ pub async fn queue(
     let mut tx = notebook::scoped(&pool, token).await?;
     let row=sqlx::query("WITH cards AS MATERIALIZED (SELECT * FROM memory.schedule)
         SELECT totals.*,first_card.id::text,first_card.question,first_card.answer,first_card.reviews,
-            (SELECT mistake_entry_id::text FROM memory.card WHERE id=first_card.id) AS mistake_entry
+            first_card.target,first_card.difficulty,first_card.stability,first_card.stability_fast,
+            coalesce(memory.elapsed_days(first_card.reviewed_at,now()),0) AS elapsed,
+            (SELECT mistake_entry_id::text FROM memory.card WHERE id=first_card.id) AS mistake_entry,first_card.edition_id::text AS edition,
+            (SELECT e.title FROM content.approved_edition e WHERE e.edition_id=first_card.edition_id) AS lesson_title
         FROM (SELECT count(*) FILTER(WHERE due_at<=now()) AS due_count,
+            count(*) FILTER(WHERE due_at<=now() AND reviews=0) AS new_count,
+            count(*) FILTER(WHERE due_at<=now() AND reviews>0) AS review_count,
             to_char(min(due_at) FILTER(WHERE due_at>now()) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI') AS next_due FROM cards) totals
-        LEFT JOIN (SELECT id,question,answer,reviews FROM cards WHERE due_at<=now() ORDER BY due_at,id LIMIT 1) first_card ON true")
+        LEFT JOIN (SELECT * FROM cards WHERE due_at<=now() ORDER BY due_at,id LIMIT 1) first_card ON true")
         .fetch_one(&mut *tx).await.map_err(db)?;
     let (card, reveal) = if let Some(id) = row.get::<Option<String>, _>("id") {
         let visual = visual_cards::metadata(&mut tx, &id).await?;
         let sequence = row.get::<i32, _>("reviews") + 1;
         let csrf = notebook::form_key(token, &format!("review/{id}/{sequence}"));
+        let question: String = row.get("question");
+        let kind = if visual.is_some() {
+            "visual"
+        } else if question.contains(learning_domain::highlight_cards::BLANK) {
+            "cloze"
+        } else {
+            "basic"
+        };
+        let source = row
+            .get::<Option<String>, _>("edition")
+            .zip(row.get::<Option<String>, _>("lesson_title"))
+            .map(|(id, title)| learning_web::Link { id, title });
         let mut card = Recall {
             id,
-            question: row.get("question"),
+            question,
             answer: row.get("answer"),
             sequence,
             csrf,
             mistake_entry: row.get("mistake_entry"),
             visual,
+            kind: kind.to_owned(),
+            intervals: preview(&row)?,
+            source,
         };
         let reveal = query.expose_answer(&mut card);
         (Some(card), reveal)
@@ -219,6 +239,8 @@ pub async fn queue(
         Page::ReviewQueue {
             card,
             due_count: row.get("due_count"),
+            new_count: row.get("new_count"),
+            review_count: row.get("review_count"),
             next_due: row.get("next_due"),
             reveal,
         },
@@ -245,6 +267,44 @@ pub async fn grade(
     grade_card(&mut tx, &id, form.sequence, form.rating).await?;
     tx.commit().await.map_err(db)?;
     Ok(queue_redirect(&code))
+}
+
+/// FSRS states for the four ratings of a card. Grading and the interval
+/// preview on the review page both use this, so the preview is what grading
+/// will schedule.
+fn next_states(
+    model: &FSRS,
+    prior: Option<MemoryState>,
+    target: f32,
+    elapsed: i32,
+) -> Result<NextStates> {
+    model
+        .next_states(prior, target, elapsed.max(0) as u32)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+/// Whole days until the next review, at least one.
+fn interval_days(interval: f32) -> i32 {
+    interval.round().max(1.) as i32
+}
+
+/// Days until the next review for Again, Hard, Good and Easy.
+fn preview(row: &sqlx::postgres::PgRow) -> Result<Vec<i32>> {
+    let reviews: i32 = row.get("reviews");
+    let prior = (reviews > 0).then(|| MemoryState {
+        difficulty: row.get("difficulty"),
+        stability: row.get("stability"),
+        stability_fast: row.get("stability_fast"),
+    });
+    intervals(prior, row.get("target"), row.get("elapsed"))
+}
+
+fn intervals(prior: Option<MemoryState>, target: f32, elapsed: i32) -> Result<Vec<i32>> {
+    let states = next_states(&FSRS::default(), prior, target, elapsed)?;
+    Ok([states.again, states.hard, states.good, states.easy]
+        .into_iter()
+        .map(|state| interval_days(state.interval))
+        .collect())
 }
 
 pub(super) async fn grade_card(
@@ -276,16 +336,14 @@ pub(super) async fn grade_card(
         let elapsed: i32 = row.get("elapsed");
         let target = row.get("target");
         let model = FSRS::default();
-        let states = model
-            .next_states(prior, target, elapsed as u32)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let states = next_states(&model, prior, target, elapsed)?;
         let next = match rating {
             1 => states.again,
             2 => states.hard,
             3 => states.good,
             _ => states.easy,
         };
-        let interval = next.interval.round().max(1.) as i32;
+        let interval = interval_days(next.interval);
         sqlx::query("INSERT INTO memory.review(card_id,sequence,rating,elapsed_days,target,predicted_recall,stability,stability_fast,difficulty,interval_days,due_at,scheduler,parameters)
             VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+interval '24 hours'*$10,'fsrs-rs/7.0.0', $11) ON CONFLICT DO NOTHING")
             .bind(id).bind(sequence).bind(rating).bind(elapsed).bind(target)
@@ -341,4 +399,27 @@ pub async fn history(
         lang,
         Page::ReviewHistory(reviews),
     )))
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn interval_preview_orders_ratings_for_new_and_reviewed_cards() {
+        let new = intervals(None, 0.9, 0).unwrap();
+        assert_eq!(new.len(), 4);
+        assert!(new.windows(2).all(|pair| pair[0] <= pair[1]), "{new:?}");
+        assert!(new.iter().all(|days| *days >= 1));
+        let reviewed = MemoryState {
+            difficulty: 5.0,
+            stability: 10.0,
+            stability_fast: 10.0,
+        };
+        let later = intervals(Some(reviewed), 0.9, 10).unwrap();
+        assert!(
+            later[2] > new[2],
+            "a stable card waits longer: {later:?} vs {new:?}"
+        );
+    }
 }
