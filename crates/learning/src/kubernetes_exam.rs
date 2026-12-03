@@ -38,6 +38,8 @@ pub struct Exam {
     pub id: String,
     pub version: u32,
     pub program: String,
+    /// The objective whose lesson offers the exam.
+    pub objective: String,
     pub title: String,
     pub instructions: String,
     pub source: String,
@@ -59,6 +61,7 @@ pub struct ExamManifest {
     pub id: String,
     pub version: u32,
     pub program: String,
+    pub objective: String,
     pub title: String,
     pub instructions: String,
     pub source: String,
@@ -100,6 +103,7 @@ pub fn compose<E>(
         id: manifest.id,
         version: manifest.version,
         program: manifest.program,
+        objective: manifest.objective,
         title: manifest.title,
         instructions: manifest.instructions,
         source: manifest.source,
@@ -150,7 +154,11 @@ impl Exam {
         if self.format != FORMAT {
             return Err("an exam must declare kubernetes-exam/v1");
         }
-        if !identifier(&self.id) || !identifier(&self.program) || self.version == 0 {
+        if !identifier(&self.id)
+            || !identifier(&self.program)
+            || !identifier(&self.objective)
+            || self.version == 0
+        {
             return Err("an exam needs kebab-case identifiers and a positive version");
         }
         if self.title.trim().is_empty()
@@ -283,7 +291,7 @@ mod tests {
 
     fn exam() -> Exam {
         serde_json::from_value(serde_json::json!({
-            "format": FORMAT, "id": "cka-mock-a", "version": 1, "program": "cka",
+            "format": FORMAT, "id": "cka-mock-a", "version": 1, "program": "cka", "objective": "workloads-1",
             "title": "CKA mock exam A", "instructions": "Solve every task in its context.",
             "source": "https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/",
             "ttl_seconds": 7200, "pass_percent": 66,

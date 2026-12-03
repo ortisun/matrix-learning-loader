@@ -394,16 +394,119 @@ pub fn provision(
         return Err("cluster-admin tasks require trusted learners".into());
     }
     let cluster = KindCluster::provision_attempt(attempt, task.cluster.nodes.saturating_sub(1))?;
+    let context = prepare(&cluster, &[task], task.cluster.access, ttl_seconds)?;
+    let network = cluster
+        .network()
+        .ok_or("an attempt cluster needs its own network")?
+        .to_owned();
+    Ok(Provisioned {
+        network,
+        kubeconfig: learner_kubeconfig(&[LearnerContext {
+            name: cluster.name().to_owned(),
+            ..context
+        }]),
+    })
+}
+
+/// Create (or adopt) one cluster per exam context on the attempt's network,
+/// run each task's setup on its cluster once, and issue a learner token per
+/// cluster. The kubeconfig has one context per cluster, named as in the exam.
+pub fn provision_exam(
+    exam: &Exam,
+    attempt: Uuid,
+    ttl_seconds: u32,
+    trusted: bool,
+) -> Result<Provisioned> {
+    exam.validate()?;
+    if !trusted
+        && exam
+            .clusters
+            .iter()
+            .any(|cluster| cluster.access == Access::ClusterAdmin)
+    {
+        return Err("cluster-admin exams require trusted learners".into());
+    }
+    let mut contexts = Vec::new();
+    for cluster in &exam.clusters {
+        let placement = kind::Placement::exam(attempt, &cluster.context);
+        let launched = KindCluster::provision_placed(&placement, cluster.nodes.saturating_sub(1))?;
+        let tasks: Vec<&Task> = exam
+            .tasks
+            .iter()
+            .filter(|item| item.context == cluster.context)
+            .map(|item| &item.task)
+            .collect();
+        let context = prepare(&launched, &tasks, cluster.access, ttl_seconds)?;
+        contexts.push(LearnerContext {
+            name: cluster.context.clone(),
+            ..context
+        });
+    }
+    Ok(Provisioned {
+        network: kind::attempt_cluster_name(attempt),
+        kubeconfig: learner_kubeconfig(&contexts),
+    })
+}
+
+/// Observe every exam task on its cluster with the administrator kubeconfig.
+pub fn grade_exam(exam: &Exam, attempt: Uuid) -> Result<Vec<Evaluation>> {
+    let mut clusters = Vec::new();
+    for cluster in &exam.clusters {
+        let placement = kind::Placement::exam(attempt, &cluster.context);
+        clusters.push((
+            cluster.context.as_str(),
+            KindCluster::adopt_placed(&placement, cluster.nodes.saturating_sub(1))?,
+        ));
+    }
+    exam.tasks
+        .iter()
+        .map(|item| {
+            let cluster = clusters
+                .iter()
+                .find(|(context, _)| *context == item.context)
+                .map(|(_, cluster)| cluster)
+                .ok_or("an exam task names an unknown cluster")?;
+            evaluate(cluster, &item.task)
+        })
+        .collect()
+}
+
+/// Delete an exam attempt's clusters and network; safe to repeat.
+pub fn remove_exam(exam: &Exam, attempt: Uuid) -> Result<()> {
+    for cluster in &exam.clusters {
+        kind::delete_placed(&kind::Placement::exam(attempt, &cluster.context))?;
+    }
+    kind::remove_shared_network(&kind::attempt_cluster_name(attempt))
+}
+
+/// A cluster's address and the learner's credentials on it.
+struct LearnerContext {
+    name: String,
+    server: String,
+    authority: String,
+    token: String,
+}
+
+/// Run the setups of `tasks` once on `cluster`, grant the learner access and
+/// issue a token valid for `ttl_seconds`.
+fn prepare(
+    cluster: &KindCluster,
+    tasks: &[&Task],
+    access: Access,
+    ttl_seconds: u32,
+) -> Result<LearnerContext> {
     let (done, _) = cluster.kubectl_status(
         &["get", SETUP_MARKER, "-n", LEARNER_NAMESPACE],
         None,
         CHECK_TIMEOUT,
     )?;
     if !done {
-        for step in &task.setup {
-            run_step(&cluster, step)?;
+        for task in tasks {
+            for step in &task.setup {
+                run_step(cluster, step)?;
+            }
         }
-        grant_learner(&cluster, task.cluster.access)?;
+        grant_learner(cluster, access)?;
         let marker = [
             "create",
             "configmap",
@@ -411,7 +514,7 @@ pub fn provision(
             "-n",
             LEARNER_NAMESPACE,
         ];
-        run_step(&cluster, &Step::Kubectl(marker.map(str::to_owned).to_vec()))?;
+        run_step(cluster, &Step::Kubectl(marker.map(str::to_owned).to_vec()))?;
     }
     let duration = format!("--duration={}s", ttl_seconds.clamp(600, 7200));
     let (ok, token) = cluster.kubectl_status(
@@ -430,13 +533,11 @@ pub fn provision(
         return Err("could not issue the learner token".into());
     }
     let (server, authority) = cluster.internal_endpoint()?;
-    let network = cluster
-        .network()
-        .ok_or("an attempt cluster needs its own network")?
-        .to_owned();
-    Ok(Provisioned {
-        network,
-        kubeconfig: learner_kubeconfig(cluster.name(), &server, &authority, token.trim()),
+    Ok(LearnerContext {
+        name: cluster.name().to_owned(),
+        server,
+        authority,
+        token: token.trim().to_owned(),
     })
 }
 
@@ -517,11 +618,28 @@ fn learner_namespaces(names: &str) -> Vec<&str> {
         .collect()
 }
 
-fn learner_kubeconfig(name: &str, server: &str, authority: &str, token: &str) -> String {
+/// One cluster, context and user per entry; the first context is current.
+fn learner_kubeconfig(contexts: &[LearnerContext]) -> String {
+    let mut clusters = String::new();
+    let mut entries = String::new();
+    let mut users = String::new();
+    for context in contexts {
+        let name = &context.name;
+        clusters.push_str(&format!(
+            "- name: {name}\n  cluster:\n    server: {}\n    certificate-authority-data: {}\n",
+            context.server, context.authority
+        ));
+        entries.push_str(&format!(
+            "- name: {name}\n  context:\n    cluster: {name}\n    user: {name}-{LEARNER}\n"
+        ));
+        users.push_str(&format!(
+            "- name: {name}-{LEARNER}\n  user:\n    token: {}\n",
+            context.token
+        ));
+    }
+    let current = contexts.first().map_or("", |context| context.name.as_str());
     format!(
-        "apiVersion: v1\nkind: Config\nclusters:\n- name: {name}\n  cluster:\n    server: {server}\n    \
-         certificate-authority-data: {authority}\ncontexts:\n- name: {name}\n  context:\n    cluster: {name}\n    \
-         user: {LEARNER}\ncurrent-context: {name}\nusers:\n- name: {LEARNER}\n  user:\n    token: {token}\n"
+        "apiVersion: v1\nkind: Config\nclusters:\n{clusters}contexts:\n{entries}current-context: {current}\nusers:\n{users}"
     )
 }
 
@@ -549,15 +667,32 @@ mod tests {
 
     #[test]
     fn learner_kubeconfig_points_at_the_internal_api_with_a_token() {
-        let config = learner_kubeconfig(
-            "matrix-kt-1",
-            "https://matrix-kt-1-control-plane:6443",
-            "Q0E=",
-            "abc",
-        );
+        let config = learner_kubeconfig(&[LearnerContext {
+            name: "matrix-kt-1".into(),
+            server: "https://matrix-kt-1-control-plane:6443".into(),
+            authority: "Q0E=".into(),
+            token: "abc".into(),
+        }]);
         assert!(config.contains("server: https://matrix-kt-1-control-plane:6443\n"));
         assert!(config.contains("certificate-authority-data: Q0E=\n"));
         assert!(config.contains("    token: abc\n"));
         assert!(!config.contains("client-key"));
+    }
+
+    #[test]
+    fn exam_kubeconfigs_have_a_context_per_cluster() {
+        let context = |name: &str| LearnerContext {
+            name: name.into(),
+            server: format!("https://{name}-control-plane:6443"),
+            authority: "Q0E=".into(),
+            token: format!("token-{name}"),
+        };
+        let config = learner_kubeconfig(&[context("k8s-c1"), context("k8s-c2")]);
+        assert!(config.contains("current-context: k8s-c1\n"));
+        assert!(config.contains(
+            "- name: k8s-c2\n  context:\n    cluster: k8s-c2\n    user: k8s-c2-learner\n"
+        ));
+        assert!(config.contains("- name: k8s-c2-learner\n  user:\n    token: token-k8s-c2\n"));
+        assert_eq!(config.matches("certificate-authority-data").count(), 2);
     }
 }

@@ -1,4 +1,4 @@
-use learning_domain::kubernetes_task;
+use learning_domain::{kubernetes_exam, kubernetes_task};
 use learning_lab::authoring::{Document, MAX_DRAFT_BYTES, MAX_STORED_DOCUMENT_BYTES, valid_scope};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -169,12 +169,23 @@ fn load(program: &str, path: &Path) -> Result<Package> {
         }
         let raw = read_bounded(&candidate, MAX_DRAFT_BYTES, "scenario")?;
         let text = String::from_utf8(raw)?;
-        let document = load_document(&text)?;
+        let task_directory = candidate.parent().ok_or("scenario file has no folder")?;
+        let document = load_document(&text, |file| {
+            let relative = safe_relative_task_path(file)?;
+            let path = fs::canonicalize(task_directory.join(relative))?;
+            if !path.starts_with(package_directory) {
+                return Err("an exam task escapes its package directory".into());
+            }
+            String::from_utf8(read_bounded(&path, MAX_DRAFT_BYTES, "exam task")?)
+                .map_err(Into::into)
+        })?;
         if document
             .ttl_seconds
             .is_some_and(|ttl| i64::from(ttl) != i64::from(entry.ttl_seconds))
         {
-            return Err("a kubernetes task's package TTL must equal its ttl_seconds".into());
+            return Err(
+                "a kubernetes task's or exam's package TTL must equal its ttl_seconds".into(),
+            );
         }
         let key = ScenarioKey {
             curriculum: manifest.curriculum_version.clone(),
@@ -208,10 +219,53 @@ struct LoadedDocument {
     value: serde_json::Value,
 }
 
-/// A package scenario is either a container document or, when it declares
-/// `kubernetes-task/v1`, a Kubernetes task (ADR 0018).
-fn load_document(text: &str) -> Result<LoadedDocument> {
+/// Exam manifests name their task files with `..` to reach the program's labs.
+fn safe_relative_task_path(value: &str) -> Result<&Path> {
+    let path = Path::new(value);
+    if value.is_empty()
+        || value.contains('\0')
+        || path.is_absolute()
+        || !path
+            .components()
+            .all(|component| matches!(component, Component::Normal(_) | Component::ParentDir))
+    {
+        return Err("exam task paths must be relative".into());
+    }
+    Ok(path)
+}
+
+/// Largest composed exam document (ADR 0019).
+const MAX_EXAM_BYTES: usize = 1024 * 1024;
+
+/// A package scenario is a container document, a Kubernetes task
+/// (`kubernetes-task/v1`, ADR 0018) or an exam manifest composed into a
+/// `kubernetes-exam/v1` document (ADR 0019); `read_task` reads a task file
+/// named by an exam manifest.
+fn load_document(
+    text: &str,
+    mut read_task: impl FnMut(&str) -> Result<String>,
+) -> Result<LoadedDocument> {
     let value: serde_json::Value = serde_json::from_str(text)?;
+    if value.get("format").and_then(serde_json::Value::as_str)
+        == Some(kubernetes_exam::MANIFEST_FORMAT)
+    {
+        let manifest: kubernetes_exam::ExamManifest = serde_json::from_value(value)?;
+        let exam = kubernetes_exam::compose(manifest, |file| -> Result<kubernetes_task::Task> {
+            Ok(serde_json::from_str(&read_task(file)?)?)
+        })?;
+        exam.validate()?;
+        let value = serde_json::to_value(&exam)?;
+        if !valid_scope(&exam.objective) || value.to_string().len() > MAX_EXAM_BYTES {
+            return Err("invalid exam scope or size".into());
+        }
+        return Ok(LoadedDocument {
+            id: exam.id,
+            version: exam.version,
+            objective: exam.objective,
+            ttl_seconds: Some(exam.ttl_seconds),
+            value,
+        });
+    }
     if value.get("format").and_then(serde_json::Value::as_str) == Some(kubernetes_task::FORMAT) {
         let task: kubernetes_task::Task = serde_json::from_value(value.clone())?;
         task.validate()?;
@@ -369,9 +423,56 @@ mod tests {
     }
 
     #[test]
+    fn exam_manifests_compose_their_tasks_inside_the_package() {
+        let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs/cncf/cka");
+        let directory = std::env::temp_dir().join(format!("exam-package-{}", Uuid::new_v4()));
+        fs::create_dir_all(directory.join("labs")).unwrap();
+        fs::create_dir_all(directory.join("exams")).unwrap();
+        for lab in ["cka-rollout-recovery.json", "cka-scale-and-expose.json"] {
+            fs::copy(
+                program.join("labs").join(lab),
+                directory.join("labs").join(lab),
+            )
+            .unwrap();
+        }
+        fs::copy(
+            program.join("exams/cka-mock-a.json"),
+            directory.join("exams/cka-mock-a.json"),
+        )
+        .unwrap();
+        fs::write(
+            directory.join("manifest.json"),
+            manifest(r#"[{"file":"exams/cka-mock-a.json","ttl_seconds":3600}]"#),
+        )
+        .unwrap();
+        let package = load(
+            &Uuid::new_v4().to_string(),
+            &directory.join("manifest.json"),
+        )
+        .unwrap();
+        let exam = &package.scenarios[0].document;
+        assert_eq!(exam["format"], "kubernetes-exam/v1");
+        assert_eq!(exam["tasks"][0]["task"]["id"], "cka-rollout-recovery");
+
+        // A task outside the package cannot be embedded.
+        let escaping = fs::read_to_string(directory.join("exams/cka-mock-a.json"))
+            .unwrap()
+            .replace("../labs/cka-scale-and-expose.json", "../../outside.json");
+        fs::write(directory.join("exams/cka-mock-a.json"), escaping).unwrap();
+        assert!(
+            load(
+                &Uuid::new_v4().to_string(),
+                &directory.join("manifest.json")
+            )
+            .is_err()
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn kubernetes_tasks_load_with_their_ttl_and_must_match_the_package() {
         let task = include_str!("../../../providers/kubernetes/examples/scale-web.task.json");
-        let loaded = load_document(task).unwrap();
+        let loaded = load_document(task, |_| Err("no files".into())).unwrap();
         assert_eq!(loaded.ttl_seconds, Some(1800));
         assert_eq!(loaded.value["format"], "kubernetes-task/v1");
 
@@ -393,7 +494,7 @@ mod tests {
 
         let mut broken: serde_json::Value = serde_json::from_str(task).unwrap();
         broken["checks"] = serde_json::json!([]);
-        assert!(load_document(&broken.to_string()).is_err());
+        assert!(load_document(&broken.to_string(), |_| Err("no files".into())).is_err());
     }
 
     #[test]

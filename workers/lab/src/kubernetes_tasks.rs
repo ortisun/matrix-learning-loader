@@ -6,6 +6,7 @@
 //! and this loop runs as its own process (`--kubernetes-tasks-loop`).
 
 use super::{Result, acknowledged, backoff, workload};
+use learning_domain::kubernetes_exam::{self, Exam};
 use learning_domain::kubernetes_task::{self, Task};
 use learning_telemetry::{ExecutionOutcome, WorkerTelemetry, Workload};
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,8 @@ use uuid::Uuid;
 
 pub(super) const EVALUATOR: &str = "kubernetes-task/1";
 pub(super) const EVIDENCE_FORMAT: &str = "kubernetes-task/evidence-v1";
+pub(super) const EXAM_EVALUATOR: &str = "kubernetes-exam/1";
+pub(super) const EXAM_EVIDENCE_FORMAT: &str = "kubernetes-exam/evidence-v1";
 const DEFAULT_CLUSTER_LIMIT: i64 = 4;
 
 pub(super) struct Settings {
@@ -83,6 +86,189 @@ pub(super) struct Grade {
     criteria: Vec<Criterion>,
 }
 
+/// A single task (ADR 0018) or a mock exam of several tasks (ADR 0019).
+enum Lab {
+    Task(Box<Task>),
+    Exam(Box<Exam>),
+}
+
+impl Lab {
+    fn parse(specification: &str) -> Option<Self> {
+        let value: serde_json::Value = serde_json::from_str(specification).ok()?;
+        match value.get("format")?.as_str()? {
+            kubernetes_task::FORMAT => serde_json::from_value::<Task>(value)
+                .ok()
+                .filter(|task| task.validate().is_ok())
+                .map(|task| Self::Task(Box::new(task))),
+            kubernetes_exam::FORMAT => serde_json::from_value::<Exam>(value)
+                .ok()
+                .filter(|exam| exam.validate().is_ok())
+                .map(|exam| Self::Exam(Box::new(exam))),
+            _ => None,
+        }
+    }
+
+    fn clusters(&self) -> i64 {
+        match self {
+            Self::Task(_) => 1,
+            Self::Exam(exam) => exam.clusters.len() as i64,
+        }
+    }
+
+    fn needs_trust(&self) -> bool {
+        match self {
+            Self::Task(task) => task.cluster.access == kubernetes_task::Access::ClusterAdmin,
+            Self::Exam(exam) => exam
+                .clusters
+                .iter()
+                .any(|cluster| cluster.access == kubernetes_task::Access::ClusterAdmin),
+        }
+    }
+
+    fn provision(
+        &self,
+        attempt: Uuid,
+        ttl_seconds: u32,
+        trusted: bool,
+    ) -> std::result::Result<kind_rbac_lab::task::Provisioned, String> {
+        match self {
+            Self::Task(task) => kind_rbac_lab::task::provision(task, attempt, ttl_seconds, trusted),
+            Self::Exam(exam) => {
+                kind_rbac_lab::task::provision_exam(exam, attempt, ttl_seconds, trusted)
+            }
+        }
+        .map_err(|error| error.to_string())
+    }
+
+    /// Observed checks in document order; exam check ids are `task/check`.
+    fn observe(&self, attempt: Uuid) -> std::result::Result<Vec<CheckEvidence>, String> {
+        fn flatten(
+            prefix: Option<&str>,
+            evaluation: kind_rbac_lab::task::Evaluation,
+        ) -> Vec<CheckEvidence> {
+            evaluation
+                .checks
+                .into_iter()
+                .map(|check| CheckEvidence {
+                    id: match prefix {
+                        Some(task) => format!("{task}/{}", check.id),
+                        None => check.id,
+                    },
+                    passed: check.passed,
+                    points: check.points,
+                })
+                .collect()
+        }
+        match self {
+            Self::Task(task) => kind_rbac_lab::task::grade(task, attempt)
+                .map(|evaluation| flatten(None, evaluation))
+                .map_err(|error| error.to_string()),
+            Self::Exam(exam) => kind_rbac_lab::task::grade_exam(exam, attempt)
+                .map(|evaluations| {
+                    exam.tasks
+                        .iter()
+                        .zip(evaluations)
+                        .flat_map(|(item, evaluation)| flatten(Some(&item.task.id), evaluation))
+                        .collect()
+                })
+                .map_err(|error| error.to_string()),
+        }
+    }
+
+    fn remove(&self, attempt: Uuid) -> std::result::Result<(), String> {
+        match self {
+            Self::Task(_) => kind_rbac_lab::task::remove(attempt),
+            Self::Exam(exam) => kind_rbac_lab::task::remove_exam(exam, attempt),
+        }
+        .map_err(|error| error.to_string())
+    }
+
+    fn evidence(&self, fingerprint: String, checks: Vec<CheckEvidence>) -> Evidence {
+        let (format, scenario, version) = match self {
+            Self::Task(task) => (EVIDENCE_FORMAT, task.id.clone(), task.version),
+            Self::Exam(exam) => (EXAM_EVIDENCE_FORMAT, exam.id.clone(), exam.version),
+        };
+        Evidence {
+            format: format.to_owned(),
+            scenario,
+            version,
+            fingerprint,
+            checks,
+        }
+    }
+
+    fn grade(&self, evidence: &Evidence, fingerprint: &str) -> Result<Grade> {
+        match self {
+            Self::Task(task) => grade(task, evidence, fingerprint),
+            Self::Exam(exam) => grade_exam(exam, evidence, fingerprint),
+        }
+    }
+
+    fn provider(&self) -> &'static str {
+        match self {
+            Self::Task(_) => "kubernetes-task",
+            Self::Exam(_) => "kubernetes-exam",
+        }
+    }
+}
+
+/// Score stored exam evidence: the checks of every task in document order,
+/// weighted by `learning_domain::kubernetes_exam`.
+pub(super) fn grade_exam(exam: &Exam, evidence: &Evidence, fingerprint: &str) -> Result<Grade> {
+    let expected: Vec<(String, u32)> = exam
+        .tasks
+        .iter()
+        .flat_map(|item| {
+            item.task
+                .checks
+                .iter()
+                .map(move |check| (format!("{}/{}", item.task.id, check.id), check.points))
+        })
+        .collect();
+    if evidence.format != EXAM_EVIDENCE_FORMAT
+        || evidence.scenario != exam.id
+        || evidence.version != exam.version
+        || evidence.fingerprint != fingerprint
+        || evidence.checks.len() != expected.len()
+        || evidence
+            .checks
+            .iter()
+            .zip(&expected)
+            .any(|(observed, (id, points))| observed.id != *id || observed.points != *points)
+    {
+        return Err("kubernetes exam evidence does not match its attempt".into());
+    }
+    let passed: Vec<Vec<&str>> = exam
+        .tasks
+        .iter()
+        .map(|item| {
+            evidence
+                .checks
+                .iter()
+                .filter(|check| check.passed)
+                .filter_map(|check| check.id.strip_prefix(&format!("{}/", item.task.id)))
+                .collect()
+        })
+        .collect();
+    let graded = exam.grade(&passed)?;
+    Ok(Grade {
+        scenario: exam.id.clone(),
+        version: exam.version,
+        evaluator: EXAM_EVALUATOR,
+        score: graded.score,
+        maximum: graded.maximum,
+        criteria: graded
+            .criteria
+            .into_iter()
+            .map(|criterion| Criterion {
+                path: criterion.path,
+                earned: criterion.earned,
+                possible: criterion.possible,
+            })
+            .collect(),
+    })
+}
+
 /// Score stored evidence against the task. Only the task's own checks count,
 /// in the task's order, and the domain computes the score.
 pub(super) fn grade(task: &Task, evidence: &Evidence, fingerprint: &str) -> Result<Grade> {
@@ -143,7 +329,7 @@ async fn tick(
 ) -> Result<bool> {
     let candidates: Vec<String> = sqlx::query_scalar(
         "SELECT id::text FROM simulation.attempt
-         WHERE execution_provider='kubernetes-task' AND (cleaned_at IS NULL OR state='assessing')
+         WHERE execution_provider IN ('kubernetes-task','kubernetes-exam') AND (cleaned_at IS NULL OR state='assessing')
          AND next_try<=now() AND (state<>'ready' OR expires_at<=now())
          AND (state<>'capturing' OR expires_at<=clock_timestamp()
               OR terminal_io_until IS NULL OR terminal_io_until<=clock_timestamp())
@@ -181,7 +367,7 @@ async fn process(
          encode(public.digest(specification::text,'sha256'),'hex') AS fingerprint,
          ceil(extract(epoch FROM expires_at))::bigint AS deadline,
          ceil(extract(epoch FROM expires_at-now()))::int AS ttl
-         FROM simulation.attempt WHERE id=$1::uuid AND execution_provider='kubernetes-task'
+         FROM simulation.attempt WHERE id=$1::uuid AND execution_provider IN ('kubernetes-task','kubernetes-exam')
          AND (cleaned_at IS NULL OR state='assessing') AND next_try<=now()",
     )
     .bind(id)
@@ -220,6 +406,9 @@ async fn step(
     ttl: i32,
 ) -> Result<ExecutionOutcome> {
     let attempt = Uuid::parse_str(id)?;
+    let specification: String = row.get("specification");
+    let fingerprint: String = row.get("fingerprint");
+    let lab = Lab::parse(&specification);
     if matches!(workload(state, ttl), Workload::LaboratoryCleanup) {
         if ttl <= 0 {
             sqlx::query("UPDATE simulation.attempt SET state='expired' WHERE id=$1::uuid AND state IN ('queued','provisioning','ready','capturing')")
@@ -227,11 +416,14 @@ async fn step(
         }
         let removed = blocking(move || {
             learning_lab::kubectl_terminal::remove(attempt).map_err(|error| error.to_string())?;
-            kind_rbac_lab::task::remove(attempt).map_err(|error| error.to_string())
+            match lab {
+                Some(lab) => lab.remove(attempt),
+                None => kind_rbac_lab::task::remove(attempt).map_err(|error| error.to_string()),
+            }
         })
         .await;
         if let Err(error) = removed {
-            eprintln!("Kubernetes task cleanup deferred for {id}: {error}");
+            eprintln!("Kubernetes laboratory cleanup deferred for {id}: {error}");
             return backoff(db, id, false).await;
         }
         let updated =
@@ -242,32 +434,36 @@ async fn step(
                 .rows_affected();
         return Ok(acknowledged(updated, ExecutionOutcome::Succeeded));
     }
-    let specification: String = row.get("specification");
-    let fingerprint: String = row.get("fingerprint");
-    let task = match serde_json::from_str::<Task>(&specification)
-        .ok()
-        .filter(|task| task.format == kubernetes_task::FORMAT && task.validate().is_ok())
-    {
-        Some(task) => task,
-        None => return fail(db, id).await,
+    let Some(lab) = lab else {
+        return fail(db, id).await;
     };
+    let lab = std::sync::Arc::new(lab);
     match state {
         "queued" | "provisioning" => {
-            if task.cluster.access == kubernetes_task::Access::ClusterAdmin && !settings.trusted {
+            if lab.needs_trust() && !settings.trusted {
                 eprintln!(
-                    "Kubernetes task {id} needs trusted learners (MATRIX_KIND_TRUSTED_LEARNERS=1)"
+                    "Kubernetes laboratory {id} needs trusted learners (MATRIX_KIND_TRUSTED_LEARNERS=1)"
                 );
                 return fail(db, id).await;
             }
+            if lab.clusters() > settings.cluster_limit {
+                eprintln!(
+                    "Kubernetes laboratory {id} needs more clusters than MATRIX_KIND_CLUSTER_LIMIT"
+                );
+                return fail(db, id).await;
+            }
+            // Each task attempt holds one cluster; an exam holds one per context.
             let active: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM simulation.attempt
-                 WHERE execution_provider='kubernetes-task' AND cleaned_at IS NULL AND id<>$1::uuid
-                 AND state IN ('provisioning','ready','capturing')",
+                "SELECT coalesce(sum(CASE execution_provider WHEN 'kubernetes-exam'
+                   THEN jsonb_array_length(specification->'clusters') ELSE 1 END),0)::bigint
+                 FROM simulation.attempt
+                 WHERE execution_provider IN ('kubernetes-task','kubernetes-exam') AND cleaned_at IS NULL
+                 AND id<>$1::uuid AND state IN ('provisioning','ready','capturing')",
             )
             .bind(id)
             .fetch_one(&mut *db)
             .await?;
-            if active >= settings.cluster_limit {
+            if active + lab.clusters() > settings.cluster_limit {
                 sqlx::query("UPDATE simulation.attempt SET next_try=now()+interval '15 seconds' WHERE id=$1::uuid")
                     .bind(id)
                     .execute(&mut *db)
@@ -282,10 +478,9 @@ async fn step(
             let ttl_seconds = u32::try_from(ttl.max(1))?;
             let trusted = settings.trusted;
             let terminal_fingerprint = fingerprint.clone();
+            let provisioning = lab.clone();
             let provisioned = blocking(move || {
-                let provisioned =
-                    kind_rbac_lab::task::provision(&task, attempt, ttl_seconds, trusted)
-                        .map_err(|error| error.to_string())?;
+                let provisioned = provisioning.provision(attempt, ttl_seconds, trusted)?;
                 learning_lab::kubectl_terminal::ensure(
                     attempt,
                     &terminal_fingerprint,
@@ -334,42 +529,29 @@ async fn step(
         "capturing" => {
             // Close the learner's only path into the cluster before observing it,
             // so the evidence describes one final state.
-            let graded_task = task.clone();
+            let observing = lab.clone();
             let evaluation = blocking(move || {
                 learning_lab::kubectl_terminal::remove(attempt)
                     .map_err(|error| error.to_string())?;
-                kind_rbac_lab::task::grade(&graded_task, attempt).map_err(|error| error.to_string())
+                observing.observe(attempt)
             })
             .await;
-            let evaluation = match evaluation {
-                Ok(evaluation) => evaluation,
+            let checks = match evaluation {
+                Ok(checks) => checks,
                 Err(error) => {
                     eprintln!("Kubernetes task grading deferred for {id}: {error}");
                     return backoff(db, id, true).await;
                 }
             };
-            let evidence = Evidence {
-                format: EVIDENCE_FORMAT.to_owned(),
-                scenario: task.id.clone(),
-                version: task.version,
-                fingerprint,
-                checks: evaluation
-                    .checks
-                    .into_iter()
-                    .map(|check| CheckEvidence {
-                        id: check.id,
-                        passed: check.passed,
-                        points: check.points,
-                    })
-                    .collect(),
-            };
+            let evidence = lab.evidence(fingerprint, checks);
             let mut tx = db.begin().await?;
             sqlx::query(
                 "INSERT INTO simulation.submission(attempt_id,sealed_at,evidence,execution_provider)
-                 VALUES ($1::uuid,clock_timestamp(),$2::jsonb,'kubernetes-task')",
+                 VALUES ($1::uuid,clock_timestamp(),$2::jsonb,$3)",
             )
             .bind(id)
             .bind(serde_json::to_string(&evidence)?)
+            .bind(lab.provider())
             .execute(&mut *tx)
             .await?;
             let updated = sqlx::query(
@@ -392,7 +574,7 @@ async fn step(
             .await?;
             let graded = serde_json::from_str::<Evidence>(&encoded)
                 .map_err(Into::into)
-                .and_then(|evidence| grade(&task, &evidence, &fingerprint));
+                .and_then(|evidence| lab.grade(&evidence, &fingerprint));
             let Ok(result) = graded else {
                 return backoff(db, id, true).await;
             };
@@ -471,6 +653,47 @@ mod tests {
 
     fn grade_of(task: &Task, passed: &[bool]) -> Grade {
         grade(task, &evidence(task, passed), &"f".repeat(64)).unwrap()
+    }
+
+    fn pilot_exam() -> Exam {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../content/programs/cncf/cka/exams");
+        let manifest: kubernetes_exam::ExamManifest =
+            serde_json::from_str(&std::fs::read_to_string(root.join("cka-mock-a.json")).unwrap())
+                .unwrap();
+        kubernetes_exam::compose(manifest, |file| {
+            serde_json::from_str::<Task>(&std::fs::read_to_string(root.join(file)).unwrap())
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn exam_grades_weigh_each_task_from_flat_evidence() {
+        let exam = pilot_exam();
+        let lab = Lab::Exam(Box::new(exam.clone()));
+        // Every check of the first task passes, none of the second.
+        let checks = exam
+            .tasks
+            .iter()
+            .enumerate()
+            .flat_map(|(index, item)| {
+                item.task.checks.iter().map(move |check| CheckEvidence {
+                    id: format!("{}/{}", item.task.id, check.id),
+                    passed: index == 0,
+                    points: check.points,
+                })
+            })
+            .collect();
+        let evidence = lab.evidence("f".repeat(64), checks);
+        assert_eq!(evidence.format, EXAM_EVIDENCE_FORMAT);
+        let grade = lab.grade(&evidence, &"f".repeat(64)).unwrap();
+        assert_eq!(grade.evaluator, EXAM_EVALUATOR);
+        assert_eq!(grade.maximum, 10_000);
+        assert_eq!(grade.score, 100 * u32::from(exam.tasks[0].weight));
+        assert!(grade.criteria[0].path.starts_with("cka-rollout-recovery/"));
+        assert!(lab.grade(&evidence, &"e".repeat(64)).is_err());
+        assert_eq!(lab.clusters(), 2);
+        assert_eq!(lab.provider(), "kubernetes-exam");
     }
 
     #[test]
