@@ -34,6 +34,12 @@ fn unavailable(_: sqlx::Error) -> StatusCode {
     StatusCode::SERVICE_UNAVAILABLE
 }
 
+/// The form key of a new or existing note; the review page's Feynman form
+/// creates notes through the same route.
+pub(super) fn note_key(token: &str, id: &str) -> String {
+    key(token, id)
+}
+
 fn key(token: &str, id: &str) -> String {
     notebook::form_key(token, &format!("notebook/{id}"))
 }

@@ -36,6 +36,71 @@ pub fn deck_label(locale: Locale, deck: &Deck) -> String {
     }
 }
 
+/// The learner's study techniques beside the session.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Techniques {
+    /// 85, 90 or 95; `None` keeps each card's own target.
+    pub retention: Option<u8>,
+    pub interleave: bool,
+    pub elaboration: bool,
+    pub csrf: String,
+    pub pomodoro: Pomodoro,
+    pub feynman: Option<Feynman>,
+}
+
+impl Default for Techniques {
+    fn default() -> Self {
+        Self {
+            retention: None,
+            interleave: true,
+            elaboration: false,
+            csrf: String::new(),
+            pomodoro: Pomodoro::default(),
+            feynman: None,
+        }
+    }
+}
+
+/// The Pomodoro clock as of this page load.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Pomodoro {
+    pub started: bool,
+    pub running: bool,
+    /// 1 to 4.
+    pub cycle: u32,
+    pub focus: bool,
+    /// Seconds spent in the current phase.
+    pub spent: u32,
+    /// Seconds left in the current phase.
+    pub remaining: u32,
+    pub csrf: String,
+}
+
+impl Default for Pomodoro {
+    fn default() -> Self {
+        Self {
+            started: false,
+            running: false,
+            cycle: 1,
+            focus: true,
+            spent: 0,
+            remaining: 25 * 60,
+            csrf: String::new(),
+        }
+    }
+}
+
+/// Explain the current card's lesson in plain words, saved as a notebook note.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Feynman {
+    /// The id of the note the form creates.
+    pub note: String,
+    pub csrf: String,
+    pub concept: String,
+    /// The lesson edition to compare with.
+    pub lesson: String,
+}
+
 /// Everything the review page shows.
 pub struct Session {
     pub card: Option<Recall>,
@@ -47,6 +112,7 @@ pub struct Session {
     pub decks: Vec<Deck>,
     /// The selected deck key; all decks when absent.
     pub deck: Option<String>,
+    pub techniques: Techniques,
 }
 
 const BLANK: &str = "_____";
@@ -85,7 +151,7 @@ fn question_view(question: String) -> AnyView {
     view! { {first}{rest} }.into_any()
 }
 
-fn card_view(locale: Locale, card: Recall, deck: Option<String>) -> AnyView {
+fn card_view(locale: Locale, card: Recall, deck: Option<String>, elaboration: bool) -> AnyView {
     let action = format!("/{}/reviews/{}", locale.code(), card.id);
     let checked = card.typed_matches;
     let typed = (card.kind == "command").then(|| {
@@ -133,6 +199,11 @@ fn card_view(locale: Locale, card: Recall, deck: Option<String>) -> AnyView {
             <details class="review-answer" open=checked.is_some()>
                 <summary>{locale.text("Reveal answer", "Revelar resposta")}</summary>
                 <p>{card.answer}</p>
+                {elaboration.then(|| view! {
+                    <p class="review-elaboration">{locale.text(
+                        "Elaborate: why is this true, and how does it connect to something you already know?",
+                        "Elabore: por que isso é verdade, e como se liga a algo que você já sabe?")}</p>
+                })}
                 <form method="post" action=action>
                     <input type="hidden" name="sequence" value=card.sequence/>
                     <input type="hidden" name="csrf" value=card.csrf/>
@@ -158,6 +229,112 @@ fn card_view(locale: Locale, card: Recall, deck: Option<String>) -> AnyView {
     .into_any()
 }
 
+fn clock_text(seconds: u32) -> String {
+    format!("{:02}:{:02}", seconds / 60, seconds % 60)
+}
+
+fn techniques_view(locale: Locale, techniques: Techniques, deck: Option<String>) -> AnyView {
+    let code = locale.code();
+    let Techniques {
+        retention,
+        interleave,
+        elaboration,
+        csrf,
+        pomodoro,
+        feynman,
+    } = techniques;
+    let toggles = [
+        ("interleave", interleave, locale.text("Interleaving", "Intercalação"), locale.text(
+            "Mix lessons in the same session instead of finishing one block at a time.",
+            "Mistura aulas na mesma sessão em vez de estudar um bloco por vez.")),
+        ("elaboration", elaboration, locale.text("Elaboration", "Elaboração"), locale.text(
+            "After the answer, explain why it is true and connect it to what you know.",
+            "Depois da resposta, explique por que ela é verdadeira e ligue ao que você já sabe.")),
+    ];
+    let phase = if pomodoro.focus {
+        locale.text("Focus", "Foco")
+    } else {
+        locale.text("Break", "Pausa")
+    };
+    let (action, label) = match (pomodoro.started, pomodoro.running) {
+        (false, _) => ("start", locale.text("Start focus", "Iniciar foco")),
+        (true, true) => ("pause", locale.text("Pause", "Pausar")),
+        (true, false) => ("resume", locale.text("Resume", "Retomar")),
+    };
+    let clock = clock_text(pomodoro.remaining);
+    view! {
+        <aside class="review-techniques" aria-labelledby="review-techniques-title">
+            <h2 id="review-techniques-title">{locale.text("Active techniques", "Técnicas ativas")}</h2>
+            <form class="review-preferences" method="post" action=format!("/{code}/reviews/preferences")>
+                <input type="hidden" name="csrf" value=csrf/>
+                {deck.clone().map(|deck| view! { <input type="hidden" name="deck" value=deck/> })}
+                <p class="review-technique-on">{locale.text("Spaced repetition", "Repetição espaçada")}
+                    " · "{locale.text("Active recall", "Recuperação ativa")}" · "{locale.text("on", "ativas")}</p>
+                <fieldset class="review-retention">
+                    <legend>{locale.text("Desired retention", "Retenção desejada")}</legend>
+                    <label><input type="radio" name="retention" value="" checked=retention.is_none()/>
+                        {locale.text("Card targets", "Alvo de cada cartão")}</label>
+                    {[85_u8, 90, 95].into_iter().map(|value| view! {
+                        <label><input type="radio" name="retention" value=value checked=retention == Some(value)/>
+                            {format!("{value}%")}</label>
+                    }).collect_view()}
+                </fieldset>
+                {toggles.into_iter().map(|(name, on, title, description)| view! {
+                    <label class="review-toggle">
+                        <input type="checkbox" name=name value="on" checked=on/>
+                        <span><strong>{title}</strong><small>{description}</small></span>
+                    </label>
+                }).collect_view()}
+                <button type="submit">{locale.text("Save techniques", "Salvar técnicas")}</button>
+            </form>
+            <section class="review-pomodoro" aria-labelledby="pomodoro-title">
+                <h3 id="pomodoro-title">"Pomodoro"</h3>
+                <p class="pomodoro-cycle">{format!("{} {} {} 4 · {phase}",
+                    locale.text("cycle", "ciclo"), pomodoro.cycle, locale.text("of", "de"))}</p>
+                <p class="pomodoro-clock" class:running=pomodoro.running
+                    data-phase=if pomodoro.focus { "focus" } else { "break" }
+                    style=format!("animation-delay:-{}s", pomodoro.spent)
+                    role="timer" aria-label=format!("{clock} {}", locale.text("left", "restantes"))>
+                    <span class="pomodoro-static">{clock.clone()}</span>
+                </p>
+                <form method="post" action=format!("/{code}/reviews/pomodoro")>
+                    <input type="hidden" name="csrf" value=pomodoro.csrf/>
+                    {deck.map(|deck| view! { <input type="hidden" name="deck" value=deck/> })}
+                    <button type="submit" name="action" value=action>{label}</button>
+                    {pomodoro.started.then(|| view! {
+                        <button type="submit" name="action" value="reset">{locale.text("Reset", "Zerar")}</button>
+                    })}
+                </form>
+                <p class="pomodoro-note">{locale.text("25 minutes of focus, 5 of rest.",
+                    "25 min de foco, 5 de pausa.")}</p>
+            </section>
+            {feynman.map(|feynman| {
+                let prompt = format!("{} «{}» {}",
+                    locale.text("Explain", "Explique"), feynman.concept,
+                    locale.text("to someone who has never studied it, without jargon.",
+                        "para alguém que nunca estudou o assunto, sem jargão."));
+                view! {
+                    <section class="review-feynman" aria-labelledby="feynman-title">
+                        <h3 id="feynman-title">{locale.text("Feynman technique", "Técnica Feynman")}</h3>
+                        <form method="post" action=format!("/{code}/notebook")>
+                            <input type="hidden" name="id" value=feynman.note/>
+                            <input type="hidden" name="revision" value="0"/>
+                            <input type="hidden" name="csrf" value=feynman.csrf/>
+                            <input type="hidden" name="tags" value="feynman"/>
+                            <input type="hidden" name="title" value=format!("Feynman · {}", feynman.concept)/>
+                            <label for="feynman-body">{prompt}</label>
+                            <textarea id="feynman-body" name="body" rows="5" required maxlength="65536"></textarea>
+                            <button type="submit">{locale.text("Save to notebook", "Salvar no caderno")}</button>
+                        </form>
+                        <a href=format!("/{code}/lessons/{}", feynman.lesson)>{locale.text("Compare with the lesson", "Comparar com a aula")}</a>
+                    </section>
+                }
+            })}
+        </aside>
+    }
+    .into_any()
+}
+
 pub fn review_screen(locale: Locale, session: Session) -> AnyView {
     let Session {
         card,
@@ -168,7 +345,10 @@ pub fn review_screen(locale: Locale, session: Session) -> AnyView {
         reveal,
         decks,
         deck,
+        techniques,
     } = session;
+    let elaboration = techniques.elaboration;
+    let aside = techniques_view(locale, techniques, deck.clone());
     let base = format!("/{}/reviews", locale.code());
     let deck_nav = (!decks.is_empty()).then(|| {
         let all = deck.is_none();
@@ -224,7 +404,7 @@ pub fn review_screen(locale: Locale, session: Session) -> AnyView {
             )
             .into_any()
         } else {
-            card_view(locale, card, deck.clone())
+            card_view(locale, card, deck.clone(), elaboration)
         }
     });
     view! {
@@ -248,6 +428,7 @@ pub fn review_screen(locale: Locale, session: Session) -> AnyView {
             {next_due.map(|date| view! {
                 <p>{format!("{}: {date} UTC", locale.text("Next scheduled review", "Próxima revisão agendada"))}</p>
             })}
+            {aside}
         </div>
     }
     .into_any()
@@ -288,6 +469,7 @@ mod tests {
                 reveal: false,
                 decks: vec![],
                 deck: None,
+                techniques: Techniques::default(),
             },
         )
         .to_html();
@@ -352,6 +534,7 @@ mod tests {
                 reveal: false,
                 decks,
                 deck: Some("p1:setup".into()),
+                techniques: Techniques::default(),
             },
         )
         .to_html();
@@ -365,7 +548,78 @@ mod tests {
         assert!(html.contains("href=\"/en-US/reviews?deck=p1%3Asetup\" aria-current=\"page\""));
         assert!(html.contains("CKS · Cluster Setup"));
         assert!(html.contains("Error notebook"));
-        assert_eq!(html.matches("name=\"deck\" value=\"p1:setup\"").count(), 2);
+        // The typed check, the rating, the techniques and the clock keep the deck.
+        assert_eq!(html.matches("name=\"deck\" value=\"p1:setup\"").count(), 4);
+    }
+
+    #[test]
+    fn techniques_render_as_script_free_forms() {
+        let card = Recall {
+            id: "c3".into(),
+            question: "What does a Deployment manage?".into(),
+            answer: "ReplicaSets".into(),
+            sequence: 1,
+            csrf: "seal".into(),
+            mistake_entry: None,
+            visual: None,
+            kind: "basic".into(),
+            intervals: vec![1, 1, 3, 8],
+            source: Some(Link {
+                id: "e9".into(),
+                title: "Rolling updates".into(),
+            }),
+            typed: None,
+            typed_matches: None,
+        };
+        let techniques = Techniques {
+            retention: Some(95),
+            interleave: false,
+            elaboration: true,
+            csrf: "prefs".into(),
+            pomodoro: Pomodoro {
+                started: true,
+                running: true,
+                cycle: 2,
+                focus: false,
+                spent: 61,
+                remaining: 239,
+                csrf: "clock".into(),
+            },
+            feynman: Some(Feynman {
+                note: "n1".into(),
+                csrf: "note".into(),
+                concept: "Rolling updates".into(),
+                lesson: "e9".into(),
+            }),
+        };
+        let html = review_screen(
+            Locale::Portuguese,
+            Session {
+                card: Some(card),
+                due_count: 1,
+                new_count: 1,
+                review_count: 0,
+                next_due: None,
+                reveal: false,
+                decks: vec![],
+                deck: None,
+                techniques,
+            },
+        )
+        .to_html();
+        assert!(!html.contains("<script"));
+        assert!(html.contains("action=\"/pt-BR/reviews/preferences\""));
+        assert!(html.contains("value=\"95\" checked") || html.contains("checked value=\"95\""));
+        assert!(!html.contains("name=\"interleave\" value=\"on\" checked"));
+        assert!(html.contains("Elabore: por que isso é verdade"));
+        assert!(html.contains("ciclo 2 de 4 · Pausa"));
+        assert!(html.contains("animation-delay:-61s"));
+        assert!(html.contains("03:59 restantes"));
+        assert!(html.contains("name=\"action\" value=\"pause\""));
+        assert!(html.contains("action=\"/pt-BR/notebook\""));
+        assert!(html.contains("value=\"Feynman · Rolling updates\""));
+        assert!(html.contains("Explique «Rolling updates» para alguém"));
+        assert!(html.contains("href=\"/pt-BR/lessons/e9\">Comparar com a aula"));
     }
 
     #[test]

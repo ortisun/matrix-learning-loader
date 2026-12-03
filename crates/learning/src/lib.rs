@@ -11,6 +11,7 @@ pub mod highlight_cards;
 pub mod kubernetes_task;
 pub mod notebook;
 pub mod planner;
+pub mod pomodoro;
 pub mod practical;
 pub mod readiness;
 pub mod recall;

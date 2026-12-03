@@ -36,6 +36,7 @@ mod practical_examination;
 mod question_studio;
 mod readiness;
 mod retrieval_evidence;
+mod review_techniques;
 mod scenario_studio;
 mod search;
 mod study_plan;
@@ -426,6 +427,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             )),
         )
         .route("/{locale}/reviews/history", get(memory::history))
+        .route(
+            "/{locale}/reviews/preferences",
+            axum::routing::post(review_techniques::save_preferences),
+        )
+        .route(
+            "/{locale}/reviews/pomodoro",
+            axum::routing::post(review_techniques::pomodoro),
+        )
         .merge(visual_cards::router())
         .merge(
             lab_routes.layer(axum::middleware::map_response(|response: Response| async {
