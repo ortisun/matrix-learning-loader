@@ -253,6 +253,7 @@ try {
     first, reader.context(), page, base, lessonByLocale,
   );
   await verifyHighlightCards(first, lessonByLocale.get("en-US"), base);
+  await verifyNotebook(first, base);
   await verifyLessonQuestions(first, lessonByLocale.get("en-US"));
   assert.deepEqual(errors, []);
   console.log("SSR, hydration and keyboard interaction passed in both locales.");
@@ -309,6 +310,52 @@ async function verifyHighlightCards(context, lessonUrl, base) {
     const card = page.locator(".hl-card").filter({hasText: "Which paragraph is synthetic?"});
     await card.getByRole("link", {name: "Flashcard · due now"}).waitFor();
     assert.equal(await card.getByRole("link", {name: "Turn into flashcard"}).count(), 0);
+  } finally {
+    await page.close();
+  }
+}
+
+// The notebook lists lesson notes and drawings and holds standalone notes with
+// titles and tags, searchable and filterable, with conflict-safe edits.
+async function verifyNotebook(context, base) {
+  const page = await context.newPage();
+  try {
+    await page.goto(new URL("/pt-BR/notebook", base).href);
+    await page.getByRole("heading", {name: "Caderno", level: 1}).waitFor();
+    assert.equal(await page.locator('nav.app-nav a[aria-current="page"]').getAttribute("data-nav"), "notebook");
+    assert(await page.locator('.notebook-item[data-kind="lesson-note"]').count() > 0, "lesson notes are listed");
+    await page.getByRole("link", {name: "Nova nota"}).click();
+    await page.getByLabel("Título").fill("Control plane");
+    await page.getByLabel("Tags").fill("#etcd Control-Plane");
+    await page.getByLabel("Nota (Markdown)").fill("Only the apiserver talks to etcd.");
+    await page.getByRole("button", {name: "Salvar nota"}).click();
+    await page.getByRole("heading", {name: "Editar nota"}).waitFor();
+    assert.equal(await page.getByLabel("Tags").inputValue(), "etcd control-plane");
+    const editUrl = page.url();
+    const stale = await context.newPage();
+    await stale.goto(editUrl);
+    await page.getByLabel("Nota (Markdown)").fill("Only the kube-apiserver talks to etcd.");
+    await page.getByRole("button", {name: "Salvar nota"}).click();
+    await page.getByRole("heading", {name: "Editar nota"}).waitFor();
+    await stale.getByLabel("Nota (Markdown)").fill("A stale edit");
+    await stale.getByRole("button", {name: "Salvar nota"}).click();
+    await stale.getByRole("alert").filter({hasText: "Outra revisão foi salva."}).waitFor();
+    assert.equal(await stale.getByLabel("Nota (Markdown)").inputValue(), "A stale edit", "the learner's text is kept");
+    await stale.close();
+    await page.goto(new URL("/pt-BR/notebook?q=kube-apiserver", base).href);
+    const item = page.locator(".notebook-item").filter({hasText: "Control plane"});
+    await item.waitFor();
+    assert.match(await item.textContent(), /#etcd #control-plane/);
+    await page.getByRole("link", {name: /#etcd/}).click();
+    assert.match(page.url(), /tag=etcd/);
+    await page.goto(new URL("/pt-BR/notebook?kind=drawio&q=kube-apiserver", base).href);
+    await page.getByText("Nenhum documento encontrado.", {exact: false}).waitFor();
+    await page.getByRole("button", {name: "Buscar"}).waitFor();
+    const bad = await page.request.post(new URL("/pt-BR/notebook", base).href, {
+      form: {id: "00000000-0000-4000-8000-000000000000", revision: "0", title: "", tags: "", body: "x", csrf: "forged"},
+      maxRedirects: 0,
+    });
+    assert.equal(bad.status(), 403);
   } finally {
     await page.close();
   }

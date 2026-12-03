@@ -7,6 +7,7 @@ pub mod examination;
 pub mod generation;
 pub mod generation_eval;
 pub mod highlight_cards;
+pub mod notebook;
 pub mod planner;
 pub mod practical;
 pub mod readiness;

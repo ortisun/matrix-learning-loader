@@ -147,7 +147,7 @@ GRANT EXECUTE ON FUNCTION content.can_review(text),content.reviewer_queue(text),
     content.reviewer_edition(text,uuid,uuid),content.approve_browser_edition(text,uuid,uuid,text,text),
     content.lesson_generation_provenance(text,uuid,uuid),
     catalog.browser_listing(text,uuid),catalog.set_browser_listing(text,uuid,bigint,uuid,boolean,text) TO web_test;
-GRANT INSERT(tenant_id,author_id,edition_id,body),UPDATE(body) ON workspace.note TO web_test;
+GRANT INSERT(tenant_id,author_id,edition_id,body,note_id,title,tags),UPDATE(body,title,tags) ON workspace.note TO web_test;
 GRANT USAGE ON SCHEMA content TO web_test;
 GRANT SELECT ON content.approved_edition, content.published_lesson TO web_test;
 GRANT EXECUTE ON FUNCTION content.read_lesson_asset(text,uuid,text) TO web_test;
@@ -422,6 +422,7 @@ db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examina
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/study-time.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlights.sql
+db -f - < tests/sql/notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql

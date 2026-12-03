@@ -5,6 +5,7 @@ mod blueprint_studio;
 mod catalog_admin;
 mod dev_login;
 mod diagrams;
+mod documents;
 mod editorial;
 mod error_notebook;
 mod exam_access;
@@ -201,6 +202,8 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::ReviewHistory(_)
         | Page::Highlights(_)
         | Page::Home(_)
+        | Page::Notebook(_)
+        | Page::NoteEditor(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)
         | Page::AuthorCurriculum(_)
@@ -363,6 +366,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(study_time::router())
         .merge(highlights::router())
         .merge(lesson_completion::router())
+        .merge(documents::router())
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
         .merge(generated_flashcards::router())
