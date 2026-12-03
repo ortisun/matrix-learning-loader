@@ -252,6 +252,7 @@ try {
   await (await import("./personal-graph.mjs")).verifyPersonalGraph(
     first, reader.context(), page, base, lessonByLocale,
   );
+  await verifyHighlightCards(first, lessonByLocale.get("en-US"), base);
   await verifyLessonQuestions(first, lessonByLocale.get("en-US"));
   assert.deepEqual(errors, []);
   console.log("SSR, hydration and keyboard interaction passed in both locales.");
@@ -281,6 +282,35 @@ async function verifyHome(context, base, locale) {
     assert.deepEqual(errors, []);
   } finally {
     await home.close();
+  }
+}
+
+// Highlights become flashcards in bulk: a note becomes the question, and the
+// lesson and the highlights page then show the linked card as due.
+async function verifyHighlightCards(context, lessonUrl, base) {
+  const page = await context.newPage();
+  try {
+    await page.goto(lessonUrl);
+    const rail = page.locator("#lesson-highlights");
+    await page.waitForSelector('#lesson-highlights[data-ready="true"]');
+    const edition = await rail.getAttribute("data-edition");
+    const created = await page.request.post(new URL(`/api/lessons/${edition}/highlights`, base).href, {
+      data: {csrf: await rail.getAttribute("data-csrf"), quote: "Synthetic paragraph", category: "concept",
+        note: "Which paragraph is synthetic?"},
+    });
+    assert.equal(created.status(), 200);
+    await page.reload();
+    await page.getByRole("button", {name: "Make flashcards from highlights (1)"}).click();
+    await page.waitForURL(/#notes-highlights$/);
+    await page.waitForSelector('#lesson-highlights[data-ready="true"]');
+    await rail.locator(".hl-card-state.due").filter({hasText: "Flashcard · due now"}).waitFor();
+    assert.equal(await page.getByRole("button", {name: /Make flashcards from highlights/}).count(), 0);
+    await page.goto(new URL("/en-US/highlights", base).href);
+    const card = page.locator(".hl-card").filter({hasText: "Which paragraph is synthetic?"});
+    await card.getByRole("link", {name: "Flashcard · due now"}).waitFor();
+    assert.equal(await card.getByRole("link", {name: "Turn into flashcard"}).count(), 0);
+  } finally {
+    await page.close();
   }
 }
 

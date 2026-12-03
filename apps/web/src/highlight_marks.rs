@@ -270,6 +270,28 @@ impl State {
                 small.set_text_content(Some(note));
                 let _ = button.append_child(&small);
             }
+            if let Some(card) = &mark.card
+                && let Ok(small) = self.document.create_element("small")
+            {
+                let _ = small.set_attribute(
+                    "class",
+                    if card.due {
+                        "hl-card-state due"
+                    } else {
+                        "hl-card-state"
+                    },
+                );
+                small.set_text_content(Some(&if card.due {
+                    label(&self.rail, "card-due")
+                } else {
+                    format!(
+                        "{} {}",
+                        label(&self.rail, "card-next"),
+                        card.due_on.as_deref().unwrap_or_default()
+                    )
+                }));
+                let _ = button.append_child(&small);
+            }
             if !anchored && let Ok(small) = self.document.create_element("small") {
                 let _ = small.set_attribute("class", "hl-orphan");
                 small.set_text_content(Some(&label(&self.rail, "orphan")));
