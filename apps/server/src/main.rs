@@ -20,6 +20,7 @@ mod http_telemetry;
 mod labs;
 mod learner_dashboard;
 mod lesson_assets;
+mod lesson_completion;
 mod lesson_context;
 mod library;
 mod library_generation;
@@ -361,6 +362,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(mcp_connections::router())
         .merge(study_time::router())
         .merge(highlights::router())
+        .merge(lesson_completion::router())
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
         .merge(generated_flashcards::router())
