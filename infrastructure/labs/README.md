@@ -147,6 +147,8 @@ Saving a new draft enqueues it. `--qualification-once` polls once, and `--qualif
 
 Each case provisions a fresh runtime. A passing report records initial and wrong outcomes, partial credit where the rubric supports it, reference and alternative success, isolation, and verified container and volume cleanup. The execution deadline is five minutes. A second worker can recover the job when its six-minute lease expires. Automatic attempts are capped at three. The host reaper handles containers left behind when a process stops. The qualification credential belongs on the execution host. Keep it separate from web, reviewer, terminal and learner-attempt roles.
 
+A `kubernetes-task/v1` revision is qualified differently ([ADR 0018](../../docs/adr/0018-kubernetes-task-attempts-on-kind.md)). The worker runs the same verification as `kind-task-lab verify`: a disposable kind cluster with the pinned node image, the setup scoring below 50, the reference solution scoring 100, and the cluster always deleted. The execution host therefore also needs kind v0.33.0 and the pinned node image. The run budget is 14 minutes and the lease 15 minutes. PostgreSQL accepts the report only when its checks, points and scores agree with the stored document.
+
 After resolving an environmental failure, an operator can requeue the same eligible revision through a privileged PostgreSQL connection. The worker login has no grant for this recovery operation.
 
 ```sql

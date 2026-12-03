@@ -1,6 +1,9 @@
 use super::Result;
+use kind_rbac_lab::{kind::NODE_IMAGE, task::VerifyReport};
+use learning_domain::kubernetes_task;
 use learning_lab::{Scenario, qualify_scenario};
 use learning_telemetry::{ExecutionOutcome, WorkerTelemetry, Workload};
+use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection, Row, postgres::PgRow};
 use std::{
     env, fmt,
@@ -20,6 +23,8 @@ const REPORT_LIMIT: u64 = 65_536;
 // Reserve five seconds inside the five-minute worker bound to kill and reap a
 // child before the six-minute database lease can expire.
 const RUN_TIMEOUT: Duration = Duration::from_secs(295);
+// Kubernetes tasks create a kind cluster; their lease is 15 minutes (ADR 0018).
+const KUBERNETES_TASK_TIMEOUT: Duration = Duration::from_secs(840);
 const CHILD_ENVIRONMENT: [&str; 9] = [
     "PATH",
     "HOME",
@@ -129,6 +134,11 @@ pub(super) async fn run(mode: Mode, telemetry: &WorkerTelemetry) -> Result<()> {
             continue;
         };
         let scenario_id = claim.scenario_id.clone();
+        let contract = if is_kubernetes_task(&claim.document) {
+            kubernetes_task::FORMAT
+        } else {
+            learning_lab::QUALIFICATION_CONTRACT
+        };
         let started = std::time::Instant::now();
         let outcome = match process_claim(&mut db, claim).await {
             Ok(outcome) => {
@@ -149,10 +159,7 @@ pub(super) async fn run(mode: Mode, telemetry: &WorkerTelemetry) -> Result<()> {
             }
         };
         match outcome {
-            ClaimOutcome::Completed => println!(
-                "Qualified {scenario_id} under {}",
-                learning_lab::QUALIFICATION_CONTRACT
-            ),
+            ClaimOutcome::Completed => println!("Qualified {scenario_id} under {contract}"),
             ClaimOutcome::Retried(failure) | ClaimOutcome::Failed(failure) => {
                 eprintln!("Scenario qualification {scenario_id} failed ({failure})")
             }
@@ -212,7 +219,12 @@ async fn process_claim(db: &mut PgConnection, claim: Claim) -> Result<ClaimOutco
             return persist_failure(db, &claim, QualificationFailure::ProviderFailed).await;
         }
     };
-    match run_provider(&mut command, &claim.document, RUN_TIMEOUT).await {
+    let budget = if is_kubernetes_task(&claim.document) {
+        KUBERNETES_TASK_TIMEOUT
+    } else {
+        RUN_TIMEOUT
+    };
+    match run_provider(&mut command, &claim.document, budget).await {
         Ok(report) => {
             let status: String = sqlx::query_scalar(
                 "SELECT simulation.finish_scenario_qualification($1::uuid,$2::uuid,$3::jsonb)",
@@ -351,15 +363,84 @@ pub(super) fn run_child() -> Result<()> {
     if document.len() > DOCUMENT_LIMIT as usize {
         return Err("qualification document exceeded its size limit".into());
     }
+    if is_kubernetes_task(&document) {
+        let report = qualify_kubernetes_task(&document)?;
+        println!("{}", serde_json::to_string(&report)?);
+        return Ok(());
+    }
     let scenario = Scenario::load(&document).map_err(|_| "invalid stored provider document")?;
     let report = qualify_scenario(&scenario)?;
     println!("{}", serde_json::to_string(&report)?);
     Ok(())
 }
 
+fn is_kubernetes_task(document: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(document).is_ok_and(|value| {
+        value.get("format").and_then(serde_json::Value::as_str) == Some(kubernetes_task::FORMAT)
+    })
+}
+
+/// Verify a task on a disposable cluster and report the evidence PostgreSQL
+/// checks against the stored document (ADR 0018).
+fn qualify_kubernetes_task(document: &str) -> Result<serde_json::Value> {
+    let task: kubernetes_task::Task =
+        serde_json::from_str(document).map_err(|_| "invalid stored kubernetes task")?;
+    let report = kind_rbac_lab::task::verify(&task)?;
+    Ok(kubernetes_task_report(document, &report))
+}
+
+fn kubernetes_task_report(document: &str, report: &VerifyReport) -> serde_json::Value {
+    serde_json::json!({
+        "contract": kubernetes_task::FORMAT,
+        "evaluator": "kubernetes-task/1",
+        "scenario": report.task,
+        "version": report.version,
+        "scenario_fingerprint": hex(&Sha256::digest(document.as_bytes())),
+        "node_image": NODE_IMAGE,
+        "setup": report.setup,
+        "solution": report.solution,
+    })
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kubernetes_task_reports_carry_the_document_fingerprint() {
+        use kind_rbac_lab::task::{CheckResult, Evaluation};
+        let document = r#"{"format":"kubernetes-task/v1","id":"t"}"#;
+        assert!(is_kubernetes_task(document));
+        assert!(!is_kubernetes_task(r#"{"id":"t"}"#));
+        let evaluation = |passed| Evaluation {
+            score: if passed { 100 } else { 0 },
+            checks: vec![CheckResult {
+                id: "a".into(),
+                passed,
+                points: 100,
+            }],
+        };
+        let report = kubernetes_task_report(
+            document,
+            &VerifyReport {
+                task: "t".into(),
+                version: 1,
+                setup: evaluation(false),
+                solution: evaluation(true),
+            },
+        );
+        assert_eq!(report["contract"], "kubernetes-task/v1");
+        assert_eq!(
+            report["scenario_fingerprint"],
+            hex(&Sha256::digest(document.as_bytes()))
+        );
+        assert_eq!(report["solution"]["checks"][0]["passed"], true);
+        assert_eq!(report.as_object().unwrap().len(), 8);
+    }
 
     #[tokio::test]
     async fn stalled_and_failed_providers_have_distinct_bounded_codes() {

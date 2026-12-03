@@ -417,6 +417,8 @@ SQL
         -v reviewer_token="$review_token" -f - < tests/sql/scenario-studio.sql
     db -v manager_token="$catalog_token" -v reviewer_token="$review_token" \
         -v learner_token="$other_token" -f - < tests/sql/scenario-qualification-queue.sql
+    db -v manager_token="$catalog_token" -v reviewer_token="$review_token" \
+        -f - < tests/sql/kubernetes-task-scenarios.sql
     echo 'Scenario studio PostgreSQL checks passed.'
     cargo build --locked -p lab-worker
     export TEST_SCENARIO_QUALIFICATION_BIN="$PWD/target/debug/lab-worker"

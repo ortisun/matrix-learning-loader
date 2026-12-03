@@ -1,4 +1,4 @@
-mod kind;
+pub mod kind;
 mod rbac;
 pub mod task;
 
