@@ -17,6 +17,7 @@ Lesson bodies are plain text with a small markup. The renderer interprets only t
 | Fence with a language and a file name, such as ` ```yaml policy.yaml ` | Code block labelled with the file name. Consecutive named blocks become one block with a tab per file |
 | `# (1)` or `// (1)` at the end of a code line | Numbered marker on that line. An ordered list right after the block explains the markers in order |
 | Fenced ` ```flow ` block: caption line, then 2–8 `Step \| detail` lines | Step diagram |
+| Fenced ` ```simulation ` block: `rolling-update`, then `replicas`, `max-surge`, `max-unavailable` and `readiness` (`passes` or `fails`) as `key: value` lines | Interactive Deployment rolling-update simulation ([ADR 0014](../adr/0014-interactive-simulations.md)) |
 
 The learner page lifts two parts of the body into the lesson header:
 
@@ -59,6 +60,20 @@ spec:
 ````
 
 Markers, line numbers and the copy button are drawn by the page, so the copied text is exactly the code without the marker comments. Use markers only where the explanation helps; a list after a block without markers stays an ordinary list.
+
+## Simulations
+
+A simulation fence runs a deterministic engine, so the lesson shows the complete scenario as numbered steps even without JavaScript; on the learner page the steps appear one at a time and the learner can change the parameters. Defaults are 4 replicas, `max-surge: 1`, `max-unavailable: 1` and `readiness: passes`. Replicas go from 1 to 10; `max-surge` and `max-unavailable` cannot both be 0 or exceed the replicas. An invalid block shows as code. Say in the text what the model leaves out: Pods become ready in one step and nothing runs on a cluster.
+
+````text
+```simulation
+rolling-update
+replicas: 4
+max-surge: 1
+max-unavailable: 0
+readiness: fails
+```
+````
 
 ## Figures
 
