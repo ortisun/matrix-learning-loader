@@ -391,9 +391,36 @@ async function verifyCodeBlocks(context, lessonPage, base) {
     assert.equal(await page.locator(".code-panel:not([hidden])").count(), 1);
     await page.getByRole("button", {name: /^Cop(y|ied)$/}).click();
     await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "kind: NetworkPolicy");
+    await verifySimulation(page);
   } finally {
     await page.close();
   }
+}
+
+// The rolling-update simulation shows one step at a time, recomputes when
+// the parameters change and explains invalid limits and failing readiness.
+async function verifySimulation(page) {
+  const simulation = page.locator("figure.lesson-simulation");
+  const position = simulation.getByRole("status");
+  await position.waitFor();
+  const total = Number((await position.textContent()).match(/of (\d+)$/)[1]);
+  assert.equal(await position.textContent(), `Step 1 of ${total}`);
+  assert.equal(await simulation.locator(".sim-step[data-current]").count(), 1);
+  assert(await simulation.getByRole("button", {name: "Previous step"}).isDisabled());
+  await simulation.getByRole("button", {name: "Next step"}).click();
+  assert.equal(await position.textContent(), `Step 2 of ${total}`);
+  assert.match(await simulation.locator(".sim-step[data-current]").textContent(), /Scaling/);
+  await simulation.getByLabel("maxSurge").fill("0");
+  await simulation.getByLabel("maxUnavailable").fill("0");
+  await simulation.getByRole("alert").waitFor();
+  await simulation.getByLabel("maxSurge").fill("1");
+  await simulation.getByLabel("maxUnavailable").fill("0");
+  assert(await simulation.getByRole("alert").isHidden());
+  await simulation.getByLabel("Readiness probe fails").check();
+  assert.equal(await position.textContent().then(text => text.startsWith("Step 1 of")), true);
+  const steps = simulation.locator(".sim-step");
+  assert.match(await steps.last().textContent(), /Rollout stalled/);
+  assert.match(await steps.last().textContent(), /Available in the Service: 4 \/ min\. 4/);
 }
 
 // The course outline marks the open lesson, the notes column switches tabs by

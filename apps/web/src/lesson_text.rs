@@ -65,6 +65,8 @@ pub(crate) enum Block {
         caption: String,
         steps: Vec<(String, String)>,
     },
+    /// An interactive simulation (ADR 0014).
+    Simulation(learning_domain::simulation::RollingUpdate),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -436,6 +438,14 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
                     file: None,
                     text,
                 }),
+                Some("simulation") => match crate::lesson_simulation::parse(&text) {
+                    Some(update) => Block::Simulation(update),
+                    None => Block::Code {
+                        language,
+                        file,
+                        text,
+                    },
+                },
                 _ => Block::Code {
                     language,
                     file,
@@ -697,6 +707,7 @@ fn render_block(block: Block, render: &Render) -> AnyView {
             render.groups.set(key);
             lesson_code::render_group(files, locale, key)
         }
+        Block::Simulation(update) => simulation_figure(locale, update),
         Block::Flow { caption, steps } => view! {
             <figure class="lesson-flow">
                 <figcaption>{caption}</figcaption>
@@ -709,6 +720,46 @@ fn render_block(block: Block, render: &Render) -> AnyView {
         }
         .into_any(),
     }
+}
+
+fn simulation_figure(
+    locale: crate::Locale,
+    update: learning_domain::simulation::RollingUpdate,
+) -> AnyView {
+    let steps = crate::lesson_simulation::steps_html(locale, &update);
+    let number = |label: &'static str, name: &'static str, value: u32, min: u32| {
+        view! {
+            <label>{label}<input type="number" name=name min=min max="10" value=value.to_string() required/></label>
+        }
+    };
+    view! {
+        <figure class="lesson-simulation" data-simulation="rolling-update"
+            data-replicas=update.replicas.to_string() data-max-surge=update.max_surge.to_string()
+            data-max-unavailable=update.max_unavailable.to_string()
+            data-readiness-fails=update.readiness_fails.to_string()>
+            <figcaption>{locale.text("Simulation · Deployment rolling update", "Simulação · rolling update de um Deployment")}</figcaption>
+            <form class="sim-controls" hidden>
+                {number(locale.text("Replicas", "Réplicas"), "replicas", update.replicas, 1)}
+                {number("maxSurge", "max-surge", update.max_surge, 0)}
+                {number("maxUnavailable", "max-unavailable", update.max_unavailable, 0)}
+                <label class="sim-check"><input type="checkbox" name="readiness-fails" checked=update.readiness_fails/>
+                    {locale.text("Readiness probe fails", "Readiness probe falha")}</label>
+                <div class="sim-nav">
+                    <button type="button" data-sim="prev">{locale.text("Previous step", "Passo anterior")}</button>
+                    <button type="button" data-sim="next">{locale.text("Next step", "Próximo passo")}</button>
+                    <span class="sim-position" role="status" aria-live="polite"></span>
+                </div>
+                <p class="sim-error" role="alert" hidden>{locale.text(
+                    "maxSurge and maxUnavailable cannot both be 0, and neither can exceed the replicas.",
+                    "maxSurge e maxUnavailable não podem ser ambos 0 nem passar do número de réplicas.")}</p>
+            </form>
+            <ol class="sim-steps" inner_html=steps></ol>
+            <p class="sim-note">{locale.text(
+                "Simplified model: new Pods become ready in one step and no Pod fails after starting. Nothing runs on a cluster.",
+                "Modelo simplificado: Pods novos ficam prontos em um passo e nenhum falha depois de subir. Nada roda num cluster.")}</p>
+        </figure>
+    }
+    .into_any()
 }
 
 /// Render parsed blocks.
@@ -874,6 +925,29 @@ mod tests {
         assert!(html.contains("role=\"tablist\" aria-label=\"Arquivos\""));
         assert!(html.contains("id=\"code-1-tab-1\" aria-controls=\"code-1-1\""));
         assert!(html.contains("<strong>Figura 3.4.1</strong> — How it flows"));
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn simulation_fences_render_the_full_scenario() {
+        let html = render_lesson_text(
+            "```simulation\nrolling-update\nreplicas: 3\nmax-surge: 1\nmax-unavailable: 0\n```\n\n```simulation\nrolling-update\nmax-surge: 0\nmax-unavailable: 0\n```",
+            crate::Locale::English,
+            "edition",
+        )
+        .to_html();
+        assert_eq!(
+            html.matches("class=\"lesson-simulation\"").count(),
+            1,
+            "an invalid fence stays code"
+        );
+        assert!(html.contains("data-replicas=\"3\""));
+        assert!(
+            html.contains("<form hidden class=\"sim-controls\"")
+                || html.contains("<form class=\"sim-controls\" hidden")
+        );
+        assert!(html.contains("Rollout complete"));
+        assert!(html.contains("<pre tabindex=\"0\"><code>"));
     }
 
     #[test]

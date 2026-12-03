@@ -227,8 +227,127 @@ fn mount_tools(document: &Document) {
     });
 }
 
+fn read_number(form: &Element, name: &str) -> Option<u32> {
+    form.query_selector(&format!("input[name='{name}']"))
+        .ok()
+        .flatten()
+        .and_then(|input| input.dyn_into::<web_sys::HtmlInputElement>().ok())
+        .and_then(|input| input.value().trim().parse().ok())
+}
+
+fn checked(form: &Element, name: &str) -> bool {
+    form.query_selector(&format!("input[name='{name}']"))
+        .ok()
+        .flatten()
+        .and_then(|input| input.dyn_into::<web_sys::HtmlInputElement>().ok())
+        .is_some_and(|input| input.checked())
+}
+
+/// Show one step at a time and announce the position.
+fn show_step(figure: &Element, index: usize, locale: crate::Locale) {
+    let steps = elements(figure, ".sim-step");
+    let index = index.min(steps.len().saturating_sub(1));
+    for (position, step) in steps.iter().enumerate() {
+        if position == index {
+            let _ = step.set_attribute("data-current", "");
+        } else {
+            let _ = step.remove_attribute("data-current");
+        }
+    }
+    let _ = figure.set_attribute("data-index", &index.to_string());
+    if let Some(position) = figure.query_selector(".sim-position").ok().flatten() {
+        position.set_text_content(Some(&format!(
+            "{} {} {} {}",
+            locale.text("Step", "Passo"),
+            index + 1,
+            locale.text("of", "de"),
+            steps.len()
+        )));
+    }
+    for (action, disabled) in [("prev", index == 0), ("next", index + 1 >= steps.len())] {
+        if let Some(button) = figure
+            .query_selector(&format!("[data-sim='{action}']"))
+            .ok()
+            .flatten()
+        {
+            if disabled {
+                let _ = button.set_attribute("disabled", "");
+            } else {
+                let _ = button.remove_attribute("disabled");
+            }
+        }
+    }
+}
+
+/// Lesson simulations: the learner changes the parameters and steps through
+/// the rollout computed by the same engine the server used.
+fn mount_simulations(document: &Document, locale: crate::Locale) {
+    let Ok(figures) = document.query_selector_all(".lesson-simulation") else {
+        return;
+    };
+    for index in 0..figures.length() {
+        let Some(figure) = figures
+            .item(index)
+            .and_then(|node| node.dyn_into::<Element>().ok())
+        else {
+            continue;
+        };
+        let Some(form) = figure.query_selector(".sim-controls").ok().flatten() else {
+            continue;
+        };
+        let _ = form.remove_attribute("hidden");
+        let _ = figure.set_attribute("data-interactive", "on");
+        show_step(&figure, 0, locale);
+        let (target, controls) = (figure.clone(), form.clone());
+        listen(&form, "input", move |_| {
+            let update = learning_domain::simulation::RollingUpdate {
+                replicas: read_number(&controls, "replicas").unwrap_or(0),
+                max_surge: read_number(&controls, "max-surge").unwrap_or(0),
+                max_unavailable: read_number(&controls, "max-unavailable").unwrap_or(0),
+                readiness_fails: checked(&controls, "readiness-fails"),
+            };
+            let error = controls.query_selector(".sim-error").ok().flatten();
+            if update.validate().is_err() {
+                if let Some(error) = error {
+                    let _ = error.remove_attribute("hidden");
+                }
+                return;
+            }
+            if let Some(error) = error {
+                let _ = error.set_attribute("hidden", "");
+            }
+            if let Some(list) = target.query_selector(".sim-steps").ok().flatten() {
+                list.set_inner_html(&crate::lesson_simulation::steps_html(locale, &update));
+            }
+            show_step(&target, 0, locale);
+        });
+        let target = figure.clone();
+        listen(&form, "click", move |event| {
+            let Some(action) = event
+                .target()
+                .and_then(|node| node.dyn_into::<Element>().ok())
+                .and_then(|element| element.closest("[data-sim]").ok().flatten())
+                .and_then(|button| button.get_attribute("data-sim"))
+            else {
+                return;
+            };
+            let current: usize = target
+                .get_attribute("data-index")
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(0);
+            let next = if action == "prev" {
+                current.saturating_sub(1)
+            } else {
+                current + 1
+            };
+            show_step(&target, next, locale);
+        });
+        listen(&form, "submit", |event| event.prevent_default());
+    }
+}
+
 /// Mount on lesson pages. Returns whether this is one.
-pub fn mount(document: &Document) -> bool {
+pub fn mount(document: &Document, locale: crate::Locale) -> bool {
     if document
         .query_selector(".lesson-layout")
         .ok()
@@ -240,5 +359,6 @@ pub fn mount(document: &Document) -> bool {
     mount_tabs(document);
     mount_tools(document);
     mount_code(document);
+    mount_simulations(document, locale);
     true
 }

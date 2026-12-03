@@ -235,7 +235,14 @@ metadata:
 kind: NetworkPolicy
 ```
 
-1. The resource kind.$body$, ARRAY['https://kubernetes.io/docs/']);
+1. The resource kind.
+
+```simulation
+rolling-update
+replicas: 4
+max-surge: 1
+max-unavailable: 1
+```$body$, ARRAY['https://kubernetes.io/docs/']);
 INSERT INTO content.approval (program_id,curriculum_version,lesson_id,locale,revision,rationale)
 VALUES ('cks','1.37','qa-code','en-US',1,'Synthetic code markup fixture');
 SQL

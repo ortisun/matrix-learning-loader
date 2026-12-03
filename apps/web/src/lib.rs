@@ -39,6 +39,7 @@ mod lesson_code;
 pub mod lesson_page;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
 mod lesson_reader;
+pub mod lesson_simulation;
 mod lesson_text;
 #[cfg(feature = "ssr")]
 pub mod library;
@@ -1341,7 +1342,7 @@ pub fn hydrate() {
         exam_autosave::mount(&document, locale);
         return;
     }
-    let reading = lesson_reader::mount(&document);
+    let reading = lesson_reader::mount(&document, locale);
     let timed = study_timer::mount(&document);
     let marked = highlight_marks::mount(&document, locale.code());
     if reading || timed || marked {
