@@ -279,6 +279,42 @@ fn show_step(figure: &Element, index: usize, locale: crate::Locale) {
     }
 }
 
+/// NetworkPolicy simulation: switching a policy on or off re-evaluates
+/// every source with the same engine the server used.
+fn mount_network(figure: &Element, locale: crate::Locale) {
+    let Some(network) = figure
+        .get_attribute("data-spec")
+        .and_then(|spec| crate::lesson_simulation::parse_network(&spec))
+    else {
+        return;
+    };
+    let boxes = elements(figure, "input[name='policy']");
+    for input in &boxes {
+        let _ = input.remove_attribute("disabled");
+    }
+    let _ = figure.set_attribute("data-interactive", "on");
+    let target = figure.clone();
+    listen(figure, "change", move |_| {
+        let mut network = network.clone();
+        for input in elements(&target, "input[name='policy']") {
+            let Some(input) = input.dyn_ref::<web_sys::HtmlInputElement>() else {
+                continue;
+            };
+            if let Some(policy) = input
+                .value()
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| network.policies.get_mut(index))
+            {
+                policy.enabled = input.checked();
+            }
+        }
+        if let Some(body) = target.query_selector(".sim-verdicts tbody").ok().flatten() {
+            body.set_inner_html(&crate::lesson_simulation::verdict_rows(locale, &network));
+        }
+    });
+}
+
 /// Lesson simulations: the learner changes the parameters and steps through
 /// the rollout computed by the same engine the server used.
 fn mount_simulations(document: &Document, locale: crate::Locale) {
@@ -292,6 +328,10 @@ fn mount_simulations(document: &Document, locale: crate::Locale) {
         else {
             continue;
         };
+        if figure.get_attribute("data-simulation").as_deref() == Some("network-policy") {
+            mount_network(&figure, locale);
+            continue;
+        }
         let Some(form) = figure.query_selector(".sim-controls").ok().flatten() else {
             continue;
         };

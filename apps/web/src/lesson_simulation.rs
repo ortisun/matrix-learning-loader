@@ -4,7 +4,361 @@
 //! when the learner changes the parameters.
 
 use crate::Locale;
+use learning_domain::simulation::network_policy::{
+    Network, Peer, Policy, Rule, Selector, Verdict, Workload,
+};
 use learning_domain::simulation::{RollingStep, RollingUpdate, StepKind};
+
+/// A simulation embedded in a lesson.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Simulation {
+    Rolling(RollingUpdate),
+    Network(Network),
+}
+
+/// The first line names the engine.
+pub fn parse_simulation(text: &str) -> Option<Simulation> {
+    let first = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    match first {
+        "rolling-update" => parse(text).map(Simulation::Rolling),
+        "network-policy" => parse_network(text).map(Simulation::Network),
+        _ => None,
+    }
+}
+
+/// `*` (everything) or `key=value[,key=value]`.
+fn selector(token: &str) -> Option<Selector> {
+    if token == "*" {
+        return Some(Selector::default());
+    }
+    token
+        .split(',')
+        .map(|pair| {
+            let (key, value) = pair.split_once('=')?;
+            (!key.is_empty() && !value.is_empty()).then(|| (key.to_owned(), value.to_owned()))
+        })
+        .collect::<Option<Vec<_>>>()
+        .map(Selector)
+}
+
+fn labels(tokens: &[&str]) -> Option<Vec<(String, String)>> {
+    tokens
+        .iter()
+        .map(|token| selector(token).map(|selector| selector.0))
+        .collect::<Option<Vec<_>>>()
+        .map(|groups| groups.into_iter().flatten().collect())
+}
+
+/// One rule: `from pods <sel>`, `from namespaces <sel>`, both joined (AND),
+/// alternatives separated by `or`, `from all`, and any number of `port N`.
+fn rule(tokens: &[&str]) -> Option<Rule> {
+    let mut rule = Rule::default();
+    let mut index = 0;
+    let mut any_source = false;
+    while index < tokens.len() {
+        match tokens[index] {
+            "port" => {
+                rule.ports.push(tokens.get(index + 1)?.parse().ok()?);
+                index += 2;
+            }
+            "from" | "or" => {
+                index += 1;
+                if tokens.get(index) == Some(&"all") {
+                    any_source = true;
+                    index += 1;
+                    continue;
+                }
+                let mut peer = Peer {
+                    pods: None,
+                    namespaces: None,
+                };
+                while let Some(kind) = tokens
+                    .get(index)
+                    .copied()
+                    .filter(|kind| *kind == "pods" || *kind == "namespaces")
+                {
+                    let parsed = selector(tokens.get(index + 1)?)?;
+                    if kind == "pods" {
+                        peer.pods = Some(parsed)
+                    } else {
+                        peer.namespaces = Some(parsed)
+                    }
+                    index += 2;
+                }
+                if peer.pods.is_none() && peer.namespaces.is_none() {
+                    return None;
+                }
+                rule.from.push(peer);
+            }
+            _ => return None,
+        }
+    }
+    // `from all` cannot be mixed with peers, and a rule needs a source or a port.
+    let valid = !(any_source && !rule.from.is_empty())
+        && (any_source || !rule.from.is_empty() || !rule.ports.is_empty());
+    valid.then_some(rule)
+}
+
+/// The `network-policy` fence:
+///
+/// ```text
+/// network-policy
+/// namespace: observability team=obs
+/// pod: shop/payments tier=payments
+/// pod: shop/checkout tier=checkout
+/// target: payments 8443
+/// policy: shop/allow-checkout on tier=payments from pods tier=checkout port 8443
+/// policy: shop/default-deny on * off
+/// ```
+///
+/// A policy line without `from` only isolates; `off` starts it disabled.
+/// Lines with the same policy name add rules.
+pub fn parse_network(text: &str) -> Option<Network> {
+    let mut network = Network {
+        namespaces: vec![],
+        workloads: vec![],
+        policies: vec![],
+        target: String::new(),
+        port: 0,
+    };
+    for line in text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .skip(1)
+    {
+        let (key, value) = line.split_once(':')?;
+        let tokens: Vec<&str> = value.split_whitespace().collect();
+        match key.trim() {
+            "namespace" => network
+                .namespaces
+                .push((tokens.first()?.to_string(), labels(&tokens[1..])?)),
+            "pod" => {
+                let (namespace, name) = tokens.first()?.split_once('/')?;
+                network.workloads.push(Workload {
+                    name: name.into(),
+                    namespace: namespace.into(),
+                    labels: labels(&tokens[1..])?,
+                });
+            }
+            "target" => {
+                network.target = tokens.first()?.to_string();
+                network.port = tokens.get(1)?.parse().ok()?;
+            }
+            "policy" => {
+                let (namespace, name) = tokens.first()?.split_once('/')?;
+                if tokens.get(1) != Some(&"on") {
+                    return None;
+                }
+                let selected = selector(tokens.get(2)?)?;
+                let mut rest: Vec<&str> = tokens[3..].to_vec();
+                let enabled = !rest.contains(&"off");
+                rest.retain(|token| *token != "off");
+                let rules = if rest.is_empty() {
+                    vec![]
+                } else {
+                    vec![rule(&rest)?]
+                };
+                match network
+                    .policies
+                    .iter_mut()
+                    .find(|policy| policy.name == name && policy.namespace == namespace)
+                {
+                    Some(policy) => policy.rules.extend(rules),
+                    None => network.policies.push(Policy {
+                        name: name.into(),
+                        namespace: namespace.into(),
+                        selector: selected,
+                        rules,
+                        enabled,
+                    }),
+                }
+            }
+            _ => return None,
+        }
+    }
+    let valid = network.workload(&network.target).is_some()
+        && network.port > 0
+        && network.workloads.len() >= 2
+        && !network.policies.is_empty()
+        && network.policies.len() <= 8
+        && network.workloads.len() <= 12;
+    valid.then_some(network)
+}
+
+/// The scenario as a fence body, for the page to re-run it in the browser.
+pub fn network_spec(network: &Network) -> String {
+    let mut lines = vec!["network-policy".to_owned()];
+    for (name, labels) in &network.namespaces {
+        lines.push(
+            format!("namespace: {name} {}", labels_text(labels))
+                .trim_end()
+                .to_owned(),
+        );
+    }
+    for workload in &network.workloads {
+        lines.push(
+            format!(
+                "pod: {}/{} {}",
+                workload.namespace,
+                workload.name,
+                labels_text(&workload.labels)
+            )
+            .trim_end()
+            .to_owned(),
+        );
+    }
+    lines.push(format!("target: {} {}", network.target, network.port));
+    for policy in &network.policies {
+        let head = format!(
+            "policy: {}/{} on {}",
+            policy.namespace,
+            policy.name,
+            selector_text(&policy.selector)
+        );
+        let off = if policy.enabled { "" } else { " off" };
+        if policy.rules.is_empty() {
+            lines.push(format!("{head}{off}"));
+        }
+        for rule in &policy.rules {
+            let mut parts = Vec::new();
+            if rule.from.is_empty() && rule.ports.is_empty() {
+                parts.push("from all".to_owned());
+            }
+            for (index, peer) in rule.from.iter().enumerate() {
+                let mut peer_text = vec![if index == 0 {
+                    "from".to_owned()
+                } else {
+                    "or".to_owned()
+                }];
+                if let Some(namespaces) = &peer.namespaces {
+                    peer_text.push(format!("namespaces {}", selector_text(namespaces)));
+                }
+                if let Some(pods) = &peer.pods {
+                    peer_text.push(format!("pods {}", selector_text(pods)));
+                }
+                parts.push(peer_text.join(" "));
+            }
+            for port in &rule.ports {
+                parts.push(format!("port {port}"));
+            }
+            lines.push(format!("{head} {}{off}", parts.join(" ")));
+        }
+    }
+    lines.join("\n")
+}
+
+fn labels_text(labels: &[(String, String)]) -> String {
+    labels
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn selector_text(selector: &Selector) -> String {
+    if selector.0.is_empty() {
+        "*".to_owned()
+    } else {
+        selector
+            .0
+            .iter()
+            .map(|(key, value)| format!("{key}={value}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+}
+
+/// "selects tier=payments · allows pods tier=checkout · port 8443".
+pub fn describe_policy(locale: Locale, policy: &Policy) -> String {
+    let mut parts = vec![format!(
+        "{} {}",
+        locale.text("selects", "seleciona"),
+        selector_text(&policy.selector)
+    )];
+    if policy.rules.is_empty() {
+        parts.push(locale.text("allows nothing", "não libera nada").to_owned());
+    }
+    for rule in &policy.rules {
+        let sources = if rule.from.is_empty() {
+            locale.text("every source", "qualquer origem").to_owned()
+        } else {
+            rule.from
+                .iter()
+                .map(|peer| {
+                    let mut text = Vec::new();
+                    if let Some(namespaces) = &peer.namespaces {
+                        text.push(format!(
+                            "{} {}",
+                            locale.text("namespaces", "namespaces"),
+                            selector_text(namespaces)
+                        ));
+                    }
+                    if let Some(pods) = &peer.pods {
+                        text.push(format!(
+                            "{} {}",
+                            locale.text("pods", "pods"),
+                            selector_text(pods)
+                        ));
+                    }
+                    text.join(locale.text(" and ", " e "))
+                })
+                .collect::<Vec<_>>()
+                .join(locale.text(" or ", " ou "))
+        };
+        let ports = if rule.ports.is_empty() {
+            locale.text("all ports", "todas as portas").to_owned()
+        } else {
+            format!(
+                "{} {}",
+                locale.text("port", "porta"),
+                rule.ports
+                    .iter()
+                    .map(u16::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        parts.push(format!(
+            "{} {sources} · {ports}",
+            locale.text("allows", "libera")
+        ));
+    }
+    parts.join(" · ")
+}
+
+/// Table rows: source, verdict and the reason, for every workload but the target.
+pub fn verdict_rows(locale: Locale, network: &Network) -> String {
+    network
+        .workloads
+        .iter()
+        .filter(|workload| workload.name != network.target)
+        .filter_map(|source| {
+            let verdict = network.evaluate(&source.name)?;
+            let (allowed, reason) = match &verdict {
+                Verdict::NotIsolated => (true, format!("{} {}", locale.text("No policy selects", "Nenhuma política seleciona"),
+                    if matches!(locale, Locale::English) {
+                        format!("{}, so it accepts traffic from any source.", network.target)
+                    } else {
+                        format!("{}, então ele aceita tráfego de qualquer origem.", network.target)
+                    })),
+                Verdict::Allowed(by) => (true, format!("{} {}.", locale.text("Allowed by", "Liberado por"), by.join(", "))),
+                Verdict::Blocked(by) => (false, if matches!(locale, Locale::English) {
+                    format!("{} is isolated by {} and no rule admits this source on port {}.", network.target, by.join(", "), network.port)
+                } else {
+                    format!("{} está isolado por {} e nenhuma regra libera esta origem na porta {}.", network.target, by.join(", "), network.port)
+                }),
+            };
+            Some(format!(
+                "<tr data-allowed=\"{allowed}\"><th scope=\"row\">{name} <small>{namespace}</small></th><td>{result}</td><td>{reason}</td></tr>",
+                name = escape(&source.name),
+                namespace = escape(&source.namespace),
+                result = if allowed { locale.text("Allowed", "Permitido") } else { locale.text("Blocked", "Bloqueado") },
+                reason = escape(&reason),
+            ))
+        })
+        .collect()
+}
 
 /// `rolling-update` followed by `key: value` lines.
 pub fn parse(text: &str) -> Option<RollingUpdate> {
@@ -179,6 +533,74 @@ pub fn steps_html(locale: Locale, update: &RollingUpdate) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SHOP: &str = "network-policy\nnamespace: observability team=obs\npod: shop/payments tier=payments\npod: shop/checkout tier=checkout\npod: shop/reports tier=reports\npod: observability/prometheus app=prometheus\ntarget: payments 8443\npolicy: shop/default-deny on * off\npolicy: shop/allow-checkout on tier=payments from pods tier=checkout port 8443\npolicy: shop/allow-observability on tier=payments from namespaces team=obs off";
+
+    #[test]
+    fn network_fences_parse_and_render_verdicts() {
+        let Some(Simulation::Network(mut network)) = parse_simulation(SHOP) else {
+            panic!("parse")
+        };
+        assert_eq!(network.policies.len(), 3);
+        assert!(!network.policies[0].enabled && network.policies[1].enabled);
+        let rows = verdict_rows(Locale::Portuguese, &network);
+        assert!(rows.contains("checkout <small>shop</small></th><td>Permitido</td><td>Liberado por allow-checkout.</td>"));
+        assert!(rows.contains("data-allowed=\"false\"><th scope=\"row\">reports"));
+        assert!(rows.contains("payments está isolado por allow-checkout e nenhuma regra libera esta origem na porta 8443."));
+        network.policies[2].enabled = true;
+        assert!(
+            verdict_rows(Locale::English, &network)
+                .contains("prometheus <small>observability</small></th><td>Allowed</td>")
+        );
+        assert_eq!(
+            describe_policy(Locale::English, &network.policies[1]),
+            "selects tier=payments · allows pods tier=checkout · port 8443"
+        );
+        assert_eq!(
+            describe_policy(Locale::Portuguese, &network.policies[0]),
+            "seleciona * · não libera nada"
+        );
+    }
+
+    #[test]
+    fn the_spec_round_trips() {
+        let Some(Simulation::Network(network)) = parse_simulation(SHOP) else {
+            panic!("parse")
+        };
+        assert_eq!(parse_network(&network_spec(&network)), Some(network));
+    }
+
+    #[test]
+    fn port_only_rules_admit_every_source() {
+        let network = parse_network("network-policy\npod: shop/a x=1\npod: other/b y=2\ntarget: a 80\npolicy: shop/p on x=1 port 80").unwrap();
+        assert_eq!(
+            network.evaluate("b"),
+            Some(Verdict::Allowed(vec!["p".into()]))
+        );
+        assert!(parse_network("network-policy\npod: shop/a x=1\npod: other/b y=2\ntarget: a 80\npolicy: shop/p on x=1 from all from pods y=2").is_none());
+    }
+
+    #[test]
+    fn network_fences_reject_malformed_input() {
+        assert!(
+            parse_network("network-policy\npod: shop/a x=1\ntarget: a 80").is_none(),
+            "needs a policy and two pods"
+        );
+        assert!(parse_simulation("network-policy\npod: shop/a x=1\npod: shop/b y=2\ntarget: c 80\npolicy: shop/p on *").is_none());
+        assert!(parse_simulation("network-policy\npod: shop/a x=1\npod: shop/b y=2\ntarget: a 80\npolicy: shop/p on * from").is_none());
+        let both = parse_network("network-policy\npod: shop/a x=1\npod: obs/b y=2\nnamespace: obs t=1\ntarget: a 80\npolicy: shop/p on x=1 from namespaces t=1 pods y=2").unwrap();
+        assert_eq!(
+            both.policies[0].rules[0].from[0]
+                .pods
+                .as_ref()
+                .map(|s| s.0.len()),
+            Some(1)
+        );
+        assert!(
+            both.policies[0].rules[0].from[0].namespaces.is_some(),
+            "a peer can combine both selectors"
+        );
+    }
 
     #[test]
     fn fences_parse_and_validate() {
