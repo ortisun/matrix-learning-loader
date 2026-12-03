@@ -358,6 +358,7 @@ GRANT EXECUTE ON FUNCTION workspace.capture_mistake(text,text,uuid,integer),
     workspace.save_mistake(text,uuid,integer,text,text) TO web_test;
 GRANT USAGE ON SCHEMA analytics TO web_test;
 GRANT EXECUTE ON FUNCTION analytics.learner_evidence(text,uuid,text,integer),
+    analytics.learner_statistics(text,uuid,text,integer,text),
     analytics.readiness_input(text,uuid,text) TO web_test;
 GRANT USAGE ON SCHEMA study_planner TO web_test;
 GRANT EXECUTE ON FUNCTION study_planner.read_daily_plan(text,text),

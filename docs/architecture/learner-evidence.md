@@ -34,3 +34,14 @@ The dashboard links to a curriculum-specific readiness report with its own evide
 `analytics.learner_evidence` verifies the exact session and derives tenant and learner scope through the existing strict-study authority. It exposes counts, source links and safe learner-visible labels. The HTTP route also applies the strict examination permit. The PostgreSQL web login receives schema usage and permission to execute the projection. Raw grading inputs, unpublished answer keys and captured lab artifacts stay in their owning contexts.
 
 The projection summarizes persisted evidence within one database snapshot at read time. Daily buckets and objective comparisons use the same scoped request and cutoff. Benchmark the query on representative long histories before selecting additional indexes or asynchronous projections. [Web verification](../../infrastructure/web/README.md#learner-evidence) · [Recovery drill](../../infrastructure/postgres/README.md)
+
+## Statistics of one program
+
+When the learner selects a program, the performance page also shows its statistics (`analytics.learner_statistics`, `apps/web/src/statistics_view.rs`): tasks solved and accuracy against the previous period, theoretical and practical exams, cards reviewed with retention, highlights and notes, weekly study time and results, the readiness forecast with its signals, the domain matrix, mistakes by category and the cards due over the next 14 days. `/{locale}/dashboard/export.csv` returns the same numbers as `section,item,metric,value` rows; fields that a spreadsheet would read as formulas are prefixed with an apostrophe.
+
+- A task is one objective result: a practice answer, an exam item or a laboratory. `analytics.graded_events` is the single source of these events for the evidence trends and the statistics.
+- Accuracy is the average of each task's score ratio, so a laboratory and a question weigh the same.
+- `learning_domain::statistics` classifies a domain as ready from 80% accuracy and as a priority below 60%, and computes retention as the share of reviews not rated Again.
+- Time per task is not recorded, so the page does not show it.
+
+Deployment: apply migration 0105 and grant the web login `EXECUTE` on `analytics.learner_statistics(text,uuid,text,integer,text)`.

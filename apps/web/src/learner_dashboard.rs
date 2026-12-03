@@ -12,6 +12,8 @@ pub struct Dashboard {
     pub days: i32,
     pub query: String,
     pub data: Evidence,
+    /// Statistics of the selected program; absent for all programs.
+    pub statistics: Option<crate::statistics_view::Statistics>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -893,9 +895,17 @@ pub fn DashboardScreen(locale: Locale, dashboard: Dashboard) -> AnyView {
     let Dashboard {
         scope,
         days,
-        query: _,
+        query,
         data,
+        statistics,
     } = dashboard;
+    let statistics = statistics.map(|statistics| {
+        crate::statistics_view::statistics_view(
+            locale,
+            statistics,
+            format!("/{}/dashboard/export.csv{query}", locale.code()),
+        )
+    });
     let Evidence {
         scopes,
         practice,
@@ -979,6 +989,7 @@ pub fn DashboardScreen(locale: Locale, dashboard: Dashboard) -> AnyView {
                 </div>
                 <button type="submit">{locale.text("Apply filters", "Aplicar filtros")}</button>
             </form>
+            {statistics}
             <section class="dashboard-evidence" aria-labelledby="dashboard-evidence-title">
                 <div class="dashboard-section-heading">
                     <h2 id="dashboard-evidence-title">{locale.text("Evidence summary", "Resumo de evidências")}</h2>
@@ -1095,7 +1106,7 @@ mod tests {
     #[test]
     fn dashboard_posts_native_filters_and_links_to_owned_results() {
         let scope = "90000000-0000-4000-8000-000000000001:2026:rev A";
-        let html = view! { <DashboardScreen locale=Locale::Portuguese dashboard=Dashboard {
+        let html = view! { <DashboardScreen locale=Locale::Portuguese dashboard=Dashboard { statistics: None,
             scope: Some(scope.into()), days: 30,
             query: "?days=30&scope=encoded".into(), data: evidence(),
         }/> }
@@ -1167,10 +1178,11 @@ mod tests {
             recent: vec![],
             recurring: vec![],
         };
-        let html = view! { <DashboardScreen locale=Locale::English dashboard=Dashboard {
-            scope: None, days: 7, query: "?days=7".into(), data,
-        }/> }
-        .to_html();
+        let html =
+            view! { <DashboardScreen locale=Locale::English dashboard=Dashboard { statistics: None,
+                scope: None, days: 7, query: "?days=7".into(), data,
+            }/> }
+            .to_html();
 
         assert_eq!(html.matches("No data in this period.").count(), 4);
         assert!(html.contains("No recent results for these filters."));
@@ -1296,10 +1308,11 @@ mod tests {
         }"#;
         let data: Evidence = serde_json::from_str(json).expect("calibration evidence");
 
-        let html = view! { <DashboardScreen locale=Locale::English dashboard=Dashboard {
-            scope: None, days: 30, query: String::new(), data,
-        }/> }
-        .to_html();
+        let html =
+            view! { <DashboardScreen locale=Locale::English dashboard=Dashboard { statistics: None,
+                scope: None, days: 30, query: String::new(), data,
+            }/> }
+            .to_html();
 
         for expected in [
             "data-testid=\"dashboard-recall-calibration\"",
@@ -1376,7 +1389,7 @@ mod tests {
             "recurring": []
         }"#;
         let data: Evidence = serde_json::from_str(json).expect("empty calibration evidence");
-        let empty_html = view! { <DashboardScreen locale=Locale::Portuguese dashboard=Dashboard {
+        let empty_html = view! { <DashboardScreen locale=Locale::Portuguese dashboard=Dashboard { statistics: None,
             scope: None, days: 30, query: String::new(), data,
         }/> }
         .to_html();

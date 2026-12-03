@@ -381,6 +381,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             )),
         )
         .route(
+            "/{locale}/dashboard/export.csv",
+            get(learner_dashboard::export),
+        )
+        .route(
             "/{locale}/readiness",
             get(readiness::open).layer(axum::middleware::map_response(
                 |response: Response| async { notebook::private(response) },

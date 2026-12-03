@@ -1,11 +1,13 @@
-use super::{catalog_admin, locale, render, session_token};
+use super::{catalog_admin, home, locale, notebook, render, session_token};
 use axum::{
     extract::{Path, Query, State},
-    http::{HeaderMap, StatusCode},
-    response::Response,
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
 };
 use catalog_admin::curriculum_scope;
+use learning_domain::readiness::SignalKind;
 use learning_domain::recall_calibration::{CalibrationInput, summarize};
+use learning_web::statistics_view::{Readiness, ReadinessSignal, Statistics, export_csv};
 use learning_web::{
     Page,
     learner_dashboard::{Dashboard, Evidence},
@@ -62,6 +64,12 @@ pub(super) async fn open(
             .await
             .map_err(catalog_admin::database_error)?;
     let data = decode_evidence(&payload.ok_or(StatusCode::NOT_FOUND)?)?;
+    let statistics = match selected {
+        Some((program, version)) => {
+            Some(statistics(&pool, token, lang, &program.to_string(), version, days).await?)
+        }
+        None => None,
+    };
     let scope = selected.map(|(program, version)| format!("{program}:{version}"));
     let mut serializer = url::form_urlencoded::Serializer::new(String::new());
     serializer.append_pair("days", &days.to_string());
@@ -76,7 +84,93 @@ pub(super) async fn open(
             days,
             query,
             data,
+            statistics,
         })),
+    ))
+}
+
+/// The statistics of one program with its readiness, if it has a profile.
+async fn statistics(
+    pool: &PgPool,
+    token: &str,
+    lang: learning_web::Locale,
+    program: &str,
+    version: &str,
+    days: i32,
+) -> Result<Statistics, StatusCode> {
+    let payload: String =
+        sqlx::query_scalar("SELECT analytics.learner_statistics($1,$2::uuid,$3,$4,$5)::text")
+            .bind(token)
+            .bind(program)
+            .bind(version)
+            .bind(days)
+            .bind(lang.code())
+            .fetch_one(pool)
+            .await
+            .map_err(catalog_admin::database_error)?;
+    let mut statistics: Statistics =
+        serde_json::from_str(&payload).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    statistics.readiness = home::readiness_profile(pool, token, program, version)
+        .await
+        .map(|profile| Readiness {
+            percent: profile
+                .index_bps
+                .map(|bps| ((u32::from(bps) + 50) / 100) as u8),
+            assessed: profile.coverage.assessed,
+            total: profile.coverage.total,
+            signals: profile
+                .signals
+                .iter()
+                .map(|signal| ReadinessSignal {
+                    kind: match signal.input.kind {
+                        SignalKind::Practice => "practice",
+                        SignalKind::Exams => "exam",
+                        SignalKind::Practical => "practical",
+                        SignalKind::Recall => "recall",
+                    }
+                    .to_owned(),
+                    weight: signal.input.weight,
+                    score_percent: signal
+                        .score_bps
+                        .map(|bps| ((u32::from(bps) + 50) / 100) as u8),
+                    contribution_percent: signal
+                        .contribution_bps
+                        .map(|bps| ((u32::from(bps) + 50) / 100) as u8),
+                })
+                .collect(),
+        });
+    Ok(statistics)
+}
+
+/// The selected program's statistics as CSV.
+pub(super) async fn export(
+    State(pool): State<PgPool>,
+    Path(code): Path<String>,
+    Query(filters): Query<Filters>,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    let lang = locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let days = filters.days.unwrap_or(30);
+    if !matches!(days, 7 | 30 | 90) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (program, version) =
+        curriculum_scope(filters.scope.as_deref())?.ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let statistics = statistics(&pool, token, lang, &program.to_string(), version, days).await?;
+    Ok(notebook::private(
+        (
+            [
+                (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+                (
+                    header::CONTENT_DISPOSITION,
+                    "attachment; filename=\"statistics.csv\"",
+                ),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            ],
+            export_csv(lang, &statistics),
+        )
+            .into_response(),
     ))
 }
 
