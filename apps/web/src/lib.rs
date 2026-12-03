@@ -407,6 +407,8 @@ pub enum Page {
         decks: Vec<review_page::Deck>,
         #[serde(default)]
         deck: Option<String>,
+        #[serde(default)]
+        techniques: review_page::Techniques,
     },
     Diagram {
         edition: String,
@@ -759,8 +761,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         }.into_any(),
         #[cfg(feature = "ssr")]
         #[cfg(feature = "ssr")]
-        Page::ReviewQueue {card,due_count,new_count,review_count,next_due,reveal,decks,deck} =>
-            review_page::review_screen(locale, review_page::Session { card, due_count, new_count, review_count, next_due, reveal, decks, deck }),
+        Page::ReviewQueue {card,due_count,new_count,review_count,next_due,reveal,decks,deck,techniques} =>
+            review_page::review_screen(locale, review_page::Session { card, due_count, new_count, review_count, next_due, reveal, decks, deck, techniques }),
         Page::Catalog { programs, can_manage, can_review } => view! {
             <h1>{locale.text("Learning programs", "Programas de estudo")}</h1>
             <section>
@@ -1094,6 +1096,7 @@ mod tests {
                 deck: None,
                 next_due: None,
                 reveal: false,
+                techniques: Default::default(),
             },
         );
         assert!(queue.contains("href=\"/pt-BR/mistakes/mistake-uuid\""));
@@ -1283,6 +1286,7 @@ mod tests {
                 deck: None,
                 next_due: None,
                 reveal: false,
+                techniques: Default::default(),
             },
         );
 
@@ -1320,6 +1324,7 @@ mod tests {
                 deck: None,
                 next_due: None,
                 reveal: false,
+                techniques: Default::default(),
             },
         );
 

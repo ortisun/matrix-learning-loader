@@ -1,4 +1,4 @@
-use super::{locale, notebook, render, session_token, visual_cards};
+use super::{locale, notebook, render, review_techniques, session_token, visual_cards};
 use axum::{
     Form,
     extract::{Path, Query, State},
@@ -246,9 +246,11 @@ pub async fn queue(
     let token = token(&headers)?;
     let (deck_list, deck, deck_cards) = decks(&pool, token, lang, query.deck.as_deref()).await?;
     let mut tx = notebook::scoped(&pool, token).await?;
+    let mut techniques = review_techniques::load(&mut tx, token).await?;
     let row=sqlx::query("WITH cards AS MATERIALIZED (SELECT * FROM memory.schedule WHERE $1::text[] IS NULL OR id::text=ANY($1))
         SELECT totals.*,first_card.id::text,first_card.question,first_card.answer,first_card.reviews,
-            first_card.target,first_card.difficulty,first_card.stability,first_card.stability_fast,
+            coalesce((SELECT desired_retention::real/100 FROM memory.review_preference),first_card.target)::real AS target,
+            first_card.difficulty,first_card.stability,first_card.stability_fast,
             coalesce(memory.elapsed_days(first_card.reviewed_at,now()),0) AS elapsed,
             (SELECT mistake_entry_id::text FROM memory.card WHERE id=first_card.id) AS mistake_entry,first_card.edition_id::text AS edition,
             (SELECT e.title FROM content.approved_edition e WHERE e.edition_id=first_card.edition_id) AS lesson_title,
@@ -257,8 +259,12 @@ pub async fn queue(
             count(*) FILTER(WHERE due_at<=now() AND reviews=0) AS new_count,
             count(*) FILTER(WHERE due_at<=now() AND reviews>0) AS review_count,
             to_char(min(due_at) FILTER(WHERE due_at>now()) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI') AS next_due FROM cards) totals
-        LEFT JOIN (SELECT * FROM cards WHERE due_at<=now() ORDER BY due_at,id LIMIT 1) first_card ON true")
+        LEFT JOIN (SELECT * FROM (SELECT *,min(due_at) OVER (PARTITION BY edition_id) AS block_due
+                FROM cards WHERE due_at<=now()) due
+            ORDER BY CASE WHEN $2 THEN due_at ELSE block_due END,
+                CASE WHEN $2 THEN NULL ELSE edition_id END,due_at,id LIMIT 1) first_card ON true")
         .bind(deck_cards)
+        .bind(techniques.interleave)
         .fetch_one(&mut *tx).await.map_err(db)?;
     let (card, reveal) = if let Some(id) = row.get::<Option<String>, _>("id") {
         let visual = visual_cards::metadata(&mut tx, &id).await?;
@@ -298,6 +304,9 @@ pub async fn queue(
             card.typed_matches = Some(learning_domain::recall::same_command(&typed, &card.answer));
             card.typed = Some(typed);
         }
+        if let Some(source) = &card.source {
+            techniques.feynman = Some(review_techniques::feynman(token, source));
+        }
         let reveal = query.expose_answer(&mut card);
         (Some(card), reveal)
     } else {
@@ -315,6 +324,7 @@ pub async fn queue(
             reveal,
             decks: deck_list,
             deck,
+            techniques,
         },
     )))
 }
@@ -341,7 +351,12 @@ pub async fn grade(
     let mut tx = notebook::scoped(&pool, token).await?;
     grade_card(&mut tx, &id, form.sequence, form.rating).await?;
     tx.commit().await.map_err(db)?;
-    Ok(match form.deck.as_deref().filter(|deck| !deck.is_empty()) {
+    Ok(deck_redirect(&code, form.deck.as_deref()))
+}
+
+/// Back to the queue, on the deck the learner was reviewing.
+pub(super) fn deck_redirect(code: &str, deck: Option<&str>) -> Response {
+    match deck.filter(|deck| !deck.is_empty()) {
         Some(deck) => {
             let mut query = url::form_urlencoded::Serializer::new(String::new());
             query.append_pair("deck", deck);
@@ -349,8 +364,8 @@ pub async fn grade(
                 Redirect::to(&format!("/{code}/reviews?{}", query.finish())).into_response(),
             )
         }
-        None => queue_redirect(&code),
-    })
+        None => queue_redirect(code),
+    }
 }
 
 /// FSRS states for the four ratings of a card. Grading and the interval
@@ -401,7 +416,8 @@ pub(super) async fn grade_card(
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let row = sqlx::query(
-        "SELECT reviews,target,difficulty,stability,stability_fast,due_at<=now() AS due,
+        "SELECT reviews,coalesce((SELECT desired_retention::real/100 FROM memory.review_preference),target)::real AS target,
+        difficulty,stability,stability_fast,due_at<=now() AS due,
         memory.elapsed_days(reviewed_at,now()) AS elapsed
         FROM memory.schedule WHERE id::text=$1",
     )

@@ -123,6 +123,7 @@ GRANT EXECUTE ON FUNCTION simulation.request_lab(uuid,uuid,uuid),simulation.subm
 GRANT USAGE ON SCHEMA memory TO web_test;
 GRANT SELECT ON memory.card TO web_test;
 GRANT INSERT (id,edition_id,question,answer,target,kind) ON memory.card TO web_test;
+GRANT SELECT,INSERT,UPDATE ON memory.review_preference TO web_test;
 GRANT SELECT,INSERT ON memory.review TO web_test;
 GRANT EXECUTE ON FUNCTION memory.create_mistake_card(text,uuid,uuid,text,text,smallint) TO web_test;
 GRANT SELECT (card_id,width,height,description) ON memory.visual_card TO web_test;
@@ -449,6 +450,7 @@ db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highli
 db -f - < tests/sql/notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curated-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/lesson-completion.sql
@@ -902,7 +904,9 @@ done
 db -c "UPDATE memory.review r SET reviewed_at=reviewed_at-interval '30 days', due_at=due_at-interval '30 days' FROM memory.card c WHERE c.id=r.card_id AND c.edition_id IS NOT NULL AND c.target=0.93::real"
 curl -fsS --cookie "__Host-matrix=$token" "$base/en-US/reviews" > "$tmp/review-page"
 review_action=$(sed -nE 's/.*action="(\/en-US\/reviews\/[a-f0-9-]+)".*/\1/p' "$tmp/review-page" | head -1)
-review_csrf=$(sed -nE 's/.*name="csrf" value="([a-f0-9]+)".*/\1/p' "$tmp/review-page" | head -1)
+# The page also has technique forms; take the key from the rating form only.
+review_csrf=$(sed -nE "s#.*action=\"$review_action\"[^>]*>(.*)#\1#p" "$tmp/review-page" \
+    | sed -E 's#</form>.*##' | sed -nE 's/.*name="csrf" value="([a-f0-9]+)".*/\1/p' | head -1)
 [[ -n $review_action && -n $review_csrf ]]
 endpoint="$base$review_action"
 grade_due_fixture() {

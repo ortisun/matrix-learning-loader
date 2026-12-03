@@ -50,3 +50,14 @@ Decks group cards by the curriculum domain of the lesson they came from; cards m
 
 Deployment: apply migration 0099, add `kind` to the web login's column-level `INSERT` on `memory.card` (`INSERT (id,edition_id,question,answer,target,kind)`), and grant it `EXECUTE` on `memory.card_decks(text,text)`.
 
+## Review techniques
+
+The review page shows the learner's study techniques beside the card, all as server-rendered forms (`apps/server/src/review_techniques.rs`, `memory.review_preference`):
+
+- **Desired retention** (85, 90 or 95%) replaces every card's own target when grading and when previewing intervals. Until the learner chooses one, each card keeps its target.
+- **Interleaving** (on by default) takes due cards in due order across lessons. Turned off, the queue finishes one lesson's due cards before the next.
+- **Elaboration** adds a prompt under the revealed answer to explain why it is true.
+- **Pomodoro** cycles of 25 minutes of focus and 5 of rest (`learning_domain::pomodoro`). The start and pause times are stored, so the clock survives the page load after each rating; CSS animates the remaining time from the elapsed time the server renders.
+- **Feynman technique**: explain the current card's lesson in plain words. The form posts to the notebook, which saves the explanation as a note tagged `feynman`, and links back to the lesson for comparison.
+
+Deployment: apply migration 0104 and grant the web login `SELECT, INSERT, UPDATE` on `memory.review_preference`.
