@@ -3,9 +3,9 @@
 //! of labs and practice questions. Each read is best effort, so a failure here
 //! never hides the lesson itself.
 
-use super::notebook;
+use super::{editorial, lesson_completion, notebook};
 use learning_web::lesson_page::{
-    DrawingSummary, LessonContext, NoteSummary, Outline, note_excerpt,
+    Completion, DrawingSummary, LessonContext, NoteSummary, Outline, note_excerpt,
 };
 use sqlx::PgPool;
 
@@ -73,16 +73,43 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
             .collect(),
         labs,
         questions,
+        completion: None,
     })
 }
 
 pub(super) async fn load(pool: &PgPool, token: &str, edition: &str) -> LessonContext {
-    let (outline, workspace) = tokio::join!(
+    let (mut outline, workspace, completed) = tokio::join!(
         outline(pool, token, edition),
-        workspace(pool, token, edition)
+        workspace(pool, token, edition),
+        lesson_completion::completed(pool, token)
     );
+    let mut completed_on = None;
+    if let Some(outline) = outline.as_mut() {
+        for module in &mut outline.modules {
+            for lesson in &mut module.lessons {
+                let key = (
+                    outline.program.clone(),
+                    outline.version.clone(),
+                    lesson.lesson.clone(),
+                );
+                if let Some(at) = completed.get(&key) {
+                    lesson.completed = true;
+                    if lesson.lesson == outline.lesson {
+                        completed_on = Some(at.get(..10).unwrap_or(at).to_owned());
+                    }
+                }
+            }
+        }
+    }
     LessonContext {
         outline,
+        completion: Some(Completion {
+            completed_on,
+            csrf: lesson_completion::key(
+                token,
+                &editorial::canonical_id(edition).unwrap_or_else(|_| edition.to_owned()),
+            ),
+        }),
         ..workspace.unwrap_or_default()
     }
 }

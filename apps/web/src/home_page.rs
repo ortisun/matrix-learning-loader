@@ -47,6 +47,9 @@ pub struct Track {
     pub focus: bool,
     pub lessons: i64,
     pub started: i64,
+    /// Lessons the learner marked as completed (filled in by the server).
+    #[serde(default)]
+    pub completed: i64,
     #[serde(default)]
     pub last: Option<LessonRef>,
 }
@@ -491,7 +494,7 @@ fn tracks(locale: Locale, home: &HomeDashboard) -> AnyView {
         .tracks
         .iter()
         .map(|track| {
-            let percent = ratio(track.started as f64, track.lessons as f64).unwrap_or(0);
+            let percent = ratio(track.completed as f64, track.lessons as f64).unwrap_or(0);
             let href = match &track.last {
                 Some(last) => format!("/{}/lessons/{}", locale.code(), last.edition),
                 None => format!("/{}/programs/{}", locale.code(), track.program),
@@ -505,7 +508,8 @@ fn tracks(locale: Locale, home: &HomeDashboard) -> AnyView {
                     <span class="home-track-name">{track.name.clone()}</span>
                     <span class="home-progress">
                         <span class="home-bar" aria-hidden="true"><span style=format!("width:{percent}%")></span></span>
-                        {format!("{} {} {} {}", track.started, locale.text("of", "de"), track.lessons, locale.text("lessons", "aulas"))}
+                        {format!("{} {} {} {} · {} {}", track.completed, locale.text("of", "de"), track.lessons,
+                            locale.text("completed", "concluídas"), track.started, locale.text("started", "iniciadas"))}
                     </span>
                     <span class="home-track-next">{match &track.last {
                         Some(last) => last.title.clone(),
@@ -605,8 +609,8 @@ fn milestone(locale: Locale, home: &HomeDashboard, today: Option<i64>) -> AnyVie
     let meters = [
         focus.map(|track| {
             (
-                locale.text("Lessons started", "Aulas iniciadas"),
-                track.started,
+                locale.text("Lessons completed", "Aulas concluídas"),
+                track.completed,
                 track.lessons,
             )
         }),
@@ -957,6 +961,7 @@ mod tests {
                 focus: true,
                 lessons: 10,
                 started: 3,
+                completed: 2,
                 last: Some(LessonRef {
                     edition: "e-1".into(),
                     title: "NetworkPolicy".into(),
@@ -1003,7 +1008,7 @@ mod tests {
         assert!(html.contains("3 dias"));
         assert!(html.contains("90%"), "retention is 1 - again/reviews");
         assert!(html.contains("4 vencem agora · ~8 min"));
-        assert!(html.contains("3 de 10 aulas"));
+        assert!(html.contains("2 de 10 concluídas · 3 iniciadas"));
         assert!(html.contains("peso 15%"));
         assert!(html.contains("75%"));
         assert!(html.contains("class=\"home-chart\""));

@@ -89,6 +89,9 @@ pub struct OutlineLesson {
     /// Active study seconds recorded by the learner on this lesson.
     #[serde(default)]
     pub seconds: i64,
+    /// The learner marked the lesson as completed (ADR 0013).
+    #[serde(default)]
+    pub completed: bool,
 }
 
 /// A lesson counts as started after one minute of active study.
@@ -154,6 +157,13 @@ impl Outline {
         (pick(index.checked_sub(1)), pick(Some(index + 1)))
     }
 
+    /// Completed and total lessons.
+    pub fn completed(&self) -> (usize, usize) {
+        let lessons = self.modules.iter().flat_map(|module| &module.lessons);
+        let total = lessons.clone().count();
+        (lessons.filter(|item| item.completed).count(), total)
+    }
+
     pub fn started(&self) -> (usize, usize) {
         let lessons = self.modules.iter().flat_map(|module| &module.lessons);
         let total = lessons.clone().count();
@@ -211,6 +221,16 @@ pub struct LessonContext {
     pub labs: i64,
     #[serde(default)]
     pub questions: i64,
+    /// The completion form; absent without a session.
+    #[serde(default)]
+    pub completion: Option<Completion>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Completion {
+    /// UTC date of the completion, when the lesson is completed.
+    pub completed_on: Option<String>,
+    pub csrf: String,
 }
 
 /// Plain-text excerpt of a Markdown note: markup characters removed,
@@ -256,7 +276,8 @@ const ICON_LAB: &str = "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l
 
 fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) -> AnyView {
     let (started, total) = outline.started();
-    let percent = (started * 100).checked_div(total).unwrap_or(0);
+    let (completed, _) = outline.completed();
+    let percent = (completed * 100).checked_div(total).unwrap_or(0);
     let current = outline.lesson.clone();
     let base = format!("/{}/lessons", locale.code());
     let modules = outline
@@ -267,7 +288,7 @@ fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) ->
             let number = index + 1;
             let label = module_label(&module);
             let here = module.lessons.iter().any(|item| item.lesson == current);
-            let done = module.lessons.iter().filter(|item| item.seconds >= STARTED_SECONDS).count();
+            let done = module.lessons.iter().filter(|item| item.completed).count();
             let size = module.lessons.len();
             let lessons = module
                 .lessons
@@ -276,14 +297,26 @@ fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) ->
                 .map(|(position, item)| {
                     let is_current = item.lesson == current;
                     let started = item.seconds >= STARTED_SECONDS;
-                    let state = if is_current { "current" } else if started { "started" } else { "new" };
-                    let status = started.then(|| {
-                        format!(
-                            "{} · {}",
-                            locale.text("Started", "Iniciada"),
-                            study_duration(item.seconds)
-                        )
-                    });
+                    let state = if is_current {
+                        "current"
+                    } else if item.completed {
+                        "completed"
+                    } else if started {
+                        "started"
+                    } else {
+                        "new"
+                    };
+                    let status = if item.completed {
+                        Some(locale.text("Completed", "Concluída").to_owned())
+                    } else {
+                        started.then(|| {
+                            format!(
+                                "{} · {}",
+                                locale.text("Started", "Iniciada"),
+                                study_duration(item.seconds)
+                            )
+                        })
+                    };
                     let tooltip = status.clone();
                     let sections = (is_current && !toc.is_empty()).then(|| {
                         view! {
@@ -330,8 +363,8 @@ fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) ->
                 <a class="outline-program" href=format!("/{}/programs/{}", locale.code(), outline.program)>{outline.program_name}</a>
                 <div class="outline-progress">
                     <span class="outline-bar" aria-hidden="true"><span style=format!("width:{percent}%")></span></span>
-                    <span>{format!("{started} {} {total} {}", locale.text("of", "de"),
-                        locale.text("lessons started", "aulas iniciadas"))}</span>
+                    <span>{format!("{completed} {} {total} {} · {started} {}", locale.text("of", "de"),
+                        locale.text("completed", "concluídas"), locale.text("started", "iniciadas"))}</span>
                 </div>
             </div>
             <ol class="outline-modules">{modules}</ol>
@@ -465,6 +498,7 @@ pub fn LessonScreen(
         drawings,
         labs,
         questions,
+        completion,
     } = context;
     let place = outline.as_ref().and_then(Outline::place);
     let module = outline
@@ -604,6 +638,7 @@ pub fn LessonScreen(
                 </details>
             </nav>
         }
+        .into_any()
     });
     let lab = (labs > 0).then(|| {
         view! {
@@ -620,6 +655,7 @@ pub fn LessonScreen(
                 </a>
             </section>
         }
+        .into_any()
     });
     let practice = view! {
         <section class="lesson-practice" aria-labelledby="lesson-practice-title">
@@ -640,6 +676,36 @@ pub fn LessonScreen(
                         <span>{label}</span><small>{host}</small>
                     </a></li> }
                 }).collect_view()}</ol>
+            </section>
+        }
+        .into_any()
+    });
+    let completion = completion.map(|completion| {
+        let done = completion.completed_on.is_some();
+        view! {
+            <section class="lesson-completion" id="lesson-completion" aria-labelledby="lesson-completion-title" class:done=done>
+                <div>
+                    <h2 id="lesson-completion-title">{if done {
+                        locale.text("Lesson completed", "Aula concluída")
+                    } else {
+                        locale.text("Finished this lesson?", "Terminou esta aula?")
+                    }}</h2>
+                    <p>{match &completion.completed_on {
+                        Some(date) => format!("{} {date}.", locale.text("Marked as completed on", "Marcada como concluída em")),
+                        None => locale.text(
+                            "Mark it as completed to track your progress in the course. You can undo it.",
+                            "Marque como concluída para acompanhar seu progresso no curso. Dá para desfazer.").to_owned(),
+                    }}</p>
+                </div>
+                <form method="post" action=format!("{base}/completion")>
+                    <input type="hidden" name="completed" value=if done { "false" } else { "true" }/>
+                    <input type="hidden" name="csrf" value=completion.csrf/>
+                    <button type="submit" class:secondary=done>{if done {
+                        locale.text("Undo completion", "Desfazer conclusão")
+                    } else {
+                        locale.text("Mark as completed", "Marcar como concluída")
+                    }}</button>
+                </form>
             </section>
         }
         .into_any()
@@ -666,6 +732,7 @@ pub fn LessonScreen(
                 {neighbour(next, "next")}
             </nav>
         }
+        .into_any()
     });
     let figures = place.map_or_else(String::new, |place| {
         format!("{}.{}.", place.module, place.lesson)
@@ -701,6 +768,7 @@ pub fn LessonScreen(
                     {reading}
                     {lab}
                     {practice}
+                    {completion}
                     {pager}
                 </article>
             </div>
@@ -722,6 +790,7 @@ mod tests {
             lesson: lesson.into(),
             title: title.into(),
             seconds,
+            completed: lesson == "rbac",
         }
     }
 
@@ -799,6 +868,10 @@ mod tests {
             }],
             labs: 2,
             questions: 6,
+            completion: Some(Completion {
+                completed_on: None,
+                csrf: "done-seal".into(),
+            }),
         };
         let html = view! {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
@@ -824,7 +897,11 @@ mod tests {
         assert!(html.contains("2. Services and networking"));
         assert!(html.contains("href=\"/en-US/lessons/e-3\" aria-current=\"page\""));
         assert!(html.contains("href=\"#first\"><span>01</span>First"));
-        assert!(html.contains("2 of 4 lessons started"));
+        assert!(html.contains("1 of 4 completed · 2 started"));
+        assert!(html.contains("data-state=\"completed\""));
+        assert!(html.contains("action=\"/en-US/lessons/edition-uuid/completion\""));
+        assert!(html.contains("name=\"completed\" value=\"true\""));
+        assert!(html.contains("Mark as completed"));
         assert!(!html.contains("class=\"lesson-toc\""));
         // Pager.
         assert!(html.contains("rel=\"prev\" href=\"/en-US/lessons/e-2\""));

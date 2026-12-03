@@ -1,6 +1,7 @@
 //! Learner home: `workspace.home_dashboard` plus the readiness evaluation of
 //! the focus program. Readiness is best effort; the home renders without it.
 
+use super::lesson_completion;
 use learning_domain::readiness::{ReadinessInput, evaluate};
 use learning_web::{
     Locale,
@@ -57,6 +58,14 @@ pub(super) async fn load(pool: &PgPool, token: &str, locale: Locale) -> Option<H
         return None;
     }
     let mut home: HomeDashboard = serde_json::from_str(&raw).ok()?;
+    let completed = lesson_completion::completed(pool, token).await;
+    for track in &mut home.tracks {
+        let count = completed
+            .keys()
+            .filter(|(program, version, _)| *program == track.program && *version == track.version)
+            .count() as i64;
+        track.completed = count.min(track.lessons);
+    }
     if let Some(track) = home.tracks.iter().find(|track| track.focus) {
         home.readiness = readiness(pool, token, &track.program, &track.version).await;
     }

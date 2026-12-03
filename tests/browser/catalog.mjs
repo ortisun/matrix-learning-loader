@@ -67,6 +67,7 @@ try {
     if (locale === "en-US") await verifyHighlights(lessonPage, base, edition);
     if (locale === "en-US") await verifyCodeBlocks(first, lessonPage, base);
     await verifyHome(first, base, locale);
+    await verifyCompletion(lessonPage, lessonByLocale.get(locale), locale);
   }
   await verifyReadinessBeforePractice(first, page, base);
   const noteUrl = lessonByLocale.get("pt-BR") + "/note";
@@ -279,6 +280,25 @@ async function verifyHome(context, base, locale) {
     assert.deepEqual(errors, []);
   } finally {
     await home.close();
+  }
+}
+
+// The learner marks the lesson as completed in English; the Portuguese edition
+// shows the same record and undoes it. Both are plain form posts.
+async function verifyCompletion(page, lessonUrl, locale) {
+  const english = locale === "en-US";
+  await page.goto(lessonUrl);
+  const section = page.getByRole("region", {name: english ? /Finished this lesson\?|Lesson completed/ : /Terminou esta aula\?|Aula concluída/});
+  if (english) {
+    await page.getByRole("button", {name: "Mark as completed"}).click();
+    await page.getByRole("heading", {name: "Lesson completed"}).waitFor();
+    assert.match(new URL(page.url()).hash, /#lesson-completion/);
+    assert.match(await section.textContent(), /Marked as completed on \d{4}-\d{2}-\d{2}\./);
+    assert.equal(await page.locator('nav.lesson-outline li[data-state="current"] a[aria-current="page"]').count(), 1);
+  } else {
+    await page.getByRole("heading", {name: "Aula concluída"}).waitFor();
+    await page.getByRole("button", {name: "Desfazer conclusão"}).click();
+    await page.getByRole("heading", {name: "Terminou esta aula?"}).waitFor();
   }
 }
 
