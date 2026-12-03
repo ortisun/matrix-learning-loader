@@ -2,11 +2,18 @@
 //! figures, fenced code and step flows, with inline emphasis, code and HTTPS
 //! links. Everything else is text. See docs/content-authoring.
 //!
+//! Code fences may name a file (` ```yaml policy.yaml `); consecutive named
+//! fences become one block with a tab per file. A trailing `# (n)` comment
+//! marks a line, and an ordered list right after the block explains the
+//! markers. See `lesson_code`.
+//!
 //! The learner page lifts two blocks into the lesson header: the opening
 //! paragraph before the first `##` section (the lead) and the first
 //! `> [!OBJECTIVES]` list.
 
+use crate::lesson_code::{self, CodeFile};
 use leptos::prelude::*;
+use std::cell::Cell;
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Inline {
@@ -42,11 +49,18 @@ pub(crate) enum Block {
         alt: String,
         asset: String,
         caption: Option<String>,
+        /// Position among the lesson's top-level figures, from 1.
+        number: Option<usize>,
     },
     Code {
         language: Option<String>,
+        file: Option<String>,
         text: String,
     },
+    /// Consecutive named code blocks, shown as tabs.
+    CodeGroup(Vec<CodeFile>),
+    /// The ordered list that explains a code block's markers.
+    CodeNotes(Vec<Vec<Inline>>),
     Flow {
         caption: String,
         steps: Vec<(String, String)>,
@@ -95,7 +109,7 @@ impl CalloutKind {
             Self::Note => locale.text("Note", "Nota"),
             Self::Tip => locale.text("Tip", "Dica"),
             Self::Warning => locale.text("Watch out", "Atenção"),
-            Self::Exam => locale.text("Exam focus", "Foco na prova"),
+            Self::Exam => locale.text("Exam tip", "Dica de exame"),
             Self::Career => locale.text("On the job", "Na carreira"),
             Self::DeepDive => locale.text("Deep dive", "Aprofundamento"),
             Self::Objectives => objectives_label(locale),
@@ -158,7 +172,14 @@ impl Document {
 
 pub(crate) fn parse(body: &str) -> Document {
     let mut slugs = Vec::new();
-    let blocks = blocks(&body.lines().collect::<Vec<_>>(), &mut slugs, true);
+    let mut blocks = blocks(&body.lines().collect::<Vec<_>>(), &mut slugs, true);
+    let mut figures = 0;
+    for block in &mut blocks {
+        if let Block::Figure { number, .. } = block {
+            figures += 1;
+            *number = Some(figures);
+        }
+    }
     let toc = blocks
         .iter()
         .filter_map(|block| match block {
@@ -207,12 +228,99 @@ fn slug(text: &str, used: &mut Vec<String>) -> String {
     candidate
 }
 
-fn opening_fence(line: &str) -> Option<Option<String>> {
-    let language = line.strip_prefix("```")?;
-    language
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
-        .then(|| (!language.is_empty()).then(|| language.to_owned()))
+/// Opening fence with an optional language and file name: ` ```yaml a.yaml `.
+#[allow(clippy::type_complexity)]
+fn opening_fence(line: &str) -> Option<(Option<String>, Option<String>)> {
+    let info = line.strip_prefix("```")?;
+    let mut words = info.split_whitespace();
+    let language = words.next();
+    let file = words.next();
+    let valid_language = language.is_none_or(|language| {
+        language
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+    });
+    let valid_file = file.is_none_or(|file| {
+        file.len() <= 80
+            && file
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"._-/".contains(&byte))
+    });
+    (valid_language && valid_file && words.next().is_none() && !info.starts_with(' '))
+        .then(|| (language.map(str::to_owned), file.map(str::to_owned)))
+}
+
+fn marked(block: &Block) -> bool {
+    match block {
+        Block::Code { text, .. } => lesson_code::has_markers(text),
+        Block::CodeGroup(files) => files
+            .iter()
+            .any(|file| lesson_code::has_markers(&file.text)),
+        _ => false,
+    }
+}
+
+/// Group consecutive named code blocks and attach marker explanations.
+fn arrange(blocks: Vec<Block>) -> Vec<Block> {
+    let mut output: Vec<Block> = Vec::new();
+    for block in blocks {
+        let block = match (output.last_mut(), block) {
+            (
+                Some(Block::CodeGroup(files)),
+                Block::Code {
+                    language,
+                    file: Some(file),
+                    text,
+                },
+            ) => {
+                files.push(CodeFile {
+                    language,
+                    file: Some(file),
+                    text,
+                });
+                continue;
+            }
+            (
+                Some(last @ Block::Code { file: Some(_), .. }),
+                Block::Code {
+                    language,
+                    file: Some(file),
+                    text,
+                },
+            ) => {
+                if let Block::Code {
+                    language: first_language,
+                    file: first_file,
+                    text: first_text,
+                } = std::mem::replace(last, Block::CodeGroup(Vec::new()))
+                {
+                    *last = Block::CodeGroup(vec![
+                        CodeFile {
+                            language: first_language,
+                            file: first_file,
+                            text: first_text,
+                        },
+                        CodeFile {
+                            language,
+                            file: Some(file),
+                            text,
+                        },
+                    ]);
+                }
+                continue;
+            }
+            (
+                Some(last),
+                Block::List {
+                    ordered: true,
+                    items,
+                },
+            ) if marked(last) => Block::CodeNotes(items),
+            (_, block) => block,
+        };
+        output.push(block);
+    }
+    output
 }
 
 fn list_item(line: &str) -> Option<(bool, &str)> {
@@ -257,6 +365,7 @@ fn figure(line: &str) -> Option<Block> {
         alt: alt.trim().to_owned(),
         asset: asset.to_owned(),
         caption: caption.filter(|caption| !caption.trim().is_empty()),
+        number: None,
     })
 }
 
@@ -313,7 +422,7 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
     while index < lines.len() {
         let line = lines[index];
         let trimmed = line.trim_end();
-        if let Some(language) = opening_fence(trimmed) {
+        if let Some((language, file)) = opening_fence(trimmed) {
             flush(&mut paragraph, &mut output, slugs);
             let start = index + 1;
             let mut end = start;
@@ -324,9 +433,14 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
             output.push(match language.as_deref() {
                 Some("flow") => flow(&text).unwrap_or(Block::Code {
                     language: None,
+                    file: None,
                     text,
                 }),
-                _ => Block::Code { language, text },
+                _ => Block::Code {
+                    language,
+                    file,
+                    text,
+                },
             });
             index = end + 1;
             continue;
@@ -411,7 +525,7 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
         index += 1;
     }
     flush(&mut paragraph, &mut output, slugs);
-    output
+    arrange(output)
 }
 
 /// One inline token at the start of `rest`, with the text that follows it.
@@ -493,7 +607,29 @@ pub(crate) fn render_inline(parts: Vec<Inline>) -> AnyView {
         .into_any()
 }
 
-fn render_block(block: Block, locale: crate::Locale, assets: &str) -> AnyView {
+/// What rendering needs besides the blocks.
+pub(crate) struct Render<'a> {
+    pub locale: crate::Locale,
+    /// URL prefix for figure files.
+    pub assets: &'a str,
+    /// Prefix for figure numbers, such as `3.4.` for lesson 3.4.
+    pub figures: &'a str,
+    groups: Cell<usize>,
+}
+
+impl<'a> Render<'a> {
+    pub(crate) fn new(locale: crate::Locale, assets: &'a str, figures: &'a str) -> Self {
+        Self {
+            locale,
+            assets,
+            figures,
+            groups: Cell::new(0),
+        }
+    }
+}
+
+fn render_block(block: Block, render: &Render) -> AnyView {
+    let locale = render.locale;
     match block {
         Block::Heading { level: 2, id, text } => view! { <h2 id=id>{text}</h2> }.into_any(),
         Block::Heading { id, text, .. } => view! { <h3 id=id>{text}</h3> }.into_any(),
@@ -506,13 +642,19 @@ fn render_block(block: Block, locale: crate::Locale, assets: &str) -> AnyView {
             <ul>{items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}</ul>
         }
         .into_any(),
+        Block::CodeNotes(items) => view! {
+            <ol class="code-notes" aria-label=locale.text("Markers", "Marcadores")>
+                {items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}
+            </ol>
+        }
+        .into_any(),
         Block::Callout { kind, title, body } => view! {
             <aside class=format!("lesson-callout {}", kind.class())>
                 <p class="lesson-callout-label">
                     <span>{kind.label(locale)}</span>
                     {title.map(|title| view! { <strong>{title}</strong> })}
                 </p>
-                {body.into_iter().map(|block| render_block(block, locale, assets)).collect_view()}
+                {body.into_iter().map(|block| render_block(block, render)).collect_view()}
             </aside>
         }
         .into_any(),
@@ -527,20 +669,34 @@ fn render_block(block: Block, locale: crate::Locale, assets: &str) -> AnyView {
             </div>
         }
         .into_any(),
-        Block::Figure { alt, asset, caption } => view! {
-            <figure class="lesson-figure">
-                <img src=format!("{assets}/{asset}") alt=alt loading="lazy" decoding="async"/>
-                {caption.map(|caption| view! { <figcaption>{caption}</figcaption> })}
-            </figure>
+        Block::Figure { alt, asset, caption, number } => {
+            let label = number.map(|number| {
+                format!("{} {}{number}", locale.text("Figure", "Figura"), render.figures)
+            });
+            let caption = (label.is_some() || caption.is_some()).then(|| {
+                view! {
+                    <figcaption>
+                        {label.map(|label| view! { <strong>{label}</strong> })}
+                        {caption.map(|caption| format!(" — {caption}"))}
+                    </figcaption>
+                }
+            });
+            view! {
+                <figure class="lesson-figure">
+                    <img src=format!("{}/{asset}", render.assets) alt=alt loading="lazy" decoding="async"/>
+                    {caption}
+                </figure>
+            }
+            .into_any()
         }
-        .into_any(),
-        Block::Code { language, text } => view! {
-            <figure class="lesson-code">
-                {language.map(|language| view! { <figcaption>{language}</figcaption> })}
-                <pre tabindex="0"><code>{text}</code></pre>
-            </figure>
+        Block::Code { language, file, text } => {
+            lesson_code::render_code(CodeFile { language, file, text }, locale)
         }
-        .into_any(),
+        Block::CodeGroup(files) => {
+            let key = render.groups.get() + 1;
+            render.groups.set(key);
+            lesson_code::render_group(files, locale, key)
+        }
         Block::Flow { caption, steps } => view! {
             <figure class="lesson-flow">
                 <figcaption>{caption}</figcaption>
@@ -555,11 +711,11 @@ fn render_block(block: Block, locale: crate::Locale, assets: &str) -> AnyView {
     }
 }
 
-/// Render parsed blocks. `assets` is the URL prefix for figure files.
-pub(crate) fn render_blocks(blocks: Vec<Block>, locale: crate::Locale, assets: &str) -> AnyView {
+/// Render parsed blocks.
+pub(crate) fn render_blocks(blocks: Vec<Block>, render: &Render) -> AnyView {
     blocks
         .into_iter()
-        .map(|block| render_block(block, locale, assets))
+        .map(|block| render_block(block, render))
         .collect_view()
         .into_any()
 }
@@ -572,11 +728,8 @@ pub(super) fn render_lesson_text(
     locale: crate::Locale,
     edition: &str,
 ) -> impl IntoView {
-    render_blocks(
-        parse(body).blocks,
-        locale,
-        &format!("/lesson-assets/{edition}"),
-    )
+    let assets = format!("/lesson-assets/{edition}");
+    render_blocks(parse(body).blocks, &Render::new(locale, &assets, ""))
 }
 
 #[cfg(test)]
@@ -668,6 +821,62 @@ mod tests {
     }
 
     #[test]
+    fn named_fences_group_into_tabs_and_markers_get_notes() {
+        let document = parse(
+            "```yaml allow.yaml\nkind: NetworkPolicy # (1)\n```\n\n```yaml deny.yaml\nkind: NetworkPolicy\n```\n\n1. The kind.\n\n```bash\nkubectl get pods\n```\n\n1. Not a note.\n\n```yaml one.yaml\na: b\n```\n\n![A](asset:a.svg)\n\n> [!TIP]\n> ![B](asset:b.svg)\n\n![C](asset:c.svg \"Third\")",
+        );
+        assert!(matches!(&document.blocks[0], Block::CodeGroup(files)
+            if files.len() == 2 && files[1].file.as_deref() == Some("deny.yaml")));
+        assert!(matches!(&document.blocks[1], Block::CodeNotes(items) if items.len() == 1));
+        assert!(matches!(
+            &document.blocks[2],
+            Block::Code { file: None, .. }
+        ));
+        assert!(
+            matches!(&document.blocks[3], Block::List { ordered: true, .. }),
+            "no markers, no notes"
+        );
+        assert!(
+            matches!(&document.blocks[4], Block::Code { file: Some(file), .. } if file == "one.yaml")
+        );
+        assert!(matches!(
+            &document.blocks[5],
+            Block::Figure {
+                number: Some(1),
+                ..
+            }
+        ));
+        assert!(matches!(&document.blocks[6], Block::Callout { body, .. }
+            if matches!(&body[0], Block::Figure { number: None, .. })));
+        assert!(matches!(
+            &document.blocks[7],
+            Block::Figure {
+                number: Some(2),
+                ..
+            }
+        ));
+        assert_eq!(opening_fence("```yaml a b"), None);
+        assert_eq!(opening_fence("```yaml ../x;rm"), None);
+        assert_eq!(opening_fence("```"), Some((None, None)));
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn groups_render_tabs_and_figures_are_numbered_by_lesson() {
+        let document = parse(
+            "```yaml a.yaml\nx: 1\n```\n```yaml b.yaml\ny: 2\n```\n\n![Path](asset:p.svg \"How it flows\")",
+        );
+        let html = render_blocks(
+            document.blocks,
+            &Render::new(crate::Locale::Portuguese, "/assets", "3.4."),
+        )
+        .to_html();
+        assert!(html.contains("role=\"tablist\" aria-label=\"Arquivos\""));
+        assert!(html.contains("id=\"code-1-tab-1\" aria-controls=\"code-1-1\""));
+        assert!(html.contains("<strong>Figura 3.4.1</strong> — How it flows"));
+    }
+
+    #[test]
     fn existing_fenced_examples_and_flows_still_render() {
         let html = render_lesson_text(
             "Intro.\n\n```flow\nCaption\nA | first\nB | second\n```\n\n```\nplain\n```",
@@ -676,7 +885,7 @@ mod tests {
         )
         .to_html();
         assert!(html.contains("lesson-flow"));
-        assert!(html.contains("<pre tabindex=\"0\"><code>plain</code></pre>"));
+        assert_eq!(lesson_code::code_text(&html).as_deref(), Some("plain"));
         assert_eq!(reading_minutes(0), 1);
         assert_eq!(reading_minutes(441), 3);
     }

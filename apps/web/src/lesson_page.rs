@@ -667,7 +667,13 @@ pub fn LessonScreen(
             </nav>
         }
     });
-    let copy = lesson_text::render_blocks(document.blocks, locale, &assets);
+    let figures = place.map_or_else(String::new, |place| {
+        format!("{}.{}.", place.module, place.lesson)
+    });
+    let copy = lesson_text::render_blocks(
+        document.blocks,
+        &lesson_text::Render::new(locale, &assets, &figures),
+    );
     let (marking, overlays) = match highlights {
         Some(csrf) => {
             let (rail, overlays) =

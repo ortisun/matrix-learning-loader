@@ -65,6 +65,7 @@ try {
       data: {seconds: 5, csrf: "forged"},
     })).status(), 403);
     if (locale === "en-US") await verifyHighlights(lessonPage, base, edition);
+    if (locale === "en-US") await verifyCodeBlocks(first, lessonPage, base);
     await verifyHome(first, base, locale);
   }
   await verifyReadinessBeforePractice(first, page, base);
@@ -278,6 +279,38 @@ async function verifyHome(context, base, locale) {
     assert.deepEqual(errors, []);
   } finally {
     await home.close();
+  }
+}
+
+// Named code fences become file tabs; the copy button copies the visible file
+// without line numbers or markers, and the marker list follows the block.
+async function verifyCodeBlocks(context, lessonPage, base) {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin: new URL(base).origin});
+  const page = await context.newPage();
+  try {
+    const program = await lessonPage.locator(".lesson-trail a").first().getAttribute("href");
+    await page.goto(new URL(program, base).href);
+    await page.getByRole("link", {name: "Synthetic code fixture"}).click();
+    await page.getByRole("heading", {level: 1, name: "Synthetic code fixture"}).waitFor();
+    assert.equal(await page.locator(".lesson-lead").textContent(), "Opening lead for the code fixture.");
+    const files = page.getByRole("tablist", {name: "Files"});
+    await files.waitFor();
+    const tabs = files.getByRole("tab");
+    assert.deepEqual(await tabs.allTextContents(), ["allow.yaml", "deny.yaml"]);
+    assert.equal(await page.getByRole("img", {name: "Marker 1"}).count(), 1);
+    assert.equal(await page.getByRole("list", {name: "Markers"}).getByRole("listitem").count(), 1);
+    const copy = page.getByRole("button", {name: "Copy"});
+    await copy.click();
+    await page.getByRole("button", {name: "Copied"}).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "kind: NetworkPolicy\nmetadata:\n  name: allow");
+    await tabs.nth(1).click();
+    assert.equal(await tabs.nth(1).getAttribute("aria-selected"), "true");
+    assert(await page.getByRole("tabpanel").filter({hasText: "kind: NetworkPolicy"}).isVisible());
+    assert.equal(await page.locator(".code-panel:not([hidden])").count(), 1);
+    await page.getByRole("button", {name: /^Cop(y|ied)$/}).click();
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "kind: NetworkPolicy");
+  } finally {
+    await page.close();
   }
 }
 

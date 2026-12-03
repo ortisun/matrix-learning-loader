@@ -9,11 +9,13 @@ Lesson bodies are plain text with a small markup. The renderer interprets only t
 | `- item` / `1. item` | Unordered / ordered list item, one line each |
 | `**bold**`, `*italic*`, `` `code` `` | Inline emphasis and code |
 | `[label](https://…)` | External link, HTTPS only, opens in a new tab |
-| `> [!KIND] Optional title` followed by `> text` lines | Callout. `KIND` is `NOTE`, `TIP`, `WARNING`, `EXAM`, `CAREER` or `DEEP-DIVE`; the body may contain paragraphs and lists |
+| `> [!KIND] Optional title` followed by `> text` lines | Callout. `KIND` is `NOTE`, `TIP`, `WARNING`, `EXAM` (shown as "Exam tip"), `CAREER` or `DEEP-DIVE`; the body may contain paragraphs, lists and code |
 | `> [!OBJECTIVES]` followed by `> - outcome` lines | Learning outcomes, shown in the lesson header as "By the end you will be able to" |
 | `\| a \| b \|` header, `\|---\|---\|` separator, then rows | Table |
-| `![Alt text](asset:name.svg "Caption")` on its own line | Figure |
-| Fenced block with a language such as ` ```yaml ` | Code block labelled with the language |
+| `![Alt text](asset:name.svg "Caption")` on its own line | Figure, numbered by lesson on the learner page ("Figure 3.4.1 — Caption") |
+| Fenced block with a language such as ` ```yaml ` | Code block labelled with the language, with line numbers, colouring for YAML, shell and JSON, and a copy button |
+| Fence with a language and a file name, such as ` ```yaml policy.yaml ` | Code block labelled with the file name. Consecutive named blocks become one block with a tab per file |
+| `# (1)` or `// (1)` at the end of a code line | Numbered marker on that line. An ordered list right after the block explains the markers in order |
 | Fenced ` ```flow ` block: caption line, then 2–8 `Step \| detail` lines | Step diagram |
 
 The learner page lifts two parts of the body into the lesson header:
@@ -33,6 +35,30 @@ By default every Pod can reach every other Pod. This lesson shows when a Pod bec
 ```
 
 The page also adds the reading time, the number of labs and practice questions, the curriculum version, numbered sections, a "Practice this lesson" list, a "Further reading" list built from the lesson's sources and links to the previous and next lessons. The [course outline](../architecture/learner-interface.md#lesson-page) numbers modules and lessons from the curriculum inventory.
+
+## Code
+
+File names in fences use letters, digits, `.`, `_`, `-` and `/`, up to 80 characters. Write one fence per file and nothing between them to show them as tabs:
+
+````text
+```yaml allow-checkout.yaml
+spec:
+  podSelector:
+    matchLabels:
+      tier: payments # (1)
+  policyTypes:
+  - Ingress # (2)
+```
+```yaml default-deny.yaml
+spec:
+  podSelector: {}
+```
+
+1. The protected Pods, always in the policy's namespace.
+2. State the policy type explicitly.
+````
+
+Markers, line numbers and the copy button are drawn by the page, so the copied text is exactly the code without the marker comments. Use markers only where the explanation helps; a list after a block without markers stays an ordinary list.
 
 ## Figures
 

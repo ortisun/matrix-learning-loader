@@ -218,6 +218,27 @@ while read -r edition; do
     DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve "$edition" 'Synthetic browser acceptance fixture'
 done < <(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='qa-reader'")
 [[ $(db -c "SELECT count(*) FROM content.approval WHERE reviewer='reviewer_test'") == 2 ]]
+# Code markup fixture: two named files as tabs and a numbered marker.
+db <<'SQL'
+INSERT INTO content.lesson (program_id,curriculum_version,lesson_id,objective_id,revision,locale,title,body,source_urls)
+VALUES ('cks','1.37','qa-code','cluster-hardening-1',1,'en-US','Synthetic code fixture',
+$body$Opening lead for the code fixture.
+
+## Policies
+
+```yaml allow.yaml
+kind: NetworkPolicy # (1)
+metadata:
+  name: allow
+```
+```yaml deny.yaml
+kind: NetworkPolicy
+```
+
+1. The resource kind.$body$, ARRAY['https://kubernetes.io/docs/']);
+INSERT INTO content.approval (program_id,curriculum_version,lesson_id,locale,revision,rationale)
+VALUES ('cks','1.37','qa-code','en-US',1,'Synthetic code markup fixture');
+SQL
 db -v owner_token="$token" -v foreign_token="$other_token" < tests/sql/retrieval-lexical.sql
 db < tests/sql/assessment-fixture.sql
 db -v pw="$password" <<'SQL'
