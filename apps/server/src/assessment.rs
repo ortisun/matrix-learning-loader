@@ -12,6 +12,7 @@ use learning_domain::assessment::{
 use learning_web::{
     Page,
     assessment::{PracticeAttempt, PracticeList, PracticeOption},
+    lesson_page::LessonQuestion,
 };
 use serde::Deserialize;
 use sqlx::{PgPool, Row, postgres::PgRow};
@@ -219,12 +220,25 @@ pub(super) async fn submit(
     if !exists {
         return Err(StatusCode::NOT_FOUND);
     }
+    record_choice(&mut tx, &id, &form.choice_id).await?;
+    tx.commit().await.map_err(db)?;
+    Ok(attempt_redirect(&code, &id))
+}
+
+/// Grade a single-choice answer and record it once for an attempt. A replay
+/// with the same choice is accepted; a different choice conflicts. Shared by
+/// the practice page and questions inside lessons.
+pub(super) async fn record_choice(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: &str,
+    choice_id: &str,
+) -> Result<()> {
     let material = sqlx::query(
         "SELECT prompt_id,stem,options::text,policy,correct_option_id,correct_feedback,incorrect_feedback
            FROM assessment.lock_grading_inputs($1::uuid)",
     )
-    .bind(&id)
-    .fetch_optional(&mut *tx)
+    .bind(id)
+    .fetch_optional(&mut **tx)
     .await
     .map_err(db)?;
     if let Some(row) = material {
@@ -239,22 +253,20 @@ pub(super) async fn submit(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         let evaluator = SingleChoiceEvaluator::new(parse_prompt(&row)?, grading)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let result = evaluator
-            .evaluate(&form.choice_id)
-            .map_err(|error| match error {
-                SingleChoiceError::UnknownSelectedOption => StatusCode::UNPROCESSABLE_ENTITY,
-                _ => StatusCode::INTERNAL_SERVER_ERROR,
-            })?;
-        let answer = serde_json::json!({"choice_id": form.choice_id}).to_string();
+        let result = evaluator.evaluate(choice_id).map_err(|error| match error {
+            SingleChoiceError::UnknownSelectedOption => StatusCode::UNPROCESSABLE_ENTITY,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        })?;
+        let answer = serde_json::json!({"choice_id": choice_id}).to_string();
         let evidence =
             serde_json::to_string(&result).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         let stored = sqlx::query_scalar::<_, bool>(
             "SELECT assessment.record_response($1::uuid,$2::jsonb,$3::jsonb)",
         )
-        .bind(&id)
+        .bind(id)
         .bind(answer)
         .bind(evidence)
-        .fetch_one(&mut *tx)
+        .fetch_one(&mut **tx)
         .await
         .map_err(db)?;
         if !stored {
@@ -265,17 +277,115 @@ pub(super) async fn submit(
         let previous = sqlx::query_scalar::<_, String>(
             "SELECT answer->>'choice_id' FROM assessment.my_result WHERE attempt_id=$1::uuid",
         )
-        .bind(&id)
-        .fetch_optional(&mut *tx)
+        .bind(id)
+        .fetch_optional(&mut **tx)
         .await
         .map_err(db)?
         .ok_or(StatusCode::NOT_FOUND)?;
-        if previous != form.choice_id {
+        if previous != choice_id {
             return Err(StatusCode::CONFLICT);
         }
     }
+    Ok(())
+}
+
+/// Approved questions for a lesson's objective and language, each with the
+/// learner's latest result on that revision and a fresh form request.
+pub(super) async fn lesson_questions(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    token: &str,
+    edition: &str,
+) -> Result<Vec<LessonQuestion>> {
+    let edition = &Uuid::parse_str(edition)
+        .map_err(|_| StatusCode::NOT_FOUND)?
+        .to_string();
+    let rows = sqlx::query(
+        "SELECT p.item_id AS prompt_id,p.revision,p.stem,p.options::text,gen_random_uuid()::text AS request,
+                (SELECT r.result::text FROM assessment.my_result r
+                  WHERE r.item_id=p.item_id AND r.revision=p.revision AND r.locale=p.locale
+                    AND r.program_id=p.program_id AND r.curriculum_version=p.curriculum_version
+                  ORDER BY r.responded_at DESC LIMIT 1) AS result
+           FROM assessment.approved_prompt p JOIN content.approved_edition e
+                USING(program_id,curriculum_version,objective_id,locale)
+          WHERE e.edition_id=$1::uuid
+          ORDER BY p.item_id LIMIT 20",
+    )
+    .bind(edition)
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(db)?;
+    rows.into_iter()
+        .map(|row| {
+            let item: String = row.get("prompt_id");
+            let revision: i32 = row.get("revision");
+            let request: String = row.get("request");
+            let result = row
+                .get::<Option<String>, _>("result")
+                .and_then(|raw| serde_json::from_str::<SingleChoiceResult>(&raw).ok());
+            Ok(LessonQuestion {
+                csrf: notebook::form_key(token, &start_scope(edition, &item, revision, &request)),
+                prompt: parse_prompt(&row)?,
+                item,
+                revision,
+                request,
+                result,
+            })
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+pub(super) struct LessonAnswer {
+    item: String,
+    revision: i32,
+    request: String,
+    choice_id: String,
+    csrf: String,
+}
+
+/// Answer a question inside a lesson: start the attempt and record the
+/// choice in one transaction, then return to the lesson.
+pub(super) async fn answer_in_lesson(
+    State(pool): State<PgPool>,
+    Path((code, edition)): Path<(String, String)>,
+    headers: HeaderMap,
+    Form(form): Form<LessonAnswer>,
+) -> Result<Response> {
+    let lang = locale(&code)?;
+    let token = require_session(&headers)?;
+    let edition = Uuid::parse_str(&edition)
+        .map_err(|_| StatusCode::NOT_FOUND)?
+        .to_string();
+    verify_form(
+        token,
+        &start_scope(&edition, &form.item, form.revision, &form.request),
+        &form.csrf,
+    )?;
+    Uuid::parse_str(&form.request).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    let mut tx = notebook::scoped(&pool, token).await?;
+    notebook::context(&mut tx, &edition, lang).await?;
+    let attempt = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT assessment.start_attempt($1::uuid,$2::uuid,$3,$4)::text",
+    )
+    .bind(&form.request)
+    .bind(&edition)
+    .bind(&form.item)
+    .bind(form.revision)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(
+        |error| match error.as_database_error().and_then(|e| e.code()).as_deref() {
+            Some("23505") => StatusCode::CONFLICT,
+            Some("22023") => StatusCode::UNPROCESSABLE_ENTITY,
+            _ => db(error),
+        },
+    )?
+    .ok_or(StatusCode::NOT_FOUND)?;
+    record_choice(&mut tx, &attempt, &form.choice_id).await?;
     tx.commit().await.map_err(db)?;
-    Ok(attempt_redirect(&code, &id))
+    Ok(notebook::private(
+        Redirect::to(&format!("/{code}/lessons/{edition}#lesson-questions")).into_response(),
+    ))
 }
 
 fn attempt_redirect(code: &str, id: &str) -> Response {

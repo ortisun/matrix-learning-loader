@@ -3,7 +3,7 @@
 //! of labs and practice questions. Each read is best effort, so a failure here
 //! never hides the lesson itself.
 
-use super::{editorial, lesson_completion, notebook};
+use super::{assessment, editorial, lesson_completion, notebook};
 use learning_web::lesson_page::{
     Completion, DrawingSummary, LessonContext, NoteSummary, Outline, note_excerpt,
 };
@@ -56,6 +56,9 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
     .fetch_one(&mut *tx)
     .await
     .ok()?;
+    let quiz = assessment::lesson_questions(&mut tx, token, edition)
+        .await
+        .unwrap_or_default();
     tx.commit().await.ok()?;
     Some(LessonContext {
         outline: None,
@@ -74,6 +77,7 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
         labs,
         questions,
         completion: None,
+        quiz,
     })
 }
 
