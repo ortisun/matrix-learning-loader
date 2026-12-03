@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" font-family="system-ui, sans-serif">
+  <title>Path of a write request through the kube-apiserver to etcd and back out to watchers</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <text x="410" y="32" text-anchor="middle" font-size="20" font-weight="600" fill="currentColor">A write request inside kube-apiserver</text>
+  <g font-size="16" text-anchor="middle">
+    <rect x="20" y="60" width="130" height="64" rx="10" fill="#6b7280" fill-opacity="0.12" stroke="#6b7280"/>
+    <text x="85" y="88" fill="currentColor">kubectl</text>
+    <text x="85" y="108" font-size="14" fill="#6b7280">HTTPS + creds</text>
+
+    <rect x="190" y="60" width="180" height="64" rx="10" fill="#2f6fde" fill-opacity="0.12" stroke="#2f6fde"/>
+    <text x="280" y="88" fill="currentColor">1. Authentication</text>
+    <text x="280" y="108" font-size="14" fill="#6b7280">who are you? → 401</text>
+
+    <rect x="410" y="60" width="180" height="64" rx="10" fill="#2f6fde" fill-opacity="0.12" stroke="#2f6fde"/>
+    <text x="500" y="88" fill="currentColor">2. Authorization</text>
+    <text x="500" y="108" font-size="14" fill="#6b7280">Node, RBAC → 403</text>
+
+    <rect x="630" y="60" width="170" height="64" rx="10" fill="#c2410c" fill-opacity="0.12" stroke="#c2410c"/>
+    <text x="715" y="88" fill="currentColor">3. Mutating</text>
+    <text x="715" y="108" font-size="14" fill="#6b7280">admission</text>
+
+    <rect x="630" y="180" width="170" height="64" rx="10" fill="#6b7280" fill-opacity="0.12" stroke="#6b7280"/>
+    <text x="715" y="208" fill="currentColor">4. Schema</text>
+    <text x="715" y="228" font-size="14" fill="#6b7280">validation</text>
+
+    <rect x="410" y="180" width="180" height="64" rx="10" fill="#c2410c" fill-opacity="0.12" stroke="#c2410c"/>
+    <text x="500" y="208" fill="currentColor">5. Validating</text>
+    <text x="500" y="228" font-size="14" fill="#6b7280">admission</text>
+
+    <rect x="190" y="180" width="180" height="64" rx="10" fill="#0f8a6a" fill-opacity="0.12" stroke="#0f8a6a"/>
+    <text x="280" y="208" fill="currentColor">6. Persist to etcd</text>
+    <text x="280" y="228" font-size="14" fill="#6b7280">new resourceVersion</text>
+
+    <rect x="190" y="320" width="180" height="64" rx="10" fill="#0f8a6a" fill-opacity="0.12" stroke="#0f8a6a"/>
+    <text x="280" y="348" fill="currentColor">7. Watch event</text>
+    <text x="280" y="368" font-size="14" fill="#6b7280">ADDED / MODIFIED</text>
+
+    <rect x="430" y="320" width="370" height="64" rx="10" fill="#6b7280" fill-opacity="0.12" stroke="#6b7280"/>
+    <text x="615" y="348" fill="currentColor">Controllers, scheduler, kubelet</text>
+    <text x="615" y="368" font-size="14" fill="#6b7280">react and write status through the same path</text>
+  </g>
+  <g stroke="#6b7280" stroke-width="2" fill="none">
+    <line x1="150" y1="92" x2="186" y2="92" marker-end="url(#a)"/>
+    <line x1="370" y1="92" x2="406" y2="92" marker-end="url(#a)"/>
+    <line x1="590" y1="92" x2="626" y2="92" marker-end="url(#a)"/>
+    <line x1="715" y1="124" x2="715" y2="176" marker-end="url(#a)"/>
+    <line x1="630" y1="212" x2="594" y2="212" marker-end="url(#a)"/>
+    <line x1="410" y1="212" x2="374" y2="212" marker-end="url(#a)"/>
+    <line x1="280" y1="244" x2="280" y2="316" marker-end="url(#a)"/>
+    <line x1="370" y1="352" x2="426" y2="352" marker-end="url(#a)"/>
+  </g>
+  <text x="410" y="434" text-anchor="middle" font-size="16" fill="currentColor">Reads stop after step 2. Any step can reject the request; nothing is stored unless all pass.</text>
+</svg>

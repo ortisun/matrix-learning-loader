@@ -134,6 +134,7 @@ SQL
     mark "program:$program"
 }
 seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
+seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
 seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
 
 # Container laboratories with terminal access, plus a timed practical exam.

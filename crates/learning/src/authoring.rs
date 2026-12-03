@@ -150,6 +150,46 @@ mod tests {
     }
 
     #[test]
+    fn every_package_lesson_is_valid() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        for vendor in fs::read_dir(&root).unwrap() {
+            for program in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let program = program.unwrap().path();
+                let inventory: Inventory = serde_json::from_str(
+                    &fs::read_to_string(program.join("coverage.json")).unwrap(),
+                )
+                .unwrap();
+                assert!(inventory.inventory().is_ok(), "{}", program.display());
+                let objectives: HashSet<String> = inventory
+                    .domains
+                    .iter()
+                    .flat_map(|domain| {
+                        domain
+                            .objectives
+                            .iter()
+                            .map(|objective| objective.id.clone())
+                    })
+                    .collect();
+                let Ok(entries) = fs::read_dir(program.join("lessons")) else {
+                    continue;
+                };
+                for entry in entries {
+                    let path = entry.unwrap().path();
+                    let lesson: LessonDraft =
+                        serde_json::from_str(&fs::read_to_string(&path).unwrap())
+                            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+                    assert_eq!(lesson.validate(), Ok(()), "{}", path.display());
+                    assert!(
+                        objectives.contains(&lesson.objective),
+                        "{} names an unknown objective",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn actual_cks_inventory_and_lessons_remain_valid() {
         let inventory: Inventory = serde_json::from_str(INVENTORY).unwrap();
         assert_eq!(inventory.inventory(), Ok(26));
