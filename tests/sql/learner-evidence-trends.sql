@@ -18,7 +18,7 @@ DECLARE
  core_public uuid:=gen_random_uuid();overflow_public uuid:=gen_random_uuid();
  core_edition uuid;exam_item_one uuid;exam_item_two uuid;
  route_event timestamptz;
- snapshot jsonb;all_snapshot jsonb;dst_snapshot jsonb;route_snapshot jsonb;other_snapshot jsonb;
+ snapshot jsonb;all_snapshot jsonb;statistics jsonb;dst_snapshot jsonb;route_snapshot jsonb;other_snapshot jsonb;
  row_value jsonb;
  attempt_id uuid;blueprint_id uuid;scenario_id uuid;lab_id uuid;card_id uuid;
  specification jsonb:='{"id":"qa-trends-lab","version":1,"title":"Trend laboratory"}';
@@ -355,6 +355,27 @@ BEGIN
  ASSERT jsonb_array_length(all_snapshot->'objectives'->'rows')=24;
  ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(snapshot->'objectives'->'rows') entry(value)
   WHERE value->>'program_id'<>core_public::text OR value->>'version'<>'trend-v1');
+
+ -- Statistics read the same graded events: every objective result of the
+ -- period is one task, and every task belongs to its curriculum domain.
+ statistics:=analytics.statistics_projection(owner_scope.tenant_id,owner_scope.user_id,
+  core_public,'trend-v1',as_of,7,'en-US');
+ ASSERT (statistics->'tasks'->'current'->>'solved')::integer=(
+  SELECT sum((value->'earlier'->>'attempts')::integer+(value->'recent'->>'attempts')::integer)
+  FROM jsonb_array_elements(snapshot->'objectives'->'rows') entry(value)),
+  'statistics count the objective results of the period';
+ ASSERT (statistics->'exams'->>'theory')::integer=(snapshot->'exam'->>'attempts')::integer;
+ ASSERT (SELECT sum((value->>'tasks')::integer) FROM jsonb_array_elements(statistics->'domains') entry(value))
+  <=(statistics->'tasks'->'current'->>'solved')::integer;
+ ASSERT jsonb_array_length(statistics->'weeks')=4 AND jsonb_array_length(statistics->'reviews'->'forecast')=14;
+ ASSERT has_function_privilege('web_test','analytics.learner_statistics(text,uuid,text,integer,text)','EXECUTE');
+ ASSERT NOT has_function_privilege('web_test',
+  'analytics.statistics_projection(uuid,uuid,uuid,text,timestamptz,integer,text)','EXECUTE');
+ BEGIN
+  PERFORM analytics.learner_statistics(owner_token,core_public,'trend-v1',14,'en-US');
+  RAISE EXCEPTION 'an unsupported window was accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
 
  -- The public path must use the verified session rather than poisoned caller
  -- settings. Current events are inserted after fixed assertions so they cannot

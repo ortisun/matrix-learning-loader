@@ -2,7 +2,7 @@
 //! the focus program. Readiness is best effort; the home renders without it.
 
 use super::lesson_completion;
-use learning_domain::readiness::{ReadinessInput, evaluate};
+use learning_domain::readiness::{EvaluatedProfile, ReadinessInput, evaluate};
 use learning_web::{
     Locale,
     home_page::{HomeDashboard, ReadinessSummary},
@@ -15,12 +15,14 @@ struct Envelope {
     status: String,
 }
 
-async fn readiness(
+/// The evaluated readiness of one program, or `None` when it has no profile
+/// of its own. The home and the statistics page both read it.
+pub(super) async fn readiness_profile(
     pool: &PgPool,
     token: &str,
     program: &str,
     version: &str,
-) -> Option<ReadinessSummary> {
+) -> Option<EvaluatedProfile> {
     let payload: Option<String> =
         sqlx::query_scalar("SELECT analytics.readiness_input($1,$2::uuid,$3)::text")
             .bind(token)
@@ -35,6 +37,16 @@ async fn readiness(
     if profile.target.program_id != program || profile.target.version != version {
         return None;
     }
+    Some(profile)
+}
+
+async fn readiness(
+    pool: &PgPool,
+    token: &str,
+    program: &str,
+    version: &str,
+) -> Option<ReadinessSummary> {
+    let profile = readiness_profile(pool, token, program, version).await?;
     Some(ReadinessSummary {
         title: profile.target.title,
         percent: profile

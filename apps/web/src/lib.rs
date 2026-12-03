@@ -65,6 +65,8 @@ pub mod review_page;
 pub mod scenario_studio;
 pub mod shell;
 #[cfg(feature = "ssr")]
+pub mod statistics_view;
+#[cfg(feature = "ssr")]
 pub mod study_plan;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
 mod study_timer;
@@ -1146,6 +1148,7 @@ mod tests {
                 scope: Some("program-uuid:2026 revisão".into()),
                 days: 90,
                 query: "?days=90&scope=program-uuid%3A2026+revis%C3%A3o".into(),
+                statistics: None,
                 data: learner_dashboard::Evidence {
                     scopes: vec![],
                     practice: learner_dashboard::Scores {

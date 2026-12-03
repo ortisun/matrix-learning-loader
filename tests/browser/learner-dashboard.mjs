@@ -130,6 +130,21 @@ export async function verifyLearnerDashboard(owner, other, anonymousPage, base, 
     assert.equal(await days.inputValue(), "7");
     await page.getByRole("heading", {name: "Atividade diária observada", exact: true}).waitFor();
     await page.getByRole("heading", {name: "Resultados observados por objetivo", exact: true}).waitFor();
+    // One program selected: its statistics, the domain matrix and a CSV export.
+    const statistics = page.getByRole("region", {name: "Estatísticas", exact: true});
+    await statistics.waitFor();
+    assert.match(await statistics.locator(".stat-tile").first().textContent(), /Tarefas resolvidas\s*\d+/);
+    await statistics.getByRole("table").filter({has: page.getByRole("columnheader", {name: "Situação"})}).waitFor();
+    assert.equal(await statistics.locator(".stat-forecast li").count(), 14);
+    const exportHref = await statistics.getByRole("link", {name: "Exportar CSV"}).getAttribute("href");
+    assert(exportHref.startsWith("/pt-BR/dashboard/export.csv?"), exportHref);
+    const csv = await page.request.get(new URL(exportHref, page.url()).href);
+    assert.equal(csv.status(), 200);
+    assert.match(csv.headers()["content-type"], /^text\/csv/);
+    assert.match(csv.headers()["cache-control"] ?? "", /no-store/);
+    const csvText = await csv.text();
+    assert(csvText.startsWith("section,item,metric,value\r\n") && csvText.includes("summary,7,tasks_solved,"));
+    assert.equal(await page.locator("script").count(), 0, "statistics stay server-rendered");
     const series = await dailyTimeline(page, 7);
     assert(totalActivity(series, "practice") >= 2, "daily series includes both recorded misses");
     assert(totalActivity(series, "exam") > 0, "a completed examination contributes to its UTC day");
