@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+
+// ADR 0020: a learner declares a certification track with an exam date, sees
+// its progress card, other learners never see it, and archiving removes it.
+export async function verifyTracks(author, reader) {
+  const base = new URL(author.url()).origin;
+  await author.goto(new URL("/pt-BR/tracks", base).href);
+  await author.getByRole("heading", {name: "Trilhas", exact: true}).waitFor();
+  assert.equal(await author.locator("script").count(), 0, "tracks stay server-rendered");
+  assert.equal(await author.locator('[data-nav="tracks"][aria-current="page"]').count(), 1);
+  const form = author.getByRole("region", {name: "Criar ou atualizar uma trilha"});
+  const program = await form.getByLabel("Certificação").locator("option").first().textContent();
+  const exam = new Date(Date.now() + 23 * 86400000).toISOString().slice(0, 10);
+  await form.getByLabel("Data da prova").fill(exam);
+  await form.getByLabel("Horas por semana").fill("8");
+  await form.getByRole("button", {name: "Salvar trilha"}).click();
+  const card = author.locator(".track-card").first();
+  await card.waitFor();
+  assert.match(await card.locator(".track-kind").textContent(), /^Certificação · em 2[23] dias$/);
+  assert(program.startsWith(await card.locator("h2").evaluate(h => h.firstChild.textContent)), program);
+  assert.match(await card.locator(".track-facts").textContent(), /Aulas concluídas\s*\d+ \/ \d+/);
+  assert.equal(await card.locator(".track-facts dd").last().textContent(), "8");
+
+  // Saving the same program again updates the track instead of adding one.
+  await form.getByLabel("Horas por semana").fill("10");
+  await form.getByRole("button", {name: "Salvar trilha"}).click();
+  await author.locator(".track-card .track-facts dd").last().filter({hasText: "10"}).waitFor();
+  assert.equal(await author.locator(".track-card").count(), 1);
+
+  await reader.goto(new URL("/pt-BR/tracks", base).href);
+  assert.equal(await reader.locator(".track-card").count(), 0, "tracks are private");
+
+  await card.getByRole("button", {name: "Arquivar"}).click();
+  await author.getByText("Nenhuma trilha ainda.", {exact: false}).waitFor();
+}
