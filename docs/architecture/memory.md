@@ -42,3 +42,11 @@ The review page shows the cards due today split into new (never reviewed) and re
 
 The page stays server-rendered with native forms and does not load the shared runtime, like the study plan, so keyboard shortcuts (Space to reveal, 1 to 4 to rate) are not offered; adding them needs a decision about scripts on review pages.
 
+## Card kinds and decks
+
+A card is `basic` or `command` (`memory.card.kind`, migration 0099). The card form offers "The answer is a command to type during review". During review a command card shows a field for the command; "Check" submits it with a plain GET and the server compares it with the answer using `learning_domain::recall::same_command`, which ignores a leading `$ ` prompt, line continuations and repeated whitespace but not case or argument order. The result and the answer are then shown; the learner still rates the recall. The page keeps working without scripts.
+
+Decks group cards by the curriculum domain of the lesson they came from; cards made from the error notebook form the "Error notebook" deck. `memory.card_decks(session, locale)` returns each deck with its due and total counts and each card's deck key (`<public program id>:<domain id>`), with domain titles in the page's language. `?deck=` limits the queue, its counts and the next card to one deck, and rating returns to the same deck.
+
+Deployment: apply migration 0099, add `kind` to the web login's column-level `INSERT` on `memory.card` (`INSERT (id,edition_id,question,answer,target,kind)`), and grant it `EXECUTE` on `memory.card_decks(text,text)`.
+

@@ -120,7 +120,7 @@ GRANT SELECT ON simulation.my_attempt,simulation.lesson_lab,simulation.my_practi
 GRANT EXECUTE ON FUNCTION simulation.request_lab(uuid,uuid,uuid),simulation.submit_lab(uuid) TO web_test;
 GRANT USAGE ON SCHEMA memory TO web_test;
 GRANT SELECT ON memory.card TO web_test;
-GRANT INSERT (id,edition_id,question,answer,target) ON memory.card TO web_test;
+GRANT INSERT (id,edition_id,question,answer,target,kind) ON memory.card TO web_test;
 GRANT SELECT,INSERT ON memory.review TO web_test;
 GRANT EXECUTE ON FUNCTION memory.create_mistake_card(text,uuid,uuid,text,text,smallint) TO web_test;
 GRANT SELECT (card_id,width,height,description) ON memory.visual_card TO web_test;
@@ -285,6 +285,7 @@ GRANT EXECUTE ON FUNCTION workspace.save_highlight(text,uuid,text,text,text,text
     workspace.highlight_library(text,text[],uuid,text,boolean,boolean,text,integer),
     workspace.read_highlight(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.home_dashboard(text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION memory.card_decks(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.link_highlight_card(text,uuid,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.set_lesson_completion(text,uuid,boolean),
     workspace.completed_lessons(text) TO web_test;
@@ -402,6 +403,7 @@ db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examina
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/study-time.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlights.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/lesson-completion.sql
