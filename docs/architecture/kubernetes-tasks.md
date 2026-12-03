@@ -25,3 +25,7 @@ target/debug/kind-task-lab verify providers/kubernetes/examples/scale-web.task.j
 The command needs Docker, kind v0.33.0 and the pinned `kindest/node:v1.37.0` image. It creates a fresh cluster (with one worker when `cluster.nodes` is 2), applies the setup, observes every check, applies the solution and observes again, then deletes the cluster. It fails unless the untouched setup scores below 50 and the solution scores 100, and prints both evaluations as JSON. The example takes under a minute on a laptop.
 
 Every `kubernetes-task/v1` file under `content/programs/*/*/labs/` is validated by the unit tests of `learning_domain`.
+
+## Publish a task
+
+A task is published as a scenario ([ADR 0018](../adr/0018-kubernetes-task-attempts-on-kind.md)). List it in a scenario package manifest with `ttl_seconds` equal to the task's own value and import it with `catalog-check --scenario-package`. The qualification worker verifies it on a disposable cluster and records contract `kubernetes-task/v1`. An independent reviewer then approves the revision. Until learner attempts for tasks are available, an approved task does not appear in lessons.

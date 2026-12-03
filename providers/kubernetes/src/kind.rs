@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-const NODE_IMAGE: &str =
+pub const NODE_IMAGE: &str =
     "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5";
 const KIND_VERSION: &str = "v0.33.0";
 const KIND_CONFIG: &str = r#"kind: Cluster

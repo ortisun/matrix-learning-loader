@@ -1,3 +1,4 @@
+use learning_domain::kubernetes_task;
 use learning_lab::authoring::{Document, MAX_DRAFT_BYTES, MAX_STORED_DOCUMENT_BYTES, valid_scope};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -168,7 +169,13 @@ fn load(program: &str, path: &Path) -> Result<Package> {
         }
         let raw = read_bounded(&candidate, MAX_DRAFT_BYTES, "scenario")?;
         let text = String::from_utf8(raw)?;
-        let document = Document::load(&text)?;
+        let document = load_document(&text)?;
+        if document
+            .ttl_seconds
+            .is_some_and(|ttl| i64::from(ttl) != i64::from(entry.ttl_seconds))
+        {
+            return Err("a kubernetes task's package TTL must equal its ttl_seconds".into());
+        }
         let key = ScenarioKey {
             curriculum: manifest.curriculum_version.clone(),
             objective: document.objective.clone(),
@@ -190,6 +197,42 @@ fn load(program: &str, path: &Path) -> Result<Package> {
         program,
         curriculum: manifest.curriculum_version,
         scenarios,
+    })
+}
+
+struct LoadedDocument {
+    id: String,
+    version: u32,
+    objective: String,
+    ttl_seconds: Option<u32>,
+    value: serde_json::Value,
+}
+
+/// A package scenario is either a container document or, when it declares
+/// `kubernetes-task/v1`, a Kubernetes task (ADR 0018).
+fn load_document(text: &str) -> Result<LoadedDocument> {
+    let value: serde_json::Value = serde_json::from_str(text)?;
+    if value.get("format").and_then(serde_json::Value::as_str) == Some(kubernetes_task::FORMAT) {
+        let task: kubernetes_task::Task = serde_json::from_value(value.clone())?;
+        task.validate()?;
+        if !valid_scope(&task.objective) || text.len() > MAX_STORED_DOCUMENT_BYTES {
+            return Err("invalid kubernetes task scope or size".into());
+        }
+        return Ok(LoadedDocument {
+            id: task.id,
+            version: task.version,
+            objective: task.objective,
+            ttl_seconds: Some(task.ttl_seconds),
+            value,
+        });
+    }
+    let document = Document::load(text)?;
+    Ok(LoadedDocument {
+        id: document.id,
+        version: document.version,
+        objective: document.objective,
+        ttl_seconds: None,
+        value: document.value,
     })
 }
 
@@ -323,6 +366,34 @@ mod tests {
     fn manifest(scenarios: &str) -> Vec<u8> {
         format!(r#"{{"format_version":1,"curriculum_version":"1.37","scenarios":{scenarios}}}"#)
             .into_bytes()
+    }
+
+    #[test]
+    fn kubernetes_tasks_load_with_their_ttl_and_must_match_the_package() {
+        let task = include_str!("../../../providers/kubernetes/examples/scale-web.task.json");
+        let loaded = load_document(task).unwrap();
+        assert_eq!(loaded.ttl_seconds, Some(1800));
+        assert_eq!(loaded.value["format"], "kubernetes-task/v1");
+
+        let directory = std::env::temp_dir().join(format!("task-package-{}", Uuid::new_v4()));
+        fs::create_dir_all(directory.join("labs")).unwrap();
+        fs::write(directory.join("labs/task.json"), task).unwrap();
+        let program = Uuid::new_v4().to_string();
+        for (ttl, ok) in [(1800, true), (900, false)] {
+            fs::write(
+                directory.join("manifest.json"),
+                manifest(&format!(
+                    r#"[{{"file":"labs/task.json","ttl_seconds":{ttl}}}]"#
+                )),
+            )
+            .unwrap();
+            assert_eq!(load(&program, &directory.join("manifest.json")).is_ok(), ok);
+        }
+        fs::remove_dir_all(directory).unwrap();
+
+        let mut broken: serde_json::Value = serde_json::from_str(task).unwrap();
+        broken["checks"] = serde_json::json!([]);
+        assert!(load_document(&broken.to_string()).is_err());
     }
 
     #[test]
