@@ -227,6 +227,9 @@ pub struct LessonContext {
     /// Approved practice questions answered inside the lesson.
     #[serde(default)]
     pub quiz: Vec<LessonQuestion>,
+    /// Highlights of this lesson without a flashcard yet.
+    #[serde(default)]
+    pub pending_cards: usize,
 }
 
 /// One single-choice question in the lesson, with the learner's latest result.
@@ -463,9 +466,19 @@ fn notes_view(
     locale: Locale,
     base: &str,
     highlights: Option<AnyView>,
+    bulk_cards: Option<(String, usize)>,
     note: Option<NoteSummary>,
     drawings: Vec<DrawingSummary>,
 ) -> AnyView {
+    let bulk_cards = bulk_cards.map(|(csrf, count)| {
+        view! {
+            <form class="notes-bulk" method="post" action=format!("{base}/highlight-cards")>
+                <input type="hidden" name="csrf" value=csrf/>
+                <button type="submit">{format!("{} ({count})",
+                    locale.text("Make flashcards from highlights", "Gerar flashcards dos destaques"))}</button>
+            </form>
+        }
+    });
     let drawing_count = drawings.len();
     let note_count = usize::from(note.is_some());
     let tab = |id: &'static str, label: &'static str, count: Option<String>, selected: bool| {
@@ -545,6 +558,7 @@ fn notes_view(
             <section class="notes-panel" id="notes-highlights" aria-labelledby="notes-tab-highlights">
                 <h3 class="notes-panel-title">{locale.text("Highlights", "Destaques")}</h3>
                 {highlights}
+                {bulk_cards}
             </section>
             <section class="notes-panel" id="notes-note" aria-labelledby="notes-tab-note">
                 <h3 class="notes-panel-title">{locale.text("Note", "Nota")}</h3>
@@ -586,6 +600,7 @@ pub fn LessonScreen(
         questions,
         completion,
         quiz,
+        pending_cards,
     } = context;
     let place = outline.as_ref().and_then(Outline::place);
     let module = outline
@@ -829,6 +844,10 @@ pub fn LessonScreen(
         document.blocks,
         &lesson_text::Render::new(locale, &assets, &figures),
     );
+    let bulk_cards = highlights
+        .clone()
+        .filter(|_| pending_cards > 0)
+        .map(|csrf| (csrf, pending_cards));
     let (marking, overlays) = match highlights {
         Some(csrf) => {
             let (rail, overlays) =
@@ -839,7 +858,7 @@ pub fn LessonScreen(
     };
     let notes = marking
         .is_some()
-        .then(|| notes_view(locale, &base, marking, note, drawings));
+        .then(|| notes_view(locale, &base, marking, bulk_cards, note, drawings));
     let has_outline = outline.is_some();
     let has_notes = notes.is_some();
     let outline = outline.map(|outline| outline_view(locale, outline, toc));
@@ -962,6 +981,7 @@ mod tests {
                 csrf: "done-seal".into(),
             }),
             quiz: vec![],
+            pending_cards: 2,
         };
         let html = view! {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
@@ -1019,6 +1039,8 @@ mod tests {
         assert!(html.contains("Revision 2 · 2026-12-01"));
         assert!(html.contains("href=\"/en-US/lessons/edition-uuid/diagrams/excalidraw\""));
         assert_eq!(html.matches("role=\"tab\"").count(), 3);
+        assert!(html.contains("action=\"/en-US/lessons/edition-uuid/highlight-cards\""));
+        assert!(html.contains("Make flashcards from highlights (2)"));
     }
 
     #[test]

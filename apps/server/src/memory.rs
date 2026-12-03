@@ -47,12 +47,21 @@ pub async fn new_card(
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = token(&headers)?;
-    let (question, answer) = match source.highlight {
-        Some(id) => super::highlights::card_prefill(&pool, token, &id)
-            .await
-            .unwrap_or_default(),
-        None => Default::default(),
+    let prefill = match &source.highlight {
+        Some(id) => super::highlights::card_prefill(&pool, token, id).await,
+        None => None,
     };
+    // Link only a highlight the learner could read.
+    let highlight = prefill
+        .is_some()
+        .then(|| {
+            source
+                .highlight
+                .as_deref()
+                .and_then(|id| super::editorial::canonical_id(id).ok())
+        })
+        .flatten();
+    let (question, answer) = prefill.unwrap_or_default();
     let mut tx = notebook::scoped(&pool, token).await?;
     let title = notebook::context(&mut tx, &edition, lang).await?;
     let id: String = sqlx::query_scalar("SELECT gen_random_uuid()::text")
@@ -70,6 +79,7 @@ pub async fn new_card(
             csrf,
             question,
             answer,
+            highlight,
         },
     )))
 }
@@ -81,6 +91,8 @@ pub struct CardForm {
     answer: String,
     target: u8,
     csrf: String,
+    #[serde(default)]
+    highlight: Option<String>,
 }
 
 pub(super) fn valid_card(question: &str, answer: &str, target: i16) -> bool {
@@ -128,6 +140,20 @@ pub async fn create(
         .map_err(db)?;
         if same != Some(true) {
             return Err(StatusCode::CONFLICT);
+        }
+    }
+    if let Some(highlight) = form.highlight.as_deref().filter(|id| !id.is_empty()) {
+        let highlight = super::editorial::canonical_id(highlight)?;
+        let linked: String =
+            sqlx::query_scalar("SELECT workspace.link_highlight_card($1,$2::uuid,$3::uuid)")
+                .bind(token)
+                .bind(highlight)
+                .bind(&form.id)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(db)?;
+        if linked != "ok" {
+            return Err(StatusCode::NOT_FOUND);
         }
     }
     tx.commit().await.map_err(db)?;

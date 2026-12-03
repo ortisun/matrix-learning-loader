@@ -285,6 +285,7 @@ GRANT EXECUTE ON FUNCTION workspace.save_highlight(text,uuid,text,text,text,text
     workspace.highlight_library(text,text[],uuid,text,boolean,boolean,text,integer),
     workspace.read_highlight(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.home_dashboard(text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.link_highlight_card(text,uuid,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.set_lesson_completion(text,uuid,boolean),
     workspace.completed_lessons(text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.lesson_outline(text,uuid) TO web_test;
@@ -401,6 +402,7 @@ db -v owner_token="$token" -v unrelated_token="$other_token" < tests/sql/examina
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/generated-laboratory-drafts.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/study-time.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlights.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/lesson-completion.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/lesson-outline.sql

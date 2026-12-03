@@ -32,6 +32,10 @@ pub(super) fn router() -> Router<PgPool> {
         .route("/{locale}/highlights", get(library))
         .route("/{locale}/highlights/export.md", get(export))
         .route("/{locale}/highlights/{id}", post(change_form))
+        .route(
+            "/{locale}/lessons/{edition}/highlight-cards",
+            post(cards_from_lesson),
+        )
         .layer(DefaultBodyLimit::max(16 * 1024))
 }
 
@@ -212,6 +216,86 @@ async fn change_form(
     ok(apply(&pool, token, &id, change).await?)?;
     Ok(notebook::private(
         Redirect::to(&format!("/{code}/highlights")).into_response(),
+    ))
+}
+
+/// Highlights of the lesson that have no flashcard yet.
+pub(super) async fn without_cards(pool: &PgPool, token: &str, edition: &str) -> Vec<Highlight> {
+    let Ok(edition) = editorial::canonical_id(edition) else {
+        return Vec::new();
+    };
+    let Ok(value) = call(
+        pool,
+        "SELECT workspace.lesson_highlights($1,$2::uuid)::text",
+        |q| q.bind(token.to_owned()).bind(edition),
+    )
+    .await
+    else {
+        return Vec::new();
+    };
+    value
+        .get("highlights")
+        .cloned()
+        .and_then(|list| serde_json::from_value::<Vec<Highlight>>(list).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|highlight| highlight.card.is_none())
+        .collect()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BulkCards {
+    csrf: String,
+}
+
+/// Make a flashcard from every highlight of the lesson that has none: the note
+/// becomes the question, or the passage becomes a cloze card. Highlights
+/// without a note or a term to hide are skipped.
+async fn cards_from_lesson(
+    State(pool): State<PgPool>,
+    Path((code, edition)): Path<(String, String)>,
+    headers: HeaderMap,
+    Form(form): Form<BulkCards>,
+) -> Result<Response, StatusCode> {
+    locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    checked(token, &form.csrf)?;
+    let edition = editorial::canonical_id(&edition).map_err(|_| StatusCode::NOT_FOUND)?;
+    let pending = without_cards(&pool, token, &edition).await;
+    let mut tx = notebook::scoped(&pool, token).await?;
+    for highlight in pending {
+        let Some(card) = learning_domain::highlight_cards::highlight_card(
+            &highlight.quote,
+            highlight.note.as_deref(),
+        ) else {
+            continue;
+        };
+        let id: String = sqlx::query_scalar(
+            "INSERT INTO memory.card(id,edition_id,question,answer,target)
+             VALUES(gen_random_uuid(),$1::uuid,$2,$3,0.9) RETURNING id::text",
+        )
+        .bind(&edition)
+        .bind(&card.question)
+        .bind(&card.answer)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+        let linked: String =
+            sqlx::query_scalar("SELECT workspace.link_highlight_card($1,$2::uuid,$3::uuid)")
+                .bind(token)
+                .bind(&highlight.id)
+                .bind(&id)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(unavailable)?;
+        if linked != "ok" {
+            return Err(status_code(&linked));
+        }
+    }
+    tx.commit().await.map_err(unavailable)?;
+    Ok(notebook::private(
+        Redirect::to(&format!("/{code}/lessons/{edition}#notes-highlights")).into_response(),
     ))
 }
 

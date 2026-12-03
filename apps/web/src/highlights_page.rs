@@ -38,6 +38,40 @@ pub struct Highlight {
     pub lesson_title: String,
     #[serde(default)]
     pub program: Option<String>,
+    /// The flashcard made from this highlight, when there is one.
+    #[serde(default)]
+    pub card: Option<LinkedCard>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkedCard {
+    pub id: String,
+    /// Due for review now.
+    pub due: bool,
+    #[serde(default)]
+    pub due_on: Option<String>,
+    #[serde(default)]
+    pub reviews: i64,
+}
+
+/// "Flashcard · due now" / "Flashcard · next review 2026-12-09".
+pub fn card_status(locale: Locale, card: &LinkedCard) -> String {
+    if card.due {
+        format!(
+            "{} · {}",
+            locale.text("Flashcard", "Flashcard"),
+            locale.text("due now", "vence agora")
+        )
+    } else {
+        match &card.due_on {
+            Some(date) => format!(
+                "{} · {} {date}",
+                locale.text("Flashcard", "Flashcard"),
+                locale.text("next review", "próxima revisão")
+            ),
+            None => locale.text("Flashcard", "Flashcard").to_owned(),
+        }
+    }
 }
 
 fn default_style() -> String {
@@ -146,7 +180,9 @@ pub fn lesson_tools(locale: Locale, edition: String, csrf: String) -> (AnyView, 
             data-label-removed=locale.text("Highlight removed.", "Destaque removido.")
             data-label-copied=locale.text("Passage copied.", "Trecho copiado.")
             data-label-failed=locale.text("Could not save the highlight. Try again.", "Não foi possível salvar o destaque. Tente novamente.")
-            data-label-orphan=locale.text("Not found in this revision", "Não encontrado nesta revisão")>
+            data-label-orphan=locale.text("Not found in this revision", "Não encontrado nesta revisão")
+            data-label-card-due=locale.text("Flashcard · due now", "Flashcard · vence agora")
+            data-label-card-next=locale.text("Flashcard · next review", "Flashcard · próxima revisão")>
             <ul class="hl-legend">{CATEGORIES.into_iter().map(|category| view! {
                 <li data-category=category><span aria-hidden="true"></span>{category_label(locale, category)}</li>
             }).collect_view()}</ul>
@@ -302,7 +338,13 @@ fn entry(locale: Locale, base: &str, csrf: &str, highlight: Highlight) -> impl I
             {highlight.note.clone().map(|note| view! { <p class="hl-card-note">{note}</p> })}
             <p class="hl-card-actions">
                 <a href=open>{locale.text("Go to passage", "Ir para o trecho")}</a>
-                <a href=card>{locale.text("Turn into flashcard", "Virar flashcard")}</a>
+                {match &highlight.card {
+                    Some(linked) => view! {
+                        <a class="hl-card-linked" class:due=linked.due href=format!("/{}/reviews", locale.code())>
+                            {card_status(locale, linked)}</a>
+                    }.into_any(),
+                    None => view! { <a href=card>{locale.text("Turn into flashcard", "Virar flashcard")}</a> }.into_any(),
+                }}
             </p>
             <details class="hl-card-edit">
                 <summary>{edit_label}</summary>

@@ -348,6 +348,8 @@ pub enum Page {
         csrf: String,
         question: String,
         answer: String,
+        /// The highlight the card is made from, linked when it is saved.
+        highlight: Option<String>,
     },
     #[cfg(feature = "ssr")]
     #[serde(skip)]
@@ -682,10 +684,11 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::Home(home) => view! { <home_page::HomeScreen locale home=*home/> }.into_any(),
         #[cfg(feature = "ssr")]
-        Page::CreateCard {edition,title,id,csrf,question,answer} => view! {
+        Page::CreateCard {edition,title,id,csrf,question,answer,highlight} => view! {
             <a href=format!("/{}/lessons/{edition}",locale.code())>{title}</a>
             <h1>{locale.text("Create flashcard","Criar cartão")}</h1>
             <form method="post"><input type="hidden" name="id" value=id/><input type="hidden" name="csrf" value=csrf/>
+            {highlight.map(|highlight| view! { <input type="hidden" name="highlight" value=highlight/> })}
             <label for="question">{locale.text("Question","Pergunta")}</label><textarea id="question" name="question" required maxlength=8000>{question}</textarea>
             <label for="answer">{locale.text("Answer","Resposta")}</label><textarea id="answer" name="answer" required maxlength=32000>{answer}</textarea>
             <label for="target">{locale.text("Desired retention (%)","Retenção desejada (%)")}</label>

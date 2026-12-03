@@ -27,3 +27,12 @@ Every operation goes through SECURITY DEFINER functions in `workspace` (migratio
 ## Deployment
 
 Apply migration 0094 and grant the web login `workspace.save_highlight(text,uuid,text,text,text,text,text,text,text,smallint)`, `workspace.change_highlight(text,uuid,text,text,text,text)`, `workspace.lesson_highlights(text,uuid)`, `workspace.highlight_library(text,text[],uuid,text,boolean,boolean,text,integer)` and `workspace.read_highlight(text,uuid)`.
+
+## Flashcards from highlights
+
+A card made from a highlight is linked to it (`workspace.highlight.card_id`, migration 0098), so the lesson's highlight list and the "Highlights and notes" page show "Flashcard · due now" or the next review date instead of "Turn into flashcard". The card form opened from a highlight carries the highlight id and links it in the same transaction as the card; `workspace.link_highlight_card` accepts only the learner's own highlight and card, and deleting the card clears the link.
+
+"Make flashcards from highlights (N)" in the lesson's notes column makes a card for every highlight of the lesson that has none, with the default 90 % retention. A highlight with a note becomes a question (the note) and answer (the passage). Without a note, `learning_domain::highlight_cards` makes a cloze card: the first technical term (inner capitals, digits, inner punctuation or an all-capital acronym) or else the longest uncommon word of five letters or more is replaced by a blank, and the answer gives the term and the passage. A passage with nothing to hide is skipped, and N counts only highlights that would produce a card.
+
+Deployment: apply migration 0098 and grant the web login `EXECUTE` on `workspace.link_highlight_card(text,uuid,uuid)`.
+

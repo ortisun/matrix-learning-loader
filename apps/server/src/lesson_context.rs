@@ -3,7 +3,7 @@
 //! of labs and practice questions. Each read is best effort, so a failure here
 //! never hides the lesson itself.
 
-use super::{assessment, editorial, lesson_completion, notebook};
+use super::{assessment, editorial, highlights, lesson_completion, notebook};
 use learning_web::lesson_page::{
     Completion, DrawingSummary, LessonContext, NoteSummary, Outline, note_excerpt,
 };
@@ -78,14 +78,16 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
         questions,
         completion: None,
         quiz,
+        pending_cards: 0,
     })
 }
 
 pub(super) async fn load(pool: &PgPool, token: &str, edition: &str) -> LessonContext {
-    let (mut outline, workspace, completed) = tokio::join!(
+    let (mut outline, workspace, completed, pending) = tokio::join!(
         outline(pool, token, edition),
         workspace(pool, token, edition),
-        lesson_completion::completed(pool, token)
+        lesson_completion::completed(pool, token),
+        highlights::without_cards(pool, token, edition)
     );
     let mut completed_on = None;
     if let Some(outline) = outline.as_mut() {
@@ -114,6 +116,16 @@ pub(super) async fn load(pool: &PgPool, token: &str, edition: &str) -> LessonCon
                 &editorial::canonical_id(edition).unwrap_or_else(|_| edition.to_owned()),
             ),
         }),
+        pending_cards: pending
+            .iter()
+            .filter(|highlight| {
+                learning_domain::highlight_cards::highlight_card(
+                    &highlight.quote,
+                    highlight.note.as_deref(),
+                )
+                .is_some()
+            })
+            .count(),
         ..workspace.unwrap_or_default()
     }
 }
