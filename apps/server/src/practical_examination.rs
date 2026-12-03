@@ -13,6 +13,7 @@ use learning_domain::{examination::AccessProfile, practical::practical_grade};
 use learning_web::{
     LabCriterionResult, Locale, Page,
     examination::AccessNotice,
+    practical_exam_tasks::ExamTask,
     practical_examination::{PracticalBlueprint, PracticalExam, PracticalResult},
 };
 use serde::Deserialize;
@@ -40,7 +41,12 @@ pub(super) fn router() -> Router<PgPool> {
             "/{locale}/exams/practical/{attempt}",
             get(open).post(submit),
         )
-        .layer(DefaultBodyLimit::max(4096))
+        .route(
+            "/{locale}/exams/practical/{attempt}/tasks/{ordinal}",
+            post(save_task),
+        )
+        // A task draft holds up to 16 KiB of notes.
+        .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(axum::middleware::map_response(|response: Response| async {
             notebook::private(response)
         }))
@@ -52,6 +58,10 @@ pub(super) fn path(locale: Locale, attempt: &str) -> String {
 
 fn start_csrf(token: &str, blueprint: &str) -> String {
     notebook::form_key(token, &format!("practical-exam-start/{blueprint}"))
+}
+
+fn task_csrf(token: &str, attempt: &str, ordinal: u32) -> String {
+    notebook::form_key(token, &format!("practical-exam-task/{attempt}/{ordinal}"))
 }
 
 fn submit_csrf(token: &str, attempt: &str) -> String {
@@ -161,6 +171,46 @@ fn result(data: &str) -> Result<PracticalResult> {
     })
 }
 
+/// The tasks of a mock exam attempt; empty for a single laboratory.
+async fn tasks(pool: &PgPool, token: &str, attempt: &str, open: bool) -> Result<Vec<ExamTask>> {
+    let rows = sqlx::query(
+        "SELECT ordinal,task_id,title,instructions,context,weight,domain,flagged,draft,revision,
+         viewed_seconds,checks::text AS checks
+         FROM examination.read_practical_exam_tasks($1,$2::uuid)",
+    )
+    .bind(token)
+    .bind(attempt)
+    .fetch_all(pool)
+    .await
+    .map_err(catalog_admin::database_error)?;
+    rows.into_iter()
+        .map(|row| {
+            let ordinal = u32::try_from(row.get::<i32, _>("ordinal"))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            let checks = row
+                .get::<Option<String>, _>("checks")
+                .map(|checks| serde_json::from_str(&checks))
+                .transpose()
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            Ok(ExamTask {
+                ordinal,
+                id: row.get("task_id"),
+                title: row.get("title"),
+                instructions: row.get("instructions"),
+                context: row.get("context"),
+                weight: u32::try_from(row.get::<i32, _>("weight")).unwrap_or(0),
+                domain: row.get("domain"),
+                flagged: row.get("flagged"),
+                draft: row.get("draft"),
+                revision: row.get("revision"),
+                viewed_seconds: u32::try_from(row.get::<i32, _>("viewed_seconds")).unwrap_or(0),
+                checks,
+                csrf: open.then(|| task_csrf(token, attempt, ordinal)),
+            })
+        })
+        .collect()
+}
+
 async fn read(
     pool: &PgPool,
     token: &str,
@@ -187,7 +237,10 @@ async fn read(
     } else {
         None
     };
+    let tasks = tasks(pool, token, &attempt, ready).await?;
     Ok(PracticalExam {
+        current: u32::from(!tasks.is_empty()),
+        tasks,
         title: row.get("title"),
         state,
         access_profile: profile(row.get("access_profile"))?,
@@ -200,23 +253,87 @@ async fn read(
     })
 }
 
+#[derive(Deserialize)]
+pub(super) struct TaskQuery {
+    #[serde(default)]
+    task: Option<u32>,
+}
+
 async fn open(
     State(pool): State<PgPool>,
     terminal: Option<Extension<terminal::TerminalOrigin>>,
     Path((code, attempt)): Path<(String, String)>,
+    axum::extract::Query(query): axum::extract::Query<TaskQuery>,
     headers: HeaderMap,
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let attempt = editorial::canonical_id(&attempt)?;
-    let exam = read(
+    // Opening a task of a running mock exam starts its clock.
+    let current = query.task.unwrap_or(1);
+    let _: String =
+        sqlx::query_scalar("SELECT examination.view_practical_exam_task($1,$2::uuid,$3)")
+            .bind(token)
+            .bind(&attempt)
+            .bind(i32::try_from(current).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?)
+            .fetch_one(&pool)
+            .await
+            .map_err(catalog_admin::database_error)?;
+    let mut exam = read(
         &pool,
         token,
         attempt,
         terminal.is_some_and(|Extension(terminal)| terminal.browser_enabled()),
     )
     .await?;
+    if !exam.tasks.is_empty() {
+        exam.current = current.clamp(1, exam.tasks.len() as u32);
+    }
     Ok(render(lang, Page::PracticalExam(Box::new(exam))))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TaskForm {
+    csrf: String,
+    revision: i32,
+    #[serde(default)]
+    flagged: Option<String>,
+    draft: String,
+}
+
+/// Save a mock exam task's flag and notes, then return to it.
+async fn save_task(
+    State(pool): State<PgPool>,
+    Path((code, attempt, ordinal)): Path<(String, String, u32)>,
+    headers: HeaderMap,
+    Form(form): Form<TaskForm>,
+) -> Result<Response> {
+    let lang = locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let attempt = editorial::canonical_id(&attempt)?;
+    authoring::validate_form_key(&form.csrf, &task_csrf(token, &attempt, ordinal))?;
+    let (status, _): (String, Option<i32>) = sqlx::query_as(
+        "SELECT status,revision FROM examination.save_practical_exam_task($1,$2::uuid,$3,$4,$5,$6)",
+    )
+    .bind(token)
+    .bind(&attempt)
+    .bind(i32::try_from(ordinal).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?)
+    .bind(form.revision)
+    .bind(form.flagged.is_some())
+    .bind(&form.draft)
+    .fetch_one(&pool)
+    .await
+    .map_err(catalog_admin::database_error)?;
+    match status.as_str() {
+        "saved" => {
+            Ok(Redirect::to(&format!("{}?task={ordinal}", path(lang, &attempt))).into_response())
+        }
+        "conflict" => Err(StatusCode::CONFLICT),
+        "closed" => Ok(Redirect::to(&path(lang, &attempt)).into_response()),
+        "invalid" => Err(StatusCode::UNPROCESSABLE_ENTITY),
+        _ => Err(StatusCode::NOT_FOUND),
+    }
 }
 
 #[derive(Deserialize)]

@@ -26,6 +26,12 @@ pub struct PracticalExam {
     pub terminal_csrf: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<PracticalResult>,
+    /// The tasks of a Kubernetes mock exam; empty for a single laboratory.
+    #[serde(default)]
+    pub tasks: Vec<crate::practical_exam_tasks::ExamTask>,
+    /// The open task (1-based) of a mock exam.
+    #[serde(default)]
+    pub current: u32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -195,6 +201,8 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
         submit_csrf,
         terminal_csrf,
         result,
+        tasks,
+        current,
     } = exam;
     let strict = access_profile == AccessProfile::StrictClosedBook;
     let ready = state == "ready";
@@ -206,6 +214,18 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
         .flatten()
         .map(|csrf| view! { <Terminal locale attempt_id=id.clone() csrf/> }.into_any());
     let route = format!("/{}/exams/practical/{id}", locale.code());
+    let exam_results = result
+        .as_ref()
+        .filter(|_| !tasks.is_empty())
+        .map(|result| crate::practical_exam_tasks::results(locale, &tasks, &result.criteria));
+    let exam_tasks = (!tasks.is_empty() && result.is_none()).then(|| {
+        view! {
+            <div class="exam-task-layout">
+                {crate::practical_exam_tasks::navigator(locale, &route, &tasks, current)}
+                {crate::practical_exam_tasks::task_panel(locale, &route, &tasks, current)}
+            </div>
+        }
+    });
     let state_label = match state.as_str() {
         "queued" => locale.text("Queued", "Na fila"),
         "provisioning" => locale.text("Preparing environment", "Preparando ambiente"),
@@ -247,7 +267,7 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
             {(strict && show_countdown).then(|| view! { <ClosedBookPolicy locale/> })}
             {if let Some(result) = result {
                 view! { <div class="practical-layout completed">
-                    <div><Grade locale result/></div>
+                    <div><Grade locale result/>{exam_results}</div>
                     <aside class="practical-brief">
                         <h2>{locale.text("Task instructions", "Instruções da tarefa")}</h2>
                         <p>{instructions}</p>
@@ -258,6 +278,7 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
                     <section class="practical-brief" aria-labelledby="practical-task-title">
                         <h2 id="practical-task-title">{locale.text("Task instructions", "Instruções da tarefa")}</h2>
                         <p>{instructions}</p>
+                        {exam_tasks}
                     </section>
                     <aside class="practical-control">
                         {if preparing {
@@ -347,6 +368,8 @@ mod tests {
             submit_csrf: None,
             terminal_csrf: None,
             result: None,
+            tasks: Vec::new(),
+            current: 0,
         }
     }
 

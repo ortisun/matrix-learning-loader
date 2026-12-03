@@ -54,6 +54,7 @@ pub mod notebook_page;
 pub mod personal_graph;
 #[cfg(feature = "ssr")]
 pub mod practical_blueprint_studio;
+pub mod practical_exam_tasks;
 pub mod practical_examination;
 #[cfg(feature = "ssr")]
 pub mod question_studio;

@@ -111,6 +111,14 @@ learner_kubectl() {
     docker exec -i --user 10001:10001 -w /work "$terminal" kubectl --request-timeout=20s "$@"
 }
 [[ $(learner_kubectl config get-contexts -o name | sort | tr '\n' ' ') == 'k8s-c1 k8s-c2 ' ]]
+# The exam page reads the tasks without their checks, keeps a flag and notes
+# per task and measures the time on each task.
+[[ $(db -c "SELECT count(*) FILTER(WHERE checks IS NULL)||' '||string_agg(context,',' ORDER BY ordinal) FROM examination.read_practical_exam_tasks('$learner_token','$attempt_id')") == '2 k8s-c1,k8s-c2' ]]
+[[ $(db -c "SELECT examination.view_practical_exam_task('$learner_token','$attempt_id',1)") == viewed ]]
+[[ $(db -c "SELECT status||' '||revision FROM examination.save_practical_exam_task('$learner_token','$attempt_id',2,0,true,'check the service later')") == 'saved 1' ]]
+[[ $(db -c "SELECT status FROM examination.save_practical_exam_task('$learner_token','$attempt_id',2,0,false,'stale form')") == conflict ]]
+[[ $(db -c "SELECT examination.view_practical_exam_task('$learner_token','$attempt_id',2)") == viewed ]]
+[[ $(db -c "SELECT flagged||' '||draft FROM examination.read_practical_exam_tasks('$learner_token','$attempt_id') WHERE ordinal=2") == 'true check the service later' ]]
 # Each task is solved on its own context, as in the real exam.
 for index in 0 1; do
     context=$(jq -r ".tasks[$index].context" "$tmp/package/exams/exam.json")
@@ -131,6 +139,8 @@ worker
 worker
 [[ $(state) == completed ]]
 [[ $(db -c "SELECT result->>'evaluator'||' '||(result->>'score')||'/'||(result->>'maximum') FROM simulation.attempt WHERE id='$attempt_id'") == 'kubernetes-exam/1 10000/10000' ]]
+[[ $(db -c "SELECT count(*) FROM examination.read_practical_exam_tasks('$learner_token','$attempt_id') WHERE jsonb_array_length(checks)>0") == 2 ]]
+[[ $(db -c "SELECT examination.view_practical_exam_task('$learner_token','$attempt_id',1)") == closed ]]
 worker
 [[ -n $(db -c "SELECT cleaned_at FROM simulation.attempt WHERE id='$attempt_id'") ]]
 if kind get clusters 2>/dev/null | grep -q "matrix-kx-$(tr -d - <<<"$attempt_id" | cut -c1-12)"; then
