@@ -252,6 +252,7 @@ try {
   await (await import("./personal-graph.mjs")).verifyPersonalGraph(
     first, reader.context(), page, base, lessonByLocale,
   );
+  await verifyLessonQuestions(first, lessonByLocale.get("en-US"));
   assert.deepEqual(errors, []);
   console.log("SSR, hydration and keyboard interaction passed in both locales.");
 } finally {
@@ -280,6 +281,37 @@ async function verifyHome(context, base, locale) {
     assert.deepEqual(errors, []);
   } finally {
     await home.close();
+  }
+}
+
+// Questions inside the lesson are plain forms: a wrong answer shows the
+// feedback, and answering again records a new attempt. Runs last so earlier
+// readiness checks see no practice evidence.
+async function verifyLessonQuestions(context, lessonUrl) {
+  const page = await context.newPage();
+  try {
+    await page.goto(lessonUrl);
+    const quiz = page.getByRole("region", {name: "Check what you learned"});
+    // Earlier steps may publish a newer revision of the fixture item; the
+    // lesson always shows the latest approved revision.
+    const question = quiz.getByRole("group", {name: /^Question 1 of 1/});
+    await question.getByLabel("Node").check();
+    // The learner may have answered this item on the practice page already.
+    await quiz.getByRole("button", {name: /^Answer( again)?$/}).click();
+    await page.waitForURL(/#lesson-questions$/);
+    const result = quiz.getByRole("status");
+    await result.waitFor();
+    assert.match(await result.textContent(), /^(Correct\.|Not yet\.) /);
+    assert.equal(await quiz.locator('li[data-state="right"]').count(), 1);
+    await quiz.getByRole("group", {name: /^Question 1 of 1/}).getByLabel("Role").check();
+    await quiz.getByRole("button", {name: "Answer again"}).click();
+    await page.waitForURL(/#lesson-questions$/);
+    const second = await quiz.getByRole("status").textContent();
+    const roleRight = await quiz.locator('li[data-state="right"] label').textContent();
+    assert.equal(second.startsWith("Correct."), roleRight.endsWith("Role"),
+      "the result follows the second answer");
+  } finally {
+    await page.close();
   }
 }
 

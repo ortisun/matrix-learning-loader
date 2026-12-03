@@ -224,6 +224,92 @@ pub struct LessonContext {
     /// The completion form; absent without a session.
     #[serde(default)]
     pub completion: Option<Completion>,
+    /// Approved practice questions answered inside the lesson.
+    #[serde(default)]
+    pub quiz: Vec<LessonQuestion>,
+}
+
+/// One single-choice question in the lesson, with the learner's latest result.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LessonQuestion {
+    pub item: String,
+    pub revision: i32,
+    pub prompt: learning_domain::assessment::SingleChoicePrompt,
+    /// A fresh attempt id for the next answer.
+    pub request: String,
+    pub csrf: String,
+    #[serde(default)]
+    pub result: Option<learning_domain::assessment::SingleChoiceResult>,
+}
+
+fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
+    use learning_domain::assessment::SingleChoiceOutcome;
+    let total = quiz.len();
+    let questions = quiz
+        .into_iter()
+        .enumerate()
+        .map(|(index, question)| {
+            let number = index + 1;
+            let legend = format!("{} {number} {} {total}", locale.text("Question", "Questão"), locale.text("of", "de"));
+            let outcome = question.result.as_ref().map(|result| {
+                let correct = result.feedback.outcome == SingleChoiceOutcome::Correct;
+                view! {
+                    <div class="lesson-question-result" class:correct=correct role="status">
+                        <strong>{if correct { locale.text("Correct.", "Correto.") } else { locale.text("Not yet.", "Ainda não.") }}</strong>
+                        " "{result.feedback.message.clone()}
+                    </div>
+                }
+            });
+            let selected = question.result.as_ref().map(|result| result.selected_option_id.clone());
+            let right = question.result.as_ref().map(|result| result.correct_option_id.clone());
+            let answered = question.result.is_some();
+            let options = question
+                .prompt
+                .options
+                .iter()
+                .enumerate()
+                .map(|(position, option)| {
+                    let id = format!("q{number}-{position}");
+                    let letter = char::from(b'A' + (position % 26) as u8).to_string();
+                    let state = if right.as_deref() == Some(option.id.as_str()) {
+                        "right"
+                    } else if selected.as_deref() == Some(option.id.as_str()) {
+                        "wrong"
+                    } else {
+                        ""
+                    };
+                    view! {
+                        <li data-state=state>
+                            <input type="radio" id=id.clone() name="choice_id" value=option.id.clone() required/>
+                            <label for=id><span aria-hidden="true">{letter}</span>{option.text.clone()}</label>
+                        </li>
+                    }
+                })
+                .collect_view();
+            view! {
+                <form class="lesson-question" method="post" action=format!("{base}/questions")>
+                    <fieldset>
+                        <legend><span>{legend}</span>{question.prompt.stem.clone()}</legend>
+                        <ul>{options}</ul>
+                    </fieldset>
+                    <input type="hidden" name="item" value=question.item/>
+                    <input type="hidden" name="revision" value=question.revision.to_string()/>
+                    <input type="hidden" name="request" value=question.request/>
+                    <input type="hidden" name="csrf" value=question.csrf/>
+                    {outcome}
+                    <button type="submit">{if answered { locale.text("Answer again", "Responder de novo") } else { locale.text("Answer", "Responder") }}</button>
+                </form>
+            }
+            .into_any()
+        })
+        .collect_view();
+    view! {
+        <section class="lesson-questions" id="lesson-questions" aria-labelledby="lesson-questions-title">
+            <h2 id="lesson-questions-title">{locale.text("Check what you learned", "Verifique o que aprendeu")}</h2>
+            {questions}
+        </section>
+    }
+    .into_any()
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -499,6 +585,7 @@ pub fn LessonScreen(
         labs,
         questions,
         completion,
+        quiz,
     } = context;
     let place = outline.as_ref().and_then(Outline::place);
     let module = outline
@@ -710,6 +797,7 @@ pub fn LessonScreen(
         }
         .into_any()
     });
+    let quiz = (!quiz.is_empty()).then(|| quiz_view(locale, &base, quiz));
     let lesson_base = format!("/{}/lessons", locale.code());
     let neighbour = |item: Option<(String, OutlineLesson)>, rel: &'static str| {
         item.map(|(number, item)| {
@@ -766,6 +854,7 @@ pub fn LessonScreen(
                     {contents}
                     <div class="lesson-copy">{copy}</div>
                     {reading}
+                    {quiz}
                     {lab}
                     {practice}
                     {completion}
@@ -872,6 +961,7 @@ mod tests {
                 completed_on: None,
                 csrf: "done-seal".into(),
             }),
+            quiz: vec![],
         };
         let html = view! {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
@@ -929,6 +1019,69 @@ mod tests {
         assert!(html.contains("Revision 2 · 2026-12-01"));
         assert!(html.contains("href=\"/en-US/lessons/edition-uuid/diagrams/excalidraw\""));
         assert_eq!(html.matches("role=\"tab\"").count(), 3);
+    }
+
+    #[test]
+    fn questions_render_as_forms_with_results() {
+        use learning_domain::assessment::{
+            SingleChoiceFeedback, SingleChoiceOption, SingleChoiceOutcome, SingleChoicePrompt,
+            SingleChoiceResult,
+        };
+        let prompt = SingleChoicePrompt {
+            id: "qa-1".into(),
+            stem: "Which object grants permissions?".into(),
+            options: vec![
+                SingleChoiceOption {
+                    id: "a".into(),
+                    text: "Role".into(),
+                },
+                SingleChoiceOption {
+                    id: "b".into(),
+                    text: "Pod".into(),
+                },
+            ],
+        };
+        let quiz = vec![
+            LessonQuestion {
+                item: "qa-1".into(),
+                revision: 2,
+                prompt: prompt.clone(),
+                request: "req-1".into(),
+                csrf: "q-seal".into(),
+                result: Some(SingleChoiceResult {
+                    policy: "single-choice-exact/1".into(),
+                    prompt_id: "qa-1".into(),
+                    selected_option_id: "b".into(),
+                    correct_option_id: "a".into(),
+                    score: 0,
+                    maximum: 1,
+                    feedback: SingleChoiceFeedback {
+                        outcome: SingleChoiceOutcome::Incorrect,
+                        message: "A Role declares permissions.".into(),
+                    },
+                }),
+            },
+            LessonQuestion {
+                item: "qa-2".into(),
+                revision: 1,
+                prompt,
+                request: "req-2".into(),
+                csrf: "q2".into(),
+                result: None,
+            },
+        ];
+        let html = quiz_view(Locale::Portuguese, "/pt-BR/lessons/e", quiz).to_html();
+        assert!(html.contains("Verifique o que aprendeu"));
+        assert!(html.contains("Questão 1 de 2"));
+        assert!(html.contains("action=\"/pt-BR/lessons/e/questions\""));
+        assert!(html.contains("name=\"request\" value=\"req-1\""));
+        assert!(html.contains("name=\"csrf\" value=\"q-seal\""));
+        assert!(html.contains("Ainda não."));
+        assert!(html.contains("A Role declares permissions."));
+        assert!(html.contains("data-state=\"right\""));
+        assert!(html.contains("data-state=\"wrong\""));
+        assert!(html.contains("Responder de novo"));
+        assert_eq!(html.matches(">Responder<").count(), 1);
     }
 
     #[test]

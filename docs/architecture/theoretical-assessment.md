@@ -30,3 +30,7 @@ cargo run --locked -p catalog-check -- --approve-practice path/to/item.json 'Rev
 ```
 
 The browser harness uses synthetic approved items in both languages and leaves the authored CKS questions in draft. It checks feedback secrecy, concurrent identical and conflicting submissions, and a historical result after a newer version is approved. The application restore drill includes a stored theoretical result and verifies it remains visible to its owner.
+
+## Questions inside lessons
+
+The lesson page lists the approved prompts for its objective and language (at most 20), each as a no-script form with the options, a fresh attempt id and a key bound to the session, edition, item, revision and attempt id, the same scope as the practice list. Answering posts to `/{locale}/lessons/{edition}/questions`, which starts the attempt with `assessment.start_attempt` and records the choice in the same transaction, then returns to `#lesson-questions`. Grading uses `record_choice`, the same function as the practice page, so both record identical evidence. The page shows the learner's latest result for each prompt revision; answering again creates a new attempt. The answer key never reaches the page before an answer is recorded.

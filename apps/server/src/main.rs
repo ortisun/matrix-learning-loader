@@ -436,6 +436,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 })),
         )
         .route(
+            "/{locale}/lessons/{id}/questions",
+            axum::routing::post(assessment::answer_in_lesson)
+                .layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
             "/{locale}/assessments/{id}",
             get(assessment::open)
                 .post(assessment::submit)
