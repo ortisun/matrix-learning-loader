@@ -138,4 +138,72 @@ BEGIN
   'a kubernetes task can only run on its own provider';
 END
 $test$;
+
+-- ADR 0019: an exam embeds tasks and is qualified with one entry per task.
+DO $exam$
+DECLARE
+ manager_token text:=current_setting('test.task_manager');
+ reviewer_token text:=current_setting('test.task_reviewer');
+ program_uuid uuid;
+ exam_id uuid:='01060000-0000-4000-8000-000000000001';
+ task jsonb;
+ exam jsonb;
+ claim record;
+ evaluation jsonb;
+ report jsonb;
+ digest text;
+BEGIN
+ SELECT public_id INTO STRICT program_uuid FROM catalog.program WHERE program_id='cks';
+ SELECT specification INTO STRICT task FROM simulation.scenario
+ WHERE id='01020000-0000-4000-8000-000000000001';
+ exam:=jsonb_build_object('format','kubernetes-exam/v1','id','sql-mock-exam','version',1,
+  'program','cks','objective','cluster-hardening-1','title','SQL mock exam',
+  'instructions','Solve each task in its context.',
+  'source','https://kubernetes.io/docs/','ttl_seconds',1800,'pass_percent',66,
+  'clusters',jsonb_build_array(jsonb_build_object('context','k8s-c1','nodes',1,'access','namespace')),
+  'tasks',jsonb_build_array(jsonb_build_object('context','k8s-c1','weight',100,'domain','setup','task',task)));
+
+ SET LOCAL ROLE web_test;
+ ASSERT simulation.author_store_scenario(
+  manager_token,program_uuid,exam_id,'1.37','cluster-hardening-1',1800,exam
+ )='created';
+ RESET ROLE;
+ ASSERT simulation.scenario_qualification_contract(exam)='kubernetes-exam/v1';
+ ASSERT NOT simulation.valid_browser_scenario_document(
+  jsonb_set(exam,'{tasks,0,task,checks}','[]'),'cluster-hardening-1'),
+  'every embedded task must be a valid task';
+
+ SET LOCAL ROLE qualification_test;
+ SELECT * INTO STRICT claim FROM simulation.claim_scenario_qualification(exam_id);
+ RESET ROLE;
+ ASSERT (SELECT lease_expires_at>clock_timestamp()+interval '29 minutes'
+  FROM simulation.browser_scenario_qualification_job WHERE scenario_id=exam_id),
+  'an exam gets the longest qualification lease';
+ evaluation:=pg_temp.task_report((claim.document::jsonb->'tasks'->0->'task')::text,
+  ARRAY[false,true],ARRAY[true,true]);
+ report:=jsonb_build_object('contract','kubernetes-exam/v1','evaluator','kubernetes-exam/1',
+  'scenario','sql-mock-exam','version',1,
+  'scenario_fingerprint',encode(public.digest(convert_to(claim.document,'UTF8'),'sha256'),'hex'),
+  'node_image',evaluation->'node_image',
+  'tasks',jsonb_build_array(jsonb_build_object('task',task->'id','context','k8s-c1',
+   'setup',evaluation->'setup','solution',evaluation->'solution')));
+ ASSERT NOT simulation.valid_scenario_qualification_report(claim.document::jsonb,
+  jsonb_set(report,'{tasks,0,solution,score}','70')), 'every task must reach 100';
+ ASSERT NOT simulation.valid_scenario_qualification_report(claim.document::jsonb,
+  jsonb_set(report,'{tasks,0,context}','"k8s-c2"')), 'tasks keep their cluster';
+ SET LOCAL ROLE qualification_test;
+ ASSERT simulation.finish_scenario_qualification(exam_id,claim.lease_token,report)='completed';
+ RESET ROLE;
+ digest:=simulation.scenario_material_digest(exam_id);
+ SET LOCAL ROLE web_test;
+ ASSERT simulation.approve_browser_scenario(reviewer_token,exam_id,
+  digest,'Verified on its clusters.')='created';
+ RESET ROLE;
+ ASSERT EXISTS(SELECT FROM simulation.terminal_profile
+  WHERE scenario_fingerprint=public.digest(exam::text,'sha256')),
+  'approving an exam allows its terminal';
+ ASSERT NOT EXISTS(SELECT FROM simulation.lesson_lab WHERE id=exam_id),
+  'exams are offered through practical blueprints, not lessons';
+END
+$exam$;
 ROLLBACK;

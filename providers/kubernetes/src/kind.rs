@@ -116,29 +116,40 @@ impl KindCluster {
     /// later worker process can grade or delete it. It survives this value
     /// unless `destroy` is called.
     pub(crate) fn provision_attempt(attempt: Uuid, workers: u8) -> Result<Self> {
+        Self::provision_placed(&Placement::task(attempt), workers)
+    }
+
+    /// Adopt the existing cluster of an attempt with a fresh administrator
+    /// kubeconfig. Dropping the value leaves the cluster running.
+    pub(crate) fn adopt(attempt: Uuid, workers: u8) -> Result<Self> {
+        Self::adopt_placed(&Placement::task(attempt), workers)
+    }
+
+    /// Create the cluster of a placement, or adopt it when it exists.
+    pub(crate) fn provision_placed(placement: &Placement, workers: u8) -> Result<Self> {
         if workers > 1 {
             return Err(message("at most one worker node is supported"));
         }
         let docker_target = DockerTarget::resolve()?;
-        let name = attempt_cluster_name(attempt);
-        if existing_clusters(&docker_target)?.contains(&name) {
-            return Self::adopt(attempt, workers);
+        if existing_clusters(&docker_target)?.contains(&placement.name) {
+            return Self::adopt_placed(placement, workers);
         }
         verify_kind_version(&docker_target)?;
         cached_node_image(&docker_target)?;
         let private_directory = tempfile::Builder::new().prefix("matrix-kind-").tempdir()?;
         make_private(private_directory.path())?;
         let kubeconfig = private_directory.path().join("kubeconfig");
+        let (network, shared_network) = placement.networks();
         let mut cluster = Self {
-            network: Some(name.clone()),
-            name,
+            name: placement.name.clone(),
             workers,
             kubeconfig,
             _private_directory: private_directory,
             docker_target,
             active: true,
+            network,
             persistent: false,
-            shared_network: None,
+            shared_network,
         };
         if let Err(error) = cluster.create().and_then(|()| cluster.verify_kubeconfig()) {
             let phase_error = error.to_string();
@@ -151,11 +162,10 @@ impl KindCluster {
         Ok(cluster.adopted())
     }
 
-    /// Adopt the existing cluster of an attempt with a fresh administrator
-    /// kubeconfig. Dropping the value leaves the cluster running.
-    pub(crate) fn adopt(attempt: Uuid, workers: u8) -> Result<Self> {
+    /// Adopt the existing cluster of a placement.
+    pub(crate) fn adopt_placed(placement: &Placement, workers: u8) -> Result<Self> {
         let docker_target = DockerTarget::resolve()?;
-        let name = attempt_cluster_name(attempt);
+        let name = placement.name.clone();
         if !existing_clusters(&docker_target)?.contains(&name) {
             return Err(message(format!("Kind cluster {name} does not exist")));
         }
@@ -167,16 +177,17 @@ impl KindCluster {
         let document = run_bounded(command, None, VERIFY_DELETE_TIMEOUT, "kind get kubeconfig")?;
         fs::write(&kubeconfig, document)?;
         make_private(&kubeconfig)?;
+        let (network, shared_network) = placement.networks();
         let cluster = Self {
-            network: Some(name.clone()),
             name,
             workers,
             kubeconfig,
             _private_directory: private_directory,
             docker_target,
             active: true,
+            network,
             persistent: true,
-            shared_network: None,
+            shared_network,
         };
         cluster.verify_kubeconfig()?;
         Ok(cluster.adopted())
@@ -435,20 +446,69 @@ impl Drop for KindCluster {
     }
 }
 
-/// The deterministic name of an attempt's cluster and Docker network.
+/// The deterministic name of an attempt's Docker network, and of its cluster
+/// when the attempt is a single task.
 pub fn attempt_cluster_name(attempt: Uuid) -> String {
     format!("matrix-kt-{}", attempt.simple())
 }
 
+/// Where an attempt cluster lives. A task's cluster owns the attempt network;
+/// an exam's clusters share it, and the exam removes it after them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Placement {
+    pub name: String,
+    pub network: String,
+    pub owns_network: bool,
+}
+
+impl Placement {
+    pub(crate) fn task(attempt: Uuid) -> Self {
+        let name = attempt_cluster_name(attempt);
+        Self {
+            network: name.clone(),
+            name,
+            owns_network: true,
+        }
+    }
+
+    /// The cluster of one exam context; short enough for kind's node names.
+    pub(crate) fn exam(attempt: Uuid, context: &str) -> Self {
+        Self {
+            name: format!(
+                "matrix-kx-{}-{context}",
+                &attempt.simple().to_string()[..12]
+            ),
+            network: attempt_cluster_name(attempt),
+            owns_network: false,
+        }
+    }
+
+    fn networks(&self) -> (Option<String>, Option<String>) {
+        if self.owns_network {
+            (Some(self.network.clone()), None)
+        } else {
+            (None, Some(self.network.clone()))
+        }
+    }
+}
+
+/// Delete a placement's cluster if it exists, and its network when it owns
+/// it; repeating it is safe.
+pub(crate) fn delete_placed(placement: &Placement) -> Result<()> {
+    let docker_target = DockerTarget::resolve()?;
+    if existing_clusters(&docker_target)?.contains(&placement.name) {
+        let mut cluster = KindCluster::adopt_placed(placement, 0)?;
+        cluster.destroy()?;
+    }
+    if placement.owns_network {
+        remove_network(&docker_target, &placement.network)?;
+    }
+    Ok(())
+}
+
 /// Delete an attempt's cluster and network if they exist; repeating it is safe.
 pub(crate) fn delete_attempt_cluster(attempt: Uuid) -> Result<()> {
-    let docker_target = DockerTarget::resolve()?;
-    let name = attempt_cluster_name(attempt);
-    if existing_clusters(&docker_target)?.contains(&name) {
-        let mut cluster = KindCluster::adopt(attempt, 0)?;
-        return cluster.destroy();
-    }
-    remove_network(&docker_target, &name)
+    delete_placed(&Placement::task(attempt))
 }
 
 /// Remove a shared Docker network once its clusters are gone.

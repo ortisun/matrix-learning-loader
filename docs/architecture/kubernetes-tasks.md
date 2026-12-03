@@ -55,3 +55,17 @@ target/debug/kind-task-lab verify-exam content/programs/cncf/cka/exams/cka-mock-
 ```
 
 The command composes the exam, creates one cluster per context on a shared network, runs every setup, requires each untouched task to score below 50, applies every reference solution, requires 100 for each task, and removes the clusters and the network. `cka-mock-a` (two tasks, two clusters) passes in about three minutes.
+
+### Publish and take an exam
+
+List the exam manifest in a scenario package like any scenario, with `ttl_seconds` equal to the exam's. `catalog-check --scenario-package` composes it with the task files it names, which must be inside the package, and stores the `kubernetes-exam/v1` document. The qualification worker runs the same composite verification as `verify-exam`. Its lease is 30 minutes and its run budget 29 minutes. An independent reviewer approves the revision, which also allows its terminal.
+
+Exams are not lesson laboratories. A catalog manager offers an approved exam through a practical exam blueprint (`/{locale}/admin/programs/{program}/practical-exams`). Starting the blueprint creates an attempt with provider `kubernetes-exam`, and `lab-worker --kubernetes-tasks-loop` then:
+
+- creates `matrix-kx-<attempt>-<context>` clusters on the attempt network `matrix-kt-<attempt>`, and runs each task's setup on its cluster once;
+- starts one kubectl terminal whose kubeconfig has a context per cluster;
+- on submission, removes the terminal, observes every task on its cluster and stores the checks as `task/check` evidence;
+- grades with the task weights, so the maximum is 10 000;
+- deletes the clusters and the network.
+
+Each cluster counts against `MATRIX_KIND_CLUSTER_LIMIT`. `infrastructure/labs/verify-kubernetes-exam.sh` runs the whole path against PostgreSQL and kind.

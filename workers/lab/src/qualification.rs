@@ -1,6 +1,9 @@
 use super::Result;
-use kind_rbac_lab::{kind::NODE_IMAGE, task::VerifyReport};
-use learning_domain::kubernetes_task;
+use kind_rbac_lab::{
+    kind::NODE_IMAGE,
+    task::{ExamVerifyReport, VerifyReport},
+};
+use learning_domain::{kubernetes_exam, kubernetes_task};
 use learning_lab::{Scenario, qualify_scenario};
 use learning_telemetry::{ExecutionOutcome, WorkerTelemetry, Workload};
 use sha2::{Digest, Sha256};
@@ -18,13 +21,16 @@ use tokio::{
 };
 use uuid::Uuid;
 
-const DOCUMENT_LIMIT: u64 = 131_072;
+// A composed exam (ADR 0019) is the largest scenario document.
+const DOCUMENT_LIMIT: u64 = 1_048_576;
 const REPORT_LIMIT: u64 = 65_536;
 // Reserve five seconds inside the five-minute worker bound to kill and reap a
 // child before the six-minute database lease can expire.
 const RUN_TIMEOUT: Duration = Duration::from_secs(295);
 // Kubernetes tasks create a kind cluster; their lease is 15 minutes (ADR 0018).
 const KUBERNETES_TASK_TIMEOUT: Duration = Duration::from_secs(840);
+// Exams create a cluster per context; their lease is 30 minutes (ADR 0019).
+const KUBERNETES_EXAM_TIMEOUT: Duration = Duration::from_secs(1740);
 const CHILD_ENVIRONMENT: [&str; 9] = [
     "PATH",
     "HOME",
@@ -134,10 +140,10 @@ pub(super) async fn run(mode: Mode, telemetry: &WorkerTelemetry) -> Result<()> {
             continue;
         };
         let scenario_id = claim.scenario_id.clone();
-        let contract = if is_kubernetes_task(&claim.document) {
-            kubernetes_task::FORMAT
-        } else {
-            learning_lab::QUALIFICATION_CONTRACT
+        let contract = match format(&claim.document).as_deref() {
+            Some(kubernetes_task::FORMAT) => kubernetes_task::FORMAT,
+            Some(kubernetes_exam::FORMAT) => kubernetes_exam::FORMAT,
+            _ => learning_lab::QUALIFICATION_CONTRACT,
         };
         let started = std::time::Instant::now();
         let outcome = match process_claim(&mut db, claim).await {
@@ -219,10 +225,10 @@ async fn process_claim(db: &mut PgConnection, claim: Claim) -> Result<ClaimOutco
             return persist_failure(db, &claim, QualificationFailure::ProviderFailed).await;
         }
     };
-    let budget = if is_kubernetes_task(&claim.document) {
-        KUBERNETES_TASK_TIMEOUT
-    } else {
-        RUN_TIMEOUT
+    let budget = match format(&claim.document).as_deref() {
+        Some(kubernetes_task::FORMAT) => KUBERNETES_TASK_TIMEOUT,
+        Some(kubernetes_exam::FORMAT) => KUBERNETES_EXAM_TIMEOUT,
+        _ => RUN_TIMEOUT,
     };
     match run_provider(&mut command, &claim.document, budget).await {
         Ok(report) => {
@@ -368,10 +374,44 @@ pub(super) fn run_child() -> Result<()> {
         println!("{}", serde_json::to_string(&report)?);
         return Ok(());
     }
+    if format(&document).as_deref() == Some(kubernetes_exam::FORMAT) {
+        let report = qualify_kubernetes_exam(&document)?;
+        println!("{}", serde_json::to_string(&report)?);
+        return Ok(());
+    }
     let scenario = Scenario::load(&document).map_err(|_| "invalid stored provider document")?;
     let report = qualify_scenario(&scenario)?;
     println!("{}", serde_json::to_string(&report)?);
     Ok(())
+}
+
+fn format(document: &str) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(document)
+        .ok()?
+        .get("format")?
+        .as_str()
+        .map(str::to_owned)
+}
+
+/// Verify a whole exam on its clusters and report the evidence PostgreSQL
+/// checks against the stored document (ADR 0019).
+fn qualify_kubernetes_exam(document: &str) -> Result<serde_json::Value> {
+    let exam: kubernetes_exam::Exam =
+        serde_json::from_str(document).map_err(|_| "invalid stored kubernetes exam")?;
+    let report = kind_rbac_lab::task::verify_exam(&exam)?;
+    Ok(kubernetes_exam_report(document, &report))
+}
+
+fn kubernetes_exam_report(document: &str, report: &ExamVerifyReport) -> serde_json::Value {
+    serde_json::json!({
+        "contract": kubernetes_exam::FORMAT,
+        "evaluator": "kubernetes-exam/1",
+        "scenario": report.exam,
+        "version": report.version,
+        "scenario_fingerprint": hex(&Sha256::digest(document.as_bytes())),
+        "node_image": NODE_IMAGE,
+        "tasks": report.tasks,
+    })
 }
 
 fn is_kubernetes_task(document: &str) -> bool {
