@@ -10,5 +10,6 @@ pub mod highlight_cards;
 pub mod planner;
 pub mod practical;
 pub mod readiness;
+pub mod recall;
 pub mod recall_calibration;
 pub mod retrieval;

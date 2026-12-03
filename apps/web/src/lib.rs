@@ -148,6 +148,11 @@ pub struct Recall {
     /// The lesson the card was made from.
     #[serde(default)]
     pub source: Option<Link>,
+    /// For command cards: what the learner typed and whether it matched.
+    #[serde(default)]
+    pub typed: Option<String>,
+    #[serde(default)]
+    pub typed_matches: Option<bool>,
 }
 
 #[cfg(feature = "ssr")]
@@ -389,6 +394,10 @@ pub enum Page {
         review_count: i64,
         next_due: Option<String>,
         reveal: bool,
+        #[serde(default)]
+        decks: Vec<review_page::Deck>,
+        #[serde(default)]
+        deck: Option<String>,
     },
     Diagram {
         edition: String,
@@ -706,6 +715,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             {highlight.map(|highlight| view! { <input type="hidden" name="highlight" value=highlight/> })}
             <label for="question">{locale.text("Question","Pergunta")}</label><textarea id="question" name="question" required maxlength=8000>{question}</textarea>
             <label for="answer">{locale.text("Answer","Resposta")}</label><textarea id="answer" name="answer" required maxlength=32000>{answer}</textarea>
+            <label class="card-kind"><input type="checkbox" name="kind" value="command"/>
+                {locale.text("The answer is a command to type during review","A resposta é um comando para digitar na revisão")}</label>
             <label for="target">{locale.text("Desired retention (%)","Retenção desejada (%)")}</label>
             <input type="number" id="target" name="target" min="70" max="99" value="90" required/>
             <button>{locale.text("Create flashcard","Criar cartão")}</button></form>
@@ -735,8 +746,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         }.into_any(),
         #[cfg(feature = "ssr")]
         #[cfg(feature = "ssr")]
-        Page::ReviewQueue {card,due_count,new_count,review_count,next_due,reveal} =>
-            review_page::review_screen(locale, card, due_count, new_count, review_count, next_due, reveal),
+        Page::ReviewQueue {card,due_count,new_count,review_count,next_due,reveal,decks,deck} =>
+            review_page::review_screen(locale, review_page::Session { card, due_count, new_count, review_count, next_due, reveal, decks, deck }),
         Page::Catalog { programs, can_manage, can_review } => view! {
             <h1>{locale.text("Learning programs", "Programas de estudo")}</h1>
             <section>
@@ -1060,10 +1071,14 @@ mod tests {
                     kind: String::new(),
                     intervals: Vec::new(),
                     source: None,
+                    typed: None,
+                    typed_matches: None,
                 }),
                 due_count: 1,
                 new_count: 0,
                 review_count: 1,
+                decks: Vec::new(),
+                deck: None,
                 next_due: None,
                 reveal: false,
             },
@@ -1245,10 +1260,14 @@ mod tests {
                     kind: String::new(),
                     intervals: Vec::new(),
                     source: None,
+                    typed: None,
+                    typed_matches: None,
                 }),
                 due_count: 1,
                 new_count: 0,
                 review_count: 1,
+                decks: Vec::new(),
+                deck: None,
                 next_due: None,
                 reveal: false,
             },
@@ -1278,10 +1297,14 @@ mod tests {
                     kind: String::new(),
                     intervals: Vec::new(),
                     source: None,
+                    typed: None,
+                    typed_matches: None,
                 }),
                 due_count: 1,
                 new_count: 0,
                 review_count: 1,
+                decks: Vec::new(),
+                deck: None,
                 next_due: None,
                 reveal: false,
             },

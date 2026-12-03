@@ -479,6 +479,8 @@ async fn reviews(
             kind: String::new(),
             intervals: Vec::new(),
             source: None,
+            typed: None,
+            typed_matches: None,
         };
         let reveal = query.expose_answer(&mut card);
         (Some(card), reveal)

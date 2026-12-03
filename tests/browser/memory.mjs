@@ -37,4 +37,25 @@ export async function verifyMemory(author, reader, lesson) {
   await reader.getByRole("link",{name:"Revisões diárias"}).click();
   assert(await reader.getByText("Nenhum cartão pendente.").isVisible());
   assert.equal(await reader.getByText(/Próxima revisão agendada/).count(),0);
+
+  // A command card is typed during review: the server compares it with the
+  // answer (whitespace and prompt do not matter) without any page script.
+  await author.goto(lesson);
+  await author.getByRole("link", {name:"Criar cartão",exact:true}).click();
+  await author.getByLabel("Pergunta").fill("Scale the fixture deployment to five replicas.");
+  await author.getByLabel("Resposta", {exact:true}).fill("kubectl scale deploy/web --replicas=5");
+  await author.getByLabel("A resposta é um comando para digitar na revisão").check();
+  await author.getByRole("button", {name:"Criar cartão"}).click();
+  await author.getByText("Comando digitado",{exact:true}).waitFor();
+  const decks = author.getByRole("navigation",{name:"Baralhos"});
+  assert(await decks.getByRole("link",{name:/Certified Kubernetes Security Specialist/}).first().isVisible());
+  await author.getByLabel("Digite o comando como faria no terminal").fill("kubectl scale deploy/web --replicas=3");
+  await author.getByRole("button",{name:"Verificar"}).click();
+  await author.getByRole("status").filter({hasText:"Diferente da resposta esperada."}).waitFor();
+  await author.getByLabel("Digite o comando como faria no terminal").fill("$ kubectl  scale deploy/web --replicas=5");
+  await author.getByRole("button",{name:"Verificar"}).click();
+  await author.getByRole("status").filter({hasText:"Confere com a resposta."}).waitFor();
+  assert(await author.getByText("kubectl scale deploy/web --replicas=5",{exact:true}).isVisible(),"the answer is revealed");
+  await author.getByRole("button",{name:"Bom",exact:true}).click();
+  await author.getByText("Nenhum cartão pendente.").waitFor();
 }

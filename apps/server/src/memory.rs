@@ -93,6 +93,9 @@ pub struct CardForm {
     csrf: String,
     #[serde(default)]
     highlight: Option<String>,
+    /// `command` for a card whose answer is typed during review.
+    #[serde(default)]
+    kind: Option<String>,
 }
 
 pub(super) fn valid_card(question: &str, answer: &str, target: i16) -> bool {
@@ -122,11 +125,16 @@ pub async fn create(
     let mut tx = notebook::scoped(&pool, token).await?;
     notebook::context(&mut tx, &edition, lang).await?;
     let target = f32::from(form.target) / 100.;
-    let change=sqlx::query("INSERT INTO memory.card(id,edition_id,question,answer,target) VALUES($1::uuid,$2::uuid,$3,$4,$5) ON CONFLICT DO NOTHING")
-        .bind(&form.id).bind(&edition).bind(&form.question).bind(&form.answer).bind(target).execute(&mut *tx).await.map_err(db)?;
+    let kind = match form.kind.as_deref() {
+        None | Some("basic") => "basic",
+        Some("command") => "command",
+        Some(_) => return Err(StatusCode::UNPROCESSABLE_ENTITY),
+    };
+    let change=sqlx::query("INSERT INTO memory.card(id,edition_id,question,answer,target,kind) VALUES($1::uuid,$2::uuid,$3,$4,$5,$6) ON CONFLICT DO NOTHING")
+        .bind(&form.id).bind(&edition).bind(&form.question).bind(&form.answer).bind(target).bind(kind).execute(&mut *tx).await.map_err(db)?;
     if change.rows_affected() == 0 {
         let same: Option<bool> = sqlx::query_scalar(
-            "SELECT question=$3 AND answer=$4 AND target=$5
+            "SELECT question=$3 AND answer=$4 AND target=$5 AND kind=$6
             AND NOT EXISTS(SELECT 1 FROM memory.visual_card WHERE card_id=card.id)
             FROM memory.card WHERE id=$1::uuid AND edition_id=$2::uuid",
         )
@@ -135,6 +143,7 @@ pub async fn create(
         .bind(&form.question)
         .bind(&form.answer)
         .bind(target)
+        .bind(kind)
         .fetch_optional(&mut *tx)
         .await
         .map_err(db)?;
@@ -163,6 +172,54 @@ pub async fn create(
 #[derive(Deserialize)]
 pub(super) struct RecallQuery {
     reveal: Option<String>,
+    /// A deck key from `memory.card_decks`.
+    #[serde(default)]
+    deck: Option<String>,
+    /// The command typed for a command card.
+    #[serde(default)]
+    typed: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct DeckList {
+    status: String,
+    #[serde(default)]
+    decks: Vec<learning_web::review_page::Deck>,
+    #[serde(default)]
+    cards: std::collections::HashMap<String, String>,
+}
+
+/// The learner's decks and the card ids of the selected one.
+async fn decks(
+    pool: &PgPool,
+    token: &str,
+    lang: learning_web::Locale,
+    selected: Option<&str>,
+) -> Result<(
+    Vec<learning_web::review_page::Deck>,
+    Option<String>,
+    Option<Vec<String>>,
+)> {
+    let raw: String = sqlx::query_scalar("SELECT memory.card_decks($1,$2)::text")
+        .bind(token)
+        .bind(lang.code())
+        .fetch_one(pool)
+        .await
+        .map_err(db)?;
+    let list: DeckList =
+        serde_json::from_str(&raw).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if list.status != "ok" {
+        return Ok((Vec::new(), None, None));
+    }
+    let selected = selected.filter(|key| list.decks.iter().any(|deck| deck.key == *key));
+    let ids = selected.map(|key| {
+        list.cards
+            .iter()
+            .filter(|(_, deck)| deck.as_str() == key)
+            .map(|(id, _)| id.clone())
+            .collect()
+    });
+    Ok((list.decks, selected.map(str::to_owned), ids))
 }
 
 impl RecallQuery {
@@ -187,26 +244,32 @@ pub async fn queue(
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = token(&headers)?;
+    let (deck_list, deck, deck_cards) = decks(&pool, token, lang, query.deck.as_deref()).await?;
     let mut tx = notebook::scoped(&pool, token).await?;
-    let row=sqlx::query("WITH cards AS MATERIALIZED (SELECT * FROM memory.schedule)
+    let row=sqlx::query("WITH cards AS MATERIALIZED (SELECT * FROM memory.schedule WHERE $1::text[] IS NULL OR id::text=ANY($1))
         SELECT totals.*,first_card.id::text,first_card.question,first_card.answer,first_card.reviews,
             first_card.target,first_card.difficulty,first_card.stability,first_card.stability_fast,
             coalesce(memory.elapsed_days(first_card.reviewed_at,now()),0) AS elapsed,
             (SELECT mistake_entry_id::text FROM memory.card WHERE id=first_card.id) AS mistake_entry,first_card.edition_id::text AS edition,
-            (SELECT e.title FROM content.approved_edition e WHERE e.edition_id=first_card.edition_id) AS lesson_title
+            (SELECT e.title FROM content.approved_edition e WHERE e.edition_id=first_card.edition_id) AS lesson_title,
+            (SELECT kind FROM memory.card WHERE id=first_card.id) AS card_kind
         FROM (SELECT count(*) FILTER(WHERE due_at<=now()) AS due_count,
             count(*) FILTER(WHERE due_at<=now() AND reviews=0) AS new_count,
             count(*) FILTER(WHERE due_at<=now() AND reviews>0) AS review_count,
             to_char(min(due_at) FILTER(WHERE due_at>now()) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI') AS next_due FROM cards) totals
         LEFT JOIN (SELECT * FROM cards WHERE due_at<=now() ORDER BY due_at,id LIMIT 1) first_card ON true")
+        .bind(deck_cards)
         .fetch_one(&mut *tx).await.map_err(db)?;
     let (card, reveal) = if let Some(id) = row.get::<Option<String>, _>("id") {
         let visual = visual_cards::metadata(&mut tx, &id).await?;
         let sequence = row.get::<i32, _>("reviews") + 1;
         let csrf = notebook::form_key(token, &format!("review/{id}/{sequence}"));
         let question: String = row.get("question");
+        let command = row.get::<Option<String>, _>("card_kind").as_deref() == Some("command");
         let kind = if visual.is_some() {
             "visual"
+        } else if command {
+            "command"
         } else if question.contains(learning_domain::highlight_cards::BLANK) {
             "cloze"
         } else {
@@ -227,7 +290,14 @@ pub async fn queue(
             kind: kind.to_owned(),
             intervals: preview(&row)?,
             source,
+            typed: None,
+            typed_matches: None,
         };
+        if command && let Some(typed) = query.typed.as_deref() {
+            let typed: String = typed.chars().take(2000).collect();
+            card.typed_matches = Some(learning_domain::recall::same_command(&typed, &card.answer));
+            card.typed = Some(typed);
+        }
         let reveal = query.expose_answer(&mut card);
         (Some(card), reveal)
     } else {
@@ -243,6 +313,8 @@ pub async fn queue(
             review_count: row.get("review_count"),
             next_due: row.get("next_due"),
             reveal,
+            decks: deck_list,
+            deck,
         },
     )))
 }
@@ -252,6 +324,9 @@ pub struct Grade {
     pub(super) sequence: i32,
     pub(super) rating: i16,
     pub(super) csrf: String,
+    /// The deck to return to after rating.
+    #[serde(default)]
+    pub(super) deck: Option<String>,
 }
 
 pub async fn grade(
@@ -266,7 +341,16 @@ pub async fn grade(
     let mut tx = notebook::scoped(&pool, token).await?;
     grade_card(&mut tx, &id, form.sequence, form.rating).await?;
     tx.commit().await.map_err(db)?;
-    Ok(queue_redirect(&code))
+    Ok(match form.deck.as_deref().filter(|deck| !deck.is_empty()) {
+        Some(deck) => {
+            let mut query = url::form_urlencoded::Serializer::new(String::new());
+            query.append_pair("deck", deck);
+            notebook::private(
+                Redirect::to(&format!("/{code}/reviews?{}", query.finish())).into_response(),
+            )
+        }
+        None => queue_redirect(&code),
+    })
 }
 
 /// FSRS states for the four ratings of a card. Grading and the interval

@@ -1333,6 +1333,8 @@ mod tests {
                 kind: String::new(),
                 intervals: Vec::new(),
                 source: None,
+                typed: None,
+                typed_matches: None,
             }),
             reveal: false,
         }/> }
@@ -1388,6 +1390,8 @@ mod tests {
                 kind: String::new(),
                 intervals: Vec::new(),
                 source: None,
+                typed: None,
+                typed_matches: None,
             }),
             reveal: false,
         }/> }
