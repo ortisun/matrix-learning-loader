@@ -109,6 +109,25 @@ mod tests {
     }
 
     #[test]
+    fn every_package_deck_is_valid() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        for vendor in std::fs::read_dir(&root).unwrap() {
+            for program in std::fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let Ok(entries) = std::fs::read_dir(program.unwrap().path().join("flashcards"))
+                else {
+                    continue;
+                };
+                for entry in entries {
+                    let path = entry.unwrap().path();
+                    let deck: Deck = serde_json::from_str(&std::fs::read_to_string(&path).unwrap())
+                        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+                    assert_eq!(deck.validate(), Ok(()), "{}", path.display());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn valid_decks_pass() {
         assert_eq!(deck().validate(), Ok(()));
     }

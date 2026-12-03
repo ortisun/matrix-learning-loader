@@ -1,0 +1,187 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "deck": "rolling-updates",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Deployments: rolling updates and rollbacks",
+  "cards": [
+    {
+      "id": "controller-loop",
+      "front": "What does a Kubernetes controller do in each pass of its loop?",
+      "back": "It observes the current state, compares it with the desired state stored in the API, and acts to reduce the difference.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "deployment-vs-rs",
+      "front": "Why does a Deployment manage ReplicaSets instead of Pods directly?",
+      "back": "A ReplicaSet keeps copies of one Pod template; a rollout needs two templates at once, so the Deployment moves capacity between an old and a new ReplicaSet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "pod-template-hash",
+      "front": "What is the pod-template-hash label for?",
+      "back": "The Deployment controller adds a hash of the Pod template to each ReplicaSet's selector and Pods so that ReplicaSets of the same Deployment adopt only their own Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "what-triggers",
+      "front": "What kind of change starts a new rollout?",
+      "back": "Any change to spec.template, such as an image, environment variable, resource request or template label. Changing replicas does not.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "selector-immutable",
+      "front": "Can you change a Deployment's spec.selector in apps/v1?",
+      "back": "No. The selector is immutable after creation; create a new Deployment if it must change.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "default-strategy",
+      "front": "What are a Deployment's default strategy and limits?",
+      "back": "RollingUpdate with maxSurge 25% and maxUnavailable 25%.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "rounding",
+      "front": "How are percentage values of maxSurge and maxUnavailable rounded?",
+      "back": "maxSurge rounds up and maxUnavailable rounds down.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "both-zero",
+      "front": "Why can't maxSurge and maxUnavailable both be 0?",
+      "back": "The controller could then neither add an extra Pod nor remove one, so the rollout could never progress.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "available",
+      "front": "When does a new Pod count as available during a rollout?",
+      "back": "When it is Ready and has stayed Ready for minReadySeconds (0 by default).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "recreate",
+      "front": "What does the Recreate strategy do and when is it useful?",
+      "back": "It deletes all old Pods before creating new ones, causing downtime; use it when two versions must never run at the same time.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "revision-history",
+      "front": "What does revisionHistoryLimit control and what is its default?",
+      "back": "How many old ReplicaSets are kept for rollbacks; the default is 10.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "progress-deadline",
+      "front": "What happens when a rollout exceeds progressDeadlineSeconds?",
+      "back": "The Progressing condition becomes False with reason ProgressDeadlineExceeded. Kubernetes reports the failure but does not roll back.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "set-image",
+      "front": "Write the command that changes the web container of deployment/web to image IMG.",
+      "back": "`kubectl set image deployment/web web=IMG`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "rollout-status",
+      "front": "How do you wait for a rollout to finish and fail on error?",
+      "back": "`kubectl rollout status deployment/web --timeout=2m` exits non-zero when the deadline is exceeded or the timeout expires.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "history-revision",
+      "front": "How do you see the Pod template of revision 3?",
+      "back": "`kubectl rollout history deployment/web --revision=3`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "undo-to",
+      "front": "How do you roll back to revision 2?",
+      "back": "`kubectl rollout undo deployment/web --to-revision=2`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "undo-renumber",
+      "front": "What happens to a revision's number after you roll back to it?",
+      "back": "It becomes the newest revision with a new, higher number, and disappears from its old position.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "undo-scope",
+      "front": "What does rollout undo restore?",
+      "back": "Only the Pod template; replicas, strategy and other fields keep their current values.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "change-cause",
+      "front": "How do you fill the CHANGE-CAUSE column of the rollout history?",
+      "back": "Annotate the Deployment with kubernetes.io/change-cause; the --record flag is deprecated.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "restart",
+      "front": "What does kubectl rollout restart actually change?",
+      "back": "It sets a timestamp annotation in the Pod template, which produces a new template hash and a normal rolling update.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "pause",
+      "front": "Why pause a Deployment before several edits?",
+      "back": "Template changes are stored without creating ReplicaSets; resuming starts one rollout for all of them, and a paused Deployment is not checked against its progress deadline.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "readiness-role",
+      "front": "Why are readiness probes essential for safe rollouts?",
+      "back": "Without one, a container counts as ready as soon as it starts, so a broken version can replace every healthy Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    }
+  ]
+}

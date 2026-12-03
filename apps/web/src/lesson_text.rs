@@ -998,6 +998,37 @@ mod tests {
     }
 
     #[test]
+    fn package_lessons_parse_and_their_simulations_are_valid() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        for vendor in std::fs::read_dir(&root).unwrap() {
+            for program in std::fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let Ok(entries) = std::fs::read_dir(program.unwrap().path().join("lessons")) else {
+                    continue;
+                };
+                for entry in entries {
+                    let path = entry.unwrap().path();
+                    let lesson: serde_json::Value =
+                        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                    let body = lesson["body"].as_str().unwrap();
+                    let document = parse(body);
+                    let fences = body.matches("```simulation").count();
+                    let simulations = document
+                        .blocks
+                        .iter()
+                        .filter(|block| matches!(block, Block::Simulation(_)))
+                        .count();
+                    assert_eq!(
+                        simulations,
+                        fences,
+                        "{}: an invalid simulation fence",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn existing_fenced_examples_and_flows_still_render() {
         let html = render_lesson_text(
             "Intro.\n\n```flow\nCaption\nA | first\nB | second\n```\n\n```\nplain\n```",
