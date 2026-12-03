@@ -49,6 +49,8 @@ pub(crate) struct KindCluster {
     network: Option<String>,
     /// An attempt cluster is only deleted by an explicit `destroy`.
     persistent: bool,
+    /// A Docker network shared with other clusters; joined, never removed here.
+    shared_network: Option<String>,
 }
 
 impl KindCluster {
@@ -56,8 +58,18 @@ impl KindCluster {
         Self::launch_with_workers(0)
     }
 
+    /// A disposable cluster on a Docker network shared with other clusters,
+    /// as for exam verification. The caller removes the network.
+    pub(crate) fn launch_shared(workers: u8, network: &str) -> Result<Self> {
+        Self::launch_inner(workers, Some(network.to_owned()))
+    }
+
     /// A cluster with a control plane and `workers` worker nodes (0 or 1).
     pub(crate) fn launch_with_workers(workers: u8) -> Result<Self> {
+        Self::launch_inner(workers, None)
+    }
+
+    fn launch_inner(workers: u8, shared_network: Option<String>) -> Result<Self> {
         if workers > 1 {
             return Err(message("at most one worker node is supported"));
         }
@@ -80,6 +92,7 @@ impl KindCluster {
             active: true,
             network: None,
             persistent: false,
+            shared_network,
         };
 
         if let Err(error) = cluster.create().and_then(|()| cluster.verify_kubeconfig()) {
@@ -125,6 +138,7 @@ impl KindCluster {
             docker_target,
             active: true,
             persistent: false,
+            shared_network: None,
         };
         if let Err(error) = cluster.create().and_then(|()| cluster.verify_kubeconfig()) {
             let phase_error = error.to_string();
@@ -162,6 +176,7 @@ impl KindCluster {
             docker_target,
             active: true,
             persistent: true,
+            shared_network: None,
         };
         cluster.verify_kubeconfig()?;
         Ok(cluster.adopted())
@@ -327,7 +342,7 @@ impl KindCluster {
             .arg(&self.kubeconfig)
             .args(["--config=-", "--wait", CREATE_WAIT])
             .env("KUBECONFIG", &self.kubeconfig);
-        if let Some(network) = &self.network {
+        if let Some(network) = self.network.as_ref().or(self.shared_network.as_ref()) {
             command.env("KIND_EXPERIMENTAL_DOCKER_NETWORK", network);
         }
         let config = format!(
@@ -434,6 +449,11 @@ pub(crate) fn delete_attempt_cluster(attempt: Uuid) -> Result<()> {
         return cluster.destroy();
     }
     remove_network(&docker_target, &name)
+}
+
+/// Remove a shared Docker network once its clusters are gone.
+pub(crate) fn remove_shared_network(network: &str) -> Result<()> {
+    remove_network(&DockerTarget::resolve()?, network)
 }
 
 fn remove_network(target: &DockerTarget, network: &str) -> Result<()> {

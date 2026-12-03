@@ -329,6 +329,66 @@ impl Task {
     }
 
     /// Points earned for the checks that passed.
+    /// The namespaces this task names in its steps and checks: the
+    /// `namespace:` fields and `kind: Namespace` documents of applied YAML,
+    /// `-n`/`--namespace` and `create namespace` in kubectl arguments, and
+    /// probe namespaces. Two tasks that share a cluster must not share one.
+    pub fn namespaces(&self) -> std::collections::BTreeSet<String> {
+        let mut names = std::collections::BTreeSet::new();
+        for step in self.setup.iter().chain(&self.solution) {
+            match step {
+                Step::Apply(yaml) => {
+                    for document in yaml.split("\n---") {
+                        let lines: Vec<&str> = document.lines().collect();
+                        let is_namespace =
+                            lines.iter().any(|line| line.trim() == "kind: Namespace");
+                        for line in &lines {
+                            let trimmed = line.trim();
+                            if let Some(value) = trimmed.strip_prefix("namespace:") {
+                                names.insert(value.trim().trim_matches('"').to_owned());
+                            } else if is_namespace && line.starts_with("  name:") {
+                                names.insert(
+                                    trimmed["name:".len()..].trim().trim_matches('"').to_owned(),
+                                );
+                            }
+                        }
+                    }
+                }
+                Step::Kubectl(args) => {
+                    for (index, arg) in args.iter().enumerate() {
+                        let next = args.get(index + 1);
+                        if arg == "-n" || arg == "--namespace" {
+                            names.extend(next.cloned());
+                        } else if let Some(value) = arg.strip_prefix("--namespace=") {
+                            names.insert(value.to_owned());
+                        } else if (arg == "namespace" || arg == "ns")
+                            && index > 0
+                            && args[index - 1] == "create"
+                        {
+                            names.extend(next.cloned());
+                        }
+                    }
+                }
+                Step::NodeShell(_) => {}
+            }
+        }
+        for check in &self.checks {
+            let namespace = match &check.probe {
+                Probe::Jsonpath { namespace, .. }
+                | Probe::Exists { namespace, .. }
+                | Probe::Absent { namespace, .. }
+                | Probe::CanI { namespace, .. } => namespace.clone(),
+                Probe::Ready { namespace, .. } | Probe::Exec { namespace, .. } => {
+                    Some(namespace.clone())
+                }
+                Probe::NodeFile { .. } => None,
+            };
+            names.extend(namespace);
+        }
+        names.retain(|name| dns_label(name));
+        names
+    }
+
     pub fn score(&self, passed: &[&str]) -> u32 {
         self.checks
             .iter()
@@ -341,6 +401,14 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_task_names_the_namespaces_it_uses() {
+        let task: Task = serde_json::from_str(TASK).unwrap();
+        let names = task.namespaces();
+        assert!(names.contains("dns-lab"), "{names:?}");
+        assert!(!names.contains("default"));
+    }
 
     const TASK: &str = r#"{
       "format": "kubernetes-task/v1", "id": "cka-scale-web", "version": 1, "program": "cka",
