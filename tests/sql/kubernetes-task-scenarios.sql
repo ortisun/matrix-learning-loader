@@ -1,7 +1,6 @@
 \set ON_ERROR_STOP on
 -- ADR 0018: a kubernetes-task/v1 scenario is imported, qualified with
--- kind-task-lab evidence, approved and kept out of lessons until its attempts
--- are supported.
+-- kind-task-lab evidence and approved, which allows its terminal.
 BEGIN;
 SELECT set_config('test.task_manager', :'manager_token', true) AS manager_token \gset
 SELECT set_config('test.task_reviewer', :'reviewer_token', true) AS reviewer_token \gset
@@ -131,8 +130,9 @@ BEGIN
  )='created';
  RESET ROLE;
  ASSERT (SELECT approved FROM simulation.scenario WHERE id=task);
- ASSERT NOT EXISTS(SELECT FROM simulation.lesson_lab WHERE id=task),
-  'an approved task stays out of lessons until its attempts are supported';
+ ASSERT EXISTS(SELECT FROM simulation.terminal_profile
+  WHERE scenario_fingerprint=public.digest(document::text,'sha256')),
+  'approving a task allows terminals for its exact document';
  ASSERT (SELECT pg_get_constraintdef(oid) LIKE '%kubernetes-task%'
   FROM pg_constraint WHERE conname='attempt_execution_provider_document'),
   'a kubernetes task can only run on its own provider';

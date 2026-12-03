@@ -2,10 +2,11 @@
 //! run setup and solution steps and observe each check. Scoring belongs to
 //! `learning_domain::kubernetes_task`.
 
-use crate::kind::KindCluster;
-use learning_domain::kubernetes_task::{Node, Probe, Step, Task};
+use crate::kind::{self, KindCluster};
+use learning_domain::kubernetes_task::{Access, Node, Probe, Step, Task};
 use serde::Serialize;
 use std::{error::Error, time::Duration};
+use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -143,7 +144,9 @@ fn observe(cluster: &KindCluster, probe: &Probe, attempt: usize) -> Result<bool>
             expect_exit,
             stdout_contains,
         } => {
-            let name = format!("matrix-check-{attempt}");
+            // A retried evaluation must not collide with a leftover Pod.
+            let suffix = uuid::Uuid::new_v4().simple().to_string();
+            let name = format!("matrix-check-{attempt}-{}", &suffix[..8]);
             let image = format!("--image={image}");
             let mut args = vec![
                 "run",
@@ -249,4 +252,215 @@ pub fn verify(task: &Task) -> Result<VerifyReport> {
         .into());
     }
     Ok(report)
+}
+
+// Learner attempts (ADR 0018) ---------------------------------------------------
+
+const LEARNER_NAMESPACE: &str = "matrix-learner";
+const LEARNER: &str = "learner";
+const SETUP_MARKER_NAME: &str = "matrix-setup-complete";
+const SETUP_MARKER: &str = "configmap/matrix-setup-complete";
+/// Namespaces that exist before any setup step runs on a kind cluster.
+const SYSTEM_NAMESPACES: [&str; 6] = [
+    "default",
+    "kube-system",
+    "kube-public",
+    "kube-node-lease",
+    "local-path-storage",
+    LEARNER_NAMESPACE,
+];
+
+/// What a provisioned attempt hands to its terminal.
+#[derive(Debug)]
+pub struct Provisioned {
+    /// The Docker network shared by the cluster nodes and the terminal.
+    pub network: String,
+    /// A kubeconfig for the learner's ServiceAccount, valid on that network.
+    pub kubeconfig: String,
+}
+
+/// Create the attempt's cluster (or adopt it after a worker restart), run
+/// the setup once, and issue the learner a restricted ServiceAccount token.
+///
+/// With `access: namespace` the learner may edit only the namespaces the
+/// setup created, and those namespaces enforce the `baseline` Pod Security
+/// level, which forbids privileged Pods, host namespaces and `hostPath`.
+/// `access: cluster-admin` is refused unless `trusted` is set.
+pub fn provision(
+    task: &Task,
+    attempt: Uuid,
+    ttl_seconds: u32,
+    trusted: bool,
+) -> Result<Provisioned> {
+    task.validate()?;
+    if task.cluster.access == Access::ClusterAdmin && !trusted {
+        return Err("cluster-admin tasks require trusted learners".into());
+    }
+    let cluster = KindCluster::provision_attempt(attempt, task.cluster.nodes.saturating_sub(1))?;
+    let (done, _) = cluster.kubectl_status(
+        &["get", SETUP_MARKER, "-n", LEARNER_NAMESPACE],
+        None,
+        CHECK_TIMEOUT,
+    )?;
+    if !done {
+        for step in &task.setup {
+            run_step(&cluster, step)?;
+        }
+        grant_learner(&cluster, task.cluster.access)?;
+        let marker = [
+            "create",
+            "configmap",
+            SETUP_MARKER_NAME,
+            "-n",
+            LEARNER_NAMESPACE,
+        ];
+        run_step(&cluster, &Step::Kubectl(marker.map(str::to_owned).to_vec()))?;
+    }
+    let duration = format!("--duration={}s", ttl_seconds.clamp(600, 7200));
+    let (ok, token) = cluster.kubectl_status(
+        &[
+            "create",
+            "token",
+            LEARNER,
+            "-n",
+            LEARNER_NAMESPACE,
+            &duration,
+        ],
+        None,
+        CHECK_TIMEOUT,
+    )?;
+    if !ok || token.trim().is_empty() {
+        return Err("could not issue the learner token".into());
+    }
+    let (server, authority) = cluster.internal_endpoint()?;
+    let network = cluster
+        .network()
+        .ok_or("an attempt cluster needs its own network")?
+        .to_owned();
+    Ok(Provisioned {
+        network,
+        kubeconfig: learner_kubeconfig(cluster.name(), &server, &authority, token.trim()),
+    })
+}
+
+fn grant_learner(cluster: &KindCluster, access: Access) -> Result<()> {
+    let manifest = format!(
+        "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {LEARNER_NAMESPACE}\n---\n\
+         apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: {LEARNER}\n  namespace: {LEARNER_NAMESPACE}\n"
+    );
+    run_step(cluster, &Step::Apply(manifest))?;
+    let subject = format!("--serviceaccount={LEARNER_NAMESPACE}:{LEARNER}");
+    if access == Access::ClusterAdmin {
+        let (ok, _) = cluster.kubectl_status(
+            &[
+                "create",
+                "clusterrolebinding",
+                "matrix-learner",
+                "--clusterrole=cluster-admin",
+                &subject,
+            ],
+            None,
+            STEP_TIMEOUT,
+        )?;
+        return if ok {
+            Ok(())
+        } else {
+            Err("could not grant cluster-admin".into())
+        };
+    }
+    let (ok, names) = cluster.kubectl_status(
+        &[
+            "get",
+            "namespaces",
+            "-o",
+            "jsonpath={.items[*].metadata.name}",
+        ],
+        None,
+        CHECK_TIMEOUT,
+    )?;
+    if !ok {
+        return Err("could not list namespaces".into());
+    }
+    let namespaces = learner_namespaces(&names);
+    if namespaces.is_empty() {
+        return Err("a namespace task must create at least one namespace".into());
+    }
+    for namespace in namespaces {
+        for args in [
+            vec![
+                "label",
+                "namespace",
+                namespace,
+                "--overwrite",
+                "pod-security.kubernetes.io/enforce=baseline",
+            ],
+            vec![
+                "create",
+                "rolebinding",
+                "matrix-learner-edit",
+                "-n",
+                namespace,
+                "--clusterrole=edit",
+                subject.as_str(),
+            ],
+        ] {
+            let (ok, _) = cluster.kubectl_status(&args, None, STEP_TIMEOUT)?;
+            if !ok {
+                return Err("could not grant the learner a namespace".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn learner_namespaces(names: &str) -> Vec<&str> {
+    names
+        .split_whitespace()
+        .filter(|name| !SYSTEM_NAMESPACES.contains(name))
+        .collect()
+}
+
+fn learner_kubeconfig(name: &str, server: &str, authority: &str, token: &str) -> String {
+    format!(
+        "apiVersion: v1\nkind: Config\nclusters:\n- name: {name}\n  cluster:\n    server: {server}\n    \
+         certificate-authority-data: {authority}\ncontexts:\n- name: {name}\n  context:\n    cluster: {name}\n    \
+         user: {LEARNER}\ncurrent-context: {name}\nusers:\n- name: {LEARNER}\n  user:\n    token: {token}\n"
+    )
+}
+
+/// Observe the checks of a running attempt with the administrator
+/// kubeconfig, never the learner's.
+pub fn grade(task: &Task, attempt: Uuid) -> Result<Evaluation> {
+    let cluster = KindCluster::adopt(attempt, task.cluster.nodes.saturating_sub(1))?;
+    evaluate(&cluster, task)
+}
+
+/// Delete an attempt's cluster and network; safe to repeat.
+pub fn remove(attempt: Uuid) -> Result<()> {
+    kind::delete_attempt_cluster(attempt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn learners_get_only_the_namespaces_created_by_setup() {
+        let names = "default kube-node-lease kube-public kube-system local-path-storage matrix-learner rollout-lab web";
+        assert_eq!(learner_namespaces(names), vec!["rollout-lab", "web"]);
+    }
+
+    #[test]
+    fn learner_kubeconfig_points_at_the_internal_api_with_a_token() {
+        let config = learner_kubeconfig(
+            "matrix-kt-1",
+            "https://matrix-kt-1-control-plane:6443",
+            "Q0E=",
+            "abc",
+        );
+        assert!(config.contains("server: https://matrix-kt-1-control-plane:6443\n"));
+        assert!(config.contains("certificate-authority-data: Q0E=\n"));
+        assert!(config.contains("    token: abc\n"));
+        assert!(!config.contains("client-key"));
+    }
 }

@@ -161,6 +161,20 @@ SQL
     mark labs:cks
 fi
 
+# Kubernetes task laboratories on kind (ADR 0018). Each published task file is
+# a reviewed scenario; here they are seeded as approved local fixtures.
+if ! seeded labs:kubernetes-tasks; then
+    for lab in content/programs/cncf/cka/labs/*.json; do
+        [[ -f $lab ]] || continue
+        db -v spec="$(jq -c . "$lab")" <<'SQL'
+INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,specification,ttl_seconds,approved)
+SELECT (:'spec'::jsonb)->>'program','1.37',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,
+       ((:'spec'::jsonb)->>'ttl_seconds')::integer,true;
+SQL
+    done
+    mark labs:kubernetes-tasks
+fi
+
 # Optional: laboratory drafts through OpenAI (ADR 0012) when a key is present.
 openai_snapshot=${LABORATORY_OPENAI_SNAPSHOT:-gpt-5.5-2026-04-23}
 if [[ -n ${MATRIX_AI_API_KEY:-} ]] && ! seeded openai:laboratory; then
@@ -214,6 +228,14 @@ start server env "${server_env[@]}" target/debug/learning-server
 start lab-worker env DATABASE_URL="$app_url" LAB_TERMINAL_REGISTRATION_ENABLED=true LAB_HOST_ID="$host_id" \
     target/debug/lab-worker
 start qualification env DATABASE_URL="$app_url" target/debug/lab-worker --qualification-loop
+if command -v kind >/dev/null; then
+    docker image inspect matrix-kubectl:1.37.0 >/dev/null 2>&1 ||
+        docker build -q -t matrix-kubectl:1.37.0 infrastructure/labs/kubectl >/dev/null
+    # One local learner: cluster-admin tasks are allowed and two clusters at most.
+    start kubernetes-tasks env DATABASE_URL="$app_url" LAB_HOST_ID="$host_id" \
+        MATRIX_KIND_TRUSTED_LEARNERS=1 MATRIX_KIND_CLUSTER_LIMIT=2 \
+        target/debug/lab-worker --kubernetes-tasks-loop
+fi
 start exam-worker env DATABASE_URL="$app_url" target/debug/examination-worker
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     start laboratory-drafts env DATABASE_URL="$app_url" target/debug/laboratory-draft-worker

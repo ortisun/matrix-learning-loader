@@ -1,5 +1,6 @@
 pub mod authoring;
 pub mod generated;
+pub mod kubectl_terminal;
 pub mod pty;
 mod qualification;
 mod terminal_metadata;
@@ -7,7 +8,7 @@ mod troubleshooting;
 pub use qualification::{
     QUALIFICATION_CONTRACT, QualificationReport, VariantQualificationReport, qualify_scenario,
 };
-pub use terminal_metadata::VerifiedTerminalRuntime;
+pub use terminal_metadata::{KUBECTL_IMAGE, VerifiedTerminalRuntime};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

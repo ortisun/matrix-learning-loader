@@ -20,6 +20,72 @@ const NOFILE_LIMIT: u64 = 128;
 const WORK_TMPFS_OPTIONS: &str = "size=8m,noexec,nosuid,nodev,mode=0700,uid=10001,gid=10001";
 const INPUT_TMPFS_OPTIONS: &str = "rw,noexec,nosuid,nodev,size=4m,mode=0755,uid=65534,gid=65534";
 
+/// The two runtime postures a terminal may attach to: the network-less
+/// container laboratory and the kubectl terminal of a Kubernetes task, which
+/// joins only its attempt's kind network (ADR 0018).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Profile {
+    Container,
+    KubernetesTask,
+}
+
+pub const KUBECTL_IMAGE: &str = "matrix-kubectl:1.37.0";
+pub(crate) const KUBECTL_OWNER: &str = "learning.platform.provider=kubernetes-task-v1";
+const KUBECTL_MEMORY_BYTES: u64 = 256 * 1024 * 1024;
+const KUBECTL_PIDS_LIMIT: u64 = 64;
+
+impl Profile {
+    fn from_provider(value: &str) -> Option<Self> {
+        match value {
+            "container-v1" => Some(Self::Container),
+            "kubernetes-task-v1" => Some(Self::KubernetesTask),
+            _ => None,
+        }
+    }
+
+    fn owner(self) -> &'static str {
+        match self {
+            Self::Container => OWNER,
+            Self::KubernetesTask => KUBECTL_OWNER,
+        }
+    }
+
+    fn name(self, attempt: Uuid) -> String {
+        match self {
+            Self::Container => format!("/matrix-lab-{attempt}"),
+            Self::KubernetesTask => format!("/matrix-kterm-{attempt}"),
+        }
+    }
+
+    fn image(self) -> &'static str {
+        match self {
+            Self::Container => IMAGE,
+            Self::KubernetesTask => KUBECTL_IMAGE,
+        }
+    }
+
+    pub(crate) fn network(self, attempt: Uuid) -> String {
+        match self {
+            Self::Container => "none".to_owned(),
+            Self::KubernetesTask => format!("matrix-kt-{}", attempt.simple()),
+        }
+    }
+
+    fn memory(self) -> u64 {
+        match self {
+            Self::Container => MEMORY_BYTES,
+            Self::KubernetesTask => KUBECTL_MEMORY_BYTES,
+        }
+    }
+
+    fn pids(self) -> u64 {
+        match self {
+            Self::Container => PIDS_LIMIT,
+            Self::KubernetesTask => KUBECTL_PIDS_LIMIT,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct VerifiedTerminalRuntime {
     pub attempt_id: Uuid,
@@ -240,7 +306,7 @@ fn bounded_read(mut pipe: impl Read) -> io::Result<Vec<u8>> {
     }
 }
 
-fn inspect_container(name: &str) -> Result<Vec<u8>> {
+pub(crate) fn inspect_container(name: &str) -> Result<Vec<u8>> {
     let mut child = Command::new("docker")
         .args(inspect_args(name))
         .stdout(Stdio::piped())
@@ -301,11 +367,12 @@ pub(crate) fn lowercase_hex(value: &str, bytes: usize) -> bool {
 
 fn exact_labels(
     labels: &BTreeMap<String, String>,
+    profile: Profile,
     attempt: Uuid,
     fingerprint: &str,
     deadline: u64,
 ) -> bool {
-    let Some((owner_key, owner_value)) = OWNER.split_once('=') else {
+    let Some((owner_key, owner_value)) = profile.owner().split_once('=') else {
         return false;
     };
     labels.len() == 4
@@ -332,7 +399,7 @@ fn valid_command(config: &InspectConfig) -> bool {
         })
 }
 
-fn valid_host_config(host: &InspectHostConfig) -> bool {
+fn valid_host_config(host: &InspectHostConfig, profile: Profile, network: &str) -> bool {
     let expected_tmpfs = BTreeMap::from([("/input".to_owned(), INPUT_TMPFS_OPTIONS.to_owned())]);
     let expected_driver_options = BTreeMap::from([
         ("device".to_owned(), "tmpfs".to_owned()),
@@ -356,7 +423,7 @@ fn valid_host_config(host: &InspectHostConfig) -> bool {
                     })
             })
     });
-    host.network_mode == "none"
+    host.network_mode == network
         && host.pid_mode.is_empty()
         && host.ipc_mode == "private"
         && host.uts_mode.is_empty()
@@ -373,10 +440,10 @@ fn valid_host_config(host: &InspectHostConfig) -> bool {
             .security_options
             .as_deref()
             .is_some_and(|values| values.len() == 1 && values[0] == "no-new-privileges")
-        && host.memory == MEMORY_BYTES
-        && host.memory_swap == MEMORY_BYTES
+        && host.memory == profile.memory()
+        && host.memory_swap == profile.memory()
         && host.nano_cpus == NANO_CPUS
-        && host.pids_limit == Some(PIDS_LIMIT)
+        && host.pids_limit == Some(profile.pids())
         && host.ulimits.as_deref()
             == Some(
                 [Ulimit {
@@ -417,24 +484,41 @@ fn verify_inspection(
     fingerprint: &str,
     deadline: u64,
 ) -> Result<VerifiedTerminalRuntime> {
-    let inspect: Inspect =
-        serde_json::from_slice(json).map_err(|_| "invalid runtime inspection response")?;
-    verify_decoded(inspect, attempt, fingerprint, deadline)
+    verify_profile(json, Profile::Container, attempt, fingerprint, deadline)
 }
 
-fn verify_decoded(
-    inspect: Inspect,
+pub(crate) fn verify_profile(
+    json: &[u8],
+    profile: Profile,
     attempt: Uuid,
     fingerprint: &str,
     deadline: u64,
 ) -> Result<VerifiedTerminalRuntime> {
-    let expected_name = format!("/matrix-lab-{attempt}");
+    let inspect: Inspect =
+        serde_json::from_slice(json).map_err(|_| "invalid runtime inspection response")?;
+    verify_decoded(inspect, profile, attempt, fingerprint, deadline)
+}
+
+fn verify_decoded(
+    inspect: Inspect,
+    profile: Profile,
+    attempt: Uuid,
+    fingerprint: &str,
+    deadline: u64,
+) -> Result<VerifiedTerminalRuntime> {
+    let network = profile.network(attempt);
     if !lowercase_hex(&inspect.id, 64)
-        || inspect.name != expected_name
-        || inspect.config.image != IMAGE
+        || inspect.name != profile.name(attempt)
+        || inspect.config.image != profile.image()
         || inspect.config.user != "65534:65534"
         || inspect.config.working_dir != "/work"
-        || !exact_labels(&inspect.config.labels, attempt, fingerprint, deadline)
+        || !exact_labels(
+            &inspect.config.labels,
+            profile,
+            attempt,
+            fingerprint,
+            deadline,
+        )
         || !valid_command(&inspect.config)
         || inspect.state.status != "running"
         || !inspect.state.running
@@ -442,10 +526,10 @@ fn verify_decoded(
         || inspect.state.restarting
         || inspect.state.dead
         || inspect.state.pid == 0
-        || !valid_host_config(&inspect.host)
+        || !valid_host_config(&inspect.host, profile, &network)
         || !valid_runtime_mounts(&inspect.mounts)
         || inspect.network.networks.len() != 1
-        || !inspect.network.networks.contains_key("none")
+        || !inspect.network.networks.contains_key(&network)
     {
         return Err("runtime configuration mismatch".into());
     }
@@ -468,6 +552,12 @@ pub(crate) fn verify_attachment(
 ) -> Result<VerifiedTerminalRuntime> {
     let inspect: Inspect =
         serde_json::from_slice(json).map_err(|_| "invalid runtime inspection response")?;
+    let profile = inspect
+        .config
+        .labels
+        .get("learning.platform.provider")
+        .and_then(|value| Profile::from_provider(value))
+        .ok_or("unknown runtime profile")?;
     let fingerprint = inspect
         .config
         .labels
@@ -488,7 +578,7 @@ pub(crate) fn verify_attachment(
     {
         return Err("runtime identity or deadline mismatch".into());
     }
-    verify_decoded(inspect, attempt, &fingerprint, deadline)
+    verify_decoded(inspect, profile, attempt, &fingerprint, deadline)
 }
 
 impl Container {
@@ -617,6 +707,54 @@ mod tests {
                 &format!("matrix-lab-{ATTEMPT}"),
             ]
         );
+    }
+
+    fn kubectl_inspection() -> Value {
+        let attempt: Uuid = ATTEMPT.parse().unwrap();
+        let network = format!("matrix-kt-{}", attempt.simple());
+        let mut value = inspection();
+        value["Name"] = json!(format!("/matrix-kterm-{ATTEMPT}"));
+        value["Config"]["Image"] = json!(KUBECTL_IMAGE);
+        value["Config"]["Labels"]["learning.platform.provider"] = json!("kubernetes-task-v1");
+        value["HostConfig"]["NetworkMode"] = json!(network);
+        value["HostConfig"]["Memory"] = json!(KUBECTL_MEMORY_BYTES);
+        value["HostConfig"]["MemorySwap"] = json!(KUBECTL_MEMORY_BYTES);
+        value["HostConfig"]["PidsLimit"] = json!(KUBECTL_PIDS_LIMIT);
+        value["NetworkSettings"]["Networks"] = json!({ network: {} });
+        value
+    }
+
+    #[test]
+    fn kubectl_terminals_attach_only_on_their_attempt_network() {
+        let attempt: Uuid = ATTEMPT.parse().unwrap();
+        let accepted = serde_json::to_vec(&kubectl_inspection()).unwrap();
+        assert!(verify_attachment(&accepted, attempt, CONTAINER_ID, DEADLINE - 300).is_ok());
+
+        for (pointer, value) in [
+            ("/HostConfig/NetworkMode", json!("kind")),
+            ("/NetworkSettings/Networks", json!({"kind": {}})),
+            ("/Config/Image", json!(IMAGE)),
+            ("/Name", json!(format!("/matrix-lab-{ATTEMPT}"))),
+            ("/HostConfig/Privileged", json!(true)),
+            (
+                "/Config/Labels/learning.platform.provider",
+                json!("other-v1"),
+            ),
+        ] {
+            let mut changed = kubectl_inspection();
+            *changed.pointer_mut(pointer).unwrap() = value;
+            let encoded = serde_json::to_vec(&changed).unwrap();
+            assert!(
+                verify_attachment(&encoded, attempt, CONTAINER_ID, DEADLINE - 300).is_err(),
+                "{pointer} must be rejected"
+            );
+        }
+        // A container laboratory cannot claim the kubectl network posture.
+        let mut container = inspection();
+        container["HostConfig"]["NetworkMode"] =
+            kubectl_inspection()["HostConfig"]["NetworkMode"].clone();
+        let encoded = serde_json::to_vec(&container).unwrap();
+        assert!(verify_attachment(&encoded, attempt, CONTAINER_ID, DEADLINE - 300).is_err());
     }
 
     #[test]
