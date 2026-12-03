@@ -1,0 +1,25 @@
+{
+  "format": "kubernetes-task/v1", "id": "sample-scale-web", "version": 1, "program": "cka",
+  "objective": "workloads-1", "title": "Scale a Deployment and restrict a viewer",
+  "instructions": "Scale the web Deployment in task-lab to three replicas.",
+  "source": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+  "ttl_seconds": 1800, "cluster": {"nodes": 1, "access": "namespace"},
+  "setup": [
+    {"apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: task-lab\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: viewer\n  namespace: task-lab\n"},
+    {"kubectl": ["-n", "task-lab", "create", "deployment", "web", "--image=registry.k8s.io/e2e-test-images/agnhost:2.53", "--", "/agnhost", "netexec"]}
+  ],
+  "checks": [
+    {"id": "replicas", "description": "web runs three replicas", "points": 40, "type": "jsonpath",
+     "resource": "deployment/web", "namespace": "task-lab", "path": "{.spec.replicas}", "equals": "3"},
+    {"id": "ready", "description": "all replicas are ready", "points": 20, "type": "ready",
+     "resource": "deployment/web", "namespace": "task-lab"},
+    {"id": "viewer-cannot-delete", "description": "the viewer cannot delete pods", "points": 10, "type": "can_i",
+     "as": "system:serviceaccount:task-lab:viewer", "verb": "delete", "resource": "pods", "namespace": "task-lab", "expect": false},
+    {"id": "service", "description": "web is exposed as a Service", "points": 30, "type": "exists",
+     "resource": "service/web", "namespace": "task-lab"}
+  ],
+  "solution": [
+    {"kubectl": ["-n", "task-lab", "scale", "deployment/web", "--replicas=3"]},
+    {"kubectl": ["-n", "task-lab", "expose", "deployment/web", "--port=8080"]}
+  ]
+}

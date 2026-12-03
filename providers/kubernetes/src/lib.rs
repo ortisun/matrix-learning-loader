@@ -1,5 +1,6 @@
 mod kind;
 mod rbac;
+pub mod task;
 
 use kind::KindCluster;
 use learning_domain::practical::PracticalGrade;
