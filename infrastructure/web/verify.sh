@@ -310,7 +310,10 @@ GRANT EXECUTE ON FUNCTION examination.list_practical_blueprints(text,text),
     examination.list_practical_blueprints_with_profile(text,text),
     examination.start_practical_attempt(text,uuid),examination.read_practical_attempt(text,uuid),
     examination.read_practical_attempt_with_profile(text,uuid),
-    examination.submit_practical_attempt(text,uuid) TO web_test;
+    examination.submit_practical_attempt(text,uuid),
+    examination.read_practical_exam_tasks(text,uuid),
+    examination.view_practical_exam_task(text,uuid,integer),
+    examination.save_practical_exam_task(text,uuid,integer,integer,boolean,text) TO web_test;
 GRANT EXECUTE ON FUNCTION examination.author_practical_blueprints(text,uuid),
     examination.author_practical_blueprint(text,uuid,uuid),
     examination.author_practical_blueprint_candidates(text,uuid,text,text),

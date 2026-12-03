@@ -69,3 +69,13 @@ Exams are not lesson laboratories. A catalog manager offers an approved exam thr
 - deletes the clusters and the network.
 
 Each cluster counts against `MATRIX_KIND_CLUSTER_LIMIT`. `infrastructure/labs/verify-kubernetes-exam.sh` runs the whole path against PostgreSQL and kind.
+
+### The exam page
+
+The practical exam page of a mock exam lists its tasks (`examination.read_practical_exam_tasks`): statement, cluster, weight and domain. Before grading it never shows the checks; it never shows the setup or the reference solution.
+
+- **Open task.** Opening a task (`?task=N`) moves the attempt's focus to it (`view_practical_exam_task`). Switching tasks adds the elapsed time to the task left behind; the open task's time runs until submission.
+- **Flags and notes.** Each task has a flag and up to 16 KiB of notes (`save_practical_exam_task`), saved with the revision the form was rendered with, so a stale form is refused.
+- **Result.** After grading, the page shows the checks of each task and passed or not, its points and time, and whether it ended complete, partial or with no points. It also shows the points per domain, from `learning_domain::kubernetes_exam`.
+
+Deployment: apply migration 0107 and grant the web login `EXECUTE` on the three functions.

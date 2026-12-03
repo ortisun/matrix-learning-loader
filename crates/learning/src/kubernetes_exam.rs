@@ -246,26 +246,63 @@ impl Exam {
 
     /// Earned and possible weighted points per domain, in first-seen order.
     pub fn domains(&self, grade: &ExamGrade) -> Vec<(String, u32, u32)> {
-        let mut rows: Vec<(String, u32, u32)> = Vec::new();
-        for item in &self.tasks {
-            let prefix = format!("{}/", item.task.id);
-            let (earned, possible) = grade
-                .criteria
+        domain_totals(
+            self.tasks
                 .iter()
-                .filter(|criterion| criterion.path.starts_with(&prefix))
-                .fold((0, 0), |(earned, possible), criterion| {
-                    (earned + criterion.earned, possible + criterion.possible)
-                });
-            match rows.iter_mut().find(|row| row.0 == item.domain) {
-                Some(row) => {
-                    row.1 += earned;
-                    row.2 += possible;
-                }
-                None => rows.push((item.domain.clone(), earned, possible)),
-            }
-        }
-        rows
+                .map(|item| (item.task.id.as_str(), item.domain.as_str())),
+            &grade.criteria,
+        )
     }
+}
+
+/// How a task ended: every point, some points or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskOutcome {
+    Complete,
+    Partial,
+    NoPoints,
+}
+
+/// Earned and possible weighted points of one task, from criteria named
+/// `task/check`.
+pub fn task_totals(task: &str, criteria: &[WeightedCriterion]) -> (u32, u32) {
+    let prefix = format!("{task}/");
+    criteria
+        .iter()
+        .filter(|criterion| criterion.path.starts_with(&prefix))
+        .fold((0, 0), |(earned, possible), criterion| {
+            (earned + criterion.earned, possible + criterion.possible)
+        })
+}
+
+pub fn task_outcome(earned: u32, possible: u32) -> TaskOutcome {
+    if possible > 0 && earned >= possible {
+        TaskOutcome::Complete
+    } else if earned > 0 {
+        TaskOutcome::Partial
+    } else {
+        TaskOutcome::NoPoints
+    }
+}
+
+/// Earned and possible weighted points per domain, in first-seen order of
+/// the `(task, domain)` pairs.
+pub fn domain_totals<'a>(
+    tasks: impl IntoIterator<Item = (&'a str, &'a str)>,
+    criteria: &[WeightedCriterion],
+) -> Vec<(String, u32, u32)> {
+    let mut rows: Vec<(String, u32, u32)> = Vec::new();
+    for (task, domain) in tasks {
+        let (earned, possible) = task_totals(task, criteria);
+        match rows.iter_mut().find(|row| row.0 == domain) {
+            Some(row) => {
+                row.1 += earned;
+                row.2 += possible;
+            }
+            None => rows.push((domain.to_owned(), earned, possible)),
+        }
+    }
+    rows
 }
 
 #[cfg(test)]
@@ -383,5 +420,9 @@ mod tests {
             ]
         );
         assert!(exam.grade(&[vec![]]).is_err());
+        assert_eq!(task_totals("t-two", &grade.criteria), (1_800, 3_000));
+        assert_eq!(task_outcome(1_800, 3_000), TaskOutcome::Partial);
+        assert_eq!(task_outcome(3_000, 3_000), TaskOutcome::Complete);
+        assert_eq!(task_outcome(0, 4_000), TaskOutcome::NoPoints);
     }
 }
