@@ -64,14 +64,13 @@ fn select(document: &Document, tabs: &[Element], chosen: usize, focus: bool) {
     }
 }
 
-fn mount_tabs(document: &Document) {
-    let Some(notes) = document.query_selector(".lesson-notes").ok().flatten() else {
-        return;
-    };
-    let Some(list) = notes.query_selector("[role='tablist']").ok().flatten() else {
-        return;
-    };
-    let tabs = elements(&list, "[role='tab']");
+/// Turn a server-rendered tab list into ARIA tabs: the first tab selected,
+/// pointer selection and arrow, Home and End keys. Returns whether it did.
+fn activate_tabs(document: &Document, list: &Element) -> bool {
+    let tabs = elements(list, "[role='tab']");
+    if tabs.is_empty() {
+        return false;
+    }
     for tab in &tabs {
         if let Some(panel) = tab
             .get_attribute("aria-controls")
@@ -83,13 +82,12 @@ fn mount_tabs(document: &Document) {
     }
     select(document, &tabs, 0, false);
     let _ = list.remove_attribute("hidden");
-    let _ = notes.set_attribute("data-tabs", "on");
     for (index, tab) in tabs.iter().enumerate() {
         let (document, all) = (document.clone(), tabs.clone());
         listen(tab, "click", move |_| select(&document, &all, index, true));
     }
     let document = document.clone();
-    listen(&list, "keydown", move |event| {
+    listen(list, "keydown", move |event| {
         let Some(key) = event.dyn_ref::<KeyboardEvent>().map(KeyboardEvent::key) else {
             return;
         };
@@ -108,6 +106,77 @@ fn mount_tabs(document: &Document) {
         event.prevent_default();
         select(&document, &tabs, next, true);
     });
+    true
+}
+
+fn mount_tabs(document: &Document) {
+    let Some(notes) = document.query_selector(".lesson-notes").ok().flatten() else {
+        return;
+    };
+    if let Some(list) = notes.query_selector("[role='tablist']").ok().flatten()
+        && activate_tabs(document, &list)
+    {
+        let _ = notes.set_attribute("data-tabs", "on");
+    }
+}
+
+/// Code blocks: file tabs and a copy button that copies the visible file.
+fn mount_code(document: &Document) {
+    let Ok(blocks) = document.query_selector_all(".lesson-copy .lesson-code") else {
+        return;
+    };
+    for index in 0..blocks.length() {
+        let Some(block) = blocks
+            .item(index)
+            .and_then(|node| node.dyn_into::<Element>().ok())
+        else {
+            continue;
+        };
+        if let Some(list) = block.query_selector(".code-tabs").ok().flatten()
+            && activate_tabs(document, &list)
+        {
+            let _ = block.set_attribute("data-tabs", "on");
+        }
+        let Some(button) = block.query_selector(".code-copy").ok().flatten() else {
+            continue;
+        };
+        let _ = button.remove_attribute("hidden");
+        let target = block.clone();
+        listen(&button, "click", move |event| {
+            let Some(button) = event
+                .current_target()
+                .and_then(|target| target.dyn_into::<Element>().ok())
+            else {
+                return;
+            };
+            // The visible file: the only one, or the panel that is not hidden.
+            let code = elements(
+                &target,
+                ".code-panel:not([hidden]) pre code, :scope > pre code",
+            )
+            .into_iter()
+            .next();
+            let (Some(code), Some(window)) = (code, web_sys::window()) else {
+                return;
+            };
+            let text = code.text_content().unwrap_or_default();
+            let promise = window.navigator().clipboard().write_text(&text);
+            wasm_bindgen_futures::spawn_local(async move {
+                if wasm_bindgen_futures::JsFuture::from(promise).await.is_err() {
+                    return;
+                }
+                let Some(label) = button.query_selector("span").ok().flatten() else {
+                    return;
+                };
+                let original = label.text_content().unwrap_or_default();
+                label.set_text_content(button.get_attribute("data-copied").as_deref());
+                leptos::leptos_dom::helpers::set_timeout(
+                    move || label.set_text_content(Some(&original)),
+                    std::time::Duration::from_secs(2),
+                );
+            });
+        });
+    }
 }
 
 fn mount_tools(document: &Document) {
@@ -170,5 +239,6 @@ pub fn mount(document: &Document) -> bool {
     }
     mount_tabs(document);
     mount_tools(document);
+    mount_code(document);
     true
 }

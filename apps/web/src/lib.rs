@@ -35,6 +35,7 @@ mod lab;
 mod lab_policy;
 #[cfg(feature = "ssr")]
 pub mod learner_dashboard;
+mod lesson_code;
 pub mod lesson_page;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
 mod lesson_reader;
@@ -868,9 +869,11 @@ mod tests {
         };
         let html = render(Locale::English, page);
         assert!(html.contains("<p>Read the example."));
-        assert!(
-            html.contains("<code>metadata:\n  name: &lt;fixture&gt;&amp;\n\n  label: test</code>")
+        assert_eq!(
+            lesson_code::code_text(&html).as_deref(),
+            Some("metadata:\n  name: &lt;fixture&gt;&amp;\n\n  label: test")
         );
+        assert!(html.contains("<span class=\"tok-k\">metadata</span>"));
         assert!(html.contains("<p>Check the result."));
         assert!(!html.contains("<fixture>"));
     }
