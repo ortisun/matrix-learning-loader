@@ -45,6 +45,10 @@ pub(crate) struct KindCluster {
     _private_directory: TempDir,
     docker_target: DockerTarget,
     active: bool,
+    /// The Docker network of an attempt cluster, removed with it.
+    network: Option<String>,
+    /// An attempt cluster is only deleted by an explicit `destroy`.
+    persistent: bool,
 }
 
 impl KindCluster {
@@ -74,6 +78,8 @@ impl KindCluster {
             // Set this before create so every partial-start path attempts the
             // same idempotent deletion and verifies that the name disappeared.
             active: true,
+            network: None,
+            persistent: false,
         };
 
         if let Err(error) = cluster.create().and_then(|()| cluster.verify_kubeconfig()) {
@@ -90,6 +96,102 @@ impl KindCluster {
             };
         }
         Ok(cluster)
+    }
+
+    /// The cluster of one learner attempt (ADR 0018): created on the
+    /// attempt's own Docker network, or adopted when it already exists, so a
+    /// later worker process can grade or delete it. It survives this value
+    /// unless `destroy` is called.
+    pub(crate) fn provision_attempt(attempt: Uuid, workers: u8) -> Result<Self> {
+        if workers > 1 {
+            return Err(message("at most one worker node is supported"));
+        }
+        let docker_target = DockerTarget::resolve()?;
+        let name = attempt_cluster_name(attempt);
+        if existing_clusters(&docker_target)?.contains(&name) {
+            return Self::adopt(attempt, workers);
+        }
+        verify_kind_version(&docker_target)?;
+        cached_node_image(&docker_target)?;
+        let private_directory = tempfile::Builder::new().prefix("matrix-kind-").tempdir()?;
+        make_private(private_directory.path())?;
+        let kubeconfig = private_directory.path().join("kubeconfig");
+        let mut cluster = Self {
+            network: Some(name.clone()),
+            name,
+            workers,
+            kubeconfig,
+            _private_directory: private_directory,
+            docker_target,
+            active: true,
+            persistent: false,
+        };
+        if let Err(error) = cluster.create().and_then(|()| cluster.verify_kubeconfig()) {
+            let phase_error = error.to_string();
+            let _ = cluster.destroy();
+            return Err(message(format!(
+                "Kind cluster {} launch failed: {phase_error}",
+                cluster.name
+            )));
+        }
+        Ok(cluster.adopted())
+    }
+
+    /// Adopt the existing cluster of an attempt with a fresh administrator
+    /// kubeconfig. Dropping the value leaves the cluster running.
+    pub(crate) fn adopt(attempt: Uuid, workers: u8) -> Result<Self> {
+        let docker_target = DockerTarget::resolve()?;
+        let name = attempt_cluster_name(attempt);
+        if !existing_clusters(&docker_target)?.contains(&name) {
+            return Err(message(format!("Kind cluster {name} does not exist")));
+        }
+        let private_directory = tempfile::Builder::new().prefix("matrix-kind-").tempdir()?;
+        make_private(private_directory.path())?;
+        let kubeconfig = private_directory.path().join("kubeconfig");
+        let mut command = kind_command(&docker_target);
+        command.args(["get", "kubeconfig", "--name"]).arg(&name);
+        let document = run_bounded(command, None, VERIFY_DELETE_TIMEOUT, "kind get kubeconfig")?;
+        fs::write(&kubeconfig, document)?;
+        make_private(&kubeconfig)?;
+        let cluster = Self {
+            network: Some(name.clone()),
+            name,
+            workers,
+            kubeconfig,
+            _private_directory: private_directory,
+            docker_target,
+            active: true,
+            persistent: true,
+        };
+        cluster.verify_kubeconfig()?;
+        Ok(cluster.adopted())
+    }
+
+    fn adopted(mut self) -> Self {
+        self.persistent = true;
+        self.active = true;
+        self
+    }
+
+    /// The API server address and CA seen from the cluster's Docker network.
+    pub(crate) fn internal_endpoint(&self) -> Result<(String, String)> {
+        let document =
+            self.kubectl(&["config", "view", "--minify", "--raw", "-o", "json"], None)?;
+        let view: KubeconfigView = serde_json::from_str(&document)
+            .map_err(|_| message("Kind generated an invalid kubeconfig"))?;
+        let authority = view
+            .clusters
+            .first()
+            .and_then(|cluster| cluster.cluster.certificate_authority_data.clone())
+            .ok_or_else(|| message("Kind kubeconfig has no certificate authority"))?;
+        Ok((
+            format!("https://{}-control-plane:6443", self.name),
+            authority,
+        ))
+    }
+
+    pub(crate) fn network(&self) -> Option<&str> {
+        self.network.as_deref()
     }
 
     pub(crate) fn kubectl(&self, args: &[&str], input: Option<&[u8]>) -> Result<String> {
@@ -204,6 +306,9 @@ impl KindCluster {
         }
 
         self.active = false;
+        if let Some(network) = &self.network {
+            remove_network(&self.docker_target, network)?;
+        }
         Ok(())
     }
 
@@ -222,6 +327,9 @@ impl KindCluster {
             .arg(&self.kubeconfig)
             .args(["--config=-", "--wait", CREATE_WAIT])
             .env("KUBECONFIG", &self.kubeconfig);
+        if let Some(network) = &self.network {
+            command.env("KIND_EXPERIMENTAL_DOCKER_NETWORK", network);
+        }
         let config = format!(
             "{KIND_CONFIG}{}",
             "- role: worker\n".repeat(usize::from(self.workers))
@@ -306,8 +414,46 @@ impl KindCluster {
 
 impl Drop for KindCluster {
     fn drop(&mut self) {
-        let _ = self.destroy();
+        if !self.persistent {
+            let _ = self.destroy();
+        }
     }
+}
+
+/// The deterministic name of an attempt's cluster and Docker network.
+pub fn attempt_cluster_name(attempt: Uuid) -> String {
+    format!("matrix-kt-{}", attempt.simple())
+}
+
+/// Delete an attempt's cluster and network if they exist; repeating it is safe.
+pub(crate) fn delete_attempt_cluster(attempt: Uuid) -> Result<()> {
+    let docker_target = DockerTarget::resolve()?;
+    let name = attempt_cluster_name(attempt);
+    if existing_clusters(&docker_target)?.contains(&name) {
+        let mut cluster = KindCluster::adopt(attempt, 0)?;
+        return cluster.destroy();
+    }
+    remove_network(&docker_target, &name)
+}
+
+fn remove_network(target: &DockerTarget, network: &str) -> Result<()> {
+    let mut inspect = Command::new("docker");
+    target.apply(&mut inspect);
+    inspect.args(["network", "inspect", "--format={{.Name}}", network]);
+    let found = run_captured(
+        inspect,
+        None,
+        IMAGE_INSPECT_TIMEOUT,
+        "docker network inspect",
+    )?;
+    if !found.status.success() {
+        return Ok(());
+    }
+    let mut remove = Command::new("docker");
+    target.apply(&mut remove);
+    remove.args(["network", "rm", network]);
+    run_bounded(remove, None, DELETE_TIMEOUT, "docker network rm")?;
+    Ok(())
 }
 
 #[derive(Deserialize)]

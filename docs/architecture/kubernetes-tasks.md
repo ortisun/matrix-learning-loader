@@ -28,4 +28,20 @@ Every `kubernetes-task/v1` file under `content/programs/*/*/labs/` is validated 
 
 ## Publish a task
 
-A task is published as a scenario ([ADR 0018](../adr/0018-kubernetes-task-attempts-on-kind.md)). List it in a scenario package manifest with `ttl_seconds` equal to the task's own value and import it with `catalog-check --scenario-package`. The qualification worker verifies it on a disposable cluster and records contract `kubernetes-task/v1`. An independent reviewer then approves the revision. Until learner attempts for tasks are available, an approved task does not appear in lessons.
+A task is published as a scenario ([ADR 0018](../adr/0018-kubernetes-task-attempts-on-kind.md)). List it in a scenario package manifest with `ttl_seconds` equal to the task's own value and import it with `catalog-check --scenario-package`. The qualification worker verifies it on a disposable cluster and records contract `kubernetes-task/v1`. An independent reviewer then approves the revision, which also allows terminals for its exact document.
+
+## Learner attempts
+
+Starting an approved task creates an attempt with provider `kubernetes-task`. The lab worker's `--kubernetes-tasks-loop` handles each state:
+
+| State | Work |
+|---|---|
+| `queued`, `provisioning` | Create kind cluster `matrix-kt-<attempt>` on a Docker network of the same name, run the setup once, issue the learner's ServiceAccount token, start terminal `matrix-kterm-<attempt>` and register it |
+| `ready` | The learner works in the browser terminal with `kubectl` |
+| `capturing` | Remove the terminal, then observe the checks with the administrator kubeconfig and store the evidence |
+| `assessing` | Score the evidence with `learning_domain::kubernetes_task` into the practical result |
+| `completed`, `failed`, `expired` | Delete the terminal, the cluster and its network, retrying until they are gone |
+
+The learner can edit only the namespaces that the setup created, which enforce the `baseline` Pod Security level. Tasks with `access: cluster-admin` run only with `MATRIX_KIND_TRUSTED_LEARNERS=1`.
+
+Reproduce an attempt by hand with `kind-task-lab provision TASK_JSON ATTEMPT_UUID` (prints the learner kubeconfig), `kind-task-lab grade TASK_JSON ATTEMPT_UUID` and `kind-task-lab remove ATTEMPT_UUID`. `infrastructure/labs/verify-kubernetes-task.sh` runs the whole path against PostgreSQL and kind.

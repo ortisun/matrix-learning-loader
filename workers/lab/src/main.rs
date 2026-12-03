@@ -8,6 +8,7 @@ use std::{
 };
 use uuid::Uuid;
 
+mod kubernetes_tasks;
 mod qualification;
 mod supervised_kubernetes;
 
@@ -302,6 +303,17 @@ async fn main() -> Result<()> {
         telemetry.shutdown().await;
         return result;
     }
+    let kubernetes_tasks = match arguments.as_slice() {
+        [option] if option == "--kubernetes-tasks-once" => Some(true),
+        [option] if option == "--kubernetes-tasks-loop" => Some(false),
+        _ => None,
+    };
+    if let Some(once) = kubernetes_tasks {
+        let telemetry = WorkerTelemetry::from_environment("lab-worker").with_shutdown_signal();
+        let result = kubernetes_tasks::run(once, &telemetry).await;
+        telemetry.shutdown().await;
+        return result;
+    }
     if arguments == ["--qualification-child"] {
         return qualification::run_child();
     }
@@ -324,7 +336,7 @@ async fn main() -> Result<()> {
         [option] if option == "--once" => true,
         _ => {
             return Err(
-                "usage: lab-worker [--once | --qualification-once | --qualification-loop | --qualify-scenario REVISION_UUID | --request-kubernetes ATTEMPT_UUID EDITION_UUID SCENARIO_UUID POLICY_JSON | --kubernetes-capture-once | --kubernetes-capture-loop | --kubernetes-grade-once | --kubernetes-grade-loop]"
+                "usage: lab-worker [--once | --qualification-once | --qualification-loop | --qualify-scenario REVISION_UUID | --request-kubernetes ATTEMPT_UUID EDITION_UUID SCENARIO_UUID POLICY_JSON | --kubernetes-capture-once | --kubernetes-capture-loop | --kubernetes-grade-once | --kubernetes-grade-loop | --kubernetes-tasks-once | --kubernetes-tasks-loop]"
                     .into(),
             );
         }

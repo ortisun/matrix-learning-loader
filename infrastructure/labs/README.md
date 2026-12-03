@@ -157,6 +157,19 @@ SELECT simulation.retry_scenario_qualification(:'revision_uuid'::uuid);
 
 An independent reviewer must approve a new revision after qualification. A previously approved browser revision placed on hold by the migration regains its earlier availability after the worker qualifies it. Setting `simulation.scenario.approved` to false while the revision is held cancels the hold and keeps it withdrawn. [Scenario studio](../../docs/architecture/scenario-studio.md)
 
+## Kubernetes task attempts
+
+Learner attempts of `kubernetes-task/v1` laboratories run on one kind cluster each ([ADR 0018](../../docs/adr/0018-kubernetes-task-attempts-on-kind.md)). Run them in a separate process on the execution host, next to the container worker:
+
+```sh
+docker build -t matrix-kubectl:1.37.0 infrastructure/labs/kubectl
+DATABASE_URL=... LAB_HOST_ID=... target/debug/lab-worker --kubernetes-tasks-loop
+```
+
+The host needs Docker, kind v0.33.0 and the pinned node image. `MATRIX_KIND_CLUSTER_LIMIT` (default 4) caps concurrent clusters; each one-node cluster uses roughly 600 MB of memory. `MATRIX_KIND_TRUSTED_LEARNERS=1` allows tasks with `access: cluster-admin`, which give the learner control of the cluster's nodes. Set it only where learners are trusted. The terminal joins only the attempt's Docker network, so publish host services on loopback only. `lab-reaper` also removes expired `matrix-kterm-` terminals; the worker removes clusters and networks.
+
+Run `infrastructure/labs/verify-kubernetes-task.sh` to verify import, kind qualification, review, a learner attempt solved through the terminal, grading and cleanup.
+
 ## Durable attempt workflow
 
 Migration `0011_laboratories.sql` adds approved scenarios and PostgreSQL-backed attempts. Each attempt stores its tenant and learner, an immutable copy of the scenario specification, lifecycle state, deadline, retry schedule, criterion result and cleanup timestamp. Database-scoped views expose only the current tenant and learner. Launch uses a request UUID for safe form retries and enforces at most two unexpired active attempts for that owner.

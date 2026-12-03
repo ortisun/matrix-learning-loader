@@ -11,6 +11,11 @@ use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const OWNER: &str = "label=learning.platform.provider=container-v1";
+const KUBECTL_OWNER: &str = "label=learning.platform.provider=kubernetes-task-v1";
+/// Each runtime profile with the name prefix its owner gives a container.
+/// Kubernetes task clusters themselves are removed by the lab worker, which
+/// retries until the cluster and its network are gone (ADR 0018).
+const PROFILES: [(&str, &str); 2] = [(OWNER, "matrix-lab-"), (KUBECTL_OWNER, "matrix-kterm-")];
 const LIST_FORMAT: &str = r#"{{.ID}}\t{{.Names}}\t{{.Label "learning.platform.attempt"}}\t{{.Label "learning.platform.expires_unix"}}"#;
 const DOCKER_ID_BYTES: usize = 64;
 const MIN_SANE_EPOCH: u64 = 1_577_836_800;
@@ -28,13 +33,13 @@ struct CommandResult {
     stderr: Vec<u8>,
 }
 
-fn list_args() -> [&'static str; 7] {
+fn list_args(owner: &str) -> [&str; 7] {
     [
         "ps",
         "-a",
         "--no-trunc",
         "--filter",
-        OWNER,
+        owner,
         "--format",
         LIST_FORMAT,
     ]
@@ -51,7 +56,7 @@ fn lowercase_hex(value: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-fn candidate(line: &str, now: u64) -> Option<Candidate> {
+fn candidate(line: &str, now: u64, prefix: &str) -> Option<Candidate> {
     let mut fields = line.split('\t');
     let (id, name, attempt, expires) = (
         fields.next()?,
@@ -63,7 +68,7 @@ fn candidate(line: &str, now: u64) -> Option<Candidate> {
         return None;
     }
     let parsed = Uuid::parse_str(attempt).ok()?;
-    if parsed.hyphenated().to_string() != attempt || name != format!("matrix-lab-{attempt}") {
+    if parsed.hyphenated().to_string() != attempt || name != format!("{prefix}{attempt}") {
         return None;
     }
     if expires.is_empty() || !expires.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -157,11 +162,15 @@ fn concurrent_absence(stderr: &[u8]) -> bool {
 fn reap_listing(
     listing: &str,
     now: u64,
+    prefix: &str,
     mut remove: impl FnMut(&str) -> Result<CommandResult>,
 ) -> Result<()> {
     let mut removed = HashSet::new();
     let mut failures = 0_u32;
-    for target in listing.lines().filter_map(|line| candidate(line, now)) {
+    for target in listing
+        .lines()
+        .filter_map(|line| candidate(line, now, prefix))
+    {
         if !removed.insert(target.id.clone()) {
             continue;
         }
@@ -188,17 +197,20 @@ fn reap_listing(
 }
 
 fn run_once() -> Result<()> {
-    let listed = docker(&list_args())?;
-    if !listed.success {
-        return Err(format!(
-            "docker listing failed: {}",
-            String::from_utf8_lossy(&listed.stderr).trim()
-        )
-        .into());
+    for (owner, prefix) in PROFILES {
+        let listed = docker(&list_args(owner))?;
+        if !listed.success {
+            return Err(format!(
+                "docker listing failed: {}",
+                String::from_utf8_lossy(&listed.stderr).trim()
+            )
+            .into());
+        }
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        let listing = String::from_utf8(listed.stdout)?;
+        reap_listing(&listing, now, prefix, |id| docker(&remove_args(id)))?;
     }
-    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    let listing = String::from_utf8(listed.stdout)?;
-    reap_listing(&listing, now, |id| docker(&remove_args(id)))
+    Ok(())
 }
 
 fn main() {
@@ -229,8 +241,24 @@ mod tests {
     fn accepts_only_due_container_with_matching_identity() {
         let line = record(ID, &format!("matrix-lab-{ATTEMPT}"), ATTEMPT, "1893455999");
 
-        assert_eq!(candidate(&line, 1_893_456_000).unwrap().id, ID);
-        assert!(candidate(&line, 1_893_455_998).is_none());
+        assert_eq!(
+            candidate(&line, 1_893_456_000, "matrix-lab-").unwrap().id,
+            ID
+        );
+        assert!(candidate(&line, 1_893_455_998, "matrix-lab-").is_none());
+    }
+
+    #[test]
+    fn kubectl_terminals_are_reaped_only_under_their_own_prefix() {
+        let line = record(
+            ID,
+            &format!("matrix-kterm-{ATTEMPT}"),
+            ATTEMPT,
+            "1893455999",
+        );
+        assert!(candidate(&line, 1_893_456_000, "matrix-kterm-").is_some());
+        assert!(candidate(&line, 1_893_456_000, "matrix-lab-").is_none());
+        assert_eq!(list_args(KUBECTL_OWNER)[4], KUBECTL_OWNER);
     }
 
     #[test]
@@ -249,14 +277,17 @@ mod tests {
         ];
 
         for line in cases {
-            assert!(candidate(&line, 1_893_456_000).is_none(), "accepted {line}");
+            assert!(
+                candidate(&line, 1_893_456_000, "matrix-lab-").is_none(),
+                "accepted {line}"
+            );
         }
     }
 
     #[test]
     fn docker_commands_scope_listing_and_delete_by_immutable_id() {
         assert_eq!(
-            list_args(),
+            list_args(OWNER),
             [
                 "ps",
                 "-a",
@@ -294,7 +325,7 @@ mod tests {
         .join("\n");
         let mut attempted = Vec::new();
 
-        let result = reap_listing(&listing, 1_893_456_000, |id| {
+        let result = reap_listing(&listing, 1_893_456_000, "matrix-lab-", |id| {
             attempted.push(id.to_owned());
             if id == ID {
                 Err("simulated docker timeout".into())
