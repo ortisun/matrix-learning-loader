@@ -3,6 +3,7 @@
 //! `learning_domain::kubernetes_task`.
 
 use crate::kind::{self, KindCluster};
+use learning_domain::kubernetes_exam::Exam;
 use learning_domain::kubernetes_task::{Access, Node, Probe, Step, Task};
 use serde::Serialize;
 use std::{error::Error, time::Duration};
@@ -250,6 +251,102 @@ pub fn verify(task: &Task) -> Result<VerifyReport> {
             report.solution.score
         )
         .into());
+    }
+    Ok(report)
+}
+
+// Exams (ADR 0019) ----------------------------------------------------------------
+
+#[derive(Debug, Serialize)]
+pub struct TaskVerification {
+    pub task: String,
+    pub context: String,
+    pub setup: Evaluation,
+    pub solution: Evaluation,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ExamVerifyReport {
+    pub exam: String,
+    pub version: u32,
+    pub tasks: Vec<TaskVerification>,
+}
+
+/// Verify a whole exam on fresh clusters sharing one network: every setup
+/// runs before any check, each untouched task scores below 50, and after all
+/// reference solutions every task scores 100. Clusters and network are always
+/// removed.
+pub fn verify_exam(exam: &Exam) -> Result<ExamVerifyReport> {
+    exam.validate()?;
+    let network = format!("matrix-kv-{}", &Uuid::new_v4().simple().to_string()[..12]);
+    let mut clusters: Vec<(String, KindCluster)> = Vec::new();
+    let outcome = (|| -> Result<ExamVerifyReport> {
+        for cluster in &exam.clusters {
+            let launched = KindCluster::launch_shared(cluster.nodes.saturating_sub(1), &network)?;
+            clusters.push((cluster.context.clone(), launched));
+        }
+        let on = |context: &str| {
+            clusters
+                .iter()
+                .find(|(name, _)| name == context)
+                .map(|(_, cluster)| cluster)
+                .ok_or("a task names an unknown cluster")
+        };
+        for item in &exam.tasks {
+            for step in &item.task.setup {
+                run_step(on(&item.context)?, step)?;
+            }
+        }
+        let mut setups = Vec::new();
+        for item in &exam.tasks {
+            setups.push(evaluate(on(&item.context)?, &item.task)?);
+        }
+        for item in &exam.tasks {
+            for step in &item.task.solution {
+                run_step(on(&item.context)?, step)?;
+            }
+        }
+        let mut tasks = Vec::new();
+        for (item, setup) in exam.tasks.iter().zip(setups) {
+            tasks.push(TaskVerification {
+                task: item.task.id.clone(),
+                context: item.context.clone(),
+                setup,
+                solution: evaluate(on(&item.context)?, &item.task)?,
+            });
+        }
+        Ok(ExamVerifyReport {
+            exam: exam.id.clone(),
+            version: exam.version,
+            tasks,
+        })
+    })();
+    let mut cleanup = Ok(());
+    for (_, cluster) in &mut clusters {
+        if let Err(error) = cluster.destroy() {
+            cleanup = Err(error);
+        }
+    }
+    drop(clusters);
+    let network_cleanup = kind::remove_shared_network(&network);
+    let report = outcome?;
+    cleanup?;
+    network_cleanup?;
+    for task in &report.tasks {
+        if task.setup.score >= 50 {
+            return Err(format!(
+                "task {} scores {} untouched (must be below 50)",
+                task.task, task.setup.score
+            )
+            .into());
+        }
+        if task.solution.score != 100 {
+            return Err(format!(
+                "task {} scores {} with every solution applied (must be 100)",
+                task.task, task.solution.score
+            )
+            .into());
+        }
     }
     Ok(report)
 }

@@ -45,3 +45,13 @@ Starting an approved task creates an attempt with provider `kubernetes-task`. Th
 The learner can edit only the namespaces that the setup created, which enforce the `baseline` Pod Security level. Tasks with `access: cluster-admin` run only with `MATRIX_KIND_TRUSTED_LEARNERS=1`.
 
 Reproduce an attempt by hand with `kind-task-lab provision TASK_JSON ATTEMPT_UUID` (prints the learner kubeconfig), `kind-task-lab grade TASK_JSON ATTEMPT_UUID` and `kind-task-lab remove ATTEMPT_UUID`. `infrastructure/labs/verify-kubernetes-task.sh` runs the whole path against PostgreSQL and kind.
+
+## Mock exams
+
+A mock exam composes tasks on a few clusters ([ADR 0019](../adr/0019-kubernetes-practical-exams.md)). Authors write a `kubernetes-exam-manifest/v1` file under `content/programs/<vendor>/<program>/exams/` that lists the clusters (`context`, `nodes`, `access`) and, for each task, its file, cluster, weight and domain. Weights add up to 100, and tasks on the same cluster must use different namespaces.
+
+```sh
+target/debug/kind-task-lab verify-exam content/programs/cncf/cka/exams/cka-mock-a.json
+```
+
+The command composes the exam, creates one cluster per context on a shared network, runs every setup, requires each untouched task to score below 50, applies every reference solution, requires 100 for each task, and removes the clusters and the network. `cka-mock-a` (two tasks, two clusters) passes in about three minutes.
