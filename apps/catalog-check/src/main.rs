@@ -164,6 +164,27 @@ async fn main() -> Result<(), Box<dyn Error>> {
         )
         .await;
     }
+    if first == "--practice-dir" {
+        let directory = args.next().ok_or("expected a question directory")?;
+        if args.next().is_some() {
+            return Err("expected one question directory".into());
+        }
+        return practice::import_dir(directory.as_ref()).await;
+    }
+    if first == "--approve-practice-dir" {
+        let directory = args
+            .next()
+            .ok_or("expected a reviewed question directory")?;
+        let rationale = args.next().ok_or("expected a review rationale")?;
+        if args.next().is_some() {
+            return Err("unexpected approval arguments".into());
+        }
+        return practice::approve_dir(
+            directory.as_ref(),
+            rationale.to_str().ok_or("invalid rationale")?,
+        )
+        .await;
+    }
     if first == "--approve-practice" {
         let draft = args.next().ok_or("expected a reviewed practice document")?;
         let rationale = args.next().ok_or("expected a review rationale")?;

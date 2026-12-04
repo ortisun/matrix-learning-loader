@@ -39,8 +39,48 @@ fn load(path: &Path) -> Result<Draft> {
 }
 
 pub async fn import(path: &Path) -> Result<()> {
-    let draft = load(path)?;
     let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    import_with(&pool, path).await
+}
+
+/// The `*.json` files of a question directory, in name order.
+fn question_files(directory: &Path) -> Result<Vec<std::path::PathBuf>> {
+    let mut files = fs::read_dir(directory)?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<std::io::Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .collect::<Vec<_>>();
+    files.sort();
+    if files.is_empty() {
+        return Err("expected question files in the directory".into());
+    }
+    Ok(files)
+}
+
+/// Import every question of a directory over one connection pool; the
+/// per-file rules are the same as `import`, and the first failure stops.
+pub async fn import_dir(directory: &Path) -> Result<()> {
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let files = question_files(directory)?;
+    for path in &files {
+        import_with(&pool, path)
+            .await
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    println!(
+        "Imported {} assessment drafts from {}",
+        files.len(),
+        directory.display()
+    );
+    Ok(())
+}
+
+async fn import_with(pool: &PgPool, path: &Path) -> Result<()> {
+    let draft = load(path)?;
     let key = draft.grading.import_material();
     let material = serde_json::json!({
         "stem": draft.prompt.stem, "options": draft.prompt.options, "references": draft.references,
@@ -57,7 +97,7 @@ pub async fn import(path: &Path) -> Result<()> {
     .bind(draft.revision)
     .bind(&draft.locale)
     .bind(material.to_string())
-    .fetch_one(&pool)
+    .fetch_one(pool)
     .await?;
     match status.as_str() {
         "created" | "replayed" => {}
@@ -94,6 +134,29 @@ async fn matches_import(draft: &Draft, db: &mut sqlx::PgConnection) -> Result<bo
 }
 
 pub async fn approve(path: &Path, rationale: &str) -> Result<()> {
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    approve_with(&pool, path, rationale).await
+}
+
+/// Approve every question of a directory over one connection pool, each
+/// against exactly the imported material, as `approve` does for one file.
+pub async fn approve_dir(directory: &Path, rationale: &str) -> Result<()> {
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let files = question_files(directory)?;
+    for path in &files {
+        approve_with(&pool, path, rationale)
+            .await
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    println!(
+        "Reviewed {} assessments from {}",
+        files.len(),
+        directory.display()
+    );
+    Ok(())
+}
+
+async fn approve_with(pool: &PgPool, path: &Path, rationale: &str) -> Result<()> {
     let draft = load(path)?;
     let rationale = rationale.trim();
     if rationale.is_empty() || rationale.chars().count() > 8192 {
@@ -101,7 +164,6 @@ pub async fn approve(path: &Path, rationale: &str) -> Result<()> {
             "expected a nonempty assessment review rationale of at most 8192 characters".into(),
         );
     }
-    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
     let mut tx = pool.begin().await?;
     if !matches_import(&draft, &mut tx).await? {
         return Err("reviewed file does not match the imported assessment draft".into());

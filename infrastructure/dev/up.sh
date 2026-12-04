@@ -112,14 +112,14 @@ INSERT INTO catalog.program(program_id,name) VALUES(:'program',:'name') ON CONFL
 SQL
     catalog --import "$package/coverage.json"
     for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
-    for question in "$package"/questions/*.json; do catalog --practice "$question"; done
+    if [[ -d $package/questions ]]; then catalog --practice-dir "$package/questions"; fi
     if [[ -d $package/blueprints ]]; then
         for blueprint in "$package"/blueprints/*.json; do catalog --blueprint "$blueprint"; done
     fi
     while read -r edition; do
         review --approve "$edition" "$rationale"
     done < <(db -v program="$program" <<<"SELECT edition_id FROM content.lesson WHERE program_id=:'program' ORDER BY lesson_id,locale,revision;")
-    for question in "$package"/questions/*.json; do review --approve-practice "$question" "$rationale"; done
+    if [[ -d $package/questions ]]; then review --approve-practice-dir "$package/questions" "$rationale"; fi
     if [[ -d $package/flashcards ]]; then
         for deck in "$package"/flashcards/*.json; do
             [[ -e $deck ]] || continue
@@ -137,6 +137,22 @@ seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist
 seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
 seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
 seed_program content/programs/concursos/analista-ti 'Analista de TI (modelo Cebraspe)'
+# Questions and decks added after a program was first seeded. Both imports
+# are replay-safe, so seeded programs pick up new content on every start.
+for package in content/programs/*/*; do
+    [[ -f $package/coverage.json ]] || continue
+    program=$(jq -er '.program' "$package/coverage.json")
+    seeded "program:$program" || continue
+    if [[ -d $package/questions ]]; then
+        catalog --practice-dir "$package/questions"
+        review --approve-practice-dir "$package/questions" "$rationale"
+    fi
+    for deck in "$package"/flashcards/*.json; do
+        [[ -e $deck ]] || continue
+        catalog --deck "$deck"
+        review --approve-deck "$deck" "$rationale"
+    done
+done
 # Essay prompts (ADR 0025), also for a database seeded before they existed.
 if ! seeded essays:v1; then
     for essay in content/programs/*/*/essays/*.json; do
