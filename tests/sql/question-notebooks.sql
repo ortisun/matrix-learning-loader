@@ -17,6 +17,8 @@ DECLARE
  material record;
  wrong_option text;
  recorded integer;
+ saved record;
+ entry record;
 BEGIN
  ASSERT has_function_privilege('web_test',
   'assessment.create_question_notebook(text,uuid,uuid,text,text,text,text,boolean,integer)','EXECUTE');
@@ -87,6 +89,21 @@ BEGIN
   AND jsonb_array_length(notebook->'items'->0->'references')>0;
  ASSERT notebook->'items'->1->>'outcome'='blank' AND notebook->'items'->1->>'selected' IS NULL;
  ASSERT notebook->'items'->3->>'correct' IS NULL;
+
+ -- ADR 0024: a wrong answer is saved to the error notebook once; right or
+ -- blank answers and other learners' items are not.
+ SELECT * INTO STRICT saved FROM workspace.capture_notebook_mistake(owner,request,3);
+ ASSERT saved.status='created' AND saved.entry_id IS NOT NULL, saved::text;
+ ASSERT (SELECT entry_id FROM workspace.capture_notebook_mistake(owner,request,3))=saved.entry_id;
+ ASSERT (SELECT status FROM workspace.capture_notebook_mistake(owner,request,1))='not_found';
+ ASSERT (SELECT status FROM workspace.capture_notebook_mistake(owner,request,2))='not_found';
+ ASSERT (SELECT status FROM workspace.capture_notebook_mistake(other,request,3))='not_found';
+ ASSERT assessment.read_question_notebook(owner,request)->'items'->2->>'mistake'=saved.entry_id::text;
+ SELECT * INTO STRICT entry FROM workspace.read_mistake_with_practical(owner,saved.entry_id);
+ ASSERT entry.source_kind='notebook' AND entry.source_attempt=request AND entry.source_ordinal=3
+  AND entry.question=material.stem AND entry.objective_id='processo-administrativo'
+  AND entry.selected_answer IS NOT NULL AND entry.correct_answer IS NOT NULL
+  AND cardinality(entry.source_urls)>0, entry::text;
 
  -- A notebook of mistakes holds exactly the items whose latest answer was wrong.
  ASSERT assessment.create_question_notebook(owner,retry,program,'2026.1','pt-BR',

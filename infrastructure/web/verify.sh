@@ -338,6 +338,7 @@ GRANT EXECUTE ON FUNCTION
     assessment.read_question_notebook(text,uuid), assessment.lock_notebook_item(text,uuid,integer),
     assessment.record_notebook_answer(text,uuid,integer,text,text,text,text),
     assessment.question_bank(text,uuid,text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.capture_notebook_mistake(text,uuid,integer) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.agents_overview(text,text),
     workspace.decide_coach_insight(text,text,text), workspace.set_coach_fact_hidden(text,text,boolean),
     workspace.set_coach_enabled(text,boolean) TO web_test;

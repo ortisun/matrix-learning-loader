@@ -95,6 +95,9 @@ pub struct NotebookItem {
     pub feedback: Option<String>,
     #[serde(default)]
     pub references: Vec<String>,
+    /// The error notebook entry saved from this item.
+    #[serde(default)]
+    pub mistake: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -113,6 +116,9 @@ pub struct NotebookPage {
     /// Form key of the item on screen.
     #[serde(default)]
     pub csrf: String,
+    /// Form key that saves the item on screen to the error notebook.
+    #[serde(default)]
+    pub mistake_csrf: String,
 }
 
 impl NotebookPage {
@@ -479,6 +485,26 @@ fn answer_form(locale: Locale, code: &str, page: &NotebookPage, item: &NotebookI
     .into_any()
 }
 
+fn save_mistake(locale: Locale, page: &NotebookPage, item: &NotebookItem) -> AnyView {
+    let code = locale.code();
+    match (&item.outcome, &item.mistake) {
+        (Some(Outcome::Wrong), Some(entry)) => view! {
+            <p class="qb-mistake"><a href=format!("/{code}/mistakes/{entry}")>
+                {locale.text("Saved in the error notebook", "Salva no caderno de erros")}</a></p>
+        }
+        .into_any(),
+        (Some(Outcome::Wrong), None) => view! {
+            <form method="post" class="qb-mistake"
+                action=format!("/{code}/questions/{}/items/{}/mistake", page.notebook, item.ordinal)>
+                <input type="hidden" name="csrf" value=page.mistake_csrf.clone()/>
+                <button type="submit">{locale.text("Save to the error notebook", "Salvar no caderno de erros")}</button>
+            </form>
+        }
+        .into_any(),
+        _ => ().into_any(),
+    }
+}
+
 fn feedback(locale: Locale, item: &NotebookItem) -> AnyView {
     let (title, class) = match item.outcome {
         Some(Outcome::Right) => (locale.text("You got it right", "Você acertou"), "right"),
@@ -578,7 +604,7 @@ pub fn notebook_screen(locale: Locale, page: NotebookPage) -> AnyView {
                 <p class="qb-meta">{meta}</p>
                 <p class="qb-stem">{item.stem.clone()}</p>
                 {if item.outcome.is_some() {
-                    feedback(locale, &item)
+                    view! { {feedback(locale, &item)}{save_mistake(locale, &page, &item)} }.into_any()
                 } else {
                     answer_form(locale, code, &page, &item)
                 }}
@@ -640,6 +666,7 @@ mod tests {
                 .filter(|outcome| *outcome != Outcome::Blank)
                 .map(|_| "Art. 53 da Lei 9.784/1999.".into()),
             references: Vec::new(),
+            mistake: None,
         }
     }
 
@@ -655,6 +682,7 @@ mod tests {
             items,
             current,
             csrf: "key".into(),
+            mistake_csrf: "mistake-key".into(),
         }
     }
 
@@ -708,6 +736,30 @@ mod tests {
         assert!(html.contains("Art. 53 da Lei 9.784/1999."));
         assert!(html.contains("href=\"/pt-BR/questions/n1?item=3\""));
         assert!(!html.contains("qb-answer"));
+        assert!(html.contains("action=\"/pt-BR/questions/n1/items/1/mistake\""));
+        assert!(html.contains("Salvar no caderno de erros"));
+    }
+
+    #[test]
+    fn a_saved_mistake_links_to_its_error_notebook_entry() {
+        let mut wrong = item(1, Some(Outcome::Wrong));
+        wrong.mistake = Some("m1".into());
+        let html = notebook_screen(
+            Locale::Portuguese,
+            notebook(vec![wrong, item(2, Some(Outcome::Right))], 0),
+        )
+        .to_html();
+        assert!(html.contains("href=\"/pt-BR/mistakes/m1\""));
+        assert!(!html.contains("/mistake\""));
+        let right = notebook_screen(
+            Locale::Portuguese,
+            notebook(vec![item(1, Some(Outcome::Right))], 0),
+        )
+        .to_html();
+        assert!(
+            !right.contains("qb-mistake"),
+            "only wrong answers are saved"
+        );
     }
 
     #[test]
