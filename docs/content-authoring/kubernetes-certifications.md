@@ -22,7 +22,7 @@ Write for learning and for a career, not only for the exam. Each objective teach
 | Kubernetes lab | `labs/<lab-id>.json` | `id` + `version` |
 | Figure | `assets/<objective>-<name>.svg` | File name |
 
-IDs are lowercase kebab-case, unique within the program, at most 64 characters. Use `revision: 1` for new material. In `cks`, an existing lesson gets a new file with the next revision number.
+IDs are lowercase kebab-case, unique within the program, at most 64 characters. Use `revision: 1` for new material. Once a lesson, question or deck is merged it is immutable: a change goes in a new file named `<id>-r<n>` with the next revision number (for example `rolling-updates-r2.en-US.json` with `revision: 2`), and the earlier file stays.
 
 ## Volume per objective
 
