@@ -121,13 +121,13 @@ pub fn ExamIndexScreen(locale: Locale, index: ExamIndex) -> AnyView {
         practical_blueprints,
     } = index;
     view! {
-        <article class="exam-sheet">
+        <article class="exam-sheet exam-index-page page">
             <nav class="lab-path" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
                 <a href=format!("/{}", locale.code())>{locale.text("Catalog", "Catálogo")}</a>
                 <span aria-hidden="true">"/"</span>
                 <span>{locale.text("Practice exams", "Simulados")}</span>
             </nav>
-            <header class="exam-heading">
+            <header class="exam-heading page-heading">
                 <h1>{locale.text("Practice exams", "Simulados")}</h1>
                 <p>{locale.text(
                     "Work through an approved question set with an advisory timer, then review the submitted result.",
