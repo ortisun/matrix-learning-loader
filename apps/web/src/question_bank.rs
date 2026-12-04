@@ -457,12 +457,20 @@ fn answer_form(locale: Locale, code: &str, page: &NotebookPage, item: &NotebookI
                 <legend class="visually-hidden">{locale.text("Options", "Alternativas")}</legend>
                 {item.options.iter().enumerate().map(|(index, option)| {
                     let letter = char::from(b'A' + index as u8);
+                    let strike = format!("{} {letter}", locale.text("Strike out option", "Riscar alternativa"));
                     view! {
-                        <label>
-                            <input type="radio" name="choice" value=option.id.clone() required/>
-                            <span class="qb-letter">{letter.to_string()}</span>
-                            {option.text.clone()}
-                        </label>
+                        <div class="qb-option">
+                            <label>
+                                <input type="radio" name="choice" value=option.id.clone() required/>
+                                <span class="qb-letter">{letter.to_string()}</span>
+                                <span class="qb-option-text">{option.text.clone()}</span>
+                            </label>
+                            // No name: striking out is a reading aid and is never submitted.
+                            <label class="qb-strike">
+                                <input type="checkbox" aria-label=strike/>
+                                <span aria-hidden="true">{locale.text("Strike", "Riscar")}</span>
+                            </label>
+                        </div>
                     }
                 }).collect_view()}
             </fieldset>
@@ -769,6 +777,11 @@ mod tests {
         let html = notebook_screen(Locale::English, notebook(vec![choice], 0)).to_html();
         assert!(html.contains("type=\"radio\" name=\"choice\" value=\"a\""));
         assert!(html.contains(">A<") && html.contains(">B<"));
+        assert!(html.contains("aria-label=\"Strike out option B\""));
+        assert!(
+            !html.contains("type=\"checkbox\" name="),
+            "strike-outs are never submitted"
+        );
         assert!(html.contains("Answer"));
     }
 

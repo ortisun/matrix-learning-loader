@@ -35,6 +35,10 @@ export async function verifyQuestions(author, reader) {
       if (await answer.getByRole("button", {name: "Certo", exact: true}).count()) {
         await answer.getByRole("button", {name: "Certo", exact: true}).click();
       } else {
+        // Striking out an option only changes how it reads; it is not submitted.
+        await answer.getByLabel("Riscar alternativa B").check();
+        assert.equal(await answer.locator(".qb-option").nth(1).locator(".qb-option-text")
+          .evaluate(text => getComputedStyle(text).textDecorationLine), "line-through");
         await answer.locator('input[name="choice"]').first().check();
         await answer.getByRole("button", {name: "Responder"}).click();
       }
