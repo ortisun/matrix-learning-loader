@@ -206,6 +206,8 @@ async fn tasks(pool: &PgPool, token: &str, attempt: &str, open: bool) -> Result<
                 viewed_seconds: u32::try_from(row.get::<i32, _>("viewed_seconds")).unwrap_or(0),
                 checks,
                 csrf: open.then(|| task_csrf(token, attempt, ordinal)),
+                solution: None,
+                lesson: None,
             })
         })
         .collect()
@@ -250,6 +252,7 @@ async fn read(
         terminal_csrf: (ready && terminal_available).then(|| terminal::csrf(token, &attempt)),
         id: attempt,
         result: report,
+        review: None,
     })
 }
 
@@ -289,6 +292,7 @@ async fn open(
     if !exam.tasks.is_empty() {
         exam.current = current.clamp(1, exam.tasks.len() as u32);
     }
+    super::practical_exam_review::decorate(&pool, token, lang, &mut exam).await?;
     Ok(render(lang, Page::PracticalExam(Box::new(exam))))
 }
 
