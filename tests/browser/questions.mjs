@@ -52,6 +52,18 @@ export async function verifyQuestions(author, reader) {
   assert.equal(right + wrong + blanks, total);
   assert.equal(await author.locator(".qb-net-value").textContent(), String(right - wrong));
 
+  // ADR 0024: a wrong answer can be saved to the error notebook, once.
+  await author.locator('.qb-dots a[data-state="wrong"]').first().click();
+  await author.getByRole("button", {name: "Salvar no caderno de erros"}).click();
+  await author.waitForURL(/\/pt-BR\/mistakes\/[0-9a-f-]{36}$/);
+  const entryUrl = author.url();
+  await author.getByText("Caderno de questões", {exact: false}).first().waitFor();
+  await author.goBack();
+  await author.reload();
+  await author.getByRole("link", {name: "Salva no caderno de erros"}).click();
+  assert.equal(author.url(), entryUrl, "the item links to its saved entry");
+  await author.goto(notebookUrl);
+
   // Answers need the form key of the item.
   const replay = await author.request.post(`${notebookUrl}/items/2`, {
     form: {csrf: "stale", blank: "1"}, maxRedirects: 0, failOnStatusCode: false});

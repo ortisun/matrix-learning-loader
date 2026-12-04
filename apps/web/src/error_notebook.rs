@@ -95,6 +95,7 @@ fn source_label(locale: Locale, source_kind: &str) -> &'static str {
         "practice" => locale.text("Practice question", "Questão de prática"),
         "exam" => locale.text("Practice exam", "Simulado"),
         "lab" => locale.text("Laboratory", "Laboratório"),
+        "notebook" => locale.text("Question notebook", "Caderno de questões"),
         _ => locale.text("Learning activity", "Atividade de aprendizagem"),
     }
 }
@@ -204,6 +205,12 @@ pub fn MistakeDetailScreen(locale: Locale, detail: MistakeDetail) -> AnyView {
         ),
         "exam" => format!("/{}/exams/{}", locale.code(), detail.source_attempt),
         "lab" => format!("/{}/labs/{}", locale.code(), detail.source_attempt),
+        "notebook" => format!(
+            "/{}/questions/{}?item={}",
+            locale.code(),
+            detail.source_attempt,
+            detail.source_ordinal
+        ),
         _ => format!("/{}/mistakes", locale.code()),
     };
     let is_practical = detail.practical.is_some();

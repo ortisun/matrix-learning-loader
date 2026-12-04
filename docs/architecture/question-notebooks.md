@@ -21,3 +21,5 @@ The question bank at `/{locale}/questions` builds notebooks (*cadernos*) of appr
 A true/false item is a single-choice item whose options are exactly `certo` and `errado`. Programs with the `true-false` format create `concurso` tracks, and their track card links to the question bank.
 
 Deployment: apply migration 0109 and grant the web login `EXECUTE` on the five functions above.
+
+A wrong answer can be saved to the error notebook with `workspace.capture_notebook_mistake` ([ADR 0024](../adr/0024-notebook-mistakes.md)). Its route is `POST /{locale}/questions/{notebook}/items/{ordinal}/mistake`. Apply migration 0112 and grant the web login `EXECUTE` on that function.

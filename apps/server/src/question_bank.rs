@@ -33,6 +33,10 @@ pub(super) fn router() -> Router<PgPool> {
             "/{locale}/questions/{notebook}/items/{ordinal}",
             post(answer),
         )
+        .route(
+            "/{locale}/questions/{notebook}/items/{ordinal}/mistake",
+            post(save_mistake),
+        )
         .layer(axum::middleware::map_response(|response: Response| async {
             notebook::private(response)
         }))
@@ -44,6 +48,13 @@ fn create_csrf(token: &str) -> String {
 
 fn answer_csrf(token: &str, notebook: &str, ordinal: u16) -> String {
     notebook::form_key(token, &format!("questions/{notebook}/items/{ordinal}"))
+}
+
+fn mistake_csrf(token: &str, notebook: &str, ordinal: u16) -> String {
+    notebook::form_key(
+        token,
+        &format!("questions/{notebook}/items/{ordinal}/mistake"),
+    )
 }
 
 fn status_error(status: &str) -> StatusCode {
@@ -227,6 +238,7 @@ async fn open(
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?
         .ordinal;
     page.csrf = answer_csrf(token, &page.notebook, ordinal);
+    page.mistake_csrf = mistake_csrf(token, &page.notebook, ordinal);
     Ok(render(lang, Page::QuestionNotebook(Box::new(page))))
 }
 
@@ -338,6 +350,40 @@ async fn answer(
     }
     tx.commit().await.map_err(catalog_admin::database_error)?;
     Ok(item_redirect(&code, &notebook, ordinal))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MistakeForm {
+    csrf: String,
+}
+
+/// Save a wrong answer to the error notebook (ADR 0024) and open the entry.
+async fn save_mistake(
+    State(pool): State<PgPool>,
+    Path((code, notebook, ordinal)): Path<(String, String, u16)>,
+    headers: HeaderMap,
+    Form(form): Form<MistakeForm>,
+) -> Result<Response> {
+    locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let notebook = editorial::canonical_id(&notebook)?;
+    authoring::validate_form_key(&form.csrf, &mistake_csrf(token, &notebook, ordinal))?;
+    let (status, entry): (String, Option<String>) = sqlx::query_as(
+        "SELECT status,entry_id::text FROM workspace.capture_notebook_mistake($1,$2::uuid,$3)",
+    )
+    .bind(token)
+    .bind(&notebook)
+    .bind(i32::from(ordinal))
+    .fetch_one(&pool)
+    .await
+    .map_err(catalog_admin::database_error)?;
+    match (status.as_str(), entry) {
+        ("created" | "replayed", Some(entry)) => {
+            Ok(Redirect::to(&format!("/{code}/mistakes/{entry}")).into_response())
+        }
+        (status, _) => Err(status_error(status)),
+    }
 }
 
 fn outcome_str(outcome: Outcome) -> &'static str {
