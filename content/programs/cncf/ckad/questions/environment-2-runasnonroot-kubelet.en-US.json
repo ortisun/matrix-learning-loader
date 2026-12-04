@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-2-runasnonroot-kubelet",
+    "stem": "A Pod with `runAsNonRoot: true` passes Pod Security admission, but its container stays in `CreateContainerConfigError` with `container has runAsNonRoot and image will run as root`. What fixes it?",
+    "options": [
+      {
+        "id": "privileged",
+        "text": "Relabel the namespace as privileged so that the kubelet skips the check"
+      },
+      {
+        "id": "runasuser",
+        "text": "Set runAsUser to a non-zero UID, or build the image with a non-root USER"
+      },
+      {
+        "id": "escalation",
+        "text": "Set allowPrivilegeEscalation: true so the process can switch to a user"
+      },
+      {
+        "id": "drop",
+        "text": "Remove capabilities.drop so that the container keeps CAP_SETUID and CAP_SETGID"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "runasuser",
+    "correct_feedback": "Admission checks fields, but the kubelet checks the actual user: when runAsNonRoot is true and the image would run as UID 0, it refuses to start the container. A numeric non-root user satisfies both.",
+    "incorrect_feedback": "The kubelet check is independent of namespace labels. Allowing privilege escalation or keeping capabilities does not change the user the image starts as, and both would break restricted anyway."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

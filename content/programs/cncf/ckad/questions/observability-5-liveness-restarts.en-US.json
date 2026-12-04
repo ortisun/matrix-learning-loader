@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-5-liveness-restarts",
+    "stem": "A container restarts every couple of minutes. Its logs end normally, and its events show: Container api failed liveness probe, will be restarted. The app takes 90 seconds to warm up. Which change addresses the root cause?",
+    "options": [
+      {
+        "id": "readiness",
+        "text": "Replace the liveness probe with a readiness probe on the same path"
+      },
+      {
+        "id": "grace",
+        "text": "Raise terminationGracePeriodSeconds so each restart takes longer to happen"
+      },
+      {
+        "id": "restart",
+        "text": "Set restartPolicy: OnFailure on the Deployment's Pod template"
+      },
+      {
+        "id": "startup",
+        "text": "Add a startup probe that allows the warm-up before liveness applies"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "startup",
+    "correct_feedback": "The kubelet is killing a healthy but slow application. A startup probe disables liveness and readiness checks until it succeeds, giving the warm-up the time it needs while keeping liveness protection afterwards.",
+    "incorrect_feedback": "Dropping liveness removes protection against hangs instead of fixing the timing. A longer grace period only delays each kill. A Deployment's Pod template accepts only restartPolicy Always."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-3-oom-between-scrapes",
+    "stem": "kubectl top pod never showed batch-0 above 90Mi, yet its container was OOMKilled with a 256Mi limit. What is the likely explanation?",
+    "options": [
+      {
+        "id": "spike",
+        "text": "Memory spiked to the limit between two samples, and top only shows the latest"
+      },
+      {
+        "id": "bug",
+        "text": "metrics-server under-reports memory by the size of the page cache"
+      },
+      {
+        "id": "node",
+        "text": "The node ran out of memory and the kubelet killed a random container to recover"
+      },
+      {
+        "id": "request",
+        "text": "The OOM killer acts on the request, which is lower than the limit"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "spike",
+    "correct_feedback": "metrics-server keeps one recent sample and no history. A short allocation spike can reach the limit and be killed between scrapes; the evidence is lastState.terminated.reason, not kubectl top.",
+    "incorrect_feedback": "The working set already excludes inactive file cache by design, a node-level shortage would show evictions or pressure conditions, and the container's OOM kill is triggered at its limit, not its request."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+  ]
+}

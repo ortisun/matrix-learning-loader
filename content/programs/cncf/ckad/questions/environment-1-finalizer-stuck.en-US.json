@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-1-finalizer-stuck",
+    "stem": "You deleted a Queue an hour ago. kubectl get queue orders still shows it, and its YAML has deletionTimestamp set and finalizers: [messaging.example.com/drain]. What is the first thing to check?",
+    "options": [
+      {
+        "id": "crd",
+        "text": "Whether deleting the Queue CRD lets the object go away with it"
+      },
+      {
+        "id": "operator",
+        "text": "Whether the operator that owns that finalizer is running and what it logs"
+      },
+      {
+        "id": "force",
+        "text": "Whether kubectl delete --force --grace-period=0 removes the object now"
+      },
+      {
+        "id": "gc",
+        "text": "Whether the garbage collector is enabled in the controller manager"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "operator",
+    "correct_feedback": "A finalizer is removed by the controller that added it, after its cleanup. If the operator is down or failing, the object waits; fix the operator so the cleanup actually happens.",
+    "incorrect_feedback": "While finalizers remain, even a forced delete cannot remove the object. The garbage collector does not process finalizers it does not own. Deleting the CRD would wipe every Queue and still wait on the finalizer."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/",
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+  ]
+}

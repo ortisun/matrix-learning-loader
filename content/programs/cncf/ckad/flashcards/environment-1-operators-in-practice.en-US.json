@@ -1,0 +1,255 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-1",
+  "deck": "environment-1-operators-in-practice",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Operators in practice: reconciliation, finalizers and common operators",
+  "cards": [
+    {
+      "id": "reconcile-loop",
+      "front": "What are the steps of an operator's reconcile loop?",
+      "back": "Watch its resources, read the current object, compare desired with actual state, create, update or delete children to close the gap, report status, repeat.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/operator/"
+      ]
+    },
+    {
+      "id": "level-triggered",
+      "front": "Why do missed events not break a controller?",
+      "back": "Controllers are level-triggered: each pass works from current state, and on restart they list every object, so missed or duplicate events do no harm.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "edit-child",
+      "front": "Why does an edit to an operator-created StatefulSet disappear?",
+      "back": "The operator reconciles its children back to what the custom resource specifies. Change the custom resource instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/operator/"
+      ]
+    },
+    {
+      "id": "owner-gc",
+      "front": "How are an operator's in-cluster children deleted when you delete the custom resource?",
+      "back": "Through `ownerReferences`: the garbage collector deletes dependents of a deleted owner.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "finalizer-def",
+      "front": "What is a finalizer on a custom resource for?",
+      "back": "An asynchronous pre-delete hook: deletion waits until the controller finishes cleanup (outside the cluster) and removes its finalizer string.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "deletion-timestamp",
+      "front": "How do you recognize a custom resource that is waiting on a finalizer?",
+      "back": "`metadata.deletionTimestamp` is set and `metadata.finalizers` is not empty.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "finalizer-remove",
+      "front": "How do you clear the finalizers of a stuck object when you accept skipping its cleanup?",
+      "back": "`kubectl patch <kind> <name> --type=merge -p '{\"metadata\":{\"finalizers\":null}}'`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/"
+      ]
+    },
+    {
+      "id": "finalizer-add-during-delete",
+      "front": "Can you add a finalizer to an object that is already being deleted?",
+      "back": "No. Once `deletionTimestamp` is set, finalizers can only be removed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "ns-terminating",
+      "front": "What blocks a namespace in Terminating after an app with custom resources was removed?",
+      "back": "Usually custom resources with finalizers whose operator is gone. The namespace status conditions name the types and finalizers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "no-matches",
+      "front": "What does no matches for kind \"X\" in version \"G/V\" mean?",
+      "back": "kubectl could not map the kind: the CRD is missing, not yet Established, or does not serve that version.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "crd-and-cr-same-file",
+      "front": "How do you reliably apply a CRD and objects of its type?",
+      "back": "Apply the CRD, run `kubectl wait --for=condition=Established crd/<name>`, then apply the objects.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "rbac-forbidden",
+      "front": "Why can a user with the edit role get Forbidden on a new custom type?",
+      "back": "The built-in roles include custom types only through ClusterRoles labelled `rbac.authorization.k8s.io/aggregate-to-edit` (or `-admin`, `-view`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#aggregated-clusterroles"
+      ]
+    },
+    {
+      "id": "rbac-rule-cr",
+      "front": "How does an RBAC rule name the custom resource Queue in group messaging.example.com?",
+      "back": "`apiGroups: [\"messaging.example.com\"]`, `resources: [\"queues\"]`; the status subresource is `queues/status`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources"
+      ]
+    },
+    {
+      "id": "can-i-cr",
+      "front": "How do you check whether you may create a custom resource?",
+      "back": "`kubectl auth can-i create queues.messaging.example.com -n team-a`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "cert-secret",
+      "front": "Where does cert-manager put the issued certificate for a Certificate?",
+      "back": "In the `kubernetes.io/tls` Secret named by `spec.secretName`, with `tls.crt` and `tls.key`.",
+      "references": [
+        "https://cert-manager.io/docs/usage/certificate/"
+      ]
+    },
+    {
+      "id": "cert-issuerref",
+      "front": "What are the defaults of a Certificate's issuerRef.kind and issuerRef.group?",
+      "back": "`kind` defaults to `Issuer` and `group` to `cert-manager.io`. Set `kind: ClusterIssuer` to use a cluster-wide issuer.",
+      "references": [
+        "https://cert-manager.io/docs/usage/certificate/"
+      ]
+    },
+    {
+      "id": "cert-chain",
+      "front": "Which objects does cert-manager create when issuing from an ACME issuer?",
+      "back": "A `CertificateRequest`, then an `Order` and one `Challenge` per domain (group `acme.cert-manager.io`).",
+      "references": [
+        "https://cert-manager.io/docs/troubleshooting/"
+      ]
+    },
+    {
+      "id": "cert-ingress",
+      "front": "What does the annotation cert-manager.io/cluster-issuer on an Ingress do?",
+      "back": "cert-manager creates a Certificate for the hosts in the Ingress's `tls` section, stored in the Secret named by `tls.secretName`.",
+      "references": [
+        "https://cert-manager.io/docs/usage/ingress/"
+      ]
+    },
+    {
+      "id": "smon-selector",
+      "front": "What does a ServiceMonitor's spec.selector match?",
+      "back": "Services, by label, in the ServiceMonitor's namespace unless `spec.namespaceSelector` says otherwise.",
+      "references": [
+        "https://prometheus-operator.dev/docs/api-reference/api/"
+      ]
+    },
+    {
+      "id": "smon-port",
+      "front": "What does endpoints[].port in a ServiceMonitor refer to?",
+      "back": "The name of a Service port. An unnamed port cannot be referenced this way.",
+      "references": [
+        "https://prometheus-operator.dev/docs/api-reference/api/"
+      ]
+    },
+    {
+      "id": "smon-picked-up",
+      "front": "Which Prometheus fields decide whether it reads your ServiceMonitor?",
+      "back": "`serviceMonitorSelector` and `serviceMonitorNamespaceSelector` in the `Prometheus` custom resource.",
+      "references": [
+        "https://prometheus-operator.dev/docs/api-reference/api/"
+      ]
+    },
+    {
+      "id": "podmonitor",
+      "front": "When do you use a PodMonitor instead of a ServiceMonitor?",
+      "back": "When the Pods that expose metrics have no Service; a PodMonitor selects Pods and uses `podMetricsEndpoints`.",
+      "references": [
+        "https://prometheus-operator.dev/docs/api-reference/api/"
+      ]
+    },
+    {
+      "id": "cnpg-services",
+      "front": "Which Service does an app use to reach the primary of a CloudNativePG Cluster named orders-db?",
+      "back": "`orders-db-rw`. `orders-db-ro` and `orders-db-r` serve reads.",
+      "references": [
+        "https://cloudnative-pg.io/documentation/current/applications/"
+      ]
+    },
+    {
+      "id": "cnpg-secret",
+      "front": "Where does CloudNativePG store the application user's credentials for Cluster orders-db?",
+      "back": "In the Secret `orders-db-app`.",
+      "references": [
+        "https://cloudnative-pg.io/documentation/current/applications/"
+      ]
+    },
+    {
+      "id": "aggregation",
+      "front": "How does metrics.k8s.io differ from a CRD-defined group?",
+      "back": "It is served by an aggregated API server (metrics-server) registered with an APIService, not stored in etcd by the kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/"
+      ]
+    },
+    {
+      "id": "helm-crds",
+      "front": "What does Helm do with a chart's crds/ directory on upgrade and uninstall?",
+      "back": "Nothing: CRDs there are installed on first install only, never upgraded or deleted.",
+      "references": [
+        "https://helm.sh/docs/chart_best_practices/custom_resource_definitions/"
+      ]
+    },
+    {
+      "id": "operator-down",
+      "front": "What breaks when an operator stops running?",
+      "back": "Reconciliation: new and changed custom resources are not acted on, renewals and failovers stop, and deletions with finalizers hang. Existing workloads usually keep running.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/operator/"
+      ]
+    },
+    {
+      "id": "validation-ratcheting",
+      "front": "What is validation ratcheting for CRDs?",
+      "back": "Since v1.33 (stable), an update is accepted if the parts of the object that fail a tightened schema were not changed by that update.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "selectable-fields",
+      "front": "How do you enable kubectl get --field-selector spec.tier=durable on a custom type?",
+      "back": "Declare `selectableFields: [{jsonPath: .spec.tier}]` on the CRD version (stable since v1.32).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "removed-version-fix",
+      "front": "After an operator upgrade, an old manifest fails with no matches for kind for apiVersion G/v1alpha1. What do you do?",
+      "back": "Move the manifest to a served version (check with `kubectl api-resources --api-group=G`) and compare fields with `kubectl explain`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    }
+  ]
+}

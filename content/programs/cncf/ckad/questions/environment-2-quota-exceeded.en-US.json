@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-2-quota-exceeded",
+    "stem": "A rollout stalls. The new ReplicaSet's events show `exceeded quota: team-quota, requested: requests.cpu=500m, used: requests.cpu=1800m, limited: requests.cpu=2`. What does this tell you?",
+    "options": [
+      {
+        "id": "node",
+        "text": "The nodes are out of CPU, so the scheduler cannot place the surge Pod"
+      },
+      {
+        "id": "quota",
+        "text": "Admitting one more 500m Pod would exceed the namespace's 2-CPU request quota"
+      },
+      {
+        "id": "limit",
+        "text": "The container's CPU limit is above the namespace's per-container maximum"
+      },
+      {
+        "id": "throttle",
+        "text": "The running Pods are being throttled at 1800m by the kernel's CFS bandwidth quota"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "quota",
+    "correct_feedback": "ResourceQuota rejects a new Pod whose requests would push the namespace total over the hard limit: 1800m used plus 500m requested is more than 2 CPUs. Reduce requests, lower maxSurge, or raise the quota.",
+    "incorrect_feedback": "Node capacity problems show up as Pending Pods with FailedScheduling, not as a rejected create. A per-container maximum is a LimitRange message. CPU throttling is a runtime effect and never blocks creation."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

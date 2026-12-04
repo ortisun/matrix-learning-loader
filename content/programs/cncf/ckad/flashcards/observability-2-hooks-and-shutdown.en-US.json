@@ -1,0 +1,338 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "deck": "observability-2-hooks-and-shutdown",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Lifecycle hooks, graceful shutdown and probe diagnosis",
+  "cards": [
+    {
+      "id": "hooks",
+      "front": "Which two lifecycle hooks can a container define?",
+      "back": "`postStart` and `preStop`, under `spec.containers[*].lifecycle`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "hook-handlers",
+      "front": "Which handlers do lifecycle hooks support?",
+      "back": "`exec`, `httpGet` and `sleep`. `tcpSocket` remains in the API only for backward compatibility and is not supported.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "hook-runner",
+      "front": "Which hook handlers run inside the container and which are run by the kubelet?",
+      "back": "`exec` runs inside the container (its usage counts against it); `httpGet` and `sleep` are executed by the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "sleep-handler",
+      "front": "Since when is the `sleep` hook handler stable, and does it allow zero seconds?",
+      "back": "Stable since v1.34, and `seconds: 0` has been allowed since v1.34. It needs no binary in the image.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "poststart-order",
+      "front": "Is postStart guaranteed to run before the container's entrypoint?",
+      "back": "No. It runs concurrently with the entrypoint and may run before, during or after it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "poststart-running",
+      "front": "How does a postStart hook affect the container's state?",
+      "back": "The container does not become Running until the hook completes; a hanging hook keeps it in ContainerCreating.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/attach-handler-lifecycle-event/"
+      ]
+    },
+    {
+      "id": "poststart-fail",
+      "front": "What happens when a postStart hook fails?",
+      "back": "The kubelet kills the container (`FailedPostStartHook`, then `Killing`), the waiting reason shows `PostStartHookError`, and the restart policy applies.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "prestop-when",
+      "front": "When does a preStop hook run?",
+      "back": "Before a container is stopped by an API request or management event: deletion, liveness or startup failure, preemption, eviction.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "prestop-completed",
+      "front": "Does preStop run when a container exits on its own?",
+      "back": "No. A completed container is not terminated, so the hook is not invoked.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/attach-handler-lifecycle-event/"
+      ]
+    },
+    {
+      "id": "prestop-blocks",
+      "front": "When is SIGTERM sent relative to a preStop hook?",
+      "back": "Only after the hook has finished. The two are sequential.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "prestop-budget",
+      "front": "Is the preStop hook's time added to the grace period?",
+      "back": "No. The countdown starts before the hook runs; hook and app shutdown share `terminationGracePeriodSeconds`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "prestop-extension",
+      "front": "What does the kubelet do if preStop is still running when the grace period ends?",
+      "back": "It grants a one-off 2-second extension, then forces termination.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "hook-delivery",
+      "front": "What delivery guarantee do hooks have?",
+      "back": "At least once. A hook may run twice, for example after a kubelet restart, so handlers must be idempotent.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "hook-events",
+      "front": "Where do you see hook output and hook failures?",
+      "back": "Output is not in events. Failures appear as `FailedPostStartHook` or `FailedPreStopHook` events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "init-no-hooks",
+      "front": "Can a regular init container have probes or lifecycle hooks?",
+      "back": "No. Only native sidecars (init containers with `restartPolicy: Always`) support them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "grace-default",
+      "front": "Default `terminationGracePeriodSeconds` of a Pod?",
+      "back": "30 seconds.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "delete-race",
+      "front": "What two things start in parallel when a Pod is deleted?",
+      "back": "The kubelet's shutdown (preStop, SIGTERM) and the endpoint update (terminating, not ready) that proxies must apply.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "prestop-sleep-why",
+      "front": "Why add a short preStop sleep to a web server?",
+      "back": "It delays SIGTERM until the endpoint removal has reached every proxy, so no new connection reaches a stopped server.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "terminating-endpoint",
+      "front": "What are an EndpointSlice entry's conditions for a Ready Pod being deleted?",
+      "back": "`ready: false`, `serving: true`, `terminating: true`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "probes-on-delete",
+      "front": "Which probes stop when a Pod gets a deletion timestamp?",
+      "back": "Liveness and startup stop; readiness keeps running.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "pid1-shell",
+      "front": "Why does a shell-form CMD often make every shutdown take the full grace period?",
+      "back": "The shell is PID 1 and ignores or does not forward SIGTERM, so only SIGKILL stops it, with exit code 137.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "exit-137",
+      "front": "What does exit code 137 mean?",
+      "back": "128 + 9: killed by SIGKILL, for example at the end of the grace period or by the OOM killer.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "exit-143",
+      "front": "What does exit code 143 mean?",
+      "back": "128 + 15: terminated by SIGTERM without handling it as a clean exit.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "sidecar-stop",
+      "front": "In what order are native sidecars stopped?",
+      "back": "After the last main container has fully exited, in reverse order of their declaration.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "container-stop-order",
+      "front": "In what order do regular containers of one Pod receive SIGTERM?",
+      "back": "No guaranteed order; they can receive it at different times in arbitrary order.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "stop-signal-field",
+      "front": "Can a v1.37 Pod spec choose the stop signal?",
+      "back": "Only with the alpha `lifecycle.stopSignal` field (`ContainerStopSignals` gate, off by default). Otherwise the image's `STOPSIGNAL` or SIGTERM is used.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "grace-override",
+      "front": "How do you shorten the grace period for one deletion?",
+      "back": "`kubectl delete pod NAME --grace-period=5`. `--grace-period=0 --force` removes the object without waiting for the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "event-unhealthy",
+      "front": "Which event reason does a failed probe produce?",
+      "back": "`Unhealthy` (Warning), with messages like `Liveness probe failed: HTTP probe failed with statuscode: 500`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "event-killing",
+      "front": "Which event shows a probe-triggered restart?",
+      "back": "`Killing` with `Container NAME failed liveness probe, will be restarted` (or `startup probe`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "event-refused",
+      "front": "What does `connect: connection refused` in a probe event usually mean?",
+      "back": "Nothing listens on that Pod IP and port: the app is still starting, uses another port, or binds only to 127.0.0.1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "event-deadline",
+      "front": "What does `Client.Timeout exceeded while awaiting headers` in a probe event mean?",
+      "back": "The HTTP endpoint answered slower than `timeoutSeconds` (default 1 s).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "event-grpc-notfound",
+      "front": "What does `code = NotFound desc = unknown service` in a gRPC probe event mean?",
+      "back": "The probe's `service` name is not registered by the server's health service.",
+      "references": [
+        "https://github.com/grpc/grpc/blob/master/doc/health-checking.md",
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "describe-probe-line",
+      "front": "How does `kubectl describe pod` show an effective liveness probe?",
+      "back": "A line like `Liveness: http-get http://:8080/healthz delay=0s timeout=1s period=10s` plus thresholds (`#success=1 #failure=3`; kubectl v1.37 prints `successThreshold=1 failureThreshold=3`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "logs-previous",
+      "front": "Which command shows the output of the container instance that was just killed?",
+      "back": "`kubectl logs POD -c CONTAINER --previous` (or `-p`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "crashloop",
+      "front": "What restart back-off does the kubelet apply by default?",
+      "back": "10 s, doubling each time up to 300 s; reset after 10 minutes of normal running. Shown as `CrashLoopBackOff`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "no-kubectl-flag",
+      "front": "How do you add a probe in the exam, given kubectl has no probe flags?",
+      "back": "Generate YAML with `--dry-run=client -o yaml`, add the probe under the container, then apply.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "Which command lists the fields of an httpGet probe?",
+      "back": "`kubectl explain pod.spec.containers.livenessProbe.httpGet`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "livez-readyz",
+      "front": "Which health endpoints does the Kubernetes API server expose, and which is deprecated?",
+      "back": "`/livez` and `/readyz`; the combined `/healthz` is deprecated since v1.16.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "liveness-local",
+      "front": "Why should a liveness check avoid shared dependencies?",
+      "back": "A dependency outage would fail every replica at once and restart all of them: a cascading failure that a restart cannot fix.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "same-endpoint-pattern",
+      "front": "How can one cheap endpoint serve both liveness and readiness?",
+      "back": "Use it for both, with a higher `failureThreshold` on liveness, so a Pod leaves traffic before it is restarted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    }
+  ]
+}

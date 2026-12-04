@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-1-stale-storage-encoding",
+    "stem": "An administrator changed a resource's storage version. Objects nobody has written since are still encoded in the old version in etcd. What rewrites all of them in v1.37?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "Restarting kube-apiserver so it re-encodes etcd at startup"
+      },
+      {
+        "id": "svm",
+        "text": "Creating a StorageVersionMigration for that resource"
+      },
+      {
+        "id": "compact",
+        "text": "Running etcdctl compact and then defrag on each etcd member"
+      },
+      {
+        "id": "apply",
+        "text": "Running kubectl convert against the live cluster objects"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "svm",
+    "correct_feedback": "Objects are re-encoded only when written. StorageVersionMigration (storagemigration.k8s.io/v1, GA and on by default in v1.37) makes a controller rewrite every object of the resource you name.",
+    "incorrect_feedback": "The API server does not rewrite stored data at startup. Compaction and defragmentation reclaim history and space; they do not re-encode objects. kubectl convert works on files and never writes to the cluster."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/storage-version-migration/",
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/storage-version/"
+  ]
+}

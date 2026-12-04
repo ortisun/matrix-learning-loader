@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-exec-echo-not-in-logs",
+    "stem": "You run kubectl exec -it api-0 -- sh and type echo marker-123. The string never appears in kubectl logs api-0. Why?",
+    "options": [
+      {
+        "id": "buffer",
+        "text": "The shell buffers echo output until the exec session ends and then discards it"
+      },
+      {
+        "id": "rbac",
+        "text": "Output from exec sessions is filtered out unless you hold the pods/exec permission"
+      },
+      {
+        "id": "container",
+        "text": "kubectl exec always runs in an ephemeral container whose logs are kept in a separate file"
+      },
+      {
+        "id": "streams",
+        "text": "The exec'd shell has its own streams wired to your terminal, not the container's pipes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "streams",
+    "correct_feedback": "kubectl exec starts a new process with fresh stdin, stdout and stderr connected to your session. Only what the container's main process (and its children) writes to the runtime's pipes is logged. Writing to /proc/1/fd/1 would reach the log.",
+    "incorrect_feedback": "echo is not discarded; you saw it in your terminal. kubectl logs has no filter by permission, and exec runs inside the existing container, not an ephemeral one."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-poststart-concurrency",
+    "stem": "A postStart httpGet hook calls the app's /register endpoint. It fails intermittently with connection refused and the container restarts. Why?",
+    "options": [
+      {
+        "id": "order",
+        "text": "It runs concurrently with the entrypoint, so the server may not listen yet"
+      },
+      {
+        "id": "before",
+        "text": "postStart always runs before the entrypoint, so nothing ever listens"
+      },
+      {
+        "id": "after",
+        "text": "postStart waits for readiness, which times out under load"
+      },
+      {
+        "id": "network",
+        "text": "Hooks run before the Pod's network namespace is configured"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "order",
+    "correct_feedback": "postStart is triggered when the container is created, at the same time as the entrypoint, with no ordering guarantee. An httpGet postStart hook often reaches a server that has not started listening, and a failed hook kills the container.",
+    "incorrect_feedback": "There is no rule that it always runs first; it is unordered. postStart does not wait for readiness. The network namespace exists before containers are created."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+  ]
+}

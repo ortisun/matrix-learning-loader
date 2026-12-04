@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-stderr-not-errors",
+    "stem": "An on-call engineer wants to see only the application's error lines and asks how to make kubectl logs return just the stderr stream. What is the most reliable approach on a v1.37 cluster with default feature gates?",
+    "options": [
+      {
+        "id": "flag",
+        "text": "Use kubectl logs --stream=stderr, which the kubelet supports by default"
+      },
+      {
+        "id": "redir",
+        "text": "Run kubectl logs POD 2>&1 >/dev/null so that only stderr remains"
+      },
+      {
+        "id": "prev",
+        "text": "Add --previous, which returns only lines written to stderr before the last exit"
+      },
+      {
+        "id": "level",
+        "text": "Filter on a level field in structured output, such as grep '\"level\":\"error\"'"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "level",
+    "correct_feedback": "kubectl logs merges both streams and has no stream flag; splitting by stream through the API is alpha behind PodLogsQuerySplitStreams and off by default. Programs also use stderr inconsistently, so severity belongs in the record itself.",
+    "incorrect_feedback": "There is no default --stream flag. The redirection juggles kubectl's own streams; the application's stderr lines are on kubectl's stdout and are discarded with it. --previous selects an instance, not a stream."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+  ]
+}

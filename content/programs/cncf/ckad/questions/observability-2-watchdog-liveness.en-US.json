@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-watchdog-liveness",
+    "stem": "A worker's HTTP thread keeps answering /livez while its job loop deadlocks for hours. How should /livez change so liveness catches this without touching dependencies?",
+    "options": [
+      {
+        "id": "db",
+        "text": "Make /livez query the job database and fail on errors"
+      },
+      {
+        "id": "heartbeat",
+        "text": "Fail /livez when the loop's last heartbeat is older than a limit"
+      },
+      {
+        "id": "tcp",
+        "text": "Replace the httpGet probe with a tcpSocket probe on the same port"
+      },
+      {
+        "id": "cpu",
+        "text": "Fail /livez when the container's CPU usage drops to zero"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "heartbeat",
+    "correct_feedback": "A heartbeat timestamp updated by the job loop lets the health handler detect a stuck loop. It stays local to the process, so a dependency outage cannot trigger mass restarts.",
+    "incorrect_feedback": "Querying the database couples liveness to a shared dependency. A TCP check proves even less than the current probe. CPU usage near zero is normal for an idle worker."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

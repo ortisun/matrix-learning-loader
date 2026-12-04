@@ -1,0 +1,495 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "deck": "observability-2-probes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Probes: kinds, handlers, timing and readiness",
+  "cards": [
+    {
+      "id": "three-probes",
+      "front": "Which three probe fields can a container define?",
+      "back": "`startupProbe`, `livenessProbe` and `readinessProbe`, each under `spec.containers[*]`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "liveness-action",
+      "front": "What does the kubelet do when a liveness probe reaches its failureThreshold?",
+      "back": "It kills the container (preStop, stop signal, grace period, SIGKILL); the Pod's `restartPolicy` then decides whether it restarts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "readiness-action",
+      "front": "What happens when a readiness probe reaches its failureThreshold?",
+      "back": "The container is marked not ready, the Pod's Ready condition becomes False and its endpoint gets `ready: false`. The container is not restarted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "startup-action",
+      "front": "What happens when a startup probe reaches its failureThreshold?",
+      "back": "The kubelet kills the container, exactly as for a liveness failure, and the restart policy applies.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "startup-gates",
+      "front": "Which probes are disabled while a startup probe has not yet succeeded?",
+      "back": "Liveness and readiness. They start only after the startup probe's first success.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "startup-once",
+      "front": "How often does a startup probe run after it succeeds?",
+      "back": "Never again for that container instance. After a restart, it runs again from the beginning.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "readiness-lifetime",
+      "front": "For how long do readiness probes run?",
+      "back": "For the container's whole life, including while the Pod is terminating.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "no-probe-result",
+      "front": "What result does the kubelet assume for a probe kind the container does not define?",
+      "back": "Success. Without a readiness probe, the container is Ready as soon as it starts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "readiness-before-delay",
+      "front": "What is a readiness probe's result before its initialDelaySeconds has passed?",
+      "back": "Failure, so the container is not Ready during the initial delay.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-results",
+      "front": "Which three results can a single probe run produce?",
+      "back": "Success, Failure and Unknown. Unknown means the check could not be performed; the kubelet takes no action.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "unknown-named-port",
+      "front": "What does the kubelet do if a probe refers to a port name the container does not declare?",
+      "back": "The probe errors with `port \"x\" not found` and the result is Unknown: a liveness probe never restarts, a readiness probe never makes the container Ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "handlers",
+      "front": "Which four handlers can a probe use?",
+      "back": "`exec`, `httpGet`, `tcpSocket` and `grpc`. Exactly one per probe.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "one-handler",
+      "front": "What error do you get when a probe defines two handlers?",
+      "back": "`may not specify more than 1 handler type`; the API server rejects the object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "http-success",
+      "front": "Which HTTP status codes make an httpGet probe pass?",
+      "back": "Any code from 200 to 399. 400 and above, timeouts and refused connections are failures.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-path-default",
+      "front": "What is the default `path` of an httpGet probe?",
+      "back": "`/`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-scheme",
+      "front": "Which values can `httpGet.scheme` take, and what is the default?",
+      "back": "`HTTP` (default) or `HTTPS`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "https-verify",
+      "front": "Does an HTTPS probe verify the server certificate?",
+      "back": "No. The kubelet skips certificate verification, so self-signed certificates work.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-host",
+      "front": "Where does an httpGet probe connect if `host` is not set?",
+      "back": "To the Pod's IP address, on the given port.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-vhost",
+      "front": "How do you probe a virtual host with httpGet?",
+      "back": "Add a `Host` header under `httpHeaders`; do not set the `host` field.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-default-headers",
+      "front": "Which headers does the kubelet send with an HTTP probe besides Host?",
+      "back": "`User-Agent: kube-probe/<kubelet version>` and `Accept: */*`. Both can be overridden or removed with an empty value in `httpHeaders`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-redirect-same",
+      "front": "How does the kubelet handle a redirect to the same host?",
+      "back": "It follows it, including an HTTP to HTTPS change, and judges the final response.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-redirect-other",
+      "front": "How does the kubelet handle a redirect to a different host?",
+      "back": "It does not follow it: the probe counts as successful and a `ProbeWarning` event is recorded.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "http-body-limit",
+      "front": "How much of an HTTP probe's response body does the kubelet read?",
+      "back": "At most 10 KiB; success depends only on the status code. Large bodies cause connection resets in app logs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "named-port",
+      "front": "Which probe handlers accept a named port such as `port: http`?",
+      "back": "`httpGet` and `tcpSocket`. `grpc` requires a number.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "tcp-proves",
+      "front": "When does a tcpSocket probe succeed?",
+      "back": "When a TCP connection to the port opens, even if the container closes it immediately.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "grpc-success",
+      "front": "When does a grpc probe succeed?",
+      "back": "When `grpc.health.v1.Health/Check` returns status `SERVING`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+        "https://github.com/grpc/grpc/blob/master/doc/health-checking.md"
+      ]
+    },
+    {
+      "id": "grpc-stable",
+      "front": "Since which Kubernetes version are gRPC probes stable?",
+      "back": "v1.27.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "grpc-service",
+      "front": "What is the `service` field of a grpc probe for?",
+      "back": "It is sent in the HealthCheckRequest so one health server can answer differently, for example `myapp-liveness` versus `myapp-readiness`. Empty means the whole server.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+        "https://github.com/grpc/grpc/blob/master/doc/health-checking.md"
+      ]
+    },
+    {
+      "id": "grpc-limits",
+      "front": "Which two things can a grpc probe not configure that httpGet can?",
+      "back": "A named port and a custom host. The port must be a number and the target is always the Pod IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "grpc-tls-alpha",
+      "front": "Can a v1.37 grpc probe use TLS?",
+      "back": "Only with the alpha `mode: TLS` field behind the `GRPCContainerProbeTLS` feature gate, off by default. Plaintext is the default.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "exec-success",
+      "front": "When does an exec probe succeed?",
+      "back": "When the command exits with status 0.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "exec-no-shell",
+      "front": "Does an exec probe run its command through a shell?",
+      "back": "No. Pipes, `&&` and variables need an explicit `[\"sh\", \"-c\", \"...\"]`, and the image must contain `sh`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "exec-cost",
+      "front": "Why can exec probes be costly on dense nodes?",
+      "back": "Each run forks processes inside the container, adding CPU overhead per probe per container.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "exec-timeout",
+      "front": "Is `timeoutSeconds` enforced for exec probes?",
+      "back": "Yes, since v1.20. A slow command fails with `command timed out: ... timed out after Ns`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "who-probes",
+      "front": "Which component runs probes, and from where do network probes connect?",
+      "back": "The kubelet on the Pod's node. httpGet, tcpSocket and grpc probes connect from the node to the Pod IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-networkpolicy",
+      "front": "Does a default-deny ingress NetworkPolicy block kubelet probes?",
+      "back": "No. Traffic from a Pod's own node is always allowed into the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "probe-dns",
+      "front": "Can a probe's `host` be a Service DNS name?",
+      "back": "No. The kubelet resolves on the node, without cluster DNS, so the name does not resolve.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-loopback",
+      "front": "Why does an httpGet probe fail against a server bound to 127.0.0.1?",
+      "back": "The request arrives on the Pod IP, where nothing listens. Bind to all interfaces or use exec.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "default-initial-delay",
+      "front": "Default and minimum of `initialDelaySeconds`?",
+      "back": "Default 0, minimum 0.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "default-period",
+      "front": "Default and minimum of `periodSeconds`?",
+      "back": "Default 10, minimum 1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "default-timeout",
+      "front": "Default and minimum of `timeoutSeconds`?",
+      "back": "Default 1, minimum 1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "default-success",
+      "front": "Default of `successThreshold`, and its rule for liveness and startup?",
+      "back": "Default 1. It must be 1 for liveness and startup probes; only readiness may use more.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "default-failure",
+      "front": "Default and minimum of `failureThreshold`?",
+      "back": "Default 3, minimum 1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-tgps-default",
+      "front": "Which grace period does a liveness or startup kill use by default?",
+      "back": "The Pod's `terminationGracePeriodSeconds`, 30 seconds if unset.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-tgps-field",
+      "front": "What does probe-level `terminationGracePeriodSeconds` do, and since when is it stable?",
+      "back": "Overrides the Pod's grace period only when that liveness or startup probe kills the container. Stable since v1.28; minimum 1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-tgps-readiness",
+      "front": "Can a readiness probe set `terminationGracePeriodSeconds`?",
+      "back": "No. The API server rejects it: `must not be set for readinessProbes`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "zero-defaults",
+      "front": "What happens to `periodSeconds: 0` or `timeoutSeconds: 0` in a manifest?",
+      "back": "They are defaulted like omitted fields, to 10 and 1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "delay-after-startup",
+      "front": "When does a liveness probe's initialDelaySeconds start counting if a startup probe exists?",
+      "back": "Only after the startup probe has succeeded.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "detection-default",
+      "front": "With default settings, how long after a hang does a liveness probe begin the kill?",
+      "back": "About 20 to 30 seconds: three consecutive failures 10 seconds apart, plus up to 1 s timeout each. The grace period follows.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "startup-budget",
+      "front": "How do you compute a startup probe's maximum startup time?",
+      "back": "About `initialDelaySeconds + failureThreshold × periodSeconds`; for example 30 × 10 = 300 s.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "consecutive",
+      "front": "Do non-consecutive failures add up toward failureThreshold?",
+      "back": "No. A success resets the count, so `Unhealthy (x2 over 40s)` events can appear without any restart.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "readiness-faster-polling",
+      "front": "Can a readiness probe run more often than periodSeconds?",
+      "back": "Yes. While a container is not Ready, the kubelet may probe it sooner so it becomes Ready faster.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "pod-ready-condition",
+      "front": "When is a Pod's `Ready` condition True?",
+      "back": "When all containers are ready (`ContainersReady`) and every condition in `spec.readinessGates` is True.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "readiness-gates",
+      "front": "What is `spec.readinessGates`?",
+      "back": "A list of extra Pod condition types, usually set by an external controller, that must be True before the Pod counts as Ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "sidecar-readiness",
+      "front": "Does a native sidecar's readiness probe affect the Pod's readiness?",
+      "back": "Yes. For an init container with `restartPolicy: Always`, its readiness result is used for the Pod's ready state.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "endpoint-conditions",
+      "front": "Which three conditions does an EndpointSlice endpoint carry?",
+      "back": "`serving` (mirrors Pod Ready), `terminating` (Pod has a deletion timestamp) and `ready` (serving and not terminating).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "unready-endpoint",
+      "front": "Is an unready Pod's address removed from its EndpointSlice?",
+      "back": "No. It stays listed with `ready: false` and `serving: false`; proxies skip it. `kubectl describe service` shows only ready addresses.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "publish-not-ready",
+      "front": "Which Service field makes endpoints ready regardless of Pod readiness?",
+      "back": "`spec.publishNotReadyAddresses: true`, used for peer discovery in StatefulSets.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/service-v1/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "rollout-available",
+      "front": "When does a Deployment count a new Pod as available?",
+      "back": "When it is Ready and has stayed Ready for `minReadySeconds` (default 0). Failing readiness stalls a rollout; liveness does not gate it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "probes-immutable",
+      "front": "Can you change the probes of a running Pod?",
+      "back": "No. Pod probes cannot be updated; use `kubectl replace --force -f`, or change a Deployment's template, which starts a rollout.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_replace/"
+      ]
+    }
+  ]
+}

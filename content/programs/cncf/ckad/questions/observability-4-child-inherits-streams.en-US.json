@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-child-inherits-streams",
+    "stem": "An image's entrypoint is a shell script that sets variables and then runs exec /app/server. Where does the server's output go?",
+    "options": [
+      {
+        "id": "logs",
+        "text": "To the container log, because the server keeps the same fd 1 and fd 2"
+      },
+      {
+        "id": "lost",
+        "text": "Nowhere: the script's streams are closed when exec replaces the shell"
+      },
+      {
+        "id": "file",
+        "text": "To a file the script must create, because exec detaches the descriptors"
+      },
+      {
+        "id": "tty",
+        "text": "To the kubelet's journal, because exec moves the process out of the runtime"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "logs",
+    "correct_feedback": "exec replaces the shell's program but keeps its open descriptors, so the server writes to the same pipes and becomes PID 1, which also lets it receive SIGTERM directly.",
+    "incorrect_feedback": "exec does not close or detach descriptors, and it does not move the process anywhere: it is still the container's process. Only the kubelet's own messages go to the journal."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man3/stdin.3.html",
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+  ]
+}

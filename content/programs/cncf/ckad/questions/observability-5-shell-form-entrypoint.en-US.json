@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-5-shell-form-entrypoint",
+    "stem": "An image uses ENTRYPOINT /usr/local/bin/server --port 8080 in shell form. The server handles SIGTERM correctly on a laptop, but in Kubernetes it never sees the signal. What fix keeps the image's behaviour otherwise unchanged?",
+    "options": [
+      {
+        "id": "grace",
+        "text": "Raise terminationGracePeriodSeconds so the shell can forward the signal"
+      },
+      {
+        "id": "stopsignal",
+        "text": "Add STOPSIGNAL SIGKILL so the shell passes it to the server"
+      },
+      {
+        "id": "exec-form",
+        "text": "Rewrite it as ENTRYPOINT [\"/usr/local/bin/server\", \"--port\", \"8080\"]"
+      },
+      {
+        "id": "prestop",
+        "text": "Add a preStop hook that runs kill -TERM 1 inside the container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exec-form",
+    "correct_feedback": "In shell form, /bin/sh -c is PID 1 and the server is its child; many shells do not forward SIGTERM. The exec form makes the server PID 1, so it receives the signal directly.",
+    "incorrect_feedback": "More time does not make the shell forward anything. SIGKILL cannot be handled, so it defeats graceful shutdown. Signalling PID 1 from a preStop hook signals the shell again, which is the process that ignores it."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html",
+    "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+  ]
+}

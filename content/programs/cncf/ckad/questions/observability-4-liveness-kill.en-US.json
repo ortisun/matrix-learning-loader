@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-liveness-kill",
+    "stem": "A container's logs show normal request lines and then stop. Last state: Reason Error, Exit Code 137. Events show 'Liveness probe failed' and 'Killing'. What happened?",
+    "options": [
+      {
+        "id": "oom",
+        "text": "The kernel's OOM killer stopped it, and the liveness events are a side effect of the kill"
+      },
+      {
+        "id": "node",
+        "text": "The node rebooted, and the kubelet records liveness failures for every container it had"
+      },
+      {
+        "id": "image",
+        "text": "A newer image tag was pulled, and the kubelet killed the old instance to swap in the new image"
+      },
+      {
+        "id": "liveness",
+        "text": "The kubelet restarted it after failed liveness probes and SIGKILLed it after the grace period"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "liveness",
+    "correct_feedback": "A failed liveness probe makes the kubelet stop the container: SIGTERM, then SIGKILL after the grace period if it does not exit. 137 with reason Error, not OOMKilled, plus the probe events, tell this story.",
+    "incorrect_feedback": "An OOM kill is reported with reason OOMKilled. A node reboot does not generate probe failures for each container. The kubelet does not replace images in a running container."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+  ]
+}

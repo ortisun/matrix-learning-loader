@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-python-empty-logs",
+    "stem": "A Python worker prints a short status line every second. On a laptop the lines appear instantly, but in a Pod kubectl logs shows nothing for several minutes, then a burst. What explains it?",
+    "options": [
+      {
+        "id": "rotation",
+        "text": "The kubelet rotates the log file every few minutes and shows lines only after rotation"
+      },
+      {
+        "id": "agent",
+        "text": "The node log agent batches lines and delivers them to kubectl logs in bursts"
+      },
+      {
+        "id": "since",
+        "text": "kubectl logs hides lines newer than the last runtime flush unless you pass -f"
+      },
+      {
+        "id": "buffer",
+        "text": "Python block-buffers stdout when it is a pipe and writes only when the buffer fills"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "buffer",
+    "correct_feedback": "When stdout is not a terminal, Python (like C stdio) switches to block buffering. A few short lines do not fill the buffer, so nothing is written to the pipe yet. PYTHONUNBUFFERED=1, python -u or print(..., flush=True) fixes it.",
+    "incorrect_feedback": "Rotation does not delay lines, and kubectl logs reads the file the runtime writes, not a node agent. There is no flush-related filter in kubectl logs; -f only keeps the stream open."
+  },
+  "references": [
+    "https://docs.python.org/3/using/cmdline.html#cmdoption-u",
+    "https://man7.org/linux/man-pages/man3/setvbuf.3.html",
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+  ]
+}

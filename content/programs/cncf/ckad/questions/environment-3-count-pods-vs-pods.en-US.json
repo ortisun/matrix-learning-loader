@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-3-count-pods-vs-pods",
+    "stem": "A CI pipeline creates a Job every few minutes and never deletes them, in a namespace with count/pods: \"50\". New Job Pods are now rejected, although only two Pods are Running. Why?",
+    "options": [
+      {
+        "id": "count-all",
+        "text": "count/pods counts every stored Pod, finished ones included"
+      },
+      {
+        "id": "running-only",
+        "text": "count/pods counts Running Pods only, and the two hit an unrelated limit"
+      },
+      {
+        "id": "job-objects",
+        "text": "Each Job object also counts as one Pod in count/pods, beside its own Pods"
+      },
+      {
+        "id": "pending-counted",
+        "text": "Pending Pods count twice until they are scheduled"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "count-all",
+    "correct_feedback": "count/pods is an object-count quota: it counts all Pod objects in storage, whatever their phase. Completed Job Pods that are not cleaned up fill it, unlike the pods resource, which ignores terminal Pods.",
+    "incorrect_feedback": "count/pods is not limited to Running Pods, Job objects count under count/jobs.batch rather than count/pods, and nothing is counted twice. Clean up with ttlSecondsAfterFinished on the Jobs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/ttlafterfinished/"
+  ]
+}

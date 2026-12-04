@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-prestop-race",
+    "stem": "A Go API exits immediately on SIGTERM. During every rollout, the ingress logs a burst of 502 errors from Pods that are being deleted. What is the simplest effective fix?",
+    "options": [
+      {
+        "id": "grace",
+        "text": "Raise terminationGracePeriodSeconds to 120"
+      },
+      {
+        "id": "sleep",
+        "text": "Add a preStop sleep of a few seconds"
+      },
+      {
+        "id": "readiness",
+        "text": "Lower the readiness periodSeconds to 1"
+      },
+      {
+        "id": "surge",
+        "text": "Set maxSurge: 100% on the Deployment"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sleep",
+    "correct_feedback": "Deletion starts the kubelet's shutdown and the endpoint update in parallel; the app exits before proxies stop sending it traffic. A short preStop pause delays SIGTERM until the endpoint change has propagated.",
+    "incorrect_feedback": "A longer grace period does nothing if the app exits instantly. Readiness is irrelevant here because a terminating endpoint is already ready: false; the delay is propagation. More surge does not change how old Pods stop."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+  ]
+}

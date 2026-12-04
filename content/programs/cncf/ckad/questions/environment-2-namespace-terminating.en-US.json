@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-2-namespace-terminating",
+    "stem": "`kubectl apply -f app.yaml -n preview-42` fails with `unable to create new content in namespace preview-42 because it is being terminated`. Which component rejected it?",
+    "options": [
+      {
+        "id": "rbac",
+        "text": "The RBAC authorizer, which removes all grants from a terminating namespace"
+      },
+      {
+        "id": "quota",
+        "text": "ResourceQuota admission, which sets the quota to zero during deletion"
+      },
+      {
+        "id": "lifecycle",
+        "text": "The NamespaceLifecycle admission plugin, which blocks new objects there"
+      },
+      {
+        "id": "gc",
+        "text": "The garbage collector, which deletes new objects as soon as they appear"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lifecycle",
+    "correct_feedback": "NamespaceLifecycle rejects new objects in a namespace whose deletion is in progress, so that cleanup can finish. Wait for the namespace to disappear and recreate it, or use another one.",
+    "incorrect_feedback": "RBAC grants are unchanged and the message is not a `User ... cannot` one. Quotas are not rewritten on deletion. The garbage collector does not reject API requests; admission does."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+  ]
+}

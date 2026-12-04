@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-3-wait-no-match",
+    "stem": "Right after kubectl apply -f deploy.yaml, a script runs kubectl wait --for=condition=Ready pod -l app=api and fails immediately with no matching resources found. Why?",
+    "options": [
+      {
+        "id": "rbac",
+        "text": "The script lacks list permission on Pods in the namespace"
+      },
+      {
+        "id": "syntax",
+        "text": "Selectors require --all to be passed together with -l"
+      },
+      {
+        "id": "cond",
+        "text": "Pods expose ContainersReady, not Ready, until their first restart"
+      },
+      {
+        "id": "race",
+        "text": "The ReplicaSet had not created any Pods yet when wait ran"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "race",
+    "correct_feedback": "wait resolves the selector when it starts; if no Pod exists yet, there is nothing to wait for. Wait on the Deployment (condition Available) or use kubectl rollout status, which tolerate this race.",
+    "incorrect_feedback": "A permission problem returns Forbidden, -l works without --all, and Ready is a standard Pod condition from the start."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_status/"
+  ]
+}

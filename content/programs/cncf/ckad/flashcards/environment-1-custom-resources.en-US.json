@@ -1,0 +1,497 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-1",
+  "deck": "environment-1-custom-resources",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Custom resources and CRDs: discovery, use and definition",
+  "cards": [
+    {
+      "id": "crd-what",
+      "front": "What does applying a CustomResourceDefinition add to a cluster?",
+      "back": "A new resource type that the kube-apiserver validates, stores in etcd and serves at its own REST path. It adds data, not behaviour: no controller, RBAC or namespace is created.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/"
+      ]
+    },
+    {
+      "id": "crd-group-version",
+      "front": "Which apiVersion and kind does a CustomResourceDefinition object itself use?",
+      "back": "`apiVersion: apiextensions.k8s.io/v1`, `kind: CustomResourceDefinition`. CRDs are cluster-scoped.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/extend-resources/custom-resource-definition-v1/"
+      ]
+    },
+    {
+      "id": "crd-name",
+      "front": "What must a CRD's metadata.name be?",
+      "back": "`<plural>.<group>`, for example `backups.data.example.com`. Any other name is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "cr-def",
+      "front": "What is a custom resource?",
+      "back": "One object of a type defined by a CRD, for example one `Certificate` named `web-tls`. It has the usual envelope: apiVersion, kind, metadata, and usually spec and status.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/"
+      ]
+    },
+    {
+      "id": "operator-def",
+      "front": "What is an operator?",
+      "back": "A controller that uses custom resources to manage an application or service, encoding what a human operator would do: install, configure, upgrade, back up, recover.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/operator/"
+      ]
+    },
+    {
+      "id": "crd-without-controller",
+      "front": "What happens to a custom resource when no controller watches its type?",
+      "back": "It is validated and stored, and nothing else happens: no child objects, no status, no events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/"
+      ]
+    },
+    {
+      "id": "gvk",
+      "front": "What are the three parts of a GroupVersionKind, and where do you see them?",
+      "back": "Group, version and kind. They appear in a manifest as `apiVersion: <group>/<version>` and `kind: <Kind>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "resource-plural",
+      "front": "Which name of a type appears in URLs and RBAC rules: the kind or the resource?",
+      "back": "The resource: the lowercase plural, such as `certificates`. The kind (`Certificate`) appears only in manifests.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources"
+      ]
+    },
+    {
+      "id": "core-group",
+      "front": "Why does a ConfigMap say apiVersion: v1 with no group?",
+      "back": "It belongs to the core group, whose name is empty. Core objects are served under `/api/v1`; every other group lives under `/apis/<group>/<version>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "cr-url",
+      "front": "What is the REST path of a namespaced Certificate web-tls in namespace shop?",
+      "back": "`/apis/cert-manager.io/v1/namespaces/shop/certificates/web-tls`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "rest-mapping",
+      "front": "When does kubectl translate a kind into a resource URL?",
+      "back": "Before sending the request, using the API server's discovery data. If discovery does not list the kind, kubectl stops with `no matches for kind`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "discovery-cache",
+      "front": "Where does kubectl cache discovery data?",
+      "back": "Under `~/.kube/cache/discovery` (the `--cache-dir` default is `$HOME/.kube/cache`). kubectl refreshes it when it cannot find a type.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "get-crd",
+      "front": "Which command lists every CRD in the cluster?",
+      "back": "`kubectl get crd` (or `kubectl get customresourcedefinitions`). Names are shown as `plural.group`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "api-resources-group",
+      "front": "Which command lists the resource types of one API group with their short names, apiVersion, scope and kind?",
+      "back": "`kubectl api-resources --api-group=<group>`, for example `--api-group=cert-manager.io`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-resources-wide",
+      "front": "What does kubectl api-resources -o wide add to the default columns?",
+      "back": "The `VERBS` and `CATEGORIES` columns.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-resources-cluster",
+      "front": "How do you list only cluster-scoped resource types?",
+      "back": "`kubectl api-resources --namespaced=false`. The default, `--namespaced=true`, lists namespaced types.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-resources-categories",
+      "front": "How do you list resource types that belong to a category?",
+      "back": "`kubectl api-resources --categories=<name>`, for example `--categories=cert-manager`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-versions",
+      "front": "Which command lists every served group/version pair?",
+      "back": "`kubectl api-versions`, for example `cert-manager.io/v1` or `monitoring.coreos.com/v1`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "explain-cr",
+      "front": "How do you read the documentation of spec.issuerRef in a cert-manager Certificate?",
+      "back": "`kubectl explain certificate.spec.issuerRef`. It reads the schema the cluster serves, including types, enums and `-required-` markers.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "explain-recursive",
+      "front": "How do you print the whole field tree of a custom type?",
+      "back": "`kubectl explain <kind> --recursive` (or `<kind>.spec --recursive` for a subtree).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "explain-api-version",
+      "front": "How do you explain a non-preferred version of a custom type?",
+      "back": "`kubectl explain <kind> --api-version=<group>/<version>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "explain-descriptions",
+      "front": "Where does the text that kubectl explain prints for a custom field come from?",
+      "back": "From the `description` keywords in the CRD's OpenAPI schema.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "fq-name",
+      "front": "How do you name a custom type unambiguously when two groups share its plural?",
+      "back": "Use `plural.group`, such as `kubectl get certificates.cert-manager.io`, or `plural.version.group`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "short-names",
+      "front": "Where are a custom type's short names defined, and how do you see them?",
+      "back": "In the CRD under `spec.names.shortNames`. `kubectl api-resources` shows them in the `SHORTNAMES` column.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "names-case",
+      "front": "Are kubectl resource names case-sensitive for custom types?",
+      "back": "No. Plural, singular and short names are all accepted case-insensitively.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "categories",
+      "front": "What does spec.names.categories in a CRD do?",
+      "back": "It puts the type in named groups, so `kubectl get <category>` lists objects of every type in that category.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "get-all",
+      "front": "Which custom types appear in kubectl get all?",
+      "back": "Only those whose CRD lists `all` in `spec.names.categories`. Most operators do not, so `get all` misses them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "scope-values",
+      "front": "What values can a CRD's spec.scope take?",
+      "back": "`Namespaced` or `Cluster`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/extend-resources/custom-resource-definition-v1/"
+      ]
+    },
+    {
+      "id": "scope-immutable",
+      "front": "Can you change a CRD's scope after it is established?",
+      "back": "No. The scope shapes every object's URL and storage key. Changing it requires a new CRD and a data migration.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "cluster-scope-n",
+      "front": "What does -n do with a cluster-scoped custom type such as ClusterIssuer?",
+      "back": "Nothing: cluster-scoped objects have no namespace, and kubectl ignores the flag.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "no-generator",
+      "front": "Does kubectl create have generators for custom resources?",
+      "back": "No. Write YAML, or copy an existing object with `-o yaml` and remove status and server-set fields.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/"
+      ]
+    },
+    {
+      "id": "strip-fields",
+      "front": "Which fields do you remove when copying a live custom resource to create a new one?",
+      "back": "`status`, `metadata.uid`, `resourceVersion`, `creationTimestamp`, `generation` and `managedFields` (plus any `ownerReferences` you do not want).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "printer-default",
+      "front": "What columns does kubectl get show for a custom type without additionalPrinterColumns?",
+      "back": "`NAME` and `AGE`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "printer-age",
+      "front": "After adding additionalPrinterColumns, why might AGE disappear?",
+      "back": "The server prints NAME plus exactly the listed columns. Add an Age column of type `date` with jsonPath `.metadata.creationTimestamp`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "printer-priority",
+      "front": "What does priority: 1 on a printer column mean?",
+      "back": "The column appears only with `kubectl get -o wide`. Priority 0 columns appear in the standard table.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "printer-types",
+      "front": "Which types can an additionalPrinterColumn have?",
+      "back": "`integer`, `number`, `string`, `boolean` and `date` (shown as an age).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "printer-mismatch",
+      "front": "What does kubectl show when a value does not match its printer column's type?",
+      "back": "An empty cell: the server omits mismatched values.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "status-subresource",
+      "front": "What does subresources.status: {} change for writes to a custom resource?",
+      "back": "Writes to the main resource ignore `status`, and writes to `/status` ignore everything but `status`. Status can then be granted separately in RBAC.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "generation-rule",
+      "front": "With the status subresource enabled, which changes increment metadata.generation?",
+      "back": "All changes except changes to `metadata` and `status`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "observed-generation",
+      "front": "What does status.observedGeneration lower than metadata.generation tell you?",
+      "back": "The controller has not yet acted on the latest spec, so the status describes an older version.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "patch-status",
+      "front": "How do you write status from kubectl when the status subresource is enabled?",
+      "back": "`kubectl patch <kind> <name> --subresource=status --type=merge -p '{\"status\":{...}}'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/"
+      ]
+    },
+    {
+      "id": "patched-no-change",
+      "front": "Why does a merge patch of status print patched (no change)?",
+      "back": "The status subresource is enabled, so the main endpoint ignores `status`. Use `--subresource=status`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/"
+      ]
+    },
+    {
+      "id": "conditions",
+      "front": "Which fields does a standard status condition carry?",
+      "back": "`type`, `status` (`True`, `False`, `Unknown`), `reason`, `message`, `lastTransitionTime`, and often `observedGeneration`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "wait-cr",
+      "front": "How do you wait for a custom resource's Ready condition?",
+      "back": "`kubectl wait --for=condition=Ready <kind>/<name> --timeout=120s`. It works for any object whose status follows the conditions convention.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "wait-jsonpath",
+      "front": "How do you wait for a custom status field to reach a value?",
+      "back": "`kubectl wait --for=jsonpath='{.status.phase}'=Ready <kind>/<name>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "established",
+      "front": "Which CRD condition must be True before objects of the type can be created?",
+      "back": "`Established`. It follows `NamesAccepted`. Wait with `kubectl wait --for=condition=Established crd/<name>`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "served-storage",
+      "front": "What do served and storage mean on a CRD version?",
+      "back": "`served` makes the version reachable by clients; `storage` marks the one version objects are written to etcd in. Exactly one version is the storage version.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    },
+    {
+      "id": "deprecated-version",
+      "front": "How does a CRD warn users who still use an old version?",
+      "back": "Set `deprecated: true` and optionally `deprecationWarning` on that version. The API server sends a warning that kubectl prints.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    },
+    {
+      "id": "structural",
+      "front": "What makes a CRD schema structural?",
+      "back": "Every node declares a `type` (except int-or-string and preserve-unknown-fields nodes), and junctors such as `oneOf` only add constraints to fields declared outside them. `apiextensions.k8s.io/v1` requires it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "pruning",
+      "front": "What happens to a field the CRD schema does not declare?",
+      "back": "It is pruned: the API server drops it before storing the object.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "strict-validation",
+      "front": "What does kubectl apply do by default with an unknown field in a custom resource?",
+      "back": "It requests strict field validation (`--validate=strict`), so the request fails with `strict decoding error: unknown field`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/#field-validation"
+      ]
+    },
+    {
+      "id": "validate-warn",
+      "front": "What does --validate=warn do with an unknown field?",
+      "back": "The object is created, kubectl prints a warning and the field is pruned. `--validate=ignore` drops even the warning.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/#field-validation"
+      ]
+    },
+    {
+      "id": "default-keyword",
+      "front": "How do you give a custom field a default value?",
+      "back": "Set `default:` on the field in the schema. The API server fills it in when the field is missing, if the parent object exists.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "default-parent",
+      "front": "Why does default: 3 on spec.partitions not apply to an object with no spec?",
+      "back": "Defaults apply only inside existing parents. Make `spec` required or give `spec` itself `default: {}`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "enum-error",
+      "front": "Which error does an enum violation in a CRD schema produce?",
+      "back": "`Unsupported value: \"x\": supported values: ...` for the field.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "cel-rules",
+      "front": "Where do you write a validation rule that relates two fields of a custom resource?",
+      "back": "In `x-kubernetes-validations` on the smallest schema node containing both fields, as a CEL `rule` with an optional `message`. Stable since v1.29.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+        "https://kubernetes.io/docs/reference/using-api/cel/"
+      ]
+    },
+    {
+      "id": "transition-rule",
+      "front": "What is a CEL transition rule, and when does it run?",
+      "back": "A rule that uses `oldSelf`, such as `self >= oldSelf`. It runs only on updates, never on create.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "int-or-string",
+      "front": "Which schema marker accepts both 2 and \"25%\"?",
+      "back": "`x-kubernetes-int-or-string: true`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "preserve-unknown",
+      "front": "Which schema marker keeps arbitrary JSON under a field instead of pruning it?",
+      "back": "`x-kubernetes-preserve-unknown-fields: true`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "delete-crd",
+      "front": "What happens to custom resources when their CRD is deleted?",
+      "back": "Every object of that type, in every namespace, is deleted with it. Recreating the CRD starts empty.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    }
+  ]
+}

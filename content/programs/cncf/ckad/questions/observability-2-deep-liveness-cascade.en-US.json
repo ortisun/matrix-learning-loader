@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-deep-liveness-cascade",
+    "stem": "Twelve replicas have a liveness probe on /health, which runs SELECT 1 against the shared PostgreSQL. During a 2-minute database failover, what happens?",
+    "options": [
+      {
+        "id": "good",
+        "text": "Only the replicas closest to the failed database node restart"
+      },
+      {
+        "id": "all",
+        "text": "All twelve fail liveness together and restart, then reconnect at once"
+      },
+      {
+        "id": "unready",
+        "text": "All twelve become unready and quietly wait for the database to come back"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing, because liveness failures need a node failure to act"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "all",
+    "correct_feedback": "A shared dependency in liveness makes every replica fail at the same moment, so the kubelets restart all of them: caches are lost and the recovering database gets a reconnect stampede. Keep liveness local; check dependencies in readiness at most.",
+    "incorrect_feedback": "Probes have no notion of distance to the database. Becoming unready is what readiness would do, not liveness. Liveness acts on container probe results, not on node state."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

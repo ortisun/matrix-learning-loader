@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-sidecar-shutdown-order",
+    "stem": "A Pod has an app container and a native sidecar log shipper. On deletion, in which order do they receive SIGTERM?",
+    "options": [
+      {
+        "id": "same",
+        "text": "Both at the same time, in arbitrary order"
+      },
+      {
+        "id": "sidecar-first",
+        "text": "The sidecar first, so it flushes before the app stops"
+      },
+      {
+        "id": "app-first",
+        "text": "The app first; the sidecar after the app has fully exited"
+      },
+      {
+        "id": "spec",
+        "text": "In the order the containers are listed in the Pod spec, init containers first"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "app-first",
+    "correct_feedback": "The kubelet delays SIGTERM to sidecar containers until the last main container has fully terminated, and stops sidecars in reverse order of declaration, so the log shipper keeps collecting until the end.",
+    "incorrect_feedback": "Arbitrary order applies to regular containers, not native sidecars. Stopping the sidecar first would lose the app's last logs. Spec order is reversed for sidecars, and they always come after the app."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+  ]
+}

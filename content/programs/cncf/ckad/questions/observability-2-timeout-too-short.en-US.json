@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-timeout-too-short",
+    "stem": "A Spring Boot service restarts a few times an hour under load. Events show 'Liveness probe failed: ... context deadline exceeded (Client.Timeout exceeded while awaiting headers)'. The endpoint itself is cheap. What is the most likely cause?",
+    "options": [
+      {
+        "id": "port",
+        "text": "The probe points at the wrong port, so the connection hangs open"
+      },
+      {
+        "id": "dns",
+        "text": "The kubelet cannot resolve the Pod's host name under load"
+      },
+      {
+        "id": "timeout",
+        "text": "The default timeoutSeconds of 1 is too short during load spikes and GC pauses"
+      },
+      {
+        "id": "memory",
+        "text": "The container exceeds its memory limit and is OOM-killed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "timeout",
+    "correct_feedback": "'Client.Timeout exceeded while awaiting headers' means the response took longer than timeoutSeconds, which defaults to 1. Under load, three slow answers in a row restart a healthy container. Raise the timeout and the failureThreshold, and keep the endpoint cheap.",
+    "incorrect_feedback": "A wrong port gives connection refused, not a header timeout. Probes target the Pod IP, with no name resolution. An OOM kill shows reason OOMKilled and exit code 137, not probe events."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+  ]
+}

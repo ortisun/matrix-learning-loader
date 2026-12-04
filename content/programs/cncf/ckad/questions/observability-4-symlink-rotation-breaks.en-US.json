@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-symlink-rotation-breaks",
+    "stem": "You linked an application's /var/log/app/app.log to /dev/stdout, but the application rotates its own log every hour by renaming the file and creating a new one. What happens after the first rotation?",
+    "options": [
+      {
+        "id": "ok",
+        "text": "Nothing changes: the new file is still a link because the kernel keeps it"
+      },
+      {
+        "id": "crash",
+        "text": "The kubelet restarts the container because its stdout pipe was renamed"
+      },
+      {
+        "id": "lost",
+        "text": "New lines go to a regular file in the container, invisible to kubectl logs"
+      },
+      {
+        "id": "dup",
+        "text": "Every new line appears twice in kubectl logs, once per file name"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lost",
+    "correct_feedback": "Renaming moves the link away and the application creates an ordinary file at the old path. The trick only works for applications that open the path in append mode and never rotate it. Disable the application's own rotation, or use a streaming sidecar.",
+    "incorrect_feedback": "A newly created file is not a link. The kubelet does not watch paths inside containers. Lines are not duplicated; they simply stop reaching the pipe."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+  ]
+}

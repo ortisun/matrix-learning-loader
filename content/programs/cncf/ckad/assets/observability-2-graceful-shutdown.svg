@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 470" role="img" aria-labelledby="title desc">
+  <title id="title">Pod deletion: the kubelet's shutdown races the endpoint update</title>
+  <desc id="desc">At the moment a Pod is deleted, two tracks start in parallel. On the node, the kubelet runs the preStop hook, then sends SIGTERM; the application drains in-flight requests and exits; SIGKILL is sent only if something still runs when terminationGracePeriodSeconds ends. In the control plane, the EndpointSlice marks the endpoint terminating and not ready, and proxies such as kube-proxy and ingress controllers apply the change a little later. A preStop pause covers that propagation window so no new connection reaches a process that has stopped listening.</desc>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="30" font-weight="700" font-size="16">kubectl delete pod: two tracks start at the same moment</text>
+
+    <line x1="180" y1="50" x2="180" y2="300" stroke="#c2410c" stroke-width="2"/>
+    <text x="180" y="318" text-anchor="middle" font-size="13" fill="#c2410c">deletion, t = 0</text>
+
+    <rect x="180" y="56" width="130" height="238" fill="#2f6fde" fill-opacity="0.08"/>
+    <text x="245" y="290" text-anchor="middle" font-size="13" fill="#2f6fde">race window</text>
+
+    <text x="20" y="86" font-weight="700">Kubelet</text>
+    <text x="20" y="104" font-size="13" fill="#6b7280">on the node</text>
+    <rect x="180" y="70" width="130" height="44" rx="6" fill="#2f6fde" fill-opacity="0.15" stroke="#2f6fde" stroke-width="2"/>
+    <text x="245" y="90" text-anchor="middle" font-size="13">preStop</text>
+    <text x="245" y="106" text-anchor="middle" font-size="13">sleep 5</text>
+    <rect x="310" y="70" width="70" height="44" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="345" y="97" text-anchor="middle" font-size="13">SIGTERM</text>
+    <rect x="380" y="70" width="260" height="44" rx="6" fill="#0f8a6a" fill-opacity="0.15" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="510" y="90" text-anchor="middle" font-size="13">app stops accepting, finishes</text>
+    <text x="510" y="106" text-anchor="middle" font-size="13">in-flight requests, exits 0</text>
+    <rect x="780" y="70" width="110" height="44" rx="6" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="835" y="90" text-anchor="middle" font-size="13" fill="#c2410c">SIGKILL only</text>
+    <text x="835" y="106" text-anchor="middle" font-size="13" fill="#c2410c">if still running</text>
+
+    <text x="20" y="166" font-weight="700">Probes</text>
+    <text x="20" y="184" font-size="13" fill="#6b7280">same kubelet</text>
+    <rect x="180" y="150" width="460" height="44" rx="6" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="410" y="177" text-anchor="middle" font-size="13" fill="#6b7280">liveness and startup stop; readiness keeps running</text>
+
+    <text x="20" y="246" font-weight="700">Endpoints</text>
+    <text x="20" y="264" font-size="13" fill="#6b7280">control plane, proxies</text>
+    <rect x="180" y="230" width="80" height="44" rx="6" fill="#c2410c" fill-opacity="0.12" stroke="#c2410c" stroke-width="2"/>
+    <text x="220" y="250" text-anchor="middle" font-size="13" fill="#c2410c">ready:</text>
+    <text x="220" y="266" text-anchor="middle" font-size="13" fill="#c2410c">false</text>
+    <rect x="260" y="230" width="50" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="285" y="257" text-anchor="middle" font-size="13" fill="#2f6fde">sync</text>
+    <rect x="310" y="230" width="580" height="44" rx="6" fill="#0f8a6a" fill-opacity="0.15" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="600" y="257" text-anchor="middle" font-size="13">every proxy routes new connections to other Pods only</text>
+
+    <line x1="180" y1="352" x2="780" y2="352" stroke="#6b7280" stroke-width="2"/>
+    <line x1="180" y1="342" x2="180" y2="362" stroke="#6b7280" stroke-width="2"/>
+    <line x1="780" y1="342" x2="780" y2="362" stroke="#6b7280" stroke-width="2"/>
+    <text x="480" y="378" text-anchor="middle" font-size="13">terminationGracePeriodSeconds (default 30) covers preStop and the app's own shutdown</text>
+
+    <text x="20" y="418" font-size="13" fill="#6b7280">Without the pause, SIGTERM arrives at t = 0 and an app that exits at once refuses connections slow proxies still send.</text>
+    <text x="20" y="440" font-size="13" fill="#6b7280">EndpointSlice during shutdown: terminating: true, ready: false, serving follows the Pod's readiness probe.</text>
+  </g>
+</svg>

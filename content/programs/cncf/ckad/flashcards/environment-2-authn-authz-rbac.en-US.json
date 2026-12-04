@@ -1,0 +1,496 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-2",
+  "deck": "environment-2-authn-authz-rbac",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Authentication, authorization and RBAC",
+  "cards": [
+    {
+      "id": "authn-vs-authz",
+      "front": "What is the difference between authentication and authorization?",
+      "back": "Authentication establishes who is calling and produces a user name and groups. Authorization decides whether that identity may perform a verb on a resource in a namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "401-meaning",
+      "front": "Which stage fails when the API server answers 401 Unauthorized?",
+      "back": "Authentication: the credential was invalid, expired or untrusted. No authorizer or admission controller ran.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "403-meaning",
+      "front": "Which stages can answer 403 Forbidden?",
+      "back": "Authorization (no authorizer allowed the request) and admission (a controller such as PodSecurity, ResourceQuota or a policy rejected the object). The message text tells them apart.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "request-stages",
+      "front": "In what order does a write request pass through kube-apiserver?",
+      "back": "Authentication, authorization, mutating admission, schema validation, validating admission, then persistence in etcd.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "reads-no-admission",
+      "front": "Do get, list and watch requests pass through admission?",
+      "back": "No. Reads are answered once authorization allows them; admission handles create, update, delete and connect operations.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "mutating-first",
+      "front": "Why do mutating admission controllers run before validating ones?",
+      "back": "So that validation always judges the final object, including defaults and fields injected by mutation.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "authz-attributes",
+      "front": "Which request attributes does an authorizer see?",
+      "back": "User, groups, verb, API group, resource, subresource, namespace and object name. It never sees the object's body.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "user-info",
+      "front": "What does an authenticator produce?",
+      "back": "User info: a user name, an optional UID, a list of groups and optional extra attributes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "system-authenticated",
+      "front": "Which group does every authenticated request belong to?",
+      "back": "`system:authenticated`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "cert-cn",
+      "front": "Which certificate field becomes the Kubernetes user name?",
+      "back": "The subject's common name (CN).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "cert-o",
+      "front": "Which certificate field becomes a Kubernetes group?",
+      "back": "Each organization (O) entry in the subject; several O entries mean several groups.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "no-user-object",
+      "front": "Is there a User object in the Kubernetes API?",
+      "back": "No. Users and groups are only names produced by authenticators from trusted credentials; there is no `kubectl create user`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "anonymous",
+      "front": "Which identity does a request with no credentials get when anonymous auth is enabled?",
+      "back": "User `system:anonymous` in group `system:unauthenticated`. A request with invalid credentials gets 401 instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "bearer-token",
+      "front": "What is a bearer token?",
+      "back": "A credential sent as `Authorization: Bearer <token>`; whoever holds it is treated as its owner, so it must be stored and transmitted carefully.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "sa-username",
+      "front": "What user name does ServiceAccount `api` in namespace `shop` authenticate as?",
+      "back": "`system:serviceaccount:shop:api`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "sa-groups",
+      "front": "Which groups does a ServiceAccount in namespace `shop` belong to?",
+      "back": "`system:serviceaccounts`, `system:serviceaccounts:shop` and `system:authenticated`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "sa-default",
+      "front": "Which ServiceAccount does a Pod use when `serviceAccountName` is empty?",
+      "back": "`default` in the Pod's namespace, set by the ServiceAccount admission plugin.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "sa-token-path",
+      "front": "Where is a Pod's ServiceAccount token mounted?",
+      "back": "`/var/run/secrets/kubernetes.io/serviceaccount/token`, next to `ca.crt` and `namespace`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "sa-api-address",
+      "front": "Which DNS name reaches the API server from inside a Pod?",
+      "back": "`kubernetes.default.svc` (the `kubernetes` Service in the `default` namespace).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "no-token-secrets",
+      "front": "Since which version are long-lived token Secrets no longer generated automatically for ServiceAccounts?",
+      "back": "v1.24. Pods get short-lived, Pod-bound tokens through a projected volume.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "create-token",
+      "front": "Which command issues a 10-minute token for ServiceAccount `api` in `shop`?",
+      "back": "`kubectl -n shop create token api --duration=10m`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "automount",
+      "front": "How do you stop a Pod from receiving an API token?",
+      "back": "Set `automountServiceAccountToken: false` on the Pod or on its ServiceAccount.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "automount-precedence",
+      "front": "If the ServiceAccount and the Pod set `automountServiceAccountToken` differently, which wins?",
+      "back": "The Pod's setting.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "set-serviceaccount",
+      "front": "Which kubectl command changes the ServiceAccount of Deployment `web` to `api`?",
+      "back": "`kubectl set serviceaccount deployment/web api`; it changes the Pod template and starts a rollout.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_serviceaccount/"
+      ]
+    },
+    {
+      "id": "kubeconfig-parts",
+      "front": "What are the three lists in a kubeconfig file?",
+      "back": "`clusters` (server and CA), `users` (credentials) and `contexts` (cluster + user + optional namespace), plus `current-context`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/"
+      ]
+    },
+    {
+      "id": "kubeconfig-env",
+      "front": "How do you tell kubectl to use several kubeconfig files at once?",
+      "back": "List them in the `KUBECONFIG` environment variable, separated by `:` on Linux and macOS; kubectl merges them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/"
+      ]
+    },
+    {
+      "id": "set-namespace",
+      "front": "Which command changes the default namespace of the current context to `shop`?",
+      "back": "`kubectl config set-context --current --namespace=shop`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/"
+      ]
+    },
+    {
+      "id": "use-context",
+      "front": "Which command switches to the context `prod`?",
+      "back": "`kubectl config use-context prod`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/"
+      ]
+    },
+    {
+      "id": "view-minify",
+      "front": "How do you show only the kubeconfig settings the current context uses?",
+      "back": "`kubectl config view --minify` (add `--raw` to see credential data).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/"
+      ]
+    },
+    {
+      "id": "whoami",
+      "front": "Which command shows the user name and groups the API server derives from your credential?",
+      "back": "`kubectl auth whoami` (it creates a SelfSubjectReview).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_whoami/"
+      ]
+    },
+    {
+      "id": "authz-chain",
+      "front": "How does the API server combine several authorizers?",
+      "back": "In order: the first allow or deny wins; if none allows, the request is denied. kubeadm uses `Node,RBAC`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "rbac-additive",
+      "front": "Can an RBAC rule deny access?",
+      "back": "No. RBAC only allows; permissions are the union of all matching rules. Remove or narrow a grant to take access away.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "rbac-objects",
+      "front": "Which four objects make up RBAC?",
+      "back": "Role, ClusterRole, RoleBinding and ClusterRoleBinding, in `rbac.authorization.k8s.io/v1`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cr-rb",
+      "front": "What does binding a ClusterRole with a RoleBinding grant?",
+      "back": "The ClusterRole's rules, only in the RoleBinding's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "crb-scope",
+      "front": "What does a ClusterRoleBinding grant?",
+      "back": "Its ClusterRole's rules in every namespace (including future ones) and on cluster-scoped resources.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "crb-no-role",
+      "front": "Can a ClusterRoleBinding reference a Role?",
+      "back": "No. Its `roleRef` must be a ClusterRole.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "roleref-namespace",
+      "front": "In which namespace is a Role referenced by a RoleBinding looked up?",
+      "back": "In the RoleBinding's own namespace; `roleRef` has no namespace field.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "roleref-immutable",
+      "front": "Can you change a binding's `roleRef`?",
+      "back": "No, it is immutable. Delete and recreate the binding (or use `kubectl auth reconcile`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "core-group",
+      "front": "What `apiGroups` value means the core group?",
+      "back": "The empty string `\"\"` (Pods, Services, ConfigMaps, Secrets, ServiceAccounts, PVCs).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "apps-group",
+      "front": "Which API group holds Deployments, ReplicaSets, StatefulSets and DaemonSets?",
+      "back": "`apps`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "batch-group",
+      "front": "Which API group holds Jobs and CronJobs?",
+      "back": "`batch`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "http-verbs",
+      "front": "Which RBAC verbs correspond to GET on one object, GET on a collection, and GET with ?watch=true?",
+      "back": "`get`, `list` and `watch`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "write-verbs",
+      "front": "Which RBAC verbs correspond to POST, PUT, PATCH and DELETE?",
+      "back": "`create`, `update`, `patch` and `delete` (`deletecollection` for DELETE on a collection).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "logs-rule",
+      "front": "Which rule allows `kubectl logs`?",
+      "back": "`get` on `pods/log` in the core group.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "exec-rule",
+      "front": "Which rule allows `kubectl exec`?",
+      "back": "`create` on `pods/exec` (plus `get` on `pods` to look the Pod up).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "portforward-rule",
+      "front": "Which rule allows `kubectl port-forward` to a Pod?",
+      "back": "`create` on `pods/portforward`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "scale-rule",
+      "front": "Which subresource lets a client change replicas without editing the template?",
+      "back": "`deployments/scale` (group `apps`), typically with `get` and `patch`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "resourcenames",
+      "front": "Which verbs can `resourceNames` not restrict?",
+      "back": "`list`, `watch` and `create` (and `deletecollection`), because those requests carry no object name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "create-role",
+      "front": "Create Role `pod-reader` in `shop` for get, list, watch on Pods.",
+      "back": "`kubectl -n shop create role pod-reader --verb=get,list,watch --resource=pods`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_role/"
+      ]
+    },
+    {
+      "id": "create-role-sub",
+      "front": "How do you include a subresource in `kubectl create role`?",
+      "back": "Put it in `--resource` with a slash, for example `--resource=pods,pods/log`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_role/"
+      ]
+    },
+    {
+      "id": "create-rb-sa",
+      "front": "Bind Role `pod-reader` in `shop` to ServiceAccount `api` in `shop`.",
+      "back": "`kubectl -n shop create rolebinding api-pods --role=pod-reader --serviceaccount=shop:api`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_rolebinding/"
+      ]
+    },
+    {
+      "id": "create-rb-cr",
+      "front": "Grant group `qa` the built-in `view` permissions in namespace `staging` only.",
+      "back": "`kubectl -n staging create rolebinding qa-view --clusterrole=view --group=qa`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_rolebinding/"
+      ]
+    },
+    {
+      "id": "sa-subject",
+      "front": "What does a ServiceAccount subject need in a binding, and what does it not have?",
+      "back": "`kind: ServiceAccount`, `name` and `namespace`; no `apiGroup`. User and Group subjects use `apiGroup: rbac.authorization.k8s.io`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "view-secrets",
+      "front": "Does the built-in `view` ClusterRole allow reading Secrets?",
+      "back": "No. Secrets are excluded on purpose because they can hold credentials.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "edit-vs-admin",
+      "front": "What does `admin` add over `edit` in a namespace?",
+      "back": "Managing Roles and RoleBindings in that namespace. Neither may write the ResourceQuota or the Namespace itself.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "escalation",
+      "front": "When may you create a Role or binding that grants a permission?",
+      "back": "Only if you already hold that permission at that scope, or have the `escalate` (roles) or `bind` (bindings) verb.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "can-i-basic",
+      "front": "Check whether you may create Deployments in `shop`.",
+      "back": "`kubectl auth can-i create deployments -n shop`; it prints yes or no and exits 0 or 1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "can-i-sa",
+      "front": "Check whether ServiceAccount `shop/api` may list Pods in `shop`.",
+      "back": "`kubectl auth can-i list pods -n shop --as=system:serviceaccount:shop:api`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "api-resources-group",
+      "front": "How do you find the API group of a resource for an RBAC rule?",
+      "back": "`kubectl api-resources`: the APIVERSION column shows `group/version`; a bare `v1` means the core group `\"\"`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "can-i-list",
+      "front": "Show every permission an identity has in a namespace.",
+      "back": "`kubectl auth can-i --list -n shop --as=<user>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    }
+  ]
+}

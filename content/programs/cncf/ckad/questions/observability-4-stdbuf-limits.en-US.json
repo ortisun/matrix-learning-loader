@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-stdbuf-limits",
+    "stem": "A vendor binary written in C buffers its stdout in a Pod. You wrap it as stdbuf -oL /opt/vendor/bin/agent. When can this fail to help?",
+    "options": [
+      {
+        "id": "root",
+        "text": "When the container does not run as root, because stdbuf needs CAP_SYS_ADMIN"
+      },
+      {
+        "id": "pipe",
+        "text": "When stdout is a pipe, because stdbuf only changes buffering for terminals"
+      },
+      {
+        "id": "go",
+        "text": "When the binary sets its own buffering or does not use the C library's stdio"
+      },
+      {
+        "id": "sidecar",
+        "text": "When the Pod also has a sidecar, because stdbuf affects every container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "go",
+    "correct_feedback": "stdbuf works by preloading a library that adjusts the C stdio buffers at start-up. A program that calls setvbuf itself, or writes without stdio (Go, for example), ignores it.",
+    "incorrect_feedback": "stdbuf needs no capability, its purpose is exactly the pipe case, and it only affects the command it wraps."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man1/stdbuf.1.html",
+    "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+  ]
+}

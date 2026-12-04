@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-prestop-before-sigterm",
+    "stem": "A container has a preStop exec hook that takes 25 seconds and an application that needs 10 seconds to drain after SIGTERM. The grace period is the default. What happens on deletion?",
+    "options": [
+      {
+        "id": "ok",
+        "text": "Both finish: the grace period starts only after preStop returns"
+      },
+      {
+        "id": "kill",
+        "text": "SIGTERM arrives at about 25 s and the app is killed at 30 s, before it drains"
+      },
+      {
+        "id": "parallel",
+        "text": "preStop and SIGTERM run in parallel, so both finish by 25 s"
+      },
+      {
+        "id": "skip",
+        "text": "The kubelet skips preStop because it exceeds half the grace period"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kill",
+    "correct_feedback": "The grace period countdown starts before preStop runs, and SIGTERM is sent only after the hook returns. 25 + 10 exceeds 30, so SIGKILL interrupts the drain; raise terminationGracePeriodSeconds or shorten the hook.",
+    "incorrect_feedback": "The hook time is not added to the grace period. preStop and SIGTERM are sequential, not parallel. There is no half-of-grace rule."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+  ]
+}

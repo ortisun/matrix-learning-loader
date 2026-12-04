@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-1-status-ignored",
+    "stem": "A CRD enables subresources.status. You run kubectl patch queue orders --type=merge -p '{\"status\":{\"phase\":\"Ready\"}}' and kubectl prints patched (no change). Why?",
+    "options": [
+      {
+        "id": "schema",
+        "text": "phase is not in the status schema, so pruning removed it"
+      },
+      {
+        "id": "merge",
+        "text": "A merge patch cannot change fields below the top level of the object"
+      },
+      {
+        "id": "rbac",
+        "text": "You lack the update verb on the resource, so the patch was dropped"
+      },
+      {
+        "id": "subres",
+        "text": "Writes to the main resource ignore status when the status subresource is on"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "subres",
+    "correct_feedback": "With the status subresource, PUT and PATCH on the object ignore changes to status; status is written through /status, for example with kubectl patch --subresource=status.",
+    "incorrect_feedback": "Pruning could also drop an undeclared field, but here status as a whole is ignored by design, declared or not. Merge patches change nested fields routinely. Missing RBAC returns Forbidden; it is never silently dropped."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/"
+  ]
+}
