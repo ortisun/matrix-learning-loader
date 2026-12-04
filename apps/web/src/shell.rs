@@ -66,6 +66,8 @@ pub fn section_of(page: &Page) -> &'static str {
         Page::Readiness(_) => "readiness",
         #[cfg(feature = "ssr")]
         Page::LearnerDashboard(_) => "stats",
+        #[cfg(feature = "ssr")]
+        Page::Tracks(_) => "tracks",
         _ => "",
     }
 }
@@ -79,13 +81,20 @@ struct Item {
     icon: &'static str,
 }
 
-const STUDY: [Item; 7] = [
+const STUDY: [Item; 8] = [
     Item {
         key: "home",
         path: "",
         english: "Home",
         portuguese: "Painel",
         icon: "M3 10.5 12 3l9 7.5M5 9.5V21h5v-6h4v6h5V9.5",
+    },
+    Item {
+        key: "tracks",
+        path: "/tracks",
+        english: "Tracks",
+        portuguese: "Trilhas",
+        icon: "M4 19c4 0 4-6 8-6s4 6 8 6M4 5h6M14 5h6M12 3v6",
     },
     Item {
         key: "plan",

@@ -232,6 +232,7 @@ fn inventory(program: &ProgramRow, version: &str, rows: &[ObjectiveInput]) -> Op
         program: program.program_id.clone(),
         version: version.to_owned(),
         domains,
+        exam: None,
     };
     inventory.inventory().ok()?;
     Some(inventory)

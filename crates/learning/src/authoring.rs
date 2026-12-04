@@ -12,6 +12,48 @@ pub struct Inventory {
     pub program: String,
     pub version: String,
     pub domains: Vec<Domain>,
+    /// How the certification exam is taken and passed, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exam: Option<ExamFacts>,
+}
+
+/// Facts about a certification exam from its official guide (ADR 0020).
+/// Every field is optional; guides publish different facts.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExamFacts {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// `performance-based` or `multiple-choice`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_minutes: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scored_questions: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passing_percent: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passing_scaled_score: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scaled_score_maximum: Option<u32>,
+}
+
+impl ExamFacts {
+    pub fn valid(&self) -> bool {
+        self.format
+            .as_deref()
+            .is_none_or(|format| matches!(format, "performance-based" | "multiple-choice"))
+            && self
+                .duration_minutes
+                .is_none_or(|minutes| (1..=600).contains(&minutes))
+            && self
+                .passing_percent
+                .is_none_or(|percent| (1..=100).contains(&percent))
+            && match (self.passing_scaled_score, self.scaled_score_maximum) {
+                (Some(passing), Some(maximum)) => passing <= maximum,
+                _ => true,
+            }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -36,6 +78,9 @@ impl Inventory {
     pub fn inventory(&self) -> Result<usize, &'static str> {
         if !valid_text(&self.program) || !valid_text(&self.version) || self.domains.is_empty() {
             return Err("expected a program, version and at least one domain");
+        }
+        if self.exam.as_ref().is_some_and(|exam| !exam.valid()) {
+            return Err("exam facts are out of range");
         }
         let mut domains = HashSet::new();
         let mut objectives = HashSet::new();

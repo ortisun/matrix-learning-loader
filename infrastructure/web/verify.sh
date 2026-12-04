@@ -330,6 +330,9 @@ GRANT EXECUTE ON FUNCTION workspace.save_highlight(text,uuid,text,text,text,text
     workspace.read_highlight(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.home_dashboard(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION memory.card_decks(text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.save_track(text,uuid,uuid,text,date,integer),
+    workspace.archive_track(text,uuid),
+    workspace.learner_tracks(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION memory.lesson_decks(text,uuid), memory.adopt_deck(text,uuid,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.link_highlight_card(text,uuid,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.set_lesson_completion(text,uuid,boolean),
@@ -454,6 +457,7 @@ db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highli
 db -f - < tests/sql/notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curated-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learner-tracks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql

@@ -42,6 +42,7 @@ mod search;
 mod study_plan;
 mod study_time;
 mod terminal;
+mod tracks;
 mod visual_cards;
 mod visual_png;
 use axum::{
@@ -187,6 +188,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::MistakeDetail(_)
         | Page::MistakeCard(_)
         | Page::LearnerDashboard(_)
+        | Page::Tracks(_)
         | Page::Readiness(_)
         | Page::PersonalGraph(_)
         | Page::Library(_)
@@ -372,6 +374,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(documents::router())
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
+        .merge(tracks::router())
         .merge(generated_flashcards::router())
         .merge(generated_lessons::router())
         .route(
