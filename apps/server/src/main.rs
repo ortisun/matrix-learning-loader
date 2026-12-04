@@ -33,6 +33,7 @@ mod personal_graph;
 mod practical;
 mod practical_blueprint_studio;
 mod practical_examination;
+mod question_bank;
 mod question_studio;
 mod readiness;
 mod retrieval_evidence;
@@ -189,6 +190,8 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::MistakeCard(_)
         | Page::LearnerDashboard(_)
         | Page::Tracks(_)
+        | Page::QuestionPractice(_)
+        | Page::QuestionNotebook(_)
         | Page::Readiness(_)
         | Page::PersonalGraph(_)
         | Page::Library(_)
@@ -375,6 +378,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
         .merge(tracks::router())
+        .merge(question_bank::router())
         .merge(generated_flashcards::router())
         .merge(generated_lessons::router())
         .route(

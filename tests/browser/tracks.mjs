@@ -9,7 +9,10 @@ export async function verifyTracks(author, reader) {
   assert.equal(await author.locator("script").count(), 0, "tracks stay server-rendered");
   assert.equal(await author.locator('[data-nav="tracks"][aria-current="page"]').count(), 1);
   const form = author.getByRole("region", {name: "Criar ou atualizar uma trilha"});
-  const program = await form.getByLabel("Certificação").locator("option").first().textContent();
+  const certification = form.getByLabel("Certificação").locator("option", {hasNotText: "Cebraspe"}).first();
+  const program = await certification.textContent();
+  const programValue = await certification.getAttribute("value");
+  await form.getByLabel("Certificação").selectOption(programValue);
   const exam = new Date(Date.now() + 23 * 86400000).toISOString().slice(0, 10);
   await form.getByLabel("Data da prova").fill(exam);
   await form.getByLabel("Horas por semana").fill("8");
@@ -22,6 +25,7 @@ export async function verifyTracks(author, reader) {
   assert.equal(await card.locator(".track-facts dd").last().textContent(), "8");
 
   // Saving the same program again updates the track instead of adding one.
+  await form.getByLabel("Certificação").selectOption(programValue);
   await form.getByLabel("Horas por semana").fill("10");
   await form.getByRole("button", {name: "Salvar trilha"}).click();
   await author.locator(".track-card .track-facts dd").last().filter({hasText: "10"}).waitFor();

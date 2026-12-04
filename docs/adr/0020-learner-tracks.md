@@ -8,7 +8,7 @@ A learner may prepare for several goals at once, such as the CKA in three weeks 
 
 A track is an explicit learner goal (`workspace.learner_track`): a program and curriculum version, an optional exam date and optional weekly hours, created and archived by the learner. Tracks are private to their owner and reached only through `SECURITY DEFINER` functions that check the session.
 
-- **Kinds.** The first kind is `certification`. Public-service exams (*concursos*), languages and free subjects become kinds when their content and question formats exist, each with its own progress measure.
+- **Kinds.** `certification`, and `concurso` for programs whose exam uses true/false items (ADR 0021). Languages and free subjects become kinds when their content exists, each with its own progress measure.
 - **Exam facts.** An inventory may describe its exam in an optional `exam` block, such as format, duration, number of questions and passing mark. Imports keep the original document, so the Trilhas page reads these facts from the stored inventory.
 - **Progress.** The Trilhas page shows, for each track:
   - the days until the exam;

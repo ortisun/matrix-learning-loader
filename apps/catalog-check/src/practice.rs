@@ -142,6 +142,57 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
+    fn every_package_question_loads_and_targets_a_listed_objective() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        let mut true_false = 0;
+        for vendor in fs::read_dir(&root).unwrap() {
+            for program in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let program = program.unwrap().path();
+                let coverage: serde_json::Value = serde_json::from_str(
+                    &fs::read_to_string(program.join("coverage.json")).unwrap(),
+                )
+                .unwrap();
+                let objectives: BTreeSet<&str> = coverage["domains"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .flat_map(|domain| domain["objectives"].as_array().unwrap())
+                    .map(|objective| objective["id"].as_str().unwrap())
+                    .collect();
+                let Ok(entries) = fs::read_dir(program.join("questions")) else {
+                    continue;
+                };
+                for entry in entries {
+                    let path = entry.unwrap().path();
+                    let draft =
+                        load(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+                    assert_eq!(draft.program, coverage["program"], "{}", path.display());
+                    assert_eq!(
+                        draft.curriculum_version,
+                        coverage["version"],
+                        "{}",
+                        path.display()
+                    );
+                    assert!(
+                        objectives.contains(draft.objective.as_str()),
+                        "{}",
+                        path.display()
+                    );
+                    if learning_domain::net_scoring::is_true_false(
+                        draft.prompt.options.iter().map(|option| option.id.as_str()),
+                    ) {
+                        true_false += 1;
+                    }
+                }
+            }
+        }
+        assert!(
+            true_false >= 20,
+            "the concurso package has true/false items"
+        );
+    }
+
+    #[test]
     fn cks_question_editions_keep_the_same_choices_and_grading_key() {
         let directory =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs/cncf/cks/questions");

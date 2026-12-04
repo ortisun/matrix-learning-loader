@@ -182,7 +182,7 @@ WITH member AS (INSERT INTO identity.membership VALUES (:'tenant',gen_random_uui
 INSERT INTO identity.session(token_hash,tenant_id,user_id,expires_at)
 SELECT digest(:'review_token','sha256'),tenant_id,user_id,now()+interval '1 hour' FROM reviewer;
 INSERT INTO catalog.program(program_id,name)
-SELECT 'zz-admin-page-' || lpad(number::text,2,'0') || CASE WHEN number=27 THEN '+/&é' ELSE '' END,
+SELECT 'zz-admin-page-' || lpad(number::text,2,'0') || CASE WHEN number=26 THEN '+/&é' ELSE '' END,
        'Pagination fixture ' || number
 FROM generate_series(1,32) AS number;
 SQL
@@ -333,6 +333,11 @@ GRANT EXECUTE ON FUNCTION memory.card_decks(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.save_track(text,uuid,uuid,text,date,integer),
     workspace.archive_track(text,uuid),
     workspace.learner_tracks(text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION
+    assessment.create_question_notebook(text,uuid,uuid,text,text,text,text,boolean,integer),
+    assessment.read_question_notebook(text,uuid), assessment.lock_notebook_item(text,uuid,integer),
+    assessment.record_notebook_answer(text,uuid,integer,text,text,text,text),
+    assessment.question_bank(text,uuid,text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION memory.lesson_decks(text,uuid), memory.adopt_deck(text,uuid,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.link_highlight_card(text,uuid,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.set_lesson_completion(text,uuid,boolean),
@@ -411,6 +416,14 @@ if approve_practice reviewer_test "$tmp/changed-review-fixture.json"; then echo 
 approve_practice reviewer_test "$review_fixture"
 approve_practice reviewer_test "$review_fixture"
 [[ $(db -c "SELECT count(*) FROM assessment.approval WHERE reviewer='reviewer_test' AND item_id='qa-review-command'") == 1 ]]
+concurso_package=content/programs/concursos/analista-ti
+db -c "INSERT INTO catalog.program(program_id,name,listed) VALUES('concurso-analista-ti','Analista de TI (modelo Cebraspe)',true)"
+import_matrix "$concurso_package/coverage.json"
+for question in "$concurso_package"/questions/*.json; do
+    import_practice "$question"
+    approve_practice reviewer_test "$question" >/dev/null
+done
+[[ $(db -c "SELECT count(*) FROM assessment.approved_prompt WHERE program_id='concurso-analista-ti'") == 23 ]]
 db < infrastructure/web/examination-fixture.sql
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/blueprint-studio.sql
 if [[ ${VERIFY_SCENARIO_STUDIO:-0} == 1 ]]; then
@@ -458,6 +471,7 @@ db -f - < tests/sql/notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curated-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learner-tracks.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/question-notebooks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql
