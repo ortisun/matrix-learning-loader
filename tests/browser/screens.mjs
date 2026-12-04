@@ -29,6 +29,8 @@ export async function captureScreens(author, dir) {
     const essay = await page.locator(".essay-card a").first().getAttribute("href");
     if (essay) await shot("essay", essay);
     await shot("dashboard", "/pt-BR/dashboard");
+    const scope = await page.locator("#dashboard-scope option").nth(1).getAttribute("value");
+    if (scope) await shot("statistics", `/pt-BR/dashboard?scope=${encodeURIComponent(scope)}&days=30`);
     await shot("exams", "/pt-BR/exams");
     await page.goto(new URL("/pt-BR/tracks", base).href);
     while (await page.locator(".track-card").count()) {

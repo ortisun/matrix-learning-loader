@@ -284,12 +284,15 @@ pub fn statistics_view(locale: Locale, statistics: Statistics, export: String) -
     };
     let readiness = readiness.map(|readiness| {
         view! {
-            <section class="stat-panel" aria-labelledby="stat-readiness">
+            <section class="stat-panel stat-readiness" aria-labelledby="stat-readiness">
                 <h3 id="stat-readiness">{locale.text("Readiness forecast", "Previsão de aprovação")}</h3>
-                <p class="stat-big">{readiness.percent.map_or("—".to_owned(), |value| format!("{value}%"))}</p>
-                <p class="stat-note">{format!("{} {} {} {}",
+                <div class="stat-readiness-head">
+                    <p class="stat-big stat-ring" style=format!("--value:{}", readiness.percent.unwrap_or(0))>
+                        {readiness.percent.map_or("—".to_owned(), |value| format!("{value}%"))}</p>
+                    <p class="stat-note">{format!("{} {} {} {}",
                     locale.text("Objectives assessed:", "Objetivos avaliados:"), readiness.assessed,
                     locale.text("of", "de"), readiness.total)}</p>
+                </div>
                 <ul class="stat-factors">{readiness.signals.into_iter().map(|signal| view! {
                     <li>
                         <span>{signal_label(locale, &signal.kind)}</span>
@@ -386,7 +389,7 @@ pub fn statistics_view(locale: Locale, statistics: Statistics, export: String) -
                 <a class="stat-export" href=export download="">{locale.text("Export CSV", "Exportar CSV")}</a>
             </div>
             {tiles}
-            <section class="stat-panel stat-wide" aria-labelledby="stat-weekly">
+            <section class="stat-panel stat-weekly" aria-labelledby="stat-weekly">
                 <h3 id="stat-weekly">{locale.text("Study hours and accuracy per week", "Horas de estudo e acerto por semana")}</h3>
                 {weekly_chart(locale, &weeks)}
             </section>
