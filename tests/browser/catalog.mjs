@@ -179,6 +179,9 @@ try {
   await (await import("./questions.mjs")).verifyQuestions(author, reader);
   await (await import("./essays.mjs")).verifyEssays(author, reader);
   await (await import("./agents.mjs")).verifyAgents(author);
+  if (process.env.TEST_SCREENS_DIR) {
+    await (await import("./screens.mjs")).captureScreens(author, process.env.TEST_SCREENS_DIR);
+  }
   await (await import("./assessments.mjs")).verifyAssessments(author, reader, lessonByLocale.get("pt-BR"), lessonByLocale.get("en-US"));
   await (await import("./mistakes.mjs")).verifyMistakes(first, reader.context(), page, base, lessonByLocale.get("pt-BR"));
   if (process.env.VERIFY_LABS === "1") {

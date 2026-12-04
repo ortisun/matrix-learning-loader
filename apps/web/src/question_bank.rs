@@ -186,12 +186,12 @@ fn confidence_label(locale: Locale, confidence: Confidence) -> &'static str {
 
 fn net_panel(locale: Locale, tally: Tally, penalty_percent: u16) -> AnyView {
     view! {
-        <section class="qb-net" aria-labelledby="qb-net-title">
-            <h2 id="qb-net-title">{locale.text("Net score", "Nota líquida")}</h2>
+        <section class="qb-net card" aria-labelledby="qb-net-title">
+            <h2 id="qb-net-title" class="eyebrow">{locale.text("Net score", "Nota líquida")}</h2>
             <p class="qb-net-value">{format_net(locale, tally.net_hundredths(penalty_percent))}</p>
             <dl>
-                <div><dt>{locale.text("Right", "Certos")}</dt><dd>{tally.right}</dd></div>
-                <div><dt>{locale.text("Wrong", "Errados")}</dt><dd>{tally.wrong}</dd></div>
+                <div data-tone="right"><dt>{locale.text("Right", "Certos")}</dt><dd>{tally.right}</dd></div>
+                <div data-tone="wrong"><dt>{locale.text("Wrong", "Errados")}</dt><dd>{tally.wrong}</dd></div>
                 <div><dt>{locale.text("Blank", "Em branco")}</dt><dd>{tally.blank}</dd></div>
             </dl>
             <p class="qb-rule">{penalty_rule(locale, penalty_percent)}</p>
@@ -248,7 +248,7 @@ fn calibration_panel(
         ),
     };
     view! {
-        <section class="qb-calibration" aria-labelledby="qb-calibration-title">
+        <section class="qb-calibration card" aria-labelledby="qb-calibration-title">
             <h2 id="qb-calibration-title">{locale.text("Is it worth guessing?", "Vale arriscar?")}</h2>
             <p>{summary}</p>
             <ul>
@@ -258,9 +258,16 @@ fn calibration_panel(
                         Advice::LeaveBlank => locale.text("leave blank", "deixe em branco"),
                         Advice::NotEnoughData => locale.text("too few answers", "poucas respostas"),
                     };
+                    let tone = match level.confidence {
+                        Confidence::Sure => "accent",
+                        Confidence::Doubt => "teal",
+                        Confidence::Guess => "orange",
+                    };
+                    let width = level.accuracy_bps.map_or(0, |bps| u32::from(bps) / 100);
                     view! {
                         <li data-advice=format!("{:?}", level.advice).to_lowercase()>
                             <span>{confidence_label(locale, level.confidence)}</span>
+                            <span class="meter" data-tone=tone aria-hidden="true"><span style=format!("width:{width}%")></span></span>
                             <strong>{level.accuracy_bps.map_or("—".to_owned(), percent)}</strong>
                             <small>{format!("{} · {} {}", advice, level.answered, locale.text("answered", "respondidas"))}</small>
                         </li>
@@ -274,17 +281,24 @@ fn calibration_panel(
 
 fn coverage_panel(locale: Locale, disciplines: &[Discipline]) -> AnyView {
     view! {
-        <section class="qb-coverage" aria-labelledby="qb-coverage-title">
+        <section class="qb-coverage card" aria-labelledby="qb-coverage-title">
             <h2 id="qb-coverage-title">{locale.text("Syllabus coverage", "Edital verticalizado")}</h2>
             {disciplines.iter().map(|discipline| view! {
                 <h3>{discipline.title.clone()}</h3>
                 <ul>
                     {discipline.topics.iter().map(|topic| {
                         let answered = topic.right + topic.wrong;
-                        let accuracy = (answered > 0)
-                            .then(|| percent((u64::from(topic.right) * 10_000 / u64::from(answered)) as u16));
+                        let bps = (answered > 0)
+                            .then(|| (u64::from(topic.right) * 10_000 / u64::from(answered)) as u16);
+                        let band = match bps {
+                            Some(bps) if bps >= 7_000 => "high",
+                            Some(bps) if bps >= 5_000 => "mid",
+                            Some(_) => "low",
+                            None => "none",
+                        };
+                        let accuracy = bps.map(percent);
                         view! {
-                            <li>
+                            <li data-band=band>
                                 <span>{topic.title.clone()}</span>
                                 <strong>{accuracy.unwrap_or_else(|| "—".to_owned())}</strong>
                                 <small>{format!("{} {} · {} {}", answered + topic.blank,
@@ -317,7 +331,7 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
         csrf,
     } = page;
     let heading = view! {
-        <header class="qb-heading">
+        <header class="page-heading">
             <h1>{locale.text("Question bank", "Questões")}</h1>
             <p>{locale.text(
                 "Build a notebook of questions, mark your confidence and follow your net score.",
@@ -326,9 +340,9 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
     };
     let (Some(program), Some(version)) = (program, version) else {
         return view! {
-            <article class="question-bank">
+            <article class="question-bank page">
                 {heading}
-                <p class="qb-empty">{locale.text(
+                <p class="qb-empty muted">{locale.text(
                     "No approved questions in this language yet.",
                     "Ainda não há questões aprovadas neste idioma.")}</p>
             </article>
@@ -337,9 +351,12 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
     };
     let chosen = format!("{program}:{version}");
     view! {
-        <article class="question-bank">
+        <article class="question-bank page">
             {heading}
+            <div class="qb-layout">
+            {view! { <div class="qb-main">
             <form class="qb-program" method="get" action=format!("/{code}/questions")>
+                <div class="field">
                 <label for="qb-program">{locale.text("Exam", "Prova")}</label>
                 <select id="qb-program" name="program">
                     {programs.into_iter().map(|choice| {
@@ -353,17 +370,19 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
                         }
                     }).collect_view()}
                 </select>
+                </div>
                 <button type="submit">{locale.text("Open", "Abrir")}</button>
             </form>
-            <p class="qb-board">{format!("{}{}",
+            <p class="qb-board muted">{format!("{}{}",
                 title.unwrap_or_default(),
                 board.map(|board| format!(" · {} {board}", locale.text("board", "banca"))).unwrap_or_default())}</p>
-            <section class="qb-new" aria-labelledby="qb-new-title">
+            <section class="qb-new card" aria-labelledby="qb-new-title">
                 <h2 id="qb-new-title">{locale.text("New notebook", "Novo caderno")}</h2>
                 <form method="post" action=format!("/{code}/questions")>
                     <input type="hidden" name="csrf" value=csrf/>
                     <input type="hidden" name="request" value=request/>
                     <input type="hidden" name="program" value=chosen.clone()/>
+                    <div class="field qb-scope">
                     <label for="qb-scope">{locale.text("Subject", "Assunto")}</label>
                     <select id="qb-scope" name="scope">
                         <option value="">{locale.text("Whole syllabus", "Todo o edital")}</option>
@@ -378,23 +397,24 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
                             </optgroup>
                         }).collect_view()}
                     </select>
+                    </div>
+                    <div class="field">
                     <label for="qb-size">{locale.text("Questions", "Questões")}</label>
                     <select id="qb-size" name="size">
                         <option value="10">"10"</option>
                         <option value="20" selected>"20"</option>
                         <option value="30">"30"</option>
                     </select>
+                    </div>
                     <label class="qb-toggle">
                         <input type="checkbox" name="only_mistakes" value="1"/>
                         {locale.text("Only the ones I got wrong", "Só as que eu errei")}
                     </label>
-                    <button type="submit">{locale.text("Build notebook", "Gerar caderno")}</button>
+                    <button type="submit" class="primary">{locale.text("Build notebook", "Gerar caderno")}</button>
                 </form>
             </section>
-            {net_panel(locale, tally, penalty_percent)}
-            {calibration_panel(locale, confidence, penalty_percent)}
             {coverage_panel(locale, &disciplines)}
-            <section class="qb-notebooks" aria-labelledby="qb-notebooks-title">
+            <section class="qb-notebooks card" aria-labelledby="qb-notebooks-title">
                 <h2 id="qb-notebooks-title">{locale.text("Recent notebooks", "Cadernos recentes")}</h2>
                 {if notebooks.is_empty() {
                     view! { <p>{locale.text("No notebooks yet.", "Nenhum caderno ainda.")}</p> }.into_any()
@@ -413,6 +433,12 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
                     }).collect_view()}</ul> }.into_any()
                 }}
             </section>
+            </div> }.into_any()}
+            {view! { <aside class="qb-side">
+                {net_panel(locale, tally, penalty_percent)}
+                {calibration_panel(locale, confidence, penalty_percent)}
+            </aside> }.into_any()}
+            </div>
         </article>
     }
     .into_any()
@@ -443,7 +469,7 @@ fn answer_form(locale: Locale, code: &str, page: &NotebookPage, item: &NotebookI
         view! {
             <div class="qb-judgment">
                 {item.options.iter().map(|option| view! {
-                    <button type="submit" name="choice" value=option.id.clone()>{option.text.clone()}</button>
+                    <button type="submit" name="choice" value=option.id.clone() class="qb-choice">{option.text.clone()}</button>
                 }).collect_view()}
                 <button type="submit" name="blank" value="1" formnovalidate class="qb-blank">
                     {locale.text("Leave blank", "Deixar em branco")}
@@ -475,7 +501,7 @@ fn answer_form(locale: Locale, code: &str, page: &NotebookPage, item: &NotebookI
                 }).collect_view()}
             </fieldset>
             <div class="qb-judgment">
-                <button type="submit">{locale.text("Answer", "Responder")}</button>
+                <button type="submit" class="primary">{locale.text("Answer", "Responder")}</button>
                 <button type="submit" name="blank" value="1" formnovalidate class="qb-blank">
                     {locale.text("Leave blank", "Deixar em branco")}
                 </button>
@@ -577,23 +603,17 @@ pub fn notebook_screen(locale: Locale, page: NotebookPage) -> AnyView {
         .iter()
         .all(|candidate| candidate.outcome.is_some());
     let notebook = page.notebook.clone();
-    let meta = format!(
-        "{}{} › {}",
-        page.board
-            .as_deref()
-            .map(|board| format!("{board} · "))
-            .unwrap_or_default(),
-        item.discipline,
-        item.topic
-    );
+    let meta = format!("{} › {}", item.discipline, item.topic);
     view! {
-        <article class="question-notebook">
-            <header class="qb-heading">
-                <p><a href=format!("/{code}/questions?program={}:{}", page.program, page.version)>
+        <article class="question-notebook page">
+            <header class="page-heading">
+                <p class="eyebrow"><a href=format!("/{code}/questions?program={}:{}", page.program, page.version)>
                     {format!("{} — {}", page.program_title, page.version)}</a></p>
                 <h1>{format!("{} {}", locale.text("Notebook:", "Caderno:"), page.title)}</h1>
                 <p>{format!("{} {} {} {total}", locale.text("Question", "Questão"), item.ordinal, locale.text("of", "de"))}</p>
             </header>
+            <div class="qb-layout">
+            {view! { <div class="qb-main">
             <nav class="qb-dots" aria-label=locale.text("Questions in this notebook", "Questões do caderno")>
                 {page.items.iter().map(|candidate| {
                     let state = candidate.outcome.map_or("open", |outcome| match outcome {
@@ -602,14 +622,18 @@ pub fn notebook_screen(locale: Locale, page: NotebookPage) -> AnyView {
                         Outcome::Blank => "blank",
                     });
                     let current = (candidate.ordinal == item.ordinal).then_some("page");
+                    let label = format!("{} {}", locale.text("Question", "Questão"), candidate.ordinal);
                     view! {
                         <a href=format!("/{code}/questions/{notebook}?item={}", candidate.ordinal)
-                            data-state=state aria-current=current>{candidate.ordinal}</a>
+                            data-state=state aria-current=current aria-label=label></a>
                     }
                 }).collect_view()}
             </nav>
-            <section class="qb-item">
-                <p class="qb-meta">{meta}</p>
+            <section class="qb-item card">
+                <p class="qb-meta">
+                    {page.board.clone().map(|board| view! { <span class="qb-board-chip">{board}</span> })}
+                    <span>{meta}</span>
+                </p>
                 <p class="qb-stem">{item.stem.clone()}</p>
                 {if item.outcome.is_some() {
                     view! { {feedback(locale, &item)}{save_mistake(locale, &page, &item)} }.into_any()
@@ -629,7 +653,9 @@ pub fn notebook_screen(locale: Locale, page: NotebookPage) -> AnyView {
                     _ => ().into_any(),
                 }}
             </section>
-            {net_panel(locale, tally, page.penalty_percent)}
+            </div> }.into_any()}
+            {view! { <aside class="qb-side">{net_panel(locale, tally, page.penalty_percent)}</aside> }.into_any()}
+            </div>
         </article>
     }
     .into_any()
@@ -719,7 +745,8 @@ mod tests {
         .to_html();
         assert!(!html.contains("<script"));
         assert!(html.contains("Questão 3 de 3"));
-        assert!(html.contains("Cebraspe · Direito Administrativo › Atos administrativos"));
+        assert!(html.contains("qb-board-chip\">Cebraspe<"));
+        assert!(html.contains("Direito Administrativo › Atos administrativos"));
         assert!(html.contains("action=\"/pt-BR/questions/n1/items/3\""));
         assert!(html.contains("value=\"certo\"") && html.contains("value=\"errado\""));
         assert!(html.contains("Deixar em branco") && html.contains("formnovalidate"));

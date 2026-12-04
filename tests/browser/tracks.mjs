@@ -19,16 +19,16 @@ export async function verifyTracks(author, reader) {
   await form.getByRole("button", {name: "Salvar trilha"}).click();
   const card = author.locator(".track-card").first();
   await card.waitFor();
-  assert.match(await card.locator(".track-kind").textContent(), /^Certificação · em 2[23] dias$/);
-  assert(program.startsWith(await card.locator("h2").evaluate(h => h.firstChild.textContent)), program);
-  assert.match(await card.locator(".track-facts").textContent(), /Aulas concluídas\s*\d+ \/ \d+/);
-  assert.equal(await card.locator(".track-facts dd").last().textContent(), "8");
+  assert.match(await card.locator(".track-kind").textContent(), /^Certificação/);
+  assert.match(await card.locator(".track-when").textContent(), /^em 2[23] dias$/);
+  assert(program.startsWith(await card.locator(".track-title").evaluate(h => h.firstChild.textContent)), program);
+  assert.match(await card.locator(".track-progress").textContent(), /^Aulas concluídas \d+ \/ \d+ · 8 h por semana$/);
 
   // Saving the same program again updates the track instead of adding one.
   await form.getByLabel("Certificação").selectOption(programValue);
   await form.getByLabel("Horas por semana").fill("10");
   await form.getByRole("button", {name: "Salvar trilha"}).click();
-  await author.locator(".track-card .track-facts dd").last().filter({hasText: "10"}).waitFor();
+  await author.locator(".track-card .track-progress").filter({hasText: "· 10 h por semana"}).waitFor();
   assert.equal(await author.locator(".track-card").count(), 1);
 
   await reader.goto(new URL("/pt-BR/tracks", base).href);

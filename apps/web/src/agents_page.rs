@@ -153,10 +153,26 @@ fn insight_card(locale: Locale, item: CoachInsight, csrf: &str) -> AnyView {
             "reler a aula deste assunto antes das próximas questões.",
         ),
     };
+    let evidence = match &insight.remedy {
+        Remedy::Notebook => format!(
+            "{} {} · {} {}",
+            insight.topic.wrong,
+            locale.text("wrong in 14 days", "erros em 14 dias"),
+            insight.topic.items,
+            locale.text("questions in the bank", "questões no banco")
+        ),
+        Remedy::Lesson { .. } => format!(
+            "{} {} · {}",
+            insight.topic.wrong,
+            locale.text("wrong in 14 days", "erros em 14 dias"),
+            locale.text("lesson available", "aula disponível")
+        ),
+    };
     view! {
-        <li class="coach-insight" data-applied=applied.to_string()>
+        <li class="coach-insight card" data-applied=applied.to_string()>
             <h3>{title}</h3>
-            <p>{format!("{} {proposal}", locale.text("Proposal:", "Proposta:"))}</p>
+            <p class="coach-evidence">{evidence}</p>
+            <p><strong>{locale.text("Proposal:", "Proposta:")}</strong>{format!(" {proposal}")}</p>
             {if applied {
                 view! { <p class="coach-done">{locale.text("Applied.", "Aplicado.")}</p> }.into_any()
             } else {
@@ -164,7 +180,7 @@ fn insight_card(locale: Locale, item: CoachInsight, csrf: &str) -> AnyView {
                     <form method="post" action=format!("/{code}/agents/coach/insights")>
                         <input type="hidden" name="csrf" value=csrf.to_owned()/>
                         <input type="hidden" name="key" value=insight.key.clone()/>
-                        <button type="submit" name="decision" value="applied">{locale.text("Apply", "Aplicar")}</button>
+                        <button type="submit" name="decision" value="applied" class="primary">{locale.text("Apply", "Aplicar")}</button>
                         <button type="submit" name="decision" value="dismissed" class="coach-dismiss">
                             {locale.text("Not now", "Agora não")}</button>
                     </form>
@@ -211,6 +227,9 @@ fn activity_text(locale: Locale, activity: &Activity) -> String {
 struct Agent {
     name: &'static str,
     description: &'static str,
+    /// The pill: a short state and its tone.
+    state: &'static str,
+    tone: &'static str,
     status: String,
     href: Option<String>,
     cta: &'static str,
@@ -231,6 +250,12 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
                 "Writes cited drafts from approved lessons in your library. Nothing is published without review.",
                 "Escreve rascunhos citados a partir das aulas aprovadas da sua biblioteca. Nada é publicado sem revisão.",
             ),
+            state: if page.drafts.running > 0 {
+                locale.text("Working", "Trabalhando")
+            } else {
+                locale.text("Ready", "Pronto")
+            },
+            tone: "accent",
             status: match (page.drafts.completed, page.drafts.running) {
                 (0, 0) => locale.text("No drafts yet", "Nenhum rascunho ainda").to_owned(),
                 (done, running) => format!(
@@ -249,6 +274,20 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
                 "Notices where you get stuck and suggests another way to practise, from your own answers and reviews.",
                 "Percebe onde você trava e sugere outra forma de praticar, a partir das suas respostas e revisões.",
             ),
+            state: if !page.coach_enabled {
+                locale.text("Off", "Desligado")
+            } else if pending > 0 {
+                locale.text("Attention", "Atenção")
+            } else {
+                locale.text("Active", "Ativo")
+            },
+            tone: if !page.coach_enabled {
+                "quiet"
+            } else if pending > 0 {
+                "teal"
+            } else {
+                "accent"
+            },
             status: if !page.coach_enabled {
                 locale.text("Off", "Desligado").to_owned()
             } else if pending == 0 {
@@ -269,6 +308,12 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
                 "Schedules each day from your available time, exam dates and the forgetting curve.",
                 "Monta cada dia pelo tempo disponível, pelas datas de prova e pela curva de esquecimento.",
             ),
+            state: if page.plan.is_some() {
+                locale.text("Active", "Ativo")
+            } else {
+                locale.text("No plan", "Sem plano")
+            },
+            tone: if page.plan.is_some() { "accent" } else { "quiet" },
             status: match (&page.plan, page.weekly_hours) {
                 (Some(plan), Some(hours)) => format!(
                     "{} {} {} · {hours} {}",
@@ -292,13 +337,17 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
         Agent {
             name: locale.text("Essay grader", "Corretor de discursivas"),
             description: locale.text(
-                "Will grade essay answers against the examining board's criteria.",
-                "Vai corrigir discursivas pelos critérios da banca.",
+                "Grades essay answers against the examining board's criteria with a pinned model, after you consent.",
+                "Corrige discursivas pelos critérios da banca com um modelo fixado, depois do seu consentimento.",
             ),
-            status: locale.text("Coming soon", "Em breve").to_owned(),
-            href: None,
-            cta: "",
-            soon: true,
+            state: locale.text("Ready", "Pronto"),
+            tone: "accent",
+            status: locale
+                .text("Score and comment per criterion", "Nota e comentário por critério")
+                .to_owned(),
+            href: Some(format!("/{code}/essays")),
+            cta: locale.text("Open essay questions", "Abrir discursivas"),
+            soon: false,
         },
         Agent {
             name: locale.text("Conversation partner", "Parceiro de conversação"),
@@ -306,6 +355,8 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
                 "Will talk with you by voice in the track's language, at your level.",
                 "Vai conversar com você por voz no idioma da trilha, no seu nível.",
             ),
+            state: locale.text("Soon", "Em breve"),
+            tone: "quiet",
             status: locale
                 .text("Coming soon (voice)", "Em breve (voz)")
                 .to_owned(),
@@ -319,6 +370,8 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
                 "Will listen to your presentations and measure pace, pauses and clarity.",
                 "Vai ouvir suas apresentações e medir ritmo, pausas e clareza.",
             ),
+            state: locale.text("Soon", "Em breve"),
+            tone: "quiet",
             status: locale
                 .text("Coming soon (voice)", "Em breve (voz)")
                 .to_owned(),
@@ -359,7 +412,7 @@ pub fn agents_screen(locale: Locale, page: AgentsPage) -> AnyView {
                     <input type="hidden" name="csrf" value=csrf.clone()/>
                     <input type="hidden" name="fact" value=fact.key()/>
                     <input type="hidden" name="hidden" value=if hide { "1" } else { "0" }/>
-                    <button type="submit" class="coach-fact-toggle">
+                    <button type="submit" class="quiet coach-fact-toggle">
                         {if hide { locale.text("Delete", "Apagar") } else { locale.text("Show again", "Mostrar de novo") }}
                     </button>
                 </form>
@@ -367,8 +420,8 @@ pub fn agents_screen(locale: Locale, page: AgentsPage) -> AnyView {
         }
     };
     view! {
-        <article class="agents">
-            <header class="agents-heading">
+        <article class="agents page">
+            <header class="page-heading">
                 <h1>{locale.text("AI agents", "Agentes de IA")}</h1>
                 <p>{locale.text(
                     "They prepare material, adapt practice to how you learn and plan your days. You decide what each one may use.",
@@ -376,22 +429,28 @@ pub fn agents_screen(locale: Locale, page: AgentsPage) -> AnyView {
             </header>
             <ul class="agent-list">
                 {roster.into_iter().map(|agent| view! {
-                    <li class="agent-card" data-soon=agent.soon.to_string()>
-                        <h2>{agent.name}</h2>
+                    <li class="agent-card card" data-soon=agent.soon.to_string()>
+                        <div class="agent-top">
+                            <h2>{agent.name}</h2>
+                            <span class="pill agent-state" data-tone=agent.tone>{agent.state}</span>
+                        </div>
+                        <p class="agent-description">{agent.description}</p>
                         <p class="agent-status">{agent.status}</p>
-                        <p>{agent.description}</p>
-                        {agent.href.map(|href| view! { <a href=href>{agent.cta}</a> })}
+                        {agent.href.map(|href| view! { <a class="agent-cta" href=href>{agent.cta}</a> })}
                     </li>
                 }).collect_view()}
             </ul>
+            <div class="agents-columns">
+            {view! { <div class="agents-side">
             <section id="coach" class="coach" aria-labelledby="coach-title">
-                <h2 id="coach-title">{locale.text("Teaching coach: suggestions for you", "Coach didático: ajustes sugeridos para você")}</h2>
+                <p class="eyebrow coach-eyebrow">{locale.text("Teaching coach", "Coach didático")}</p>
+                <h2 id="coach-title">{locale.text("Suggestions for you", "Ajustes sugeridos para você")}</h2>
                 {if !coach_enabled {
-                    view! { <p>{locale.text(
+                    view! { <p class="muted">{locale.text(
                         "The coach is off and does not read your study data.",
                         "O coach está desligado e não lê os seus dados de estudo.")}</p> }.into_any()
                 } else if insights.is_empty() {
-                    view! { <p>{locale.text(
+                    view! { <p class="muted">{locale.text(
                         "No suggestions now. The coach suggests an adjustment after 3 wrong answers on the same topic within 14 days.",
                         "Nenhuma sugestão agora. O coach sugere um ajuste depois de 3 erros no mesmo assunto em 14 dias.")}</p> }.into_any()
                 } else {
@@ -400,12 +459,12 @@ pub fn agents_screen(locale: Locale, page: AgentsPage) -> AnyView {
                     </ul> }.into_any()
                 }}
             </section>
-            <section class="coach-profile" aria-labelledby="profile-title">
+            <section class="coach-profile card" aria-labelledby="profile-title">
                 <h2 id="profile-title">{locale.text("Your learning profile", "Seu perfil de aprendizagem")}</h2>
                 {if !coach_enabled {
                     ().into_any()
                 } else if visible_facts.is_empty() {
-                    view! { <p>{locale.text(
+                    view! { <p class="muted">{locale.text(
                         "Not enough evidence yet. The profile needs at least 20 reviews in each compared group.",
                         "Ainda não há evidência suficiente. O perfil precisa de pelo menos 20 revisões em cada grupo comparado.")}</p> }.into_any()
                 } else {
@@ -435,10 +494,12 @@ pub fn agents_screen(locale: Locale, page: AgentsPage) -> AnyView {
                     "Based on the last 90 days of reviews and 14 days of answers. Only you see it.",
                     "Baseado nos últimos 90 dias de revisões e 14 dias de respostas. Só você vê.")}</p>
             </section>
-            <section class="agents-activity" aria-labelledby="activity-title">
+            </div> }.into_any()}
+            {view! { <div class="agents-main">
+            <section class="agents-activity card" aria-labelledby="activity-title">
                 <h2 id="activity-title">{locale.text("Recent activity", "Atividade recente")}</h2>
                 {if activity.is_empty() {
-                    view! { <p>{locale.text("Nothing yet.", "Nada ainda.")}</p> }.into_any()
+                    view! { <p class="muted">{locale.text("Nothing yet.", "Nada ainda.")}</p> }.into_any()
                 } else {
                     view! { <ul>{activity.iter().map(|event| view! {
                         <li><time datetime=event.at.clone()>{event.at.chars().take(10).collect::<String>()}</time>
@@ -446,7 +507,7 @@ pub fn agents_screen(locale: Locale, page: AgentsPage) -> AnyView {
                     }).collect_view()}</ul> }.into_any()
                 }}
             </section>
-            <section class="agents-privacy" aria-labelledby="privacy-title">
+            <section class="agents-privacy card" aria-labelledby="privacy-title">
                 <h2 id="privacy-title">{locale.text("Limits and privacy", "Limites e privacidade")}</h2>
                 <ul>
                     <li>{locale.text(
@@ -472,6 +533,8 @@ pub fn agents_screen(locale: Locale, page: AgentsPage) -> AnyView {
                     }}</button>
                 </form>
             </section>
+            </div> }.into_any()}
+            </div>
         </article>
     }
     .into_any()
@@ -556,11 +619,11 @@ mod tests {
         let html = agents_screen(Locale::Portuguese, page()).to_html();
         assert!(!html.contains("<script"));
         assert!(html.contains("2 rascunhos citados · 1 em preparo"));
-        assert!(html.contains("1 ajustes sugeridos"));
+        assert!(html.contains("1 ajustes sugeridos") && html.contains(">Atenção<"));
         assert!(html.contains("Foco: CKA 1.37 · 9 h por semana nas trilhas"));
         assert!(html.contains("Em breve (voz)"));
         assert!(html.contains("4 erros em “Licitações” nos últimos 14 dias"));
-        assert!(html.contains("Proposta: montar um caderno de questões"));
+        assert!(html.contains("Proposta:</strong> montar um caderno de questões"));
         assert!(html.contains("name=\"decision\" value=\"applied\""));
         assert!(html.contains("Aplicado."));
         assert!(html.contains("Melhor horário: 6h às 8h"));
