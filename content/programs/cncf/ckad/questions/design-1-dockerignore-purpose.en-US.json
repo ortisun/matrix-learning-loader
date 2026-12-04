@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-dockerignore-purpose",
+    "stem": "A build context contains a 2 GB `.git` directory and local `node_modules`. Builds are slow to start, and `COPY . .` misses the cache after every commit even when no source file changed. What fixes both problems?",
+    "options": [
+      {
+        "id": "gitignore",
+        "text": "Add the paths to .gitignore, which the builder reads to exclude files"
+      },
+      {
+        "id": "dockerignore",
+        "text": "Add .git and node_modules to a .dockerignore file at the context root"
+      },
+      {
+        "id": "workdir",
+        "text": "Set WORKDIR to a subdirectory so the builder ignores files above it"
+      },
+      {
+        "id": "copyflag",
+        "text": "Use COPY --exclude=.git, which also shrinks the context sent to the daemon"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dockerignore",
+    "correct_feedback": ".dockerignore removes paths from the build context before anything is sent or checksummed. Without it, every commit changes files under .git, which changes the checksum of COPY . . and invalidates that step and everything after it.",
+    "incorrect_feedback": "Builders ignore .gitignore. WORKDIR only sets a directory inside the image and has no effect on the context. A COPY-level exclusion, where supported, filters one instruction but does not stop the whole context from being transferred and does not apply to other steps."
+  },
+  "references": [
+    "https://docs.docker.com/build/concepts/context/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-configmap-atomic-update",
+    "stem": "How does the kubelet update the files of a ConfigMap mounted as a directory so that the application never reads a mix of old and new keys?",
+    "options": [
+      {
+        "id": "symlink",
+        "text": "It writes a new hidden directory and atomically swaps the `..data` link to it"
+      },
+      {
+        "id": "inplace",
+        "text": "It rewrites each file in place, holding a file lock during the update"
+      },
+      {
+        "id": "remount",
+        "text": "It unmounts and remounts the volume while the kubelet briefly pauses the container"
+      },
+      {
+        "id": "restart",
+        "text": "It restarts the container after writing the new files to the directory"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "symlink",
+    "correct_feedback": "Each visible file is a link through `..data`, which points to a timestamped directory. The kubelet writes a complete new directory and renames the `..data` link in one atomic operation.",
+    "incorrect_feedback": "Applications do not take kubelet locks, so in-place rewrites could be read half-done. The kubelet neither pauses containers to remount nor restarts them for a ConfigMap change."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/configuration/configmap/"
+  ]
+}

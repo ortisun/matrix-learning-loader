@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-hostpath-disk-accounting",
+    "stem": "A misbehaving Pod writes logs to a hostPath directory until the node's root disk is nearly full. Other Pods on the node are then evicted, but the writer's ephemeral-storage limit never triggered. Why?",
+    "options": [
+      {
+        "id": "not-counted",
+        "text": "hostPath usage is not counted as the Pod's ephemeral storage"
+      },
+      {
+        "id": "limit-memory",
+        "text": "Ephemeral-storage limits apply only to memory-backed volumes on Linux"
+      },
+      {
+        "id": "priority",
+        "text": "The writer has a higher priority class, so eviction skips it until last"
+      },
+      {
+        "id": "readonly",
+        "text": "The limit is enforced only on mounts that set `readOnly: false` explicitly"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-counted",
+    "correct_feedback": "The kubelet's ephemeral-storage accounting covers writable layers, logs and disk-backed emptyDir volumes. hostPath writes are invisible to it, yet they still create disk pressure that evicts other Pods.",
+    "incorrect_feedback": "Ephemeral-storage limits are about disk, and tmpfs is counted as memory instead. Priority influences the order of node-pressure eviction, but it does not explain why the limit never fired. The readOnly field has nothing to do with accounting."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+  ]
+}

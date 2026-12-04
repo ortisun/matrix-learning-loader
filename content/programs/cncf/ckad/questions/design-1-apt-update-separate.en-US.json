@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-apt-update-separate",
+    "stem": "A Dockerfile has `RUN apt-get update` on one line and `RUN apt-get install -y curl` on the next. Months later, after adding `jq` to the second line, the build fails with `404 Not Found` for package files. What is the cause?",
+    "options": [
+      {
+        "id": "cached",
+        "text": "The update step was reused from cache, so the install uses a months-old package index"
+      },
+      {
+        "id": "network",
+        "text": "The Debian mirror is rate-limiting the builder, so recent package downloads are refused"
+      },
+      {
+        "id": "base",
+        "text": "The base image was updated by the registry and its package lists no longer match apt"
+      },
+      {
+        "id": "order",
+        "text": "RUN steps run in parallel under BuildKit, so the install starts before the update finishes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cached",
+    "correct_feedback": "The cache key of a RUN step is its instruction text, so `RUN apt-get update` stays cached indefinitely. The changed install line misses the cache and runs against an old index that names package versions the mirror no longer has. Put update and install in the same RUN.",
+    "incorrect_feedback": "A rate limit gives 429 or connection errors, not 404 for specific files. The local base image does not change unless you pull it, and a newer base would bring a newer index, not an older one. BuildKit parallelizes independent stages, never consecutive steps that depend on each other."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/best-practices/",
+    "https://docs.docker.com/build/cache/"
+  ]
+}

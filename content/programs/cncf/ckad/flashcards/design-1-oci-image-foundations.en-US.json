@@ -1,0 +1,204 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "deck": "design-1-oci-image-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Container image foundations: OCI, layers and registries",
+  "cards": [
+    {
+      "id": "container-def",
+      "front": "In Linux terms, what is a container?",
+      "back": "An ordinary process isolated with namespaces, limited with cgroups and restricted by capabilities, seccomp and security modules, running on the host's kernel with a root filesystem from an image.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "shared-kernel",
+      "front": "Why must an image match the node's CPU architecture?",
+      "back": "Containers share the node's kernel and run native binaries; there is no emulation layer by default.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/image-index.md"
+      ]
+    },
+    {
+      "id": "oci-specs",
+      "front": "Which three OCI specifications cover containers?",
+      "back": "The image format, distribution (registry HTTP API) and runtime specifications.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/spec.md",
+        "https://github.com/opencontainers/distribution-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "image-index",
+      "front": "What is an OCI image index?",
+      "back": "A JSON document listing one manifest per platform, such as linux/amd64 and linux/arm64. Docker calls it a manifest list.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/image-index.md"
+      ]
+    },
+    {
+      "id": "image-manifest",
+      "front": "What does an OCI image manifest contain?",
+      "back": "A descriptor for the config and an ordered list of descriptors for the layers, for one platform.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/manifest.md"
+      ]
+    },
+    {
+      "id": "image-config",
+      "front": "What is stored in the image config?",
+      "back": "Platform, runtime defaults (`Entrypoint`, `Cmd`, `Env`, `WorkingDir`, `User`, `ExposedPorts`, `Labels`, `StopSignal`), `rootfs.diff_ids` and build history. No files.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/config.md"
+      ]
+    },
+    {
+      "id": "layer-def",
+      "front": "What is an image layer?",
+      "back": "A tar archive, usually compressed, recording the files one build step added, changed or deleted.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "descriptor",
+      "front": "What is an OCI descriptor?",
+      "back": "A small record of media type, size and digest that points to a blob such as a manifest, config or layer.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/descriptor.md"
+      ]
+    },
+    {
+      "id": "diff-id",
+      "front": "What is the difference between a layer's manifest digest and its `diff_id`?",
+      "back": "The manifest digest covers the compressed blob the registry stores; the `diff_id` covers the uncompressed tar.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/config.md"
+      ]
+    },
+    {
+      "id": "content-addressing",
+      "front": "What does content addressing guarantee for image blobs?",
+      "back": "A blob's name is the hash of its bytes, so downloads are verified, identical blobs are deduplicated and a digest never points to other content.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/descriptor.md"
+      ]
+    },
+    {
+      "id": "tag-vs-digest",
+      "front": "How do a tag and a digest differ?",
+      "back": "A tag is a mutable pointer that can be moved to another manifest; a digest identifies exactly one manifest or index and never changes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "both-tag-digest",
+      "front": "If a reference has both a tag and a digest, which one is used for pulling?",
+      "back": "The digest. The tag is ignored for pulling.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "short-expand",
+      "front": "What does the image reference `busybox` expand to?",
+      "back": "`docker.io/library/busybox:latest`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "registry-detect",
+      "front": "When is the first component of an image reference treated as a registry host?",
+      "back": "When it contains a dot or a colon, or is exactly `localhost`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "tag-rules",
+      "front": "What characters and length may a tag have?",
+      "back": "Up to 128 characters matching `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "overlayfs",
+      "front": "How does overlayfs build a container's root filesystem?",
+      "back": "It merges read-only lower directories (the image layers) with one writable upper directory per container; lookups return the topmost copy.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "copy-up",
+      "front": "What is copy-on-write in a container filesystem?",
+      "back": "The first write to a file from a lower layer copies it into the container's writable layer; the image layer is never modified.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "whiteout",
+      "front": "What is a whiteout?",
+      "back": "A marker (`.wh.<name>` in OCI layers) that hides a file from lower layers. The original bytes remain in the lower layer.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "ephemeral-layer",
+      "front": "What happens to a container's writable layer when Kubernetes restarts the container?",
+      "back": "The new container starts with a fresh writable layer; earlier writes are gone unless they went to a volume.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "registry-api",
+      "front": "Which HTTP paths does a client use to pull an image?",
+      "back": "`GET /v2/<name>/manifests/<tag-or-digest>` for manifests and `GET /v2/<name>/blobs/<digest>` for config and layers.",
+      "references": [
+        "https://github.com/opencontainers/distribution-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "node-cache",
+      "front": "Do Kubernetes nodes share pulled images with each other?",
+      "back": "No. Each node's runtime has its own image cache, and nothing watches the registry for tag changes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "cri-pull",
+      "front": "Which component actually pulls an image on a Kubernetes node?",
+      "back": "The container runtime (containerd or CRI-O), asked by the kubelet over the Container Runtime Interface.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cri/"
+      ]
+    },
+    {
+      "id": "oci-layout-files",
+      "front": "Which files identify an OCI image layout archive?",
+      "back": "`oci-layout`, `index.json` and a `blobs/sha256/` directory.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/image-layout.md"
+      ]
+    },
+    {
+      "id": "docker-archive-files",
+      "front": "Which file identifies a Docker archive made by `docker save`?",
+      "back": "A top-level `manifest.json` listing each image's config and layer tars.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/save/"
+      ]
+    }
+  ]
+}

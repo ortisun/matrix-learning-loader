@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-configmap-missing-failedmount",
+    "stem": "A Pod stays in `ContainerCreating`. `kubectl describe pod` shows `MountVolume.SetUp failed for volume \"config\" : configmap \"app-cfg\" not found`. The ConfigMap is named `app-config`. What is the right fix?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "Run `kubectl rollout restart` so the kubelet retries the mount with fresh cache data"
+      },
+      {
+        "id": "optional",
+        "text": "Set `optional: true` on the volume so the kubelet finds the ConfigMap by prefix"
+      },
+      {
+        "id": "namespace",
+        "text": "Copy app-config to kube-system, where the kubelet looks up volume sources"
+      },
+      {
+        "id": "fix-name",
+        "text": "Correct the ConfigMap name in the volume to app-config and recreate the Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fix-name",
+    "correct_feedback": "The kubelet retries the mount, but it will keep failing until the referenced name exists. Fix the reference (Pod volumes are immutable, so change the Deployment template or recreate the Pod), or create a ConfigMap with the referenced name.",
+    "incorrect_feedback": "A restart reuses the wrong name. `optional: true` would start the Pod with an empty directory, not find a similar name. The kubelet reads volume sources from the Pod's own namespace."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+  ]
+}

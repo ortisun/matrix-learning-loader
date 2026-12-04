@@ -1,0 +1,504 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "deck": "design-4-volumes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Persistent and ephemeral volumes",
+  "cards": [
+    {
+      "id": "two-places",
+      "front": "Which two parts of a Pod spec must both mention a volume for a container to use it?",
+      "back": "`spec.volumes[]` declares it (name and source) at Pod level, and `spec.containers[].volumeMounts[]` mounts it by the same `name` at a `mountPath`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "unknown-mount-name",
+      "front": "What happens if a volumeMount's `name` matches no entry in `spec.volumes`?",
+      "back": "The API server rejects the Pod with a `Not found` error on `spec.containers[N].volumeMounts[M].name`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "mountpath-unique",
+      "front": "Can two volumeMounts in one container use the same `mountPath`?",
+      "back": "No. Mount paths must be unique within a container; use a `projected` volume to combine sources in one directory.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/",
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "explain-volumes",
+      "front": "Which command lists the fields of an emptyDir volume source from your cluster's API?",
+      "back": "`kubectl explain pod.spec.volumes.emptyDir` (add `--recursive` for nested fields).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "emptydir-lifetime",
+      "front": "When is an emptyDir created and when is it deleted?",
+      "back": "Created empty when the Pod is assigned to a node; deleted permanently when the Pod is removed from that node for any reason.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "emptydir-crash",
+      "front": "Does a container crash delete the data in an emptyDir?",
+      "back": "No. A crash restarts the container in the same Pod, and the emptyDir belongs to the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "emptydir-default-medium",
+      "front": "Where does an emptyDir with the default medium store its files?",
+      "back": "On the node's filesystem that holds the kubelet's data (local ephemeral storage), shared with writable layers and logs.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "emptydir-memory",
+      "front": "What does `emptyDir.medium: Memory` do?",
+      "back": "Mounts a tmpfs (RAM-backed filesystem) instead of using the node's disk.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "tmpfs-counts-memory",
+      "front": "What counts toward a container's memory limit besides its process memory?",
+      "back": "Files it writes to a memory-backed (`medium: Memory`) emptyDir.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "tmpfs-size",
+      "front": "How is the size of a memory-backed emptyDir's tmpfs determined?",
+      "back": "The smallest of the volume's `sizeLimit`, the Pod's memory limit and the node's allocatable memory. Writes beyond it fail with `No space left on device`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "disk-sizelimit",
+      "front": "How is `sizeLimit` enforced on a disk-backed emptyDir?",
+      "back": "The kubelet measures usage and evicts the Pod when the volume exceeds the limit; writes themselves do not fail at the limit.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "ephemeral-request",
+      "front": "Which container field lets the scheduler pick a node with enough local disk for emptyDir data?",
+      "back": "`resources.requests.ephemeral-storage`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "ephemeral-limit-pod",
+      "front": "When does the kubelet evict a Pod for its ephemeral-storage limits?",
+      "back": "When a container's writable layer and logs exceed its limit, or when the Pod's total usage, including disk-backed emptyDir volumes, exceeds the sum of its containers' limits.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "emptydir-uses",
+      "front": "Name three standard uses of an emptyDir.",
+      "back": "Sharing files between containers of a Pod (init container, sidecar), a writable /tmp or cache with a read-only root filesystem, and rebuildable scratch data.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "gitrepo-replacement",
+      "front": "The `gitRepo` volume type is not available. What replaces it?",
+      "back": "An init container that clones the repository into an emptyDir that the app container mounts.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "hostpath-risks",
+      "front": "Give three reasons application Pods should avoid hostPath.",
+      "back": "Data is tied to one node, a writable host path can compromise the node, and hostPath usage escapes ephemeral-storage accounting.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "hostpath-pss",
+      "front": "Which Pod Security Standards profiles forbid hostPath volumes?",
+      "back": "Baseline and Restricted. Only the Privileged profile allows them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "hostpath-types",
+      "front": "Which hostPath `type` values create the path if it is missing?",
+      "back": "`DirectoryOrCreate` (mode 0755) and `FileOrCreate` (mode 0644, parent directory must exist). The empty default performs no check.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "hostpath-legit",
+      "front": "Who are the legitimate users of hostPath volumes?",
+      "back": "Node agents such as log collectors reading /var/log read-only, monitoring agents and CSI or CNI plugins, usually DaemonSets.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "mount-hides",
+      "front": "What happens to image files in a directory when a volume is mounted on it?",
+      "back": "They are hidden for as long as the mount exists. Mount at a dedicated directory or use `subPath` for a single file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "readonly-scope",
+      "front": "Does `readOnly: true` on one container's mount make the volume read-only for all containers?",
+      "back": "No. It is a read-only bind mount for that container only; others can mount the same volume read-write.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "recursive-readonly",
+      "front": "What does `recursiveReadOnly: Enabled` require?",
+      "back": "`readOnly: true`, mountPropagation unset or `None`, and kernel and runtime support. `IfPossible` falls back to `Disabled` without support. Stable since v1.33.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "subpath",
+      "front": "What does `subPath` on a volumeMount do?",
+      "back": "Mounts one file or subdirectory of the volume at `mountPath`, instead of the volume's root.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "subpath-updates",
+      "front": "Does a ConfigMap, Secret, downwardAPI or projected file mounted with `subPath` receive updates?",
+      "back": "No. subPath mounts never receive updates; recreate the Pod or mount the directory.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "subpathexpr",
+      "front": "What does `subPathExpr` add over `subPath`?",
+      "back": "It expands `$(VAR)` from the container's environment, for example a Pod name from the downward API. The two fields are mutually exclusive.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "configmap-files",
+      "front": "How does a configMap volume present a ConfigMap's data?",
+      "back": "Each key becomes a file named after the key whose content is the value.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "configmap-items",
+      "front": "What do `items` do in a configMap or secret volume?",
+      "back": "Project only the listed keys, each at its relative `path`. A listed key that is missing fails the mount unless the volume is `optional`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "secret-field",
+      "front": "Which field names the Secret in a plain secret volume source?",
+      "back": "`secretName`. A configMap source and any source inside a projected volume use `name`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "defaultmode-default",
+      "front": "What is the default file mode of configMap and secret volume files?",
+      "back": "0644. Set `defaultMode` (or per-item `mode`) to change it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "defaultmode-json",
+      "front": "How do you write mode 0400 for `defaultMode` in a JSON manifest?",
+      "back": "As the decimal 256, because JSON has no octal literals.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "optional-volume",
+      "front": "What does `optional: true` change for a configMap or secret volume?",
+      "back": "A missing object or key mounts as an empty directory instead of blocking the Pod in ContainerCreating with FailedMount.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "missing-configmap",
+      "front": "What does a Pod look like when its configMap volume references a missing ConfigMap?",
+      "back": "It stays in `ContainerCreating` with a `FailedMount` event saying the configmap was not found.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "configmap-readonly",
+      "front": "Can a container write into a configMap or secret volume?",
+      "back": "No. configMap, secret, downwardAPI and projected volumes are always mounted read-only.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "atomic-update",
+      "front": "How does the kubelet update ConfigMap volume files atomically?",
+      "back": "It writes a new timestamped hidden directory and swaps the `..data` symbolic link to it; each visible file links through `..data`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "update-delay",
+      "front": "How long can a ConfigMap change take to reach a mounted file?",
+      "back": "Up to the kubelet sync period (1 minute by default) plus the kubelet cache's propagation delay.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "env-no-update",
+      "front": "Do environment variables from a ConfigMap change in a running container?",
+      "back": "No. They are resolved at container start; restart the Pod, for example with `kubectl rollout restart`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "secret-tmpfs",
+      "front": "Where does the kubelet keep Secret volume files on the node?",
+      "back": "On tmpfs, so they are never written to the node's disk.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "downward-volume-only",
+      "front": "Which downward API fields are available only in a downwardAPI volume?",
+      "back": "`metadata.labels` and `metadata.annotations` as whole sets, one `key=\"value\"` line each.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/downward-api/"
+      ]
+    },
+    {
+      "id": "downward-env-only",
+      "front": "Which downward API fields are available only as environment variables?",
+      "back": "`spec.nodeName`, `spec.serviceAccountName`, `status.podIP(s)` and `status.hostIP(s)`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/downward-api/"
+      ]
+    },
+    {
+      "id": "downward-update",
+      "front": "Which downward API delivery updates when labels change?",
+      "back": "Files in a downwardAPI volume; environment variables are fixed at container start.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/downward-api/",
+        "https://kubernetes.io/docs/tasks/inject-data-application/downward-api-volume-expose-pod-information/"
+      ]
+    },
+    {
+      "id": "downward-containername",
+      "front": "What must a `resourceFieldRef` include inside a downwardAPI volume?",
+      "back": "`containerName`, because the volume belongs to the Pod rather than one container.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/downward-api-volume-expose-pod-information/"
+      ]
+    },
+    {
+      "id": "projected-sources",
+      "front": "Which sources can a projected volume combine in v1.37?",
+      "back": "`configMap`, `secret`, `downwardAPI`, `serviceAccountToken`, `clusterTrustBundle` and `podCertificate`, all from the Pod's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "projected-defaultmode",
+      "front": "Where can `defaultMode` be set in a projected volume?",
+      "back": "Only at the `projected` level; individual items can override it with `mode`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "sa-token-expiry",
+      "front": "What are the default and minimum `expirationSeconds` of a projected serviceAccountToken?",
+      "back": "Default 3600 (1 hour); minimum 600 (10 minutes). The kubelet refreshes the file before expiry.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "generic-ephemeral",
+      "front": "What is a generic ephemeral volume?",
+      "back": "A volume declared with `ephemeral.volumeClaimTemplate` in the Pod: a real PVC from a StorageClass, created and deleted with the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/"
+      ]
+    },
+    {
+      "id": "ephemeral-name",
+      "front": "How is the PVC of a generic ephemeral volume named?",
+      "back": "`<pod name>-<volume name>`, with the Pod as its owner.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/"
+      ]
+    },
+    {
+      "id": "ephemeral-conflict",
+      "front": "What happens if a PVC with a generic ephemeral volume's expected name already exists and the Pod does not own it?",
+      "back": "The Pod cannot start; the controller never adopts a foreign claim.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/"
+      ]
+    },
+    {
+      "id": "image-volume",
+      "front": "What does an `image` volume mount, and since when is it stable?",
+      "back": "The content of an OCI image or artifact, read-only, with `reference` and `pullPolicy`. Stable since v1.36; it needs runtime support.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "pv-pvc-sc",
+      "front": "Which of PV, PVC and StorageClass are namespaced?",
+      "back": "Only the PersistentVolumeClaim. PersistentVolumes and StorageClasses are cluster-scoped.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "rwo",
+      "front": "What does ReadWriteOnce allow?",
+      "back": "Read-write by a single node; several Pods on that node can use the volume at once.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "rwop",
+      "front": "What does ReadWriteOncePod allow, and which volumes support it?",
+      "back": "Read-write by a single Pod in the cluster; CSI volumes only. Stable since v1.29.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "rox-rwx",
+      "front": "What do ReadOnlyMany and ReadWriteMany allow?",
+      "back": "ROX: read-only by many nodes. RWX: read-write by many nodes, typically a shared filesystem such as NFS.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "sc-omitted",
+      "front": "What happens to a PVC that omits `storageClassName`?",
+      "back": "The default StorageClass's name is written into it at creation; without a default, it is assigned once a default class appears.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "sc-empty",
+      "front": "What does `storageClassName: \"\"` mean on a PVC?",
+      "back": "No class: bind only to an existing PV without a class; dynamic provisioning is disabled for the claim.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "volumemode",
+      "front": "What is the default `volumeMode` of a PVC, and how is a `Block` claim consumed?",
+      "back": "`Filesystem`. A Block claim is consumed with `volumeDevices` and a `devicePath`, not `volumeMounts`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "wffc",
+      "front": "Why can a new PVC be Pending with `waiting for first consumer to be created before binding`?",
+      "back": "Its class uses `volumeBindingMode: WaitForFirstConsumer`; provisioning waits until a Pod that uses the claim is scheduled. This is normal.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "pvc-protection",
+      "front": "Why does a deleted PVC stay Terminating?",
+      "back": "The `kubernetes.io/pvc-protection` finalizer keeps it while a Pod uses it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "expand",
+      "front": "How do you grow a bound PVC?",
+      "back": "Raise `spec.resources.requests.storage`; the class must have `allowVolumeExpansion: true`. Shrinking is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "sts-claim-name",
+      "front": "How are StatefulSet claims from `volumeClaimTemplates` named?",
+      "back": "`<template name>-<statefulset name>-<ordinal>`, for example `data-kv-0`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-retention",
+      "front": "What are the fields and defaults of a StatefulSet's `persistentVolumeClaimRetentionPolicy`?",
+      "back": "`whenDeleted` and `whenScaled`, each `Retain` (default) or `Delete`. Stable since v1.32.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    }
+  ]
+}

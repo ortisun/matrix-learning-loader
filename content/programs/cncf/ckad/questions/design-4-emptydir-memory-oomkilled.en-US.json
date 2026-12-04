@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-emptydir-memory-oomkilled",
+    "stem": "A container with a 256Mi memory limit writes 220Mi of temporary files to an emptyDir with `medium: Memory`. Its heap is about 60Mi. Shortly after, the container is OOMKilled. What explains it?",
+    "options": [
+      {
+        "id": "tmpfs-charged",
+        "text": "tmpfs files count as the container's memory, so total usage passes the limit"
+      },
+      {
+        "id": "sizelimit-default",
+        "text": "A memory-backed emptyDir without sizeLimit is capped at 64Mi and kills writers"
+      },
+      {
+        "id": "evicted",
+        "text": "The kubelet evicts Pods whose emptyDir exceeds the node's ephemeral storage share"
+      },
+      {
+        "id": "swap",
+        "text": "The node has swap disabled, so the kernel refuses to keep tmpfs files in memory"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tmpfs-charged",
+    "correct_feedback": "Pages written to a tmpfs are charged to the writer's memory cgroup. 220Mi of files plus a 60Mi heap exceed the 256Mi limit, so the kernel's OOM killer ends the container.",
+    "incorrect_feedback": "There is no fixed 64Mi default; without sizeLimit the tmpfs is sized from the Pod's memory limit or node allocatable memory. tmpfs usage is tracked as memory, not as ephemeral storage, and an eviction would not show OOMKilled. Swap is not required for tmpfs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/",
+    "https://docs.kernel.org/filesystems/tmpfs.html"
+  ]
+}

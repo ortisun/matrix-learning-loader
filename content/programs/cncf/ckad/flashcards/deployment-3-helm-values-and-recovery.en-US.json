@@ -1,0 +1,238 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-3",
+  "deck": "deployment-3-helm-values-and-recovery",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Helm: values syntax, release storage and recovery",
+  "cards": [
+    {
+      "id": "set-nested",
+      "front": "How do you set a nested value with --set?",
+      "back": "Use dots: `--set image.tag=6.17.0` sets the key tag inside the map image.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "set-list",
+      "front": "How do you set a list with --set?",
+      "back": "Use braces in single quotes: `--set 'ingress.hosts={a.example.com,b.example.com}'`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "set-index",
+      "front": "How do you set one element of a list with --set?",
+      "back": "Use an index: `--set 'tolerations[0].key=dedicated'`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "set-escape-dot",
+      "front": "How do you set a key that contains dots, such as kubernetes.io/os?",
+      "back": "Escape the dots: `--set 'nodeSelector.kubernetes\\.io/os=linux'`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "set-types",
+      "front": "How does --set type a value such as 3, true or 1.10?",
+      "back": "3 becomes an integer and true a boolean; strings that are not integers or booleans, such as 1.10, stay strings.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "set-string",
+      "front": "When do you use --set-string?",
+      "back": "When a value that looks like an integer or boolean must stay a string, for example a numeric annotation value rendered with toYaml.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "yaml-float",
+      "front": "Why should image tags such as 1.10 be quoted in values files?",
+      "back": "YAML parses an unquoted 1.10 as the number 1.1, so the rendered tag changes. Write tag: \"1.10\".",
+      "references": [
+        "https://yaml.org/spec/1.2.2/",
+        "https://helm.sh/docs/chart_template_guide/values_files/"
+      ]
+    },
+    {
+      "id": "release-secret-labels",
+      "front": "Which labels does Helm put on its release Secrets?",
+      "back": "owner=helm, name=RELEASE, status=STATUS and version=REVISION (plus modifiedAt), so it can find them with a label selector.",
+      "references": [
+        "https://helm.sh/docs/topics/advanced/"
+      ]
+    },
+    {
+      "id": "release-encoding",
+      "front": "How is the release record encoded inside the Secret?",
+      "back": "As gzipped JSON, base64-encoded by Helm; the Secret's data field base64-encodes it again. Decode twice, then gunzip.",
+      "references": [
+        "https://helm.sh/docs/topics/advanced/"
+      ]
+    },
+    {
+      "id": "values-not-encrypted",
+      "front": "Are values stored in a release record encrypted?",
+      "back": "No. Anyone who can read Secrets in the release namespace can decode them, including passwords passed with --set.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/",
+        "https://helm.sh/docs/topics/advanced/"
+      ]
+    },
+    {
+      "id": "helm-driver",
+      "front": "Which environment variable selects Helm's release storage, and what are its values?",
+      "back": "HELM_DRIVER: secret (default), configmap, memory or sql.",
+      "references": [
+        "https://helm.sh/docs/topics/advanced/"
+      ]
+    },
+    {
+      "id": "managed-by",
+      "front": "Which label and annotations mark an object as managed by a Helm release?",
+      "back": "Label app.kubernetes.io/managed-by: Helm and annotations meta.helm.sh/release-name and meta.helm.sh/release-namespace.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "ownership-error",
+      "front": "What causes invalid ownership metadata on helm install?",
+      "back": "An object with the same kind, name and namespace already exists without Helm's release label and annotations. --take-ownership adopts it deliberately.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "ssa-default",
+      "front": "Which apply method does Helm 4 use for a new install?",
+      "back": "Server-side apply. Upgrades and rollbacks keep the release's previous method unless --server-side true or false is passed.",
+      "references": [
+        "https://helm.sh/docs/overview/",
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "ssa-conflict",
+      "front": "A Helm 4 upgrade fails with a field conflict after someone used kubectl scale. Which flag lets Helm take the field back?",
+      "back": "`--force-conflicts`. Better still, make the change through values so no other field manager owns it.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/",
+        "https://kubernetes.io/docs/reference/using-api/server-side-apply/"
+      ]
+    },
+    {
+      "id": "pending-fix",
+      "front": "How do you unblock a release stuck in pending-upgrade with another operation in progress?",
+      "back": "Check helm history, then helm rollback RELEASE to the last deployed revision once you know nothing is still running.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_rollback/",
+        "https://helm.sh/docs/helm/helm_history/"
+      ]
+    },
+    {
+      "id": "keep-history",
+      "front": "What does helm uninstall --keep-history do?",
+      "back": "Deletes the release's objects but keeps its history, marking it uninstalled. helm rollback can restore it.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_uninstall/"
+      ]
+    },
+    {
+      "id": "reinstall-after-keep",
+      "front": "After uninstall --keep-history, how do you install the same release name again?",
+      "back": "helm upgrade --install NAME CHART, or helm install --replace. Plain helm install fails because the name is still in use.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_uninstall/",
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "uninstall-leftovers",
+      "front": "What survives helm uninstall?",
+      "back": "The namespace, CRDs from crds/, PVCs created by StatefulSet volumeClaimTemplates and resources annotated helm.sh/resource-policy: keep.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_uninstall/",
+        "https://helm.sh/docs/chart_best_practices/custom_resource_definitions/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "crds-dir",
+      "front": "Does Helm upgrade or delete CRDs in a chart's crds/ directory?",
+      "back": "No. It installs them once if missing and never upgrades or deletes them.",
+      "references": [
+        "https://helm.sh/docs/chart_best_practices/custom_resource_definitions/"
+      ]
+    },
+    {
+      "id": "rollout-undo",
+      "front": "Why prefer helm rollback over kubectl rollout undo for a Helm-managed Deployment?",
+      "back": "rollout undo changes only the live Deployment; the release record still holds the bad values, so the next helm upgrade reapplies them.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_rollback/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_undo/"
+      ]
+    },
+    {
+      "id": "dry-run-not-validation",
+      "front": "Does a successful helm install --dry-run prove the API server will accept the objects?",
+      "back": "No. It proves rendering only. Validate with `helm template ... | kubectl apply --dry-run=server -f -`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_apply/"
+      ]
+    },
+    {
+      "id": "lookup-client",
+      "front": "What does the lookup function return under helm template or --dry-run=client?",
+      "back": "An empty result, because Helm does not contact the cluster in those modes. Use --dry-run=server to query real objects.",
+      "references": [
+        "https://helm.sh/docs/chart_template_guide/functions_and_pipelines/"
+      ]
+    },
+    {
+      "id": "hide-secret",
+      "front": "Which flag hides Secrets in dry-run output?",
+      "back": "`--hide-secret`, used together with --dry-run.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "argo-cd",
+      "front": "Why does helm list show nothing for applications Argo CD deploys from charts?",
+      "back": "Argo CD renders charts with Helm templating and applies the manifests itself, so no Helm release records exist.",
+      "references": [
+        "https://argo-cd.readthedocs.io/en/stable/user-guide/helm/"
+      ]
+    },
+    {
+      "id": "no-deployed-releases",
+      "front": "What does UPGRADE FAILED: \"web\" has no deployed releases usually mean?",
+      "back": "There is no release named web in that namespace: add --install, or pass the namespace where it lives.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/",
+        "https://helm.sh/docs/helm/helm_list/"
+      ]
+    },
+    {
+      "id": "helm3-eol",
+      "front": "Until when does Helm 3 receive security fixes?",
+      "back": "February 10, 2027. Bug fixes ended with the final Helm 3 feature release on September 9, 2026.",
+      "references": [
+        "https://helm.sh/blog/helm-v3-end-of-life"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "deployment-1-bg-patch-selector",
+    "stem": "The Service web in namespace shop selects app=web,version=blue. Green Pods carry app=web,version=green and are ready. Which command sends all new connections to green while keeping the app key in the selector?",
+    "options": [
+      {
+        "id": "deploy",
+        "text": "kubectl -n shop patch deploy web-blue -p '{\"spec\":{\"selector\":{\"matchLabels\":{\"version\":\"green\"}}}}'"
+      },
+      {
+        "id": "set-selector",
+        "text": "kubectl -n shop set selector svc web version=green"
+      },
+      {
+        "id": "label",
+        "text": "kubectl -n shop label svc web version=green --overwrite"
+      },
+      {
+        "id": "patch",
+        "text": "kubectl -n shop patch svc web -p '{\"spec\":{\"selector\":{\"version\":\"green\"}}}'"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "patch",
+    "correct_feedback": "A strategic merge patch merges the selector map key by key: version changes to green and app=web stays, so the endpoints move to the green Pods in one write.",
+    "incorrect_feedback": "set selector replaces the whole selector and would drop app=web. kubectl label changes the Service's own metadata labels, not the Pods it selects. A Deployment's selector is immutable, and changing it would not move the Service anyway."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_selector/",
+    "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

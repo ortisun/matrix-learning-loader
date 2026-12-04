@@ -1,0 +1,333 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-4",
+  "deck": "deployment-4-generators-and-patches",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Kustomize generators and patch semantics",
+  "cards": [
+    {
+      "id": "generator-sources",
+      "front": "Which source keys can a configMapGenerator or secretGenerator entry use?",
+      "back": "`literals` (KEY=value), `files` (path or key=path) and `envs` (env files with KEY=value lines).",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "files-key",
+      "front": "What key does `files: [config/nginx.conf]` produce?",
+      "back": "`nginx.conf`, the file's base name. `files: [site=config/site.conf]` uses `site` instead.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "env-file-format",
+      "front": "How does Kustomize read a line `A = \"x\"` in an envs file?",
+      "back": "Literally: key `A ` (trailing space) and value ` \"x\"` with quotes. Write `A=x`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "env-file-comments",
+      "front": "Which lines of an envs file are skipped?",
+      "back": "Blank lines and lines starting with `#`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "hash-length",
+      "front": "How long is the hash suffix of a generated ConfigMap?",
+      "back": "Ten characters, appended with a hyphen, for example `web-config-hf678c7m2b`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "hash-inputs",
+      "front": "What goes into a generated ConfigMap's hash?",
+      "back": "Its kind, name, data and binaryData. For Secrets also type. Labels and annotations do not.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "hash-rollout",
+      "front": "Why does a generator change roll out a Deployment?",
+      "back": "New content gives a new hashed name; Kustomize rewrites the reference in the Pod template; the template change starts a rolling update.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "hash-rollback",
+      "front": "Why do old hashed ConfigMaps help rollbacks?",
+      "back": "The old ReplicaSet's template names the old ConfigMap, which still exists, so `kubectl rollout undo` gets the old configuration back.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "no-prune",
+      "front": "Does `kubectl apply -k` delete ConfigMaps from earlier builds?",
+      "back": "No. It creates and updates only; prune with a GitOps tool or a cleanup process.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    },
+    {
+      "id": "disable-hash",
+      "front": "What does `disableNameSuffixHash: true` do, and what is the cost?",
+      "back": "Keeps the plain name so outside consumers can use it; config changes no longer roll Pods automatically.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/generatoroptions/"
+      ]
+    },
+    {
+      "id": "generator-immutable",
+      "front": "Which generator option sets `immutable: true` on the generated object?",
+      "back": "`immutable: true` under `options` or `generatorOptions`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/generatoroptions/"
+      ]
+    },
+    {
+      "id": "generator-options-scope",
+      "front": "Where do `generatorOptions` apply?",
+      "back": "To every ConfigMap and Secret generator in that kustomization; per-generator `options` refine them.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/generatoroptions/"
+      ]
+    },
+    {
+      "id": "behavior-values",
+      "front": "What values does a generator's `behavior` take?",
+      "back": "`create` (default), `merge` (add or override keys from a base generator) and `replace` (swap all data).",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "behavior-missing",
+      "front": "What error appears when an overlay generator reuses a base generator's name without `behavior`?",
+      "back": "`... exists; can not use behavior: 'unspecified', behavior must be merge or replace`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "merge-no-base",
+      "front": "What happens with `behavior: merge` when no base generator of that name exists?",
+      "back": "The build fails: the id `does not exist; cannot merge or replace`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "patch-generated",
+      "front": "Which name does a patch target use for a generated ConfigMap?",
+      "back": "The generator name without the hash; the hash is computed after patches, from the patched data.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/",
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "secret-encoding",
+      "front": "How are secretGenerator values stored in the output?",
+      "back": "Base64-encoded under `data`, with `type: Opaque` unless `type` is set. Encoding is not encryption.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/secretgenerator/"
+      ]
+    },
+    {
+      "id": "tls-secret",
+      "front": "Which type and keys does a generated TLS Secret need?",
+      "back": "`type: kubernetes.io/tls` with keys `tls.crt` and `tls.key`, for example `files: [tls.crt=server.crt, tls.key=server.key]`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/secretgenerator/"
+      ]
+    },
+    {
+      "id": "outside-reference",
+      "front": "Why might a Deployment applied outside the build fail with CreateContainerConfigError after you switch to a generator?",
+      "back": "Its reference was not rewritten, so it asks for `web-config` while the cluster has `web-config-<hash>`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/"
+      ]
+    },
+    {
+      "id": "build-order",
+      "front": "In one kustomization, what runs first: generators or patches?",
+      "back": "Resources load first (bases fully built), then generators, then components, then patches and the other transformers.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/"
+      ]
+    },
+    {
+      "id": "transformer-order",
+      "front": "In what order do the built-in transformers run within one kustomization?",
+      "back": "Patches, namespace, prefix, suffix, labels, annotations, then replicas, images and replacements.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/"
+      ]
+    },
+    {
+      "id": "sort-order",
+      "front": "How does `kubectl kustomize` order its output by default?",
+      "back": "Legacy order by kind: Namespaces, quotas, CRDs, ServiceAccounts, RBAC, ConfigMaps and Secrets first, workloads later. `sortOptions: {order: fifo}` keeps input order.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/"
+      ]
+    },
+    {
+      "id": "three-way-merge",
+      "front": "Which three inputs does client-side `kubectl apply` merge?",
+      "back": "Your new file, the last applied configuration stored in `kubectl.kubernetes.io/last-applied-configuration`, and the live object.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/"
+      ]
+    },
+    {
+      "id": "apply-removal",
+      "front": "How does client-side apply decide to delete a field?",
+      "back": "The field is in the last applied configuration but missing from the new file.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/"
+      ]
+    },
+    {
+      "id": "ssa-ownership",
+      "front": "Where does server-side apply record field ownership?",
+      "back": "In `metadata.managedFields`, per field manager; changing another manager's field causes a conflict unless you use `--force-conflicts`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/server-side-apply/"
+      ]
+    },
+    {
+      "id": "diff-exit",
+      "front": "What exit codes does `kubectl diff` use?",
+      "back": "0 no differences, 1 differences found, greater than 1 an error.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_diff/"
+      ]
+    },
+    {
+      "id": "merge-patch-lists",
+      "front": "How does a JSON merge patch (RFC 7386) treat lists?",
+      "back": "It replaces them entirely; maps merge recursively and `null` deletes a key.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7386"
+      ]
+    },
+    {
+      "id": "smp-merge-keys",
+      "front": "By which keys does a strategic merge patch merge containers, env and volumeMounts?",
+      "back": "`containers` and `env` by `name`, `volumeMounts` by `mountPath`.",
+      "references": [
+        "https://github.com/kubernetes/community/blob/master/contributors/devel/sig-api-machinery/strategic-merge-patch.md"
+      ]
+    },
+    {
+      "id": "smp-atomic",
+      "front": "Which container lists does a strategic merge patch replace whole?",
+      "back": "Lists without a merge key, such as `command` and `args`.",
+      "references": [
+        "https://github.com/kubernetes/community/blob/master/contributors/devel/sig-api-machinery/strategic-merge-patch.md"
+      ]
+    },
+    {
+      "id": "smp-delete",
+      "front": "How do you delete one container by name in a strategic merge patch?",
+      "back": "List it with its name and `$patch: delete`, e.g. `- name: debug` plus `$patch: delete`.",
+      "references": [
+        "https://github.com/kubernetes/community/blob/master/contributors/devel/sig-api-machinery/strategic-merge-patch.md"
+      ]
+    },
+    {
+      "id": "smp-crd-kubectl",
+      "front": "What happens when you `kubectl patch` a custom resource with the default patch type?",
+      "back": "The server rejects it: `application/strategic-merge-patch+json is not supported`. Use `--type=merge` or `--type=json`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/"
+      ]
+    },
+    {
+      "id": "kubectl-patch-default",
+      "front": "What is the default `--type` of `kubectl patch`?",
+      "back": "`strategic`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/"
+      ]
+    },
+    {
+      "id": "json-patch-ops",
+      "front": "Which operations does RFC 6902 JSON patch define?",
+      "back": "`add`, `remove`, `replace`, `move`, `copy` and `test`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6902"
+      ]
+    },
+    {
+      "id": "json-patch-atomic",
+      "front": "If one operation in a JSON patch fails, what is applied?",
+      "back": "Nothing. The patch is applied as a whole or not at all.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6902"
+      ]
+    },
+    {
+      "id": "json-add-map",
+      "front": "What does `add` on an existing map member, such as `/metadata/annotations`, do?",
+      "back": "Replaces the whole value. Point at `/metadata/annotations/<key>` to add one entry.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6902"
+      ]
+    },
+    {
+      "id": "json-append",
+      "front": "How do you append to a list with JSON patch?",
+      "back": "`op: add` with `-` as the last path token, e.g. `/spec/template/spec/containers/0/env/-`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6902"
+      ]
+    },
+    {
+      "id": "json-replace-missing",
+      "front": "What error does `replace` give on a path that does not exist?",
+      "back": "`replace operation does not apply: doc is missing path: ...`. Use `add` instead.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6902"
+      ]
+    },
+    {
+      "id": "pointer-escape",
+      "front": "How do you write the key `example.com/owner` in a JSON Pointer?",
+      "back": "`example.com~1owner`: `/` becomes `~1` and `~` becomes `~0`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6901"
+      ]
+    },
+    {
+      "id": "pointer-index",
+      "front": "Why are index-based JSON patch paths fragile?",
+      "back": "They address a position, not an element; reordering a list makes the patch hit a different item. Guard with `test`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6901"
+      ]
+    },
+    {
+      "id": "templating-vs-overlay",
+      "front": "What is the key difference between Helm templating and Kustomize overlays?",
+      "back": "Helm renders text templates with values; Kustomize applies structured changes to valid YAML, so bases are applyable and overlays list only differences.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    }
+  ]
+}

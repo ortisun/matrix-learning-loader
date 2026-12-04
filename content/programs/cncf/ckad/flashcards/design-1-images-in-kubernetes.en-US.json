@@ -1,0 +1,267 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "deck": "design-1-images-in-kubernetes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Images in Kubernetes: commands, users, pull policy and registries",
+  "cards": [
+    {
+      "id": "command-maps",
+      "front": "Which image setting does a container's `command` field replace?",
+      "back": "`ENTRYPOINT`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "args-maps",
+      "front": "Which image setting does a container's `args` field replace?",
+      "back": "`CMD`. With only `args` set, the image `ENTRYPOINT` runs with your arguments.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "command-only",
+      "front": "A Pod sets `command` but not `args`. Is the image `CMD` appended?",
+      "back": "No. Only `command` runs; the image `CMD` is dropped.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "run-dashdash",
+      "front": "In `kubectl run NAME --image=IMG -- a b`, which field receives `a b`?",
+      "back": "`args`. Add `--command` before `--` to put them in `command` instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "create-deploy-dashdash",
+      "front": "In `kubectl create deployment NAME --image=IMG -- a b`, which field receives `a b`?",
+      "back": "`command`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_deployment/"
+      ]
+    },
+    {
+      "id": "var-syntax",
+      "front": "Which syntax does Kubernetes expand inside `command` and `args`?",
+      "back": "`$(VAR)`, using the container's environment variables. `$VAR` and `${VAR}` are left for a shell, if one runs.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "shell-wrapper",
+      "front": "How do you run a pipeline such as `a | b` as a container's process?",
+      "back": "`command: [\"/bin/sh\", \"-c\"]` and `args: [\"a | b\"]`, in an image that contains `/bin/sh`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "command-immutable",
+      "front": "Can `command` or `args` be changed on an existing Pod?",
+      "back": "No. They are fixed at creation. Recreate the Pod, or change the Deployment template to roll out new Pods.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "image-mutable",
+      "front": "Which container field of an existing Pod can you change in place?",
+      "back": "`image` (for containers and init containers). The kubelet restarts that container with the new image.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_image/"
+      ]
+    },
+    {
+      "id": "workdir-env-override",
+      "front": "Which Pod fields override an image's `WORKDIR` and `ENV`?",
+      "back": "`workingDir` overrides `WORKDIR`; `env` entries override `ENV` values with the same name. Other image variables remain.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "default-user",
+      "front": "Which user does a container run as if the image has no `USER` and the Pod sets no `runAsUser`?",
+      "back": "Root, UID 0.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "numeric-user",
+      "front": "Why prefer `USER 10001` over `USER app` in an image?",
+      "back": "With `runAsNonRoot: true`, the kubelet can only verify a numeric UID. A name fails with `image has non-numeric user (app), cannot verify user is non-root`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-root",
+      "front": "What error does `runAsNonRoot: true` give when the image runs as root?",
+      "back": "`container has runAsNonRoot and image will run as root`; the container status is `CreateContainerConfigError`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasuser-override",
+      "front": "Which Pod field overrides the image's `USER`?",
+      "back": "`securityContext.runAsUser` (and `runAsGroup` for the primary group).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "high-port",
+      "front": "Why should a non-root image listen on a high port such as 8080?",
+      "back": "Binding ports below 1024 as non-root depends on the runtime's `net.ipv4.ip_unprivileged_port_start` default. A high port works everywhere; a Service can still expose port 80.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "kind-load",
+      "front": "How do you get a locally built image into a kind cluster?",
+      "back": "`kind load docker-image NAME:TAG`, or `kind load image-archive FILE.tar` for a saved archive.",
+      "references": [
+        "https://kind.sigs.k8s.io/docs/user/quick-start/"
+      ]
+    },
+    {
+      "id": "ctr-k8s-ns",
+      "front": "Which containerd namespace must an image be imported into for the kubelet to see it?",
+      "back": "`k8s.io`: `ctr -n k8s.io images import FILE.tar`. Check with `crictl images`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "pull-policy-values",
+      "front": "What are the three `imagePullPolicy` values?",
+      "back": "`Always`, `IfNotPresent` and `Never`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "default-policy-latest",
+      "front": "Which pull policy is defaulted for an image with no tag or the `latest` tag?",
+      "back": "`Always`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "default-policy-tag",
+      "front": "Which pull policy is defaulted for `nginx:1.27` or for an image pinned by digest?",
+      "back": "`IfNotPresent`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "policy-set-once",
+      "front": "Is the defaulted `imagePullPolicy` updated when the image tag later changes?",
+      "back": "No. It is set when the object is created; change it explicitly if needed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "never-error",
+      "front": "Which waiting reason appears when `imagePullPolicy: Never` and the image is missing on the node?",
+      "back": "`ErrImageNeverPull`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "backoff-cap",
+      "front": "What is the maximum delay between image pull retries in `ImagePullBackOff`?",
+      "back": "300 seconds (5 minutes).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "invalid-image-name",
+      "front": "What causes `InvalidImageName`?",
+      "back": "A reference that cannot be parsed, for example uppercase letters in the repository, a URL scheme, or a malformed digest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "exec-format",
+      "front": "What does `exec format error` at container start usually mean?",
+      "back": "The image was built for another CPU architecture than the node's, such as arm64 on an amd64 node.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-platform/"
+      ]
+    },
+    {
+      "id": "create-pull-secret",
+      "front": "Which command creates a registry pull Secret?",
+      "back": "`kubectl create secret docker-registry NAME --docker-server=HOST --docker-username=U --docker-password=P [--docker-email=E]`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_docker-registry/"
+      ]
+    },
+    {
+      "id": "pull-secret-type",
+      "front": "What type and key does a pull Secret use?",
+      "back": "Type `kubernetes.io/dockerconfigjson` with the key `.dockerconfigjson`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "pull-secret-field",
+      "front": "Where does a Pod reference a pull Secret?",
+      "back": "`spec.imagePullSecrets: [{name: regcred}]`, at Pod level, naming a Secret in the Pod's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/"
+      ]
+    },
+    {
+      "id": "sa-pull-secret",
+      "front": "How do you add a pull Secret to every new Pod of a ServiceAccount?",
+      "back": "`kubectl patch serviceaccount default -p '{\"imagePullSecrets\": [{\"name\": \"regcred\"}]}'`. Existing Pods are not changed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "ensure-secret-pulled",
+      "front": "What does the `KubeletEnsureSecretPulledImages` feature do?",
+      "back": "Beta and on by default since v1.35: before reusing a cached image that needed credentials, the kubelet checks that the requesting Pod's credentials were used successfully for it, otherwise it pulls again.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "imageid-status",
+      "front": "Where can you see the exact digest a running container uses?",
+      "back": "`.status.containerStatuses[*].imageID`, for example with `kubectl get pod NAME -o jsonpath='{.status.containerStatuses[*].imageID}'`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "image-volume",
+      "front": "Which volume type mounts an OCI image or artifact into a Pod, and since when is it stable?",
+      "back": "The `image` volume source (`image.reference`, `image.pullPolicy`), stable since Kubernetes v1.36.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-effective-request-sidecar-first",
+    "stem": "initContainers: proxy (sidecar, 100m CPU) then migrate (regular, 800m). containers: api (500m). What CPU request does the scheduler use for the Pod?",
+    "options": [
+      {
+        "id": "600",
+        "text": "600m, the sum of proxy and api"
+      },
+      {
+        "id": "900",
+        "text": "900m, migrate plus proxy during init"
+      },
+      {
+        "id": "1400",
+        "text": "1400m, the sum of all three"
+      },
+      {
+        "id": "800",
+        "text": "800m, the largest single container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "900",
+    "correct_feedback": "During init, migrate runs while proxy (listed before it) is already running: 800m + 100m = 900m. After init, proxy + api = 600m. The effective request is the larger value, 900m.",
+    "incorrect_feedback": "600m ignores the init phase. 1400m adds an init container to the steady state, but init containers are never added to app requests. 800m ignores that the sidecar is already running during migrate."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/"
+  ]
+}

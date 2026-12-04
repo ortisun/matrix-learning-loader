@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-sts-template-immutable",
+    "stem": "You raise the storage request in a StatefulSet's volumeClaimTemplates from 1Gi to 5Gi and apply. The API returns `Forbidden: updates to statefulset spec for fields other than ... are forbidden`. How do you give the existing replicas 5Gi?",
+    "options": [
+      {
+        "id": "expand-each",
+        "text": "Expand each existing claim to 5Gi, if the class allows expansion"
+      },
+      {
+        "id": "rollout",
+        "text": "Run `kubectl rollout restart` so the controller recreates the claims"
+      },
+      {
+        "id": "force",
+        "text": "Run `kubectl replace --force`, which updates claim templates in place"
+      },
+      {
+        "id": "scale",
+        "text": "Scale to zero and back, so the controller provisions bigger claims"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "expand-each",
+    "correct_feedback": "volumeClaimTemplates cannot be updated on an existing StatefulSet. Existing claims are separate objects that you can expand directly when their class has allowVolumeExpansion.",
+    "incorrect_feedback": "A restart reuses the existing claims. `replace --force` deletes and recreates the StatefulSet, which still does not resize existing claims. Scaling down keeps the claims by default, so they come back at their old size."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

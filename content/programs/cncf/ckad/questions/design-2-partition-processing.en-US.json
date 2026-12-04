@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-2-partition-processing",
+    "stem": "A batch must process exactly 8 partitions of a dataset, and each Pod must know which partition (0 to 7) it owns without talking to a coordinator. What is the simplest design?",
+    "options": [
+      {
+        "id": "eight-pods",
+        "text": "Eight bare Pods, each with a PARTITION variable written by hand"
+      },
+      {
+        "id": "sts",
+        "text": "A StatefulSet with replicas: 8 that reads its ordinal from the hostname"
+      },
+      {
+        "id": "nonindexed",
+        "text": "A Job with completions: 8 whose Pods pick a partition at random"
+      },
+      {
+        "id": "indexed",
+        "text": "An Indexed Job with completions: 8; each Pod reads JOB_COMPLETION_INDEX"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "indexed",
+    "correct_feedback": "Indexed completion mode assigns each Pod an index from 0 to completions - 1, exposes it as JOB_COMPLETION_INDEX, and completes when each index has succeeded once.",
+    "incorrect_feedback": "Bare Pods have no retries. A StatefulSet would restart its Pods forever after they finish. Random choices in a NonIndexed Job can process a partition twice and skip another."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/job/",
+    "https://kubernetes.io/docs/tasks/job/indexed-parallel-processing-static/"
+  ]
+}

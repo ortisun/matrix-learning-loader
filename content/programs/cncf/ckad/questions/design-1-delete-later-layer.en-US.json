@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-delete-later-layer",
+    "stem": "A Dockerfile downloads a 400 MB SDK archive with `RUN curl -o /tmp/sdk.tgz …`, extracts what it needs in the next RUN, and deletes `/tmp/sdk.tgz` in a third RUN. The image is still over 400 MB larger than expected. Why?",
+    "options": [
+      {
+        "id": "tmp",
+        "text": "Files under /tmp are preserved by the builder for later stages and are never deleted"
+      },
+      {
+        "id": "compress",
+        "text": "Layers are stored uncompressed, so the extracted SDK doubles the archive's size"
+      },
+      {
+        "id": "cache",
+        "text": "The builder keeps the deleted file in its cache and counts it in the image size"
+      },
+      {
+        "id": "whiteout",
+        "text": "The archive still ships in the earlier layer; the later delete only adds a whiteout"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "whiteout",
+    "correct_feedback": "Layers are read-only changesets. A deletion in a later layer is recorded as a whiteout that hides the file, while the bytes remain in the layer that added them. Download, extract and delete in a single RUN, or use a multi-stage build.",
+    "incorrect_feedback": "Nothing special happens to /tmp in a build. Registry layers are normally compressed tar archives. The build cache lives on the builder and is not part of the image you push."
+  },
+  "references": [
+    "https://github.com/opencontainers/image-spec/blob/main/layer.md",
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}

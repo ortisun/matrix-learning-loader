@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-copy-outside-context",
+    "stem": "In `/srv/app`, the Dockerfile contains `COPY ../shared/config.yaml /etc/app/`. Running `docker build -t app:1.0 .` fails with a `not found` error for that path. Why?",
+    "options": [
+      {
+        "id": "perm",
+        "text": "The builder runs as an unprivileged user that cannot read /srv/shared"
+      },
+      {
+        "id": "yaml",
+        "text": "COPY refuses YAML files unless they are listed in a .dockerignore"
+      },
+      {
+        "id": "context",
+        "text": "COPY can only read files inside the build context, which is /srv/app"
+      },
+      {
+        "id": "dest",
+        "text": "The destination directory /etc/app/ must exist before COPY can use it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "context",
+    "correct_feedback": "The builder only sees the context you pass (here .). Paths that climb out of it are not available. Build from /srv with -f app/Dockerfile, or copy the file into the context first.",
+    "incorrect_feedback": "The error is about the path not being in the context, not about permissions. COPY does not care about file types, and .dockerignore excludes files rather than allowing them. COPY creates missing destination directories."
+  },
+  "references": [
+    "https://docs.docker.com/build/concepts/context/",
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

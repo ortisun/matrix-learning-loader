@@ -1,0 +1,497 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-1",
+  "deck": "deployment-1-release-strategies",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Blue/green, canary and weighted releases",
+  "cards": [
+    {
+      "id": "deploy-vs-release",
+      "front": "What is the difference between deploying and releasing a version?",
+      "back": "Deploying puts the version on the cluster, running and ready; releasing exposes it to users. Blue/green and canary strategies separate the two so you control exposure.",
+      "references": [
+        "https://sre.google/workbook/canarying-releases/"
+      ]
+    },
+    {
+      "id": "service-selector-semantics",
+      "front": "How does a Service decide which Pods receive its traffic?",
+      "back": "Its `spec.selector` is a map of labels; every Pod in the namespace whose labels contain all of those pairs and that is ready is listed as an endpoint. The Service does not know which Deployment created a Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "service-selector-mutable",
+      "front": "Can you change a Service's selector after creation?",
+      "back": "Yes. `spec.selector` of a Service is mutable, which is what makes a blue/green switch a single API write.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "deployment-selector-immutable",
+      "front": "Can you change a Deployment's `spec.selector` after creation?",
+      "back": "No. In `apps/v1` it is immutable. Decide at creation which labels (for example `version` or `track`) identify the Deployment's Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "bg-definition",
+      "front": "What is a blue/green release?",
+      "back": "Two complete copies run side by side: blue serves users, green is the new version, fully scaled and ready. One routing change moves all traffic to green; the reverse change is the rollback.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments"
+      ]
+    },
+    {
+      "id": "bg-patch",
+      "front": "Which command moves Service web to green by changing only the `version` key of its selector?",
+      "back": "`kubectl patch svc web -p '{\"spec\":{\"selector\":{\"version\":\"green\"}}}'`. A strategic merge patch merges map keys, so other keys such as `app` stay.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "set-selector-replaces",
+      "front": "What does `kubectl set selector svc web version=green` do to a selector that was `app=web,version=blue`?",
+      "back": "It replaces the whole selector with `version=green`. `app=web` is gone, so the Service may select other applications' Pods. Always list every key.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_selector/"
+      ]
+    },
+    {
+      "id": "set-selector-scope",
+      "front": "Which resource kinds does `kubectl set selector` support?",
+      "back": "Only Services. It overwrites the existing selector with the expressions you pass.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_selector/"
+      ]
+    },
+    {
+      "id": "bg-rollback",
+      "front": "How do you roll back a blue/green release done with a Service selector?",
+      "back": "Patch the selector back to the blue value. Blue is still running and ready, so new connections return to it within moments.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "bg-keep-blue",
+      "front": "Why keep blue running after the switch to green?",
+      "back": "It makes rollback instant and lets connections opened before the switch finish on the Pods they reached.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "bg-open-connections",
+      "front": "Do existing TCP connections move when a Service selector changes?",
+      "back": "No. kube-proxy balances when a connection is opened, and an established connection stays on its Pod until it closes. Keep-alive, gRPC and WebSocket clients may keep using blue for a while.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "bg-green-capacity",
+      "front": "How large must green be before a blue/green switch?",
+      "back": "Full production size and ready, because it receives all new connections at the moment of the switch.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments"
+      ]
+    },
+    {
+      "id": "bg-cost",
+      "front": "What is the main cost of blue/green?",
+      "back": "A second full copy of the application during each release, about double the capacity.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments"
+      ]
+    },
+    {
+      "id": "bg-preview",
+      "front": "How can testers reach green before the switch?",
+      "back": "Through a second Service, for example `web-preview`, that selects the green Pods. Argo Rollouts calls it the preview Service; the user-facing one is the active Service.",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/bluegreen/"
+      ]
+    },
+    {
+      "id": "bg-expose-default",
+      "front": "Which selector does `kubectl expose deployment web-blue --name=web` give the Service when web-blue came from `kubectl create deployment`?",
+      "back": "`app=web-blue`, copied from the Deployment. Switching to `web-green` then means setting the selector to `app=web-green`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/"
+      ]
+    },
+    {
+      "id": "bg-dns",
+      "front": "Why is blue/green through DNS slower to roll back than through a Service selector?",
+      "back": "Resolvers and clients cache records for their TTL (some longer), so traffic moves gradually in both directions.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "canary-definition",
+      "front": "What is a canary release?",
+      "back": "Running the new version next to the stable one with a small share of real traffic, watching its metrics, then promoting it or removing it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments",
+        "https://sre.google/workbook/canarying-releases/"
+      ]
+    },
+    {
+      "id": "canary-labels",
+      "front": "Which labels make a replica-ratio canary work?",
+      "back": "Both Deployments' Pod templates carry the label the Service selects (for example `app: web`) plus a distinguishing label such as `track: stable` or `track: canary`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments"
+      ]
+    },
+    {
+      "id": "canary-share-formula",
+      "front": "How do you compute a replica canary's share of connections?",
+      "back": "Canary ready Pods ÷ (stable ready Pods + canary ready Pods). Example: 2 canary and 8 stable is 20%.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments"
+      ]
+    },
+    {
+      "id": "canary-selector-too-narrow",
+      "front": "A Service selects `app=web,track=stable`. What share does a `track=canary` Pod get?",
+      "back": "None. The selector requires `track=stable`, so only the label shared by both versions may be in the Service selector.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "canary-own-selector",
+      "front": "Why include the `track` label in each Deployment's own selector?",
+      "back": "So neither Deployment's selector overlaps the other's Pods. The Deployment docs warn against overlapping selectors between controllers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "canary-granularity",
+      "front": "What is the smallest canary share with replica ratios?",
+      "back": "One Pod out of the total: 10% with 10 Pods, 25% with 4. A 1% canary needs 100 Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments"
+      ]
+    },
+    {
+      "id": "canary-per-connection",
+      "front": "Why can a replica canary's request share differ from its Pod share?",
+      "back": "kube-proxy balances per connection, not per request. Clients that reuse keep-alive connections send all their requests to whichever Pod each connection reached.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "canary-readiness",
+      "front": "What share does an unready canary Pod get?",
+      "back": "None. Pods that are not ready are excluded from new connections, which is what keeps a broken canary away from users.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "canary-hpa",
+      "front": "How does an HPA on the stable Deployment affect a replica canary?",
+      "back": "It changes the denominator: stable scaling from 9 to 19 drops a 1-Pod canary from 10% to 5%.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "canary-topology",
+      "front": "How can `spec.trafficDistribution` skew a replica canary?",
+      "back": "Preferring same-zone endpoints means clients in the canary's zone balance over fewer Pods and reach it more often, while other zones may never reach it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/topology-aware-routing/"
+      ]
+    },
+    {
+      "id": "canary-affinity",
+      "front": "What does `sessionAffinity: ClientIP` do to a replica canary?",
+      "back": "Each client stays on the Pod it reached first, so a fixed subset of clients sees the canary fully and the rest never see it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "canary-rollback",
+      "front": "Fastest rollback of a replica canary that keeps its definition?",
+      "back": "`kubectl scale deployment web-canary --replicas=0`. Its Pods leave the endpoints; the Deployment remains for a later attempt.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments"
+      ]
+    },
+    {
+      "id": "canary-promote",
+      "front": "How do you promote a replica canary without losing capacity?",
+      "back": "Update the stable Deployment to the new image, wait for `kubectl rollout status`, then delete the canary Deployment.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/stateless-application/canary-deployment/"
+      ]
+    },
+    {
+      "id": "pause-canary",
+      "front": "Why is `kubectl rollout pause` mid-rollout a weak canary?",
+      "back": "The share depends on timing, any resume or template edit continues the rollout, and the new Pods carry no label that tells metrics they are a canary.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "verify-endpointslices",
+      "front": "Command to list the EndpointSlices of Service web?",
+      "back": "`kubectl get endpointslices -l kubernetes.io/service-name=web` (add `-o yaml` for addresses and readiness).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "verify-selector",
+      "front": "Command to print a Service's selector?",
+      "back": "`kubectl get svc web -o jsonpath='{.spec.selector}'`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "verify-label-columns",
+      "front": "Command to list Pods with their `version` and `track` labels as columns?",
+      "back": "`kubectl get pods -l app=web -L version,track` (`-L` is `--label-columns`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "verify-loop",
+      "front": "How do you measure a traffic split from inside the cluster?",
+      "back": "Run a temporary Pod that sends many requests, each on a new connection, to the Service, and count which Pod answered, for example with a server that returns its hostname.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/stateless-application/canary-deployment/"
+      ]
+    },
+    {
+      "id": "gw-weight-field",
+      "front": "Where does the Gateway API put traffic weights?",
+      "back": "On each entry of an HTTPRoute rule's `backendRefs`, in the `weight` field.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "gw-weight-default",
+      "front": "Default value of `weight` on an HTTPRoute backendRef?",
+      "back": "1. Two backendRefs without weights split 50/50.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "gw-weight-range",
+      "front": "Valid range of an HTTPRoute backendRef `weight`?",
+      "back": "0 to 1,000,000.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "gw-weight-proportion",
+      "front": "Are HTTPRoute weights percentages?",
+      "back": "No, proportions: each backend gets weight ÷ sum of the rule's weights. `9` and `1` split like `90` and `10`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "gw-weight-zero",
+      "front": "What does weight 0 on a backendRef do?",
+      "back": "Sends it no traffic while keeping it configured: useful to prepare a canary or roll it back without deleting anything.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "gw-per-request",
+      "front": "Why are gateway weights more precise than replica ratios?",
+      "back": "The gateway terminates HTTP and chooses a backend per request, independently of Pod counts and of client connection reuse.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "gw-service-per-version",
+      "front": "Why does a weighted HTTPRoute canary need one Service per version?",
+      "back": "A backendRef names a Service (plus port), not a label selector, so each version needs a Service that selects only its Pods.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "gw-invalid-backend",
+      "front": "What happens to requests for a backendRef that points at a missing Service?",
+      "back": "They receive HTTP 500, and the route's `ResolvedRefs` condition turns `False`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "gw-header-canary",
+      "front": "How do testers always reach the canary while the public weight stays 0?",
+      "back": "Add a rule that matches a header such as `x-canary: always` and lists only the canary backend; more header matches win precedence for the same path.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "gw-patch-type",
+      "front": "Why does `kubectl patch httproute web -p '...'` without `--type` fail?",
+      "back": "Strategic merge patch is not supported for custom resources. Use `--type=json` or `--type=merge`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/"
+      ]
+    },
+    {
+      "id": "gw-merge-lists",
+      "front": "What does a JSON merge patch (`--type=merge`) do with a list such as `backendRefs`?",
+      "back": "Replaces the whole list with the one in the patch. Use `--type=json` to change one element by path.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/"
+      ]
+    },
+    {
+      "id": "gw-route-status",
+      "front": "Which HTTPRoute conditions show the route is attached and its backends are valid?",
+      "back": "`Accepted=True` (the parent Gateway accepted it) and `ResolvedRefs=True` (all backendRefs resolved), under `status.parents[]`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "gw-bluegreen",
+      "front": "How do you express blue/green with HTTPRoute weights?",
+      "back": "Weights 1/0 on blue/green, flipped to 0/1 at release; flip back to roll back.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "nginx-canary-annotation",
+      "front": "Which ingress-nginx annotation turns an Ingress into the canary of another Ingress with the same host and path?",
+      "back": "`nginx.ingress.kubernetes.io/canary: \"true\"`, then `canary-weight`, `canary-by-header` or `canary-by-cookie`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#canary"
+      ]
+    },
+    {
+      "id": "nginx-canary-order",
+      "front": "In what order does ingress-nginx evaluate canary rules?",
+      "back": "`canary-by-header`, then `canary-by-cookie`, then `canary-weight`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#canary"
+      ]
+    },
+    {
+      "id": "nginx-weight-total",
+      "front": "Default of `nginx.ingress.kubernetes.io/canary-weight-total`?",
+      "back": "100, so `canary-weight` reads as a percentage unless you change the total.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#canary"
+      ]
+    },
+    {
+      "id": "annotations-portability",
+      "front": "Why are Ingress canary annotations not portable?",
+      "back": "The Ingress API has no weight field. Annotations are controller-specific, unvalidated strings; another controller ignores them silently.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "ingress-nginx-retired",
+      "front": "What is the status of ingress-nginx in 2026?",
+      "back": "Retired: maintenance ended in March 2026 and the repository is archived, with no further fixes. Migrate to the Gateway API or another maintained controller.",
+      "references": [
+        "https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/"
+      ]
+    },
+    {
+      "id": "shadow-definition",
+      "front": "What is shadow (mirrored) traffic?",
+      "back": "Copies of live requests sent to the new version while the old version answers; the shadow's responses are discarded.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/http-request-mirroring/"
+      ]
+    },
+    {
+      "id": "shadow-risk",
+      "front": "What is the main hazard of mirroring traffic?",
+      "back": "Side effects: mirrored writes execute twice unless the shadow uses separate storage or a read-only mode.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/http-request-mirroring/"
+      ]
+    },
+    {
+      "id": "mirror-support",
+      "front": "Is the Gateway API `RequestMirror` filter supported by every implementation?",
+      "back": "No. It is an extended feature; check the implementation's conformance report or GatewayClass `supportedFeatures`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/http-request-mirroring/"
+      ]
+    },
+    {
+      "id": "ab-definition",
+      "front": "What does an A/B test need that a canary does not?",
+      "back": "Sticky assignment of a chosen cohort (by header, cookie or user attribute) and a business metric evaluated for statistical significance.",
+      "references": [
+        "https://sre.google/workbook/canarying-releases/"
+      ]
+    },
+    {
+      "id": "recreate-behaviour",
+      "front": "What does `strategy.type: Recreate` guarantee during an update?",
+      "back": "All old Pods are terminated and gone before any new Pod is created: no two versions at once, at the cost of downtime.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "recreate-switch",
+      "front": "What must you remove when switching an existing Deployment to `Recreate`?",
+      "back": "The defaulted `strategy.rollingUpdate` block, for example with `\"rollingUpdate\":null` in the same merge patch.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "undo-strategy",
+      "front": "Which strategy does `kubectl rollout undo` use?",
+      "back": "The Deployment's current strategy: a second outage with `Recreate`, another rolling update with `RollingUpdate`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_undo/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "rolling-judges-readiness",
+      "front": "What does the Deployment controller use to decide a new Pod is good?",
+      "back": "Only readiness (and `minReadySeconds`). A ready but wrong version rolls out fully; error metrics need a canary or a progressive delivery tool.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    }
+  ]
+}

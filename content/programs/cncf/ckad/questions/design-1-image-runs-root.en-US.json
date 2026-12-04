@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-image-runs-root",
+    "stem": "A Pod with `runAsNonRoot: true` uses an image with no `USER` instruction and no `runAsUser` in the Pod. Which event do you expect in `kubectl describe pod`?",
+    "options": [
+      {
+        "id": "pull",
+        "text": "Failed to pull image: unauthorized: user root is not allowed"
+      },
+      {
+        "id": "crash",
+        "text": "Back-off restarting failed container after exit code 126"
+      },
+      {
+        "id": "admit",
+        "text": "pods is forbidden: violates PodSecurity restricted:latest"
+      },
+      {
+        "id": "root",
+        "text": "Error: container has runAsNonRoot and image will run as root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "root",
+    "correct_feedback": "Without USER, an image runs as UID 0, and the kubelet refuses to create the container: the status is CreateContainerConfigError with that message.",
+    "incorrect_feedback": "Image pulls do not involve the runtime user. The container never starts, so there is no exit code or restart. A PodSecurity violation is an admission error at create time, and it checks the Pod spec only."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

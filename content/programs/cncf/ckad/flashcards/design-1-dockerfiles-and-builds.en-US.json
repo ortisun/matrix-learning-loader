@@ -1,0 +1,319 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "deck": "design-1-dockerfiles-and-builds",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Dockerfiles, builds, tags and image archives",
+  "cards": [
+    {
+      "id": "layer-instructions",
+      "front": "Which Dockerfile instructions add filesystem layers?",
+      "back": "`RUN`, `COPY` and `ADD`. Instructions such as `ENV`, `USER`, `CMD`, `ENTRYPOINT`, `EXPOSE` and `LABEL` only change the image config.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "cache-run-key",
+      "front": "What decides whether a `RUN` step is reused from the build cache?",
+      "back": "The instruction text and a cache hit on the previous step. The builder does not check what the command would download.",
+      "references": [
+        "https://docs.docker.com/build/cache/"
+      ]
+    },
+    {
+      "id": "cache-copy-key",
+      "front": "What decides whether a `COPY` or `ADD` step is reused from the build cache?",
+      "back": "A checksum of the copied files' contents and metadata (modification times excluded), plus a cache hit on the previous step.",
+      "references": [
+        "https://docs.docker.com/build/cache/"
+      ]
+    },
+    {
+      "id": "cache-cascade",
+      "front": "What happens to later steps once one step misses the build cache?",
+      "back": "Every later step in that stage runs again, which is why instructions that change least should come first.",
+      "references": [
+        "https://docs.docker.com/build/cache/"
+      ]
+    },
+    {
+      "id": "deps-first",
+      "front": "How do you order a Dockerfile so that dependency installs stay cached?",
+      "back": "Copy only the dependency manifests (for example `package.json` and the lockfile), run the install, then `COPY . .` the rest of the source.",
+      "references": [
+        "https://docs.docker.com/build/cache/",
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "apt-same-run",
+      "front": "Why should `apt-get update` and `apt-get install` share one `RUN`?",
+      "back": "A separate `RUN apt-get update` stays cached indefinitely, so a later install uses a stale index. One `RUN` also lets you remove `/var/lib/apt/lists/*` in the same layer.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "no-cache-flag",
+      "front": "Which `docker build` flag ignores the build cache entirely?",
+      "back": "`--no-cache`.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/buildx/build/"
+      ]
+    },
+    {
+      "id": "pull-flag",
+      "front": "Which `docker build` flag checks the registry for a newer version of the `FROM` image?",
+      "back": "`--pull`.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/buildx/build/"
+      ]
+    },
+    {
+      "id": "dockerignore",
+      "front": "What does `.dockerignore` do?",
+      "back": "It excludes paths from the build context, so they are neither sent to the builder nor available to `COPY`, and they cannot invalidate the cache. It lives at the context root.",
+      "references": [
+        "https://docs.docker.com/build/concepts/context/"
+      ]
+    },
+    {
+      "id": "build-context",
+      "front": "What is the build context?",
+      "back": "The directory or URL given as the last argument to the build (usually `.`). `COPY` and `ADD` can only read files inside it.",
+      "references": [
+        "https://docs.docker.com/build/concepts/context/"
+      ]
+    },
+    {
+      "id": "containerfile-lookup",
+      "front": "Which file does `podman build .` use when no `-f` is given?",
+      "back": "`Containerfile` if present, otherwise `Dockerfile`.",
+      "references": [
+        "https://docs.podman.io/en/latest/markdown/podman-build.1.html"
+      ]
+    },
+    {
+      "id": "add-vs-copy",
+      "front": "What does `ADD` do that `COPY` does not?",
+      "back": "It unpacks local tar archives into the destination and can fetch remote URLs and Git repositories. Prefer `COPY` unless you need that.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "arg-scope",
+      "front": "Is a value set with `ARG` available in the running container's environment?",
+      "back": "No. `ARG` exists only during the build. Copy it with `ENV NAME=$NAME` if the app needs it at runtime.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "expose",
+      "front": "Does `EXPOSE 8080` open or publish a port?",
+      "back": "No. It only documents the port in the image config. The process must listen on it, and a Service or `docker run -p` makes it reachable.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "healthcheck-k8s",
+      "front": "Does Kubernetes run a Dockerfile `HEALTHCHECK`?",
+      "back": "No. The kubelet ignores it; use liveness, readiness and startup probes in the Pod spec.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "exec-form",
+      "front": "What is the exec form of `ENTRYPOINT`?",
+      "back": "A JSON array with double quotes, such as `ENTRYPOINT [\"/server\", \"--port=8080\"]`. The binary runs directly as PID 1 with no shell.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "shell-form",
+      "front": "What does the shell form `ENTRYPOINT /server` actually run?",
+      "back": "`/bin/sh -c \"/server\"`. The shell is PID 1, may not forward `SIGTERM`, ignores `CMD`, and requires `/bin/sh` in the image.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "single-quotes",
+      "front": "What happens to `ENTRYPOINT ['/server']` with single quotes?",
+      "back": "It is not valid JSON, so the builder treats it as shell form and wraps it in `/bin/sh -c`.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "entrypoint-plus-cmd",
+      "front": "With both in exec form, what process does a container run?",
+      "back": "`ENTRYPOINT` followed by `CMD`. `CMD` supplies default arguments.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "last-cmd",
+      "front": "A Dockerfile contains three `CMD` lines. Which one counts?",
+      "back": "Only the last one. The same applies to `ENTRYPOINT`.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "entrypoint-reset",
+      "front": "What happens to a base image's `CMD` when your Dockerfile sets `ENTRYPOINT`?",
+      "back": "It is reset to empty. Define `CMD` again in your Dockerfile if you need default arguments.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "chown-copy",
+      "front": "How do you give a non-root user ownership of copied files in one step?",
+      "back": "`COPY --chown=10001:10001 src dest`.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "multi-stage",
+      "front": "What is a multi-stage build?",
+      "back": "A Dockerfile with several `FROM` stages. Later stages copy artifacts with `COPY --from=<stage>`, and only the final stage (or the `--target`) becomes the image.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/"
+      ]
+    },
+    {
+      "id": "target",
+      "front": "How do you build only up to a named stage?",
+      "back": "`docker build --target <stage> -t NAME:TAG .` (same flag for Podman and Buildah).",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/"
+      ]
+    },
+    {
+      "id": "cgo-static",
+      "front": "Why build Go with `CGO_ENABLED=0` for a `scratch` or distroless static image?",
+      "back": "It produces a static binary with no libc dependency. A dynamically linked binary fails with `no such file or directory` because its loader is missing.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/"
+      ]
+    },
+    {
+      "id": "distroless",
+      "front": "What does a distroless base image leave out?",
+      "back": "A shell and a package manager. It keeps essentials such as CA certificates, time zone data and passwd entries.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "build-secret",
+      "front": "How do you use a credential during a build without storing it in a layer?",
+      "back": "`RUN --mount=type=secret,id=npmrc …` and `docker build --secret id=npmrc,src=.npmrc`. The file exists only while that step runs.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "delete-same-run",
+      "front": "Why must temporary files be removed in the same `RUN` that created them?",
+      "back": "A deletion in a later layer only adds a whiteout; the bytes still ship in the earlier layer.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/",
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "docker-tag",
+      "front": "What does `docker tag SRC TARGET` copy?",
+      "back": "Nothing. It adds a second name for the same image ID.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/tag/"
+      ]
+    },
+    {
+      "id": "push-needs-registry",
+      "front": "Why does `docker push app:1.0` fail with access denied?",
+      "back": "An unqualified name means `docker.io/library/app:1.0`. Tag the image with your registry and repository first.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/push/"
+      ]
+    },
+    {
+      "id": "podman-localhost",
+      "front": "How does Podman name an image built with `-t app:1.0`?",
+      "back": "`localhost/app:1.0`.",
+      "references": [
+        "https://docs.podman.io/en/latest/markdown/podman-build.1.html"
+      ]
+    },
+    {
+      "id": "tls-verify",
+      "front": "How do you push with Podman to a registry that serves plain HTTP?",
+      "back": "`podman push --tls-verify=false REGISTRY:PORT/NAME:TAG`, or mark it insecure in `registries.conf`.",
+      "references": [
+        "https://docs.podman.io/en/latest/markdown/podman-push.1.html",
+        "https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md"
+      ]
+    },
+    {
+      "id": "buildah-bud",
+      "front": "What is `buildah bud`?",
+      "back": "An alias of `buildah build` (build-using-dockerfile).",
+      "references": [
+        "https://github.com/containers/buildah/blob/main/docs/buildah-build.1.md"
+      ]
+    },
+    {
+      "id": "docker-save",
+      "front": "How do you write the image `web:2.1` to `/opt/web.tar`?",
+      "back": "`docker save -o /opt/web.tar web:2.1` (or `podman save -o …`).",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/save/"
+      ]
+    },
+    {
+      "id": "podman-oci-archive",
+      "front": "How do you save an image as an OCI archive with Podman?",
+      "back": "`podman save --format oci-archive -o FILE IMAGE`. Without `--format`, Podman writes a Docker archive.",
+      "references": [
+        "https://docs.podman.io/en/latest/markdown/podman-save.1.html"
+      ]
+    },
+    {
+      "id": "load",
+      "front": "How do you restore an image from a saved archive?",
+      "back": "`docker load -i FILE` or `podman load -i FILE`.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/load/"
+      ]
+    },
+    {
+      "id": "save-vs-export",
+      "front": "What is the difference between `docker save` and `docker export`?",
+      "back": "`save` writes an image with layers, config and tags. `export` writes one container's flattened filesystem, with no layers, history, entrypoint or command.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/save/",
+        "https://docs.docker.com/reference/cli/docker/container/export/"
+      ]
+    },
+    {
+      "id": "commit",
+      "front": "Why is `docker commit` a poor release mechanism?",
+      "back": "It snapshots a container's changes without a recipe, so the next build from the Dockerfile silently loses them.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/container/commit/"
+      ]
+    }
+  ]
+}

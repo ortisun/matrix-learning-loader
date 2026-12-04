@@ -1,0 +1,504 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-2",
+  "deck": "design-2-workload-resources",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Choosing workload resources, labels and selectors",
+  "cards": [
+    {
+      "id": "ends-or-runs",
+      "front": "What is the first question to ask when choosing a workload resource?",
+      "back": "Should the process end? Work that finishes (exit 0 means done) belongs in a Job or CronJob; work that should run until stopped belongs in a Deployment, StatefulSet or DaemonSet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "bare-pod",
+      "front": "What happens to a bare Pod (no owner) when its node fails or is drained?",
+      "back": "It is gone for good. No controller exists to create a replacement, which is why anything you care about should be owned by a controller.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "pod-template",
+      "front": "What is a Pod template?",
+      "back": "The `spec.template` field of a controller: a Pod spec with metadata but without `apiVersion` and `kind`, from which the controller creates every Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "restart-policy-values",
+      "front": "Which values can a Pod's `restartPolicy` take, and what is the default?",
+      "back": "`Always` (default), `OnFailure` and `Never`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "restart-policy-controllers",
+      "front": "Which `restartPolicy` do Deployments, ReplicaSets, StatefulSets and DaemonSets allow in their Pod template?",
+      "back": "Only `Always`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "restart-policy-jobs",
+      "front": "Which `restartPolicy` values does a Job's Pod template allow?",
+      "back": "`Never` or `OnFailure`. `Always`, which is also the default when the field is omitted, is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "container-vs-pod-restart",
+      "front": "Who restarts a crashed container inside an existing Pod, and who replaces a lost Pod?",
+      "back": "The kubelet restarts containers according to `restartPolicy`; a controller (ReplicaSet, Job, StatefulSet, DaemonSet) creates a new Pod to replace a lost one.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "crashloop-backoff",
+      "front": "What back-off does the kubelet use between container restarts?",
+      "back": "Exponential: 10 s, 20 s, 40 s and so on, capped at five minutes. A container waiting in this back-off shows `CrashLoopBackOff`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "kubectl-run-label",
+      "front": "Which label does `kubectl run NAME` put on the Pod by default?",
+      "back": "`run=NAME`, unless you pass `--labels`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "kubectl-run-restart",
+      "front": "How do you make `kubectl run` create a Pod that runs a command once without restarts?",
+      "back": "Pass `--restart=Never`; the default is `Always`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "pod-immutable",
+      "front": "How do you change an immutable field, such as an env var, of a running bare Pod?",
+      "back": "Edit the manifest and run `kubectl replace --force -f pod.yaml`, which deletes and recreates the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_replace/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "rs-role",
+      "front": "What does a ReplicaSet do?",
+      "back": "Keeps `spec.replicas` Pods matching `spec.selector` running, creating Pods from its template or deleting extras.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "rs-template-change",
+      "front": "What happens to running Pods when you edit a standalone ReplicaSet's template?",
+      "back": "Nothing. Only Pods created later use the new template; rolling out changes is what a Deployment adds.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "rs-adoption",
+      "front": "What does a ReplicaSet do with a bare Pod whose labels match its selector?",
+      "back": "It adopts it (sets itself as controller owner), counts it, and deletes a Pod if it now has too many.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "rs-direct",
+      "front": "Should you scale a ReplicaSet that a Deployment owns?",
+      "back": "No. The Deployment controller resets it on its next sync; make the change on the Deployment.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "deployment-when",
+      "front": "When is a Deployment the right workload resource?",
+      "back": "For long-running, interchangeable replicas that can be scaled freely and updated with rolling updates, with state kept outside the Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "create-deployment-label",
+      "front": "Which selector and labels does `kubectl create deployment NAME` generate?",
+      "back": "`app=NAME` for the selector, the Pod template labels and the Deployment's own labels.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_deployment/"
+      ]
+    },
+    {
+      "id": "create-deployment-container",
+      "front": "What is the container called in a Deployment made with `kubectl create deployment web --image=nginx:1.27`?",
+      "back": "`nginx`: the container name is derived from the image name, not from the Deployment name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_deployment/"
+      ]
+    },
+    {
+      "id": "deployment-shared-pvc",
+      "front": "Can each replica of a Deployment get its own PersistentVolumeClaim?",
+      "back": "No. Every replica mounts the same claims named in the template; per-replica claims need a StatefulSet's `volumeClaimTemplates`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-three-guarantees",
+      "front": "Which three things does a StatefulSet give each replica that a Deployment does not?",
+      "back": "A stable ordinal name (`db-0`), a stable per-Pod DNS name through a headless Service, and its own PVC from `volumeClaimTemplates`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-pod-name",
+      "front": "How are StatefulSet Pods named?",
+      "back": "`<statefulset>-<ordinal>`, with ordinals from 0 (or from `spec.ordinals.start`) to replicas - 1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-dns",
+      "front": "What is the DNS name of Pod `db-1` of StatefulSet `db` with `serviceName: db` in namespace `shop`?",
+      "back": "`db-1.db.shop.svc.cluster.local` (with the default cluster domain).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "headless",
+      "front": "What makes a Service headless?",
+      "back": "`spec.clusterIP: None`. DNS returns Pod IPs directly, and StatefulSet Pods get individual records.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "sts-servicename",
+      "front": "Who creates the headless Service named in a StatefulSet's `serviceName`?",
+      "back": "You do. The StatefulSet controller does not create it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-pvc-name",
+      "front": "How are PVCs from `volumeClaimTemplates` named?",
+      "back": "`<template>-<statefulset>-<ordinal>`, for example `data-db-0`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-pvc-retained",
+      "front": "What happens to a StatefulSet's PVCs when you scale it down or delete it, by default?",
+      "back": "They are retained. Scaling back up reattaches them; deleting them is up to you.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-retention-policy",
+      "front": "Which field can make a StatefulSet delete its PVCs, and with which sub-fields?",
+      "back": "`spec.persistentVolumeClaimRetentionPolicy` with `whenDeleted` and `whenScaled`, each `Retain` (default) or `Delete`. Stable since v1.32.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-ordered-ready",
+      "front": "What does `podManagementPolicy: OrderedReady` (the default) do?",
+      "back": "Creates Pods one at a time in ordinal order, each after its predecessor is Running and Ready, and removes them from the highest ordinal down.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-parallel",
+      "front": "What does `podManagementPolicy: Parallel` change?",
+      "back": "Pods are created and deleted all at once during scaling, without waiting for each other. Rolling updates are not affected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-immutable",
+      "front": "Which StatefulSet spec fields are immutable after creation?",
+      "back": "`selector`, `serviceName`, `volumeClaimTemplates` and `podManagementPolicy`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/apps/stateful-set-v1/"
+      ]
+    },
+    {
+      "id": "sts-pod-name-label",
+      "front": "Which label lets a Service select exactly one StatefulSet Pod?",
+      "back": "`statefulset.kubernetes.io/pod-name`, set to the Pod's name. `apps.kubernetes.io/pod-index` holds the ordinal.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "sts-update",
+      "front": "How does a StatefulSet roll out a new template by default?",
+      "back": "`RollingUpdate`: one Pod at a time from the highest ordinal down. `partition` limits it to ordinals at or above a number; `OnDelete` waits for you to delete Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "ds-count",
+      "front": "How many Pods does a DaemonSet want?",
+      "back": "One per eligible node. It has no `replicas` field and cannot be scaled with `kubectl scale`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "ds-use",
+      "front": "Give three typical DaemonSet workloads.",
+      "back": "Log collectors, node metrics exporters, and network or storage node plugins (CNI, CSI), plus security agents.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "ds-nodes",
+      "front": "How do you limit a DaemonSet to some nodes?",
+      "back": "With `spec.template.spec.nodeSelector` or node affinity in the Pod template; taints and tolerations also apply.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "ds-auto-tolerations",
+      "front": "Which tolerations does the DaemonSet controller add automatically?",
+      "back": "For `not-ready` and `unreachable` (NoExecute), and for disk, memory and PID pressure and `unschedulable` (NoSchedule), all under `node.kubernetes.io/`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "ds-control-plane",
+      "front": "Why does a DaemonSet usually skip kubeadm control-plane nodes?",
+      "back": "They carry `node-role.kubernetes.io/control-plane:NoSchedule`, which is not among the automatic tolerations. Add that toleration to run there.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "ds-generate",
+      "front": "How do you generate a DaemonSet manifest with kubectl?",
+      "back": "`kubectl create deployment ... --dry-run=client -o yaml`, then change `kind` to `DaemonSet` and delete `replicas`, `strategy` and `status`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_deployment/"
+      ]
+    },
+    {
+      "id": "ds-update-default",
+      "front": "What is a DaemonSet's default update strategy?",
+      "back": "`RollingUpdate` with `maxUnavailable: 1` and `maxSurge: 0`. The alternative is `OnDelete`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "create-generators",
+      "front": "Which workload kinds can `kubectl create` generate directly?",
+      "back": "`deployment`, `job` and `cronjob`. Pods come from `kubectl run`; StatefulSets, DaemonSets and ReplicaSets are edited from a generated Deployment.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_deployment/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_job/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_cronjob/"
+      ]
+    },
+    {
+      "id": "dry-run-client",
+      "front": "What does `--dry-run=client -o yaml` do?",
+      "back": "Prints the object kubectl would send, without sending it. It does not include server-side defaults.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_deployment/"
+      ]
+    },
+    {
+      "id": "dry-run-server",
+      "front": "What does `--dry-run=server` add over a client-side dry run?",
+      "back": "The request goes through authentication, admission, validation and defaulting, and the result is discarded instead of stored.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "generated-cleanup",
+      "front": "Which generated lines should you delete before applying a `--dry-run=client` manifest?",
+      "back": "`status: {}`, `creationTimestamp: null`, and empty `resources: {}` or `strategy: {}` where they do not belong.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_deployment/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "How do you look up a field's path and meaning without a browser?",
+      "back": "`kubectl explain cronjob.spec.jobTemplate.spec` (add `--recursive` for the whole tree). It reflects your cluster's version.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/"
+      ]
+    },
+    {
+      "id": "selector-template",
+      "front": "What must hold between a controller's `spec.selector` and `spec.template.metadata.labels`?",
+      "back": "The template labels must satisfy the selector, or the API rejects the object.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "selector-immutable",
+      "front": "Can you change the selector of an `apps/v1` Deployment?",
+      "back": "No, it is immutable, as for ReplicaSets, StatefulSets and DaemonSets. Delete (optionally `--cascade=orphan`) and recreate.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "metadata-vs-template-labels",
+      "front": "Which labels does a Service see: the Deployment's `metadata.labels` or `spec.template.metadata.labels`?",
+      "back": "Only the Pod labels, from `spec.template.metadata.labels`. The Deployment's own labels describe the Deployment object.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "label-key-syntax",
+      "front": "What are the length limits of a label key?",
+      "back": "Name part at most 63 characters; optional DNS-subdomain prefix at most 253 characters, separated by `/`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "label-value-syntax",
+      "front": "What are the rules for a label value?",
+      "back": "At most 63 characters, may be empty; otherwise starts and ends with an alphanumeric character, with `-`, `_` and `.` allowed inside.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "not-equal-missing",
+      "front": "Does `-l 'tier!=frontend'` match Pods without a `tier` label?",
+      "back": "Yes. Use `-l 'tier,tier!=frontend'` to require the key.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "set-based",
+      "front": "Which operators do set-based label selectors support on the command line?",
+      "back": "`in`, `notin` and existence (`key` or `!key`), for example `-l 'env in (prod,qa),!canary'`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "match-expressions",
+      "front": "Which operators does `matchExpressions` accept?",
+      "back": "`In`, `NotIn`, `Exists` and `DoesNotExist`. The last two take no `values`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "selector-and",
+      "front": "How are `matchLabels` and `matchExpressions` combined?",
+      "back": "All requirements are ANDed; there is no OR within one selector.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "label-cmds",
+      "front": "How do you overwrite and remove a label with kubectl?",
+      "back": "`kubectl label pod p env=prod --overwrite` to change it; `kubectl label pod p env-` to remove it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_label/"
+      ]
+    },
+    {
+      "id": "annotation-vs-label",
+      "front": "When do you use an annotation instead of a label?",
+      "back": "For non-identifying metadata that nothing selects on: build info, URLs, contacts, tool settings. Annotations can be long and structured.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/"
+      ]
+    },
+    {
+      "id": "annotation-size",
+      "front": "What is the size limit for annotations?",
+      "back": "All annotations on one object together, keys and values, must not exceed 256 KiB.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/"
+      ]
+    },
+    {
+      "id": "owner-references",
+      "front": "How do you find which controller owns a Pod?",
+      "back": "Read `metadata.ownerReferences` (the entry with `controller: true`) and follow it up the chain.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "cascade-modes",
+      "front": "What do `--cascade=background`, `foreground` and `orphan` do on `kubectl delete`?",
+      "back": "Background (default) deletes the owner then its dependents; foreground deletes dependents before the owner disappears; orphan leaves dependents running.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/garbage-collection/"
+      ]
+    },
+    {
+      "id": "generation",
+      "front": "What do `metadata.generation` and `status.observedGeneration` tell you together?",
+      "back": "Whether the controller has processed the latest spec change; until they match, status describes an older spec.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/"
+      ]
+    },
+    {
+      "id": "choose-cheatsheet",
+      "front": "Map task wording to resources: 'on every node', 'every night at 2', 'must succeed 5 times', 'stable identity'.",
+      "back": "DaemonSet; CronJob; Job with `completions: 5`; StatefulSet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    }
+  ]
+}

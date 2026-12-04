@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-spn-kill-hup-1",
+    "stem": "An nginx image reloads its configuration with kill -HUP 1. After you set shareProcessNamespace: true on the Pod, reloads stop working. Why?",
+    "options": [
+      {
+        "id": "cap",
+        "text": "Signals between processes need CAP_KILL once the namespace is shared"
+      },
+      {
+        "id": "ignored",
+        "text": "nginx ignores SIGHUP whenever it is not the namespace's init process"
+      },
+      {
+        "id": "blocked",
+        "text": "The kubelet blocks every signal sent to PID 1 in a shared namespace"
+      },
+      {
+        "id": "pause",
+        "text": "PID 1 is now the pause process, so the signal goes to the sandbox"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pause",
+    "correct_feedback": "With a shared PID namespace, the pause process becomes PID 1 for every container and the application gets another PID. kill -HUP 1 now signals the pause process instead of nginx.",
+    "incorrect_feedback": "No extra capability is needed for a process to signal itself or its own user's processes. nginx handles SIGHUP regardless of its PID. The kubelet does not filter signals between processes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-runasuser-overrides",
+    "stem": "An image has `USER 0`. Without rebuilding it, you must run it as UID 10001 and keep `runAsNonRoot: true`. Which Pod setting achieves that?",
+    "options": [
+      {
+        "id": "fsgroup",
+        "text": "securityContext.fsGroup: 10001, which also sets the process user"
+      },
+      {
+        "id": "priv",
+        "text": "securityContext.allowPrivilegeEscalation: false, which drops root"
+      },
+      {
+        "id": "runas",
+        "text": "securityContext.runAsUser: 10001"
+      },
+      {
+        "id": "env",
+        "text": "env: [{name: USER, value: \"10001\"}], which the kubelet reads"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "runas",
+    "correct_feedback": "runAsUser overrides the image's USER, and because the UID is known and non-zero, the runAsNonRoot check passes. The image must still work as that user, for example with writable paths owned by it.",
+    "incorrect_feedback": "fsGroup sets the group ownership of volumes and supplementary groups, not the process UID. allowPrivilegeEscalation blocks gaining privileges, but a root process stays root. A USER environment variable is just a variable."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

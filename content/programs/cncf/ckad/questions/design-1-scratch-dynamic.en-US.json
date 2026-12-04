@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-scratch-dynamic",
+    "stem": "A Go binary built in a `golang` stage is copied into `FROM scratch`. The container exits at once with `exec /app: no such file or directory`, although `/app` exists. What is the most likely cause?",
+    "options": [
+      {
+        "id": "perm",
+        "text": "The binary lost its execute bit when copied into the scratch stage"
+      },
+      {
+        "id": "dynamic",
+        "text": "It is dynamically linked and the libc it needs is missing in scratch"
+      },
+      {
+        "id": "arch",
+        "text": "Scratch images can only run on the same node that performed the build"
+      },
+      {
+        "id": "workdir",
+        "text": "Scratch has no WORKDIR, so relative lookups of /app fail at start"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dynamic",
+    "correct_feedback": "With cgo enabled, a Go binary links against the C library, and the kernel reports a missing dynamic loader as `no such file or directory` for the binary itself. Build with CGO_ENABLED=0 or use a base that provides libc.",
+    "incorrect_feedback": "A missing execute bit gives permission denied. Scratch images run on any node of the matching architecture. /app is an absolute path; WORKDIR does not matter."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/",
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

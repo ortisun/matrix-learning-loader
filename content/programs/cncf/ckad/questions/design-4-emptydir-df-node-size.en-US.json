@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-emptydir-df-node-size",
+    "stem": "Inside a container, `df -h /scratch` for a disk-backed emptyDir with `sizeLimit: 1Gi` reports a size of 100G. What does that tell you?",
+    "options": [
+      {
+        "id": "misconfigured",
+        "text": "The sizeLimit was not applied, so the volume is unlimited and the field should be moved to resources"
+      },
+      {
+        "id": "thin",
+        "text": "The provisioner created a thin-provisioned 100G volume that will grow up to the limit"
+      },
+      {
+        "id": "node-fs",
+        "text": "The volume is a directory on the node's filesystem; df shows that filesystem, not the limit"
+      },
+      {
+        "id": "cached",
+        "text": "df reads cached values from the image layer and is meaningless inside containers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-fs",
+    "correct_feedback": "A disk-backed emptyDir is a directory on the node's kubelet filesystem. df reports the whole filesystem; the 1Gi sizeLimit is enforced by eviction, not by a smaller filesystem.",
+    "incorrect_feedback": "The limit is applied, just not as a filesystem size. No provisioner is involved in emptyDir. df inside a container reports the real filesystem behind the path, which is why it is useful for checking mounts."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+  ]
+}

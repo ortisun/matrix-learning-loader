@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-arg-vs-env",
+    "stem": "A Dockerfile has `ARG APP_VERSION=1.0` and `RUN echo $APP_VERSION > /version`. At runtime, the application reads the environment variable `APP_VERSION` and finds it empty. Why?",
+    "options": [
+      {
+        "id": "from",
+        "text": "The ARG must be declared before FROM for any later step to read it at all"
+      },
+      {
+        "id": "quote",
+        "text": "The RUN step needs ${APP_VERSION} in braces, otherwise it expands to empty"
+      },
+      {
+        "id": "override",
+        "text": "Kubernetes clears environment variables that came from the image config before the container starts"
+      },
+      {
+        "id": "scope",
+        "text": "ARG values exist only during the build and are not in the container's environment"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "scope",
+    "correct_feedback": "ARG defines a build-time variable. To make the value available at runtime, copy it into the config with ENV APP_VERSION=$APP_VERSION.",
+    "incorrect_feedback": "An ARG declared before FROM is outside every stage and must be redeclared inside one to be used; declaring it inside the stage is correct here. Both $VAR and ${VAR} expand in a shell. Kubernetes merges image ENV with the Pod's env; it does not clear image variables."
+  },
+  "references": [
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

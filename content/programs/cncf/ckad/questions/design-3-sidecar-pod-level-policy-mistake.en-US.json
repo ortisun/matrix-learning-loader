@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-sidecar-pod-level-policy-mistake",
+    "stem": "A developer puts a tail -F log shipper in initContainers and sets restartPolicy: Always at the Pod level only. The Pod is stuck in Init:0/1. Why?",
+    "options": [
+      {
+        "id": "regular",
+        "text": "Without a container-level restartPolicy it is a regular init container that never exits"
+      },
+      {
+        "id": "probe",
+        "text": "A sidecar needs a startupProbe before the kubelet will move on to the app container"
+      },
+      {
+        "id": "order",
+        "text": "Sidecars must be listed after all regular init containers to be recognised as such"
+      },
+      {
+        "id": "image",
+        "text": "tail -F requires the file to exist first, so the init container is crash-looping"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "regular",
+    "correct_feedback": "Only restartPolicy: Always on the container itself marks a sidecar. As a regular init container, the shipper must exit before the app starts, and tail -F never exits, so initialization never completes.",
+    "incorrect_feedback": "Without a startupProbe a sidecar counts as started once its process runs. Sidecars may appear anywhere in the list. tail -F waits for a missing file instead of failing, and Init:0/1 with no restarts points to a running, not crashing, container."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+  ]
+}

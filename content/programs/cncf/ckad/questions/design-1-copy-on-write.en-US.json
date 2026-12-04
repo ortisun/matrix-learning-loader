@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-copy-on-write",
+    "stem": "An app writes uploaded files to `/var/uploads` inside its container, with no volume. After a liveness failure the container restarts and the files are gone. Why?",
+    "options": [
+      {
+        "id": "gc",
+        "text": "The kubelet's image garbage collector deletes files that the image does not contain"
+      },
+      {
+        "id": "cow",
+        "text": "Writes go to the container's writable layer, which a new container does not inherit"
+      },
+      {
+        "id": "readonly",
+        "text": "Image layers are read-only, so writes to /var/uploads were silently discarded"
+      },
+      {
+        "id": "overlay",
+        "text": "overlayfs keeps writes in memory only until the container is next restarted"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cow",
+    "correct_feedback": "Each container gets a fresh writable layer on top of the image. A restart creates a new container, so earlier writes are not there. Persist data in a volume.",
+    "incorrect_feedback": "Image garbage collection removes unused images, not files. The writes did succeed, copy-on-write into the upper layer. The upper layer is on disk, but it belongs to the old container."
+  },
+  "references": [
+    "https://docs.kernel.org/filesystems/overlayfs.html",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

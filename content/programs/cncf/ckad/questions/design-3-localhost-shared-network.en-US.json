@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-localhost-shared-network",
+    "stem": "Your orders container connects to localhost:6379, and a redis-proxy container in the same Pod listens on port 6379. The connection works without any Service. Why?",
+    "options": [
+      {
+        "id": "dns",
+        "text": "CoreDNS resolves localhost to the Pod IP inside every Pod"
+      },
+      {
+        "id": "netns",
+        "text": "Both containers join the one network namespace of the Pod sandbox"
+      },
+      {
+        "id": "kubeproxy",
+        "text": "kube-proxy adds a loopback rule for every declared containerPort"
+      },
+      {
+        "id": "hostnet",
+        "text": "Pods use hostNetwork by default, so the node's loopback is shared"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "netns",
+    "correct_feedback": "All containers of a Pod are started into the network namespace created for the Pod sandbox, so they share one IP address, one loopback interface and one port space. localhost in one container is localhost in the others.",
+    "incorrect_feedback": "localhost never goes through DNS or CoreDNS; it is the loopback interface of the namespace. kube-proxy programs Service virtual IPs, not loopback, and containerPort is informational. hostNetwork is false by default; with it, the Pod would share the node's network instead."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/",
+    "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+  ]
+}

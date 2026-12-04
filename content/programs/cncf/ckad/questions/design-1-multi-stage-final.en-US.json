@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-multi-stage-final",
+    "stem": "A multi-stage Dockerfile has stage `build` (FROM golang, compiles `/out/api`) and a final stage `FROM gcr.io/distroless/static-debian12` with `COPY --from=build /out/api /api`. What does the pushed image contain?",
+    "options": [
+      {
+        "id": "both",
+        "text": "Both stages' layers, with the build stage hidden behind a whiteout layer"
+      },
+      {
+        "id": "toolchain",
+        "text": "The Go toolchain layers, because COPY --from links to the stage"
+      },
+      {
+        "id": "source",
+        "text": "The compiled binary plus the source, which COPY --from always includes"
+      },
+      {
+        "id": "final",
+        "text": "Only the distroless base layers and the one new layer holding /api"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "final",
+    "correct_feedback": "Only the last stage (or the one selected with --target) becomes the image. COPY --from copies files out of another stage into a new layer; nothing else from that stage is included.",
+    "incorrect_feedback": "Earlier stages are not part of the output, hidden or otherwise. COPY --from copies files, not layers, so no toolchain layer is linked. It copies exactly the path named, here only the binary."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/"
+  ]
+}

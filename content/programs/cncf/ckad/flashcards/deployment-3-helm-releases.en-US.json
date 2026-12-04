@@ -1,0 +1,502 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-3",
+  "deck": "deployment-3-helm-releases",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Helm: charts, releases and their lifecycle",
+  "cards": [
+    {
+      "id": "helm-client-only",
+      "front": "Does Helm 3 or 4 run a component inside the cluster?",
+      "back": "No. Helm is a client only: the helm binary uses your kubeconfig and talks to the API server with your credentials, so your RBAC permissions limit what it can do.",
+      "references": [
+        "https://helm.sh/docs/faq/changes_since_helm2/"
+      ]
+    },
+    {
+      "id": "chart-def",
+      "front": "What is a Helm chart?",
+      "back": "A versioned package of templated Kubernetes manifests plus default configuration (values.yaml), described by Chart.yaml.",
+      "references": [
+        "https://helm.sh/docs/topics/charts/"
+      ]
+    },
+    {
+      "id": "release-def",
+      "front": "What is a Helm release?",
+      "back": "One installation of a chart in a namespace under a name you choose. The same chart can be installed many times as different releases.",
+      "references": [
+        "https://helm.sh/docs/intro/using_helm/"
+      ]
+    },
+    {
+      "id": "revision-def",
+      "front": "What is a release revision?",
+      "back": "A numbered version of a release. Each install, upgrade and rollback records a new revision; numbers only grow.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_history/"
+      ]
+    },
+    {
+      "id": "chart-version-vs-app",
+      "front": "Which Chart.yaml field does --version select: version or appVersion?",
+      "back": "version, the chart's own semantic version. appVersion is informational and records the application version the chart deploys by default.",
+      "references": [
+        "https://helm.sh/docs/topics/charts/",
+        "https://helm.sh/docs/helm/helm_show_chart/"
+      ]
+    },
+    {
+      "id": "api-sees-manifests",
+      "front": "What does the API server receive from helm install?",
+      "back": "Plain Kubernetes manifests that Helm rendered locally from the chart's templates and the merged values. The cluster never sees templates.",
+      "references": [
+        "https://helm.sh/docs/topics/charts/"
+      ]
+    },
+    {
+      "id": "latest-stable",
+      "front": "Which chart version does helm install pick without --version?",
+      "back": "The latest stable version in your cached index. Pre-releases such as 7.0.0-rc.1 are skipped unless you pass --devel or name them.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "caret-constraint",
+      "front": "What does --version '^6.0.0' allow?",
+      "back": "Any 6.x.y version at or above 6.0.0; Helm installs the highest match. A caret constraint keeps the major version fixed.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/",
+        "https://semver.org/"
+      ]
+    },
+    {
+      "id": "repo-add",
+      "front": "Which command registers an HTTP chart repository named podinfo?",
+      "back": "`helm repo add podinfo https://stefanprodan.github.io/podinfo`. It stores the name and URL locally and downloads the repository's index.yaml.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_repo_add/"
+      ]
+    },
+    {
+      "id": "repo-update",
+      "front": "Why run helm repo update before searching or installing?",
+      "back": "Search and install resolve versions from the locally cached index.yaml files. repo update downloads fresh copies, so newly published versions become visible.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_repo_update/"
+      ]
+    },
+    {
+      "id": "repo-flag",
+      "front": "How do you install from an HTTP repository without adding it?",
+      "back": "Pass its URL with --repo: `helm install web podinfo --repo https://stefanprodan.github.io/podinfo`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "oci-reference",
+      "front": "How do you install version 6.17.0 of a chart stored in an OCI registry?",
+      "back": "Use the oci:// reference directly: `helm install web oci://ghcr.io/stefanprodan/charts/podinfo --version 6.17.0`. No repo add is needed.",
+      "references": [
+        "https://helm.sh/docs/topics/registries/",
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "oci-no-repo-add",
+      "front": "Why does helm repo add NAME oci://... fail?",
+      "back": "An OCI registry is not an index-based repository: it has no index.yaml to download. Use oci:// references directly instead.",
+      "references": [
+        "https://helm.sh/docs/topics/registries/"
+      ]
+    },
+    {
+      "id": "oci-no-search",
+      "front": "Does helm search repo find charts stored in OCI registries?",
+      "back": "No. It only searches the cached indexes of repositories added with helm repo add.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_search_repo/",
+        "https://helm.sh/docs/topics/registries/"
+      ]
+    },
+    {
+      "id": "registry-login",
+      "front": "Which command logs in to a private OCI chart registry?",
+      "back": "`helm registry login HOST -u USER --password-stdin`. In Helm 4 it takes the host name only, not a full URL.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_registry_login/",
+        "https://helm.sh/docs/overview/"
+      ]
+    },
+    {
+      "id": "search-hub",
+      "front": "What does helm search hub search?",
+      "back": "Artifact Hub, the public CNCF catalog of charts from many publishers, instead of your local repositories.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_search_hub/"
+      ]
+    },
+    {
+      "id": "search-versions",
+      "front": "Which flag makes helm search repo list every version of a chart?",
+      "back": "`--versions` (`-l`), one line per chart version with its app version.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_search_repo/"
+      ]
+    },
+    {
+      "id": "show-values",
+      "front": "Which command prints the configurable values of a chart before installing?",
+      "back": "`helm show values REPO/CHART [--version X]`. It prints the chart's values.yaml with defaults and comments.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_show_values/"
+      ]
+    },
+    {
+      "id": "show-chart",
+      "front": "Which command prints a chart's Chart.yaml?",
+      "back": "`helm show chart REPO/CHART`: version, appVersion, kubeVersion, dependencies and maintainers.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_show_chart/"
+      ]
+    },
+    {
+      "id": "pull-untar",
+      "front": "How do you download a chart and unpack it to read its templates?",
+      "back": "`helm pull REPO/CHART --version X --untar`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_pull/"
+      ]
+    },
+    {
+      "id": "release-name-rules",
+      "front": "What are the rules for a release name?",
+      "back": "A lowercase DNS-style name (letters, digits, dashes and dots) of at most 53 characters. Uppercase letters are rejected.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "create-namespace",
+      "front": "Which flag lets helm install create a missing release namespace?",
+      "back": "`--create-namespace`, together with `-n NAMESPACE`. The namespace is not part of the release and survives an uninstall.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "default-namespace",
+      "front": "Which namespace does Helm use when you omit -n?",
+      "back": "The namespace of the current kubeconfig context, as kubectl does.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_list/"
+      ]
+    },
+    {
+      "id": "names-per-namespace",
+      "front": "Must release names be unique across the cluster?",
+      "back": "No. Release names are scoped to the namespace, so web can exist in both shop and staging.",
+      "references": [
+        "https://helm.sh/docs/faq/changes_since_helm2/"
+      ]
+    },
+    {
+      "id": "deployed-meaning",
+      "front": "Does STATUS deployed mean the release's Pods are ready?",
+      "back": "No. Without --wait it only means the API server accepted the objects. Helm then waits only for hooks (the hookOnly strategy).",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "wait-strategies",
+      "front": "What are Helm 4's --wait strategies?",
+      "back": "watcher (what bare --wait uses), hookOnly (the default when --wait is omitted) and legacy (Helm 3's readiness checks).",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "timeout-default",
+      "front": "What is the default --timeout for install, upgrade and rollback?",
+      "back": "5m0s, applied to each Kubernetes operation, including waiting with --wait and hook Jobs.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/",
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "wait-fail",
+      "front": "What happens when an upgrade with --wait does not become ready before --timeout?",
+      "back": "The command exits non-zero and the new revision is marked failed. The previous revision stays deployed.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/",
+        "https://helm.sh/docs/helm/helm_history/"
+      ]
+    },
+    {
+      "id": "precedence-order",
+      "front": "List Helm's value sources from lowest to highest priority.",
+      "back": "Chart values.yaml, then -f files in order, then --set-json, --set, --set-string, --set-file and --set-literal, each in command-line order.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "set-beats-f",
+      "front": "Does a -f file placed after --set override it?",
+      "back": "No. Helm merges every values file first and applies the --set family afterwards, so --set wins regardless of position.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "rightmost-wins",
+      "front": "Two -f files set the same key. Which wins?",
+      "back": "The right-most file on the command line.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "maps-vs-lists",
+      "front": "How does Helm combine maps and lists from different value sources?",
+      "back": "Maps are merged key by key; lists are replaced as a whole by the higher-priority source.",
+      "references": [
+        "https://helm.sh/docs/chart_template_guide/values_files/"
+      ]
+    },
+    {
+      "id": "null-deletes",
+      "front": "How do you remove a default key from a chart's values?",
+      "back": "Set it to null, for example `--set podAnnotations.legacy=null`.",
+      "references": [
+        "https://helm.sh/docs/chart_template_guide/values_files/"
+      ]
+    },
+    {
+      "id": "unknown-key",
+      "front": "Does Helm reject a values key the chart does not use?",
+      "back": "No, unless the chart ships a values.schema.json that forbids it. Unknown keys are ignored silently.",
+      "references": [
+        "https://helm.sh/docs/chart_template_guide/values_files/",
+        "https://helm.sh/docs/topics/charts/"
+      ]
+    },
+    {
+      "id": "upgrade-values-reset",
+      "front": "On helm upgrade with some --set flags, what happens to values from earlier revisions?",
+      "back": "They are dropped: Helm starts from the chart defaults plus only the values passed now.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "upgrade-no-values",
+      "front": "What values does helm upgrade use when you pass no -f or --set at all?",
+      "back": "It reuses the last release's user-supplied values on top of the chart's defaults.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "reuse-values",
+      "front": "What does --reuse-values do on upgrade?",
+      "back": "Starts from the last release's values and merges the new -f and --set values on top. --reset-values overrides it.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "reset-values",
+      "front": "What does --reset-values do on upgrade?",
+      "back": "Discards earlier overrides and starts from the chart's built-in defaults plus the values passed now.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "reset-then-reuse",
+      "front": "What does --reset-then-reuse-values do?",
+      "back": "Resets to the new chart's defaults, applies the last release's values, then merges the new flags. Useful when changing chart versions.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "upgrade-install",
+      "front": "What does helm upgrade --install do?",
+      "back": "Upgrades the release if it exists and installs it if not, so one command works for the first and every later deploy.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "rollback-on-failure",
+      "front": "What is the Helm 4 name of Helm 3's --atomic, and what does it do?",
+      "back": "--rollback-on-failure. If the operation fails, Helm rolls back (or uninstalls a failed install) automatically; it turns on --wait with the watcher strategy.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/",
+        "https://helm.sh/docs/overview/"
+      ]
+    },
+    {
+      "id": "force-replace",
+      "front": "What is the Helm 4 name of Helm 3's --force?",
+      "back": "--force-replace: delete and recreate resources that cannot be updated in place, which causes downtime.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/",
+        "https://helm.sh/docs/overview/"
+      ]
+    },
+    {
+      "id": "history-max",
+      "front": "How many revisions does helm upgrade keep by default?",
+      "back": "10 (--history-max). 0 means no limit. Older release records are deleted.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_upgrade/"
+      ]
+    },
+    {
+      "id": "list-all-ns",
+      "front": "How do you list releases in every namespace?",
+      "back": "`helm list -A` (`--all-namespaces`).",
+      "references": [
+        "https://helm.sh/docs/helm/helm_list/"
+      ]
+    },
+    {
+      "id": "list-default-h4",
+      "front": "Which release statuses does helm list show by default in Helm 4?",
+      "back": "All statuses. Filters such as --deployed, --failed, --pending and --uninstalled narrow it. Helm 3 showed only deployed and failed unless --all was given.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_list/"
+      ]
+    },
+    {
+      "id": "history-cmd",
+      "front": "Which command lists all revisions of release web in shop?",
+      "back": "`helm history web -n shop` (alias hist), with status, chart, app version and description per revision.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_history/"
+      ]
+    },
+    {
+      "id": "statuses",
+      "front": "Name the release statuses Helm can report.",
+      "back": "unknown, deployed, uninstalled, superseded, failed, uninstalling, pending-install, pending-upgrade and pending-rollback.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_status/"
+      ]
+    },
+    {
+      "id": "superseded",
+      "front": "What does superseded mean in helm history?",
+      "back": "The revision was deployed earlier and has since been replaced by a newer successful revision.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_history/"
+      ]
+    },
+    {
+      "id": "get-values",
+      "front": "What does helm get values RELEASE print?",
+      "back": "The user-supplied values of the latest revision. Add --revision N for another revision, -o yaml to save them.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_get_values/"
+      ]
+    },
+    {
+      "id": "get-values-all",
+      "front": "What does --all add to helm get values?",
+      "back": "Prints the computed values: chart defaults merged with your overrides, as the templates received them.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_get_values/"
+      ]
+    },
+    {
+      "id": "get-manifest",
+      "front": "Which command prints the rendered objects Helm applied for a revision?",
+      "back": "`helm get manifest RELEASE --revision N`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_get_manifest/"
+      ]
+    },
+    {
+      "id": "get-metadata",
+      "front": "Which command shows a release's chart version, revision, status and apply method?",
+      "back": "`helm get metadata RELEASE`.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_get_metadata/"
+      ]
+    },
+    {
+      "id": "status-helm4",
+      "front": "What does helm status show in Helm 4 that needed a flag in Helm 3?",
+      "back": "The table of the release's resources and related Pods. Helm 3 required --show-resources.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_status/"
+      ]
+    },
+    {
+      "id": "template-cmd",
+      "front": "What does helm template do to the cluster?",
+      "back": "Nothing. It renders the chart locally and prints manifests, without contacting the API server or writing a release record.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_template/"
+      ]
+    },
+    {
+      "id": "template-default-name",
+      "front": "What release name does helm template use when you give none?",
+      "back": "release-name. Pass the real name and -n so names and namespaces match the real install.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_template/"
+      ]
+    },
+    {
+      "id": "show-only",
+      "front": "Which helm template flag prints only one template's output?",
+      "back": "`--show-only templates/deployment.yaml` (`-s`).",
+      "references": [
+        "https://helm.sh/docs/helm/helm_template/"
+      ]
+    },
+    {
+      "id": "dry-run-modes",
+      "front": "What are the --dry-run modes of helm install and upgrade?",
+      "back": "client (no cluster connection), server (contacts the cluster so lookup works) and none (the default, a real run). Nothing is persisted in client or server mode.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_install/"
+      ]
+    },
+    {
+      "id": "rollback-cmd",
+      "front": "What does helm rollback web 3 create?",
+      "back": "A new revision with the chart and values of revision 3, described as Rollback to 3. History is never rewritten.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_rollback/"
+      ]
+    },
+    {
+      "id": "rollback-default",
+      "front": "Which revision does helm rollback RELEASE target without a revision number?",
+      "back": "The revision just before the current one (omitting the number or passing 0).",
+      "references": [
+        "https://helm.sh/docs/helm/helm_rollback/"
+      ]
+    },
+    {
+      "id": "secret-storage",
+      "front": "Where does Helm store release revisions by default?",
+      "back": "As Secrets named sh.helm.release.v1.RELEASE.vREVISION, of type helm.sh/release.v1, in the release namespace.",
+      "references": [
+        "https://helm.sh/docs/faq/changes_since_helm2/",
+        "https://helm.sh/docs/topics/advanced/"
+      ]
+    }
+  ]
+}

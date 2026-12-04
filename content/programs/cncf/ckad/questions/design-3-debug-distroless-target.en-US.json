@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-debug-distroless-target",
+    "stem": "The api container's image is distroless, so kubectl exec -- sh fails. You want to run ps and inspect its files without restarting it. Which command fits?",
+    "options": [
+      {
+        "id": "copy",
+        "text": "kubectl debug api-0 --copy-to=api-dbg --set-image=api=busybox:1.36"
+      },
+      {
+        "id": "exec",
+        "text": "kubectl exec -it api-0 -c api --image=busybox:1.36 -- sh"
+      },
+      {
+        "id": "run",
+        "text": "kubectl run dbg --image=busybox:1.36 --namespace-of=api-0 -- sh"
+      },
+      {
+        "id": "target",
+        "text": "kubectl debug -it api-0 --image=busybox:1.36 --target=api -- sh"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "target",
+    "correct_feedback": "kubectl debug adds an ephemeral container to the running Pod; --target joins the api container's process namespace, so ps shows its processes and /proc/<pid>/root exposes its files.",
+    "incorrect_feedback": "--copy-to with --set-image replaces the app image in a new Pod, so you would not see the running process. kubectl exec has no --image flag. kubectl run creates a separate Pod with its own namespaces."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+  ]
+}

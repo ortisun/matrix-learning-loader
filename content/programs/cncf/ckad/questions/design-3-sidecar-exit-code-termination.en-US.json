@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-sidecar-exit-code-termination",
+    "stem": "Your alerting flags that a log-shipper sidecar exits with code 137 every time a Pod is deleted after a long drain. What is the right interpretation?",
+    "options": [
+      {
+        "id": "oom",
+        "text": "The sidecar is being OOMKilled and needs a higher memory limit"
+      },
+      {
+        "id": "bug",
+        "text": "A kubelet bug: sidecars should always get the full 30 seconds after the app"
+      },
+      {
+        "id": "probe",
+        "text": "Its liveness probe fails during shutdown and the kubelet kills it with SIGKILL"
+      },
+      {
+        "id": "normal",
+        "text": "Expected: it was killed at the end of the grace period after the app drained"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "normal",
+    "correct_feedback": "Sidecars get SIGTERM only after the app exits, inside the same terminationGracePeriodSeconds. If the app uses most of it, the sidecar is killed quickly, and non-zero sidecar exit codes during termination are normal.",
+    "incorrect_feedback": "137 means SIGKILL, which also happens at the grace-period deadline; OOM would show reason OOMKilled while running. There is no separate 30-second budget per sidecar. Probes stop mattering once termination starts."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+  ]
+}

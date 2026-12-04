@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-non-numeric-user",
+    "stem": "A Pod sets `securityContext.runAsNonRoot: true`. Its image's Dockerfile ends with `USER app`. The container status shows `CreateContainerConfigError`. What is the cause?",
+    "options": [
+      {
+        "id": "cannotverify",
+        "text": "The kubelet cannot verify a non-numeric user is not root"
+      },
+      {
+        "id": "nouser",
+        "text": "The user app does not exist in /etc/passwd of the image"
+      },
+      {
+        "id": "pss",
+        "text": "The restricted Pod Security Standard forbids USER in images"
+      },
+      {
+        "id": "capabilities",
+        "text": "The user app lacks the capability to start a container process"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cannotverify",
+    "correct_feedback": "With runAsNonRoot, the kubelet must prove the UID is not 0. It cannot resolve a user name from the image, so it refuses with `image has non-numeric user (app), cannot verify user is non-root`. Use a numeric USER, or set runAsUser in the Pod.",
+    "incorrect_feedback": "A missing passwd entry would fail later at start, with a different error. Pod Security Standards check the Pod spec, not the Dockerfile, and they favor non-root users. Capabilities are unrelated to starting the process as a given user."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}
