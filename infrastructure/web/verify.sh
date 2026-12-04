@@ -14,9 +14,10 @@ gateway_pid=
 broker_pid=
 model_pid=
 essay_model_pid=
+speech_model_pid=
 cleanup() {
     local child
-    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$model_pid" "$essay_model_pid" "$pid"; do
+    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$model_pid" "$essay_model_pid" "$speech_model_pid" "$pid"; do
         if [[ -n $child ]]; then kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi
     done
     docker rm -fv "$name-excalidraw" >/dev/null 2>&1 || true
@@ -348,6 +349,9 @@ GRANT EXECUTE ON FUNCTION
     assessment.record_notebook_answer(text,uuid,integer,text,text,text,text),
     assessment.question_bank(text,uuid,text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.capture_notebook_mistake(text,uuid,integer) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.submit_speech_recording(text,uuid,text,text,text,bytea),
+    workspace.speech_recordings(text), workspace.read_speech_recording(text,uuid),
+    workspace.delete_speech_recording(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.agents_overview(text,text),
     workspace.decide_coach_insight(text,text,text), workspace.set_coach_fact_hidden(text,text,boolean),
     workspace.set_coach_enabled(text,boolean) TO web_test;
@@ -484,6 +488,28 @@ cargo build --locked -p generation-worker --bin essay-grading-worker
 export TEST_ESSAY_WORKER_BIN="$PWD/target/debug/essay-grading-worker"
 export TEST_ESSAY_WORKER_DATABASE_URL="postgres://essay_grader_test:$password@127.0.0.1:$dbport/postgres"
 export ESSAY_GRADING_MODEL=essay-grader
+# ADR 0026: a loopback stand-in for OpenAI transcription and the worker that calls it.
+export TEST_SPEECH_MODEL_LOG="$tmp/speech-model.jsonl"
+: > "$TEST_SPEECH_MODEL_LOG"
+node tests/browser/fake-transcription.mjs "$TEST_SPEECH_MODEL_LOG" > "$tmp/speech-model" 2>&1 &
+speech_model_pid=$!
+for ((attempt=0; attempt<50; attempt++)); do
+    TEST_SPEECH_MODEL_ORIGIN=$(head -n 1 "$tmp/speech-model")
+    [[ $TEST_SPEECH_MODEL_ORIGIN == http://127.0.0.1:* ]] && break
+    sleep .1
+done
+[[ $TEST_SPEECH_MODEL_ORIGIN == http://127.0.0.1:* ]]
+export TEST_SPEECH_MODEL_ORIGIN
+db -v pw="$password" <<'SQL'
+CREATE ROLE speech_worker_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA workspace TO speech_worker_test;
+GRANT EXECUTE ON FUNCTION workspace.claim_speech_transcription(),
+    workspace.finish_speech_transcription(uuid,uuid,text,jsonb,text,real) TO speech_worker_test;
+SQL
+cargo build --locked -p generation-worker --bin speech-transcription-worker
+export TEST_SPEECH_WORKER_BIN="$PWD/target/debug/speech-transcription-worker"
+export TEST_SPEECH_WORKER_DATABASE_URL="postgres://speech_worker_test:$password@127.0.0.1:$dbport/postgres"
+export SPEECH_TRANSCRIPTION_ENABLED=true
 db < infrastructure/web/examination-fixture.sql
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/blueprint-studio.sql
 if [[ ${VERIFY_SCENARIO_STUDIO:-0} == 1 ]]; then
@@ -533,6 +559,7 @@ db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-d
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learner-tracks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/question-notebooks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/essay-grading.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/speech-recordings.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/agents-coach.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql

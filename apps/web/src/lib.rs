@@ -69,6 +69,7 @@ pub mod review_page;
 #[cfg(feature = "ssr")]
 pub mod scenario_studio;
 pub mod shell;
+pub mod speaking_page;
 #[cfg(feature = "ssr")]
 pub mod statistics_view;
 #[cfg(feature = "ssr")]
@@ -283,6 +284,12 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Agents(Box<agents_page::AgentsPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Speaking(Box<speaking_page::SpeakingPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    SpeakingRecording(Box<speaking_page::RecordingPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Readiness(Box<readiness::Readiness>),
@@ -529,6 +536,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::Agents(_) => "/agents".to_owned(),
         #[cfg(feature = "ssr")]
+        Page::Speaking(_) => "/speaking".to_owned(),
+        #[cfg(feature = "ssr")]
+        Page::SpeakingRecording(page) => format!("/speaking/{}", page.recording),
+        #[cfg(feature = "ssr")]
         Page::Readiness(readiness) => format!("/readiness{}", readiness.query),
         #[cfg(feature = "ssr")]
         Page::Library(_) => "/library".to_owned(),
@@ -682,6 +693,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         Page::Essay(page) => essays_page::essay_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Agents(page) => agents_page::agents_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::Speaking(page) => speaking_page::speaking_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::SpeakingRecording(page) => speaking_page::recording_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Readiness(readiness) => view! {
             <readiness::ReadinessScreen locale readiness=*readiness/>

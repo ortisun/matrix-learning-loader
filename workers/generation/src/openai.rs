@@ -1,7 +1,8 @@
-//! OpenAI Chat Completions adapter for pinned, dated model snapshots.
+//! OpenAI adapter: Chat Completions for pinned, dated model snapshots, and
+//! audio transcription with per-word timestamps (ADR 0026).
 
 use reqwest::{Client, RequestBuilder};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{fmt, time::Duration};
@@ -12,6 +13,10 @@ const PROMPT_LIMIT: usize = 64 * 1024;
 const RESPONSE_LIMIT: usize = 256 * 1024;
 const MAX_COMPLETION_TOKENS: u32 = 16_000;
 const PRODUCTION_ORIGIN: &str = "https://api.openai.com/v1/";
+/// The transcription model; it returns per-word timestamps.
+pub const TRANSCRIPTION_MODEL: &str = "whisper-1";
+const AUDIO_LIMIT: usize = 10 * 1024 * 1024;
+const TRANSCRIPT_LIMIT: usize = 2 * 1024 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
@@ -160,6 +165,63 @@ impl OpenAi {
         parse_chat(model, &response?)
     }
 
+    /// Transcribe a recording with per-word timestamps. `language` is the
+    /// ISO-639-1 code of the speech, such as `pt` or `en`.
+    pub async fn transcribe(
+        &self,
+        audio: &[u8],
+        content_type: &str,
+        language: &str,
+    ) -> Result<Transcript, Error> {
+        let extension = match content_type {
+            "audio/webm" => "webm",
+            "audio/ogg" => "ogg",
+            "audio/mp4" => "mp4",
+            "audio/mpeg" => "mp3",
+            "audio/wav" | "audio/x-wav" => "wav",
+            "audio/x-m4a" => "m4a",
+            _ => return Err(Error::Configuration),
+        };
+        if audio.is_empty() || audio.len() > AUDIO_LIMIT || !matches!(language, "pt" | "en") {
+            return Err(Error::Configuration);
+        }
+        let boundary = format!("matrix-{}", hex(&Sha256::digest(audio))[..32].to_owned());
+        let mut body = Vec::with_capacity(audio.len() + 1024);
+        for (name, value) in [
+            ("model", TRANSCRIPTION_MODEL),
+            ("response_format", "verbose_json"),
+            ("timestamp_granularities[]", "word"),
+            ("language", language),
+        ] {
+            body.extend_from_slice(
+                format!(
+                    "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+                )
+                .as_bytes(),
+            );
+        }
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"recording.{extension}\"\r\nContent-Type: {content_type}\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(audio);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let endpoint = self
+            .origin
+            .join("audio/transcriptions")
+            .map_err(|_| Error::Configuration)?;
+        let request = self
+            .authorized(self.client.post(endpoint))
+            .header(
+                reqwest::header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .body(body);
+        parse_transcript(&bounded_to(request, TRANSCRIPT_LIMIT).await?)
+    }
+
     async fn verify_pin(&self, model: &str) -> Result<(), Error> {
         let endpoint = self
             .origin
@@ -175,24 +237,81 @@ impl OpenAi {
 }
 
 async fn bounded(request: RequestBuilder) -> Result<Vec<u8>, Error> {
+    bounded_to(request, RESPONSE_LIMIT).await
+}
+
+async fn bounded_to(request: RequestBuilder, limit: usize) -> Result<Vec<u8>, Error> {
     let mut response = request.send().await.map_err(|_| Error::Transport)?;
     if !response.status().is_success() {
         return Err(Error::Transport);
     }
     if response
         .content_length()
-        .is_some_and(|length| length > RESPONSE_LIMIT as u64)
+        .is_some_and(|length| length > limit as u64)
     {
         return Err(Error::InvalidResponse);
     }
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| Error::Transport)? {
-        if body.len().saturating_add(chunk.len()) > RESPONSE_LIMIT {
+        if body.len().saturating_add(chunk.len()) > limit {
             return Err(Error::InvalidResponse);
         }
         body.extend_from_slice(&chunk);
     }
     Ok(body)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TimedWord {
+    pub word: String,
+    pub start: f32,
+    pub end: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Transcript {
+    pub text: String,
+    pub duration: f32,
+    pub words: Vec<TimedWord>,
+}
+
+/// Accept a verbose transcription only with sane, ordered word times.
+fn parse_transcript(body: &[u8]) -> Result<Transcript, Error> {
+    let transcript: Transcript = serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|root| {
+            Some(Transcript {
+                text: root.get("text")?.as_str()?.to_owned(),
+                duration: root.get("duration")?.as_f64()? as f32,
+                words: serde_json::from_value(root.get("words")?.clone()).ok()?,
+            })
+        })
+        .ok_or(Error::InvalidResponse)?;
+    let ordered = transcript
+        .words
+        .windows(2)
+        .all(|pair| pair[0].start <= pair[1].start);
+    let sane = transcript.words.iter().all(|word| {
+        word.start.is_finite()
+            && word.end.is_finite()
+            && word.start >= 0.0
+            && word.end >= word.start
+            && word.end <= transcript.duration + 1.0
+            && word.word.chars().count() <= 200
+    });
+    if !transcript.duration.is_finite()
+        || !(0.0..=3600.0).contains(&transcript.duration)
+        || !ordered
+        || !sane
+        || transcript.words.len() > 20_000
+    {
+        return Err(Error::InvalidResponse);
+    }
+    Ok(transcript)
 }
 
 fn parse_chat(model: &str, body: &[u8]) -> Result<String, Error> {
@@ -240,6 +359,19 @@ mod tests {
 
     const MODEL: &str = "gpt-5.5-2026-04-23";
     const KEY: &str = "sk-test-0123456789abcdefghij";
+
+    #[test]
+    fn transcripts_need_ordered_sane_word_times() {
+        let good = br#"{"text":"o pod","duration":1.2,"words":[{"word":"o","start":0.0,"end":0.3},{"word":"pod","start":0.4,"end":0.9}],"language":"portuguese"}"#;
+        let parsed = parse_transcript(good).unwrap();
+        assert_eq!(parsed.words.len(), 2);
+        assert_eq!(parsed.words[1].word, "pod");
+        let unordered = br#"{"text":"a b","duration":2,"words":[{"word":"b","start":1.0,"end":1.5},{"word":"a","start":0.0,"end":0.5}]}"#;
+        assert_eq!(parse_transcript(unordered), Err(Error::InvalidResponse));
+        let beyond = br#"{"text":"a","duration":1,"words":[{"word":"a","start":0.0,"end":9.0}]}"#;
+        assert_eq!(parse_transcript(beyond), Err(Error::InvalidResponse));
+        assert_eq!(parse_transcript(b"{}"), Err(Error::InvalidResponse));
+    }
 
     #[derive(Clone)]
     struct Fake {

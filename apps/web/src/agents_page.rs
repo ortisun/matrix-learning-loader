@@ -367,17 +367,17 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
         Agent {
             name: locale.text("Speaking coach", "Coach de oratória e dicção"),
             description: locale.text(
-                "Will listen to your presentations and measure pace, pauses and clarity.",
-                "Vai ouvir suas apresentações e medir ritmo, pausas e clareza.",
+                "Listens to your recorded talks and measures pace, pauses and filler words, after you consent.",
+                "Ouve suas falas gravadas e mede ritmo, pausas e vícios de linguagem, depois do seu consentimento.",
             ),
-            state: locale.text("Soon", "Em breve"),
-            tone: "quiet",
+            state: locale.text("Ready", "Pronto"),
+            tone: "accent",
             status: locale
-                .text("Coming soon (voice)", "Em breve (voz)")
+                .text("Pace, pauses and fillers per talk", "Ritmo, pausas e vícios por fala")
                 .to_owned(),
-            href: None,
-            cta: "",
-            soon: true,
+            href: Some(format!("/{code}/speaking")),
+            cta: locale.text("Practise now", "Treinar agora"),
+            soon: false,
         },
     ]
 }
