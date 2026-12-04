@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-lb-pending-bare-metal",
+    "stem": "On a kubeadm cluster running on your own servers, a new LoadBalancer Service shows EXTERNAL-IP <pending> for an hour. Its node port works. What is the most likely cause and fix?",
+    "options": [
+      {
+        "id": "quota",
+        "text": "A ResourceQuota on services.loadbalancers is holding back the address"
+      },
+      {
+        "id": "no-controller",
+        "text": "No load balancer implementation runs; install one such as MetalLB"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS cannot resolve the load balancer's name; restart CoreDNS"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy must be restarted before it can request an address"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-controller",
+    "correct_feedback": "Kubernetes ships no load balancer. Without a cloud controller manager or an implementation such as MetalLB, kube-vip or Cilium's load balancer IPAM, nobody writes an address into status.loadBalancer, so the Service stays pending while its cluster IP and node ports work. Install one, or use NodePort.",
+    "incorrect_feedback": "A services.loadbalancers quota rejects the Service at creation instead of leaving it pending. CoreDNS plays no part in assigning external addresses. kube-proxy programs rules for addresses that already exist; it never allocates them."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://metallb.io/concepts/"
+  ]
+}

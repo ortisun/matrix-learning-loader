@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-conntrack-reply",
+    "stem": "kube-proxy DNATs a client Pod's packet from ClusterIP 10.96.0.50:80 to Pod 10.244.2.7:8080. Why does the client receive replies that appear to come from 10.96.0.50:80?",
+    "options": [
+      {
+        "id": "conntrack",
+        "text": "Conntrack recorded the DNAT and reverses it automatically on reply packets"
+      },
+      {
+        "id": "second-rule",
+        "text": "kube-proxy installs a matching SNAT rule that rewrites each reply's source"
+      },
+      {
+        "id": "app",
+        "text": "The backend reads the original destination and sends replies from that address"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS rewrites the reply's source to the ClusterIP it returned in DNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "conntrack",
+    "correct_feedback": "NAT is decided on the first packet of a connection and stored in the conntrack entry, which applies the inverse translation to every reply in that flow.",
+    "incorrect_feedback": "No per-reply SNAT rule is installed; the conntrack entry handles replies. Applications never see the original ClusterIP and reply from their own address, and CoreDNS only answers DNS queries, playing no part once the connection is established."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/iptables.8.html",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-exam-survive-reboot",
+    "stem": "An exam task says: 'The kubelet on node01 is not running. Fix it so the node is Ready and stays Ready after a reboot.' You found that the drop-in points ExecStart to /usr/local/bin/kubelet but the binary is /usr/bin/kubelet. Which sequence completes the task?",
+    "options": [
+      {
+        "id": "reinstall",
+        "text": "Run kubeadm reset, then kubeadm join with a new token, then check the node is Ready"
+      },
+      {
+        "id": "symlink-start",
+        "text": "Start /usr/bin/kubelet with nohup using the drop-in's flags, then check the node"
+      },
+      {
+        "id": "full",
+        "text": "Fix the path, systemctl daemon-reload, systemctl enable --now kubelet, verify"
+      },
+      {
+        "id": "restart-only",
+        "text": "Fix the drop-in path, systemctl restart kubelet, then check that the node is Ready"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "full",
+    "correct_feedback": "After editing a drop-in, systemd must reload it; enable --now starts the kubelet and makes it start on boot (use restart if it is already enabled and running); checking the node with kubectl get nodes confirms the result the grader will check.",
+    "incorrect_feedback": "Without daemon-reload, the restart keeps the old path. A manually started process is not supervised and does not survive a reboot. Resetting and rejoining is slow and destroys the node's state for no reason."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/",
+    "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+  ]
+}

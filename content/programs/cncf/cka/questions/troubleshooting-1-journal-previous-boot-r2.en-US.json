@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-journal-previous-boot",
+    "stem": "A node rebooted unexpectedly, and you want the kubelet log from just before the crash. journalctl -b -1 -u kubelet reports that the boot cannot be found. What is the likely reason?",
+    "options": [
+      {
+        "id": "root",
+        "text": "Only the kubelet's own user can read its journal entries"
+      },
+      {
+        "id": "volatile",
+        "text": "Journald kept logs only in /run, which a reboot clears"
+      },
+      {
+        "id": "wrong-flag",
+        "text": "-b -1 means the next boot; use -b +1 for the previous one"
+      },
+      {
+        "id": "kubelet-file",
+        "text": "The kubelet writes its logs only to /var/log/kubelet.log"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "volatile",
+    "correct_feedback": "Previous boots are only available if journald stores logs on disk. With the common Storage=auto default, that requires the /var/log/journal directory to exist; otherwise the journal is volatile and lives in /run. Create the directory or set Storage=persistent.",
+    "incorrect_feedback": "-b -1 does mean the previous boot. On systemd hosts the kubelet logs to the journal. Root can read every journal entry; the kubelet usually runs as root anyway."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html",
+    "https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html"
+  ]
+}

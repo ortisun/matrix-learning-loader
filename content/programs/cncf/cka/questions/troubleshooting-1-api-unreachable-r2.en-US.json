@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-api-unreachable",
+    "stem": "From your terminal, kubectl get nodes returns 'The connection to the server 10.0.0.10:6443 was refused - did you specify the right host or port?'. What is the most useful first check?",
+    "options": [
+      {
+        "id": "context-then-cp",
+        "text": "Check the kubeconfig context, then the kubelet and kube-apiserver on the control plane"
+      },
+      {
+        "id": "workers",
+        "text": "Restart the kubelet on every worker so the nodes register with the API server again"
+      },
+      {
+        "id": "drain",
+        "text": "Drain and uncordon the control plane node so the kube-apiserver Pod is rescheduled"
+      },
+      {
+        "id": "coredns",
+        "text": "Restart CoreDNS, since kubectl resolves the API server address through cluster DNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "context-then-cp",
+    "correct_feedback": "A refused connection means nothing is listening at that address. Either kubectl points at the wrong endpoint, or the API server is down, which on kubeadm clusters means checking the control plane kubelet and the static Pod with crictl.",
+    "incorrect_feedback": "Worker kubelets do not serve the API, and restarting them cannot open port 6443 on the control plane. Draining needs a working API, and kube-apiserver is a static Pod that is never rescheduled. kubectl resolves the server address with the host's resolver, not CoreDNS, and here it already has an IP address."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

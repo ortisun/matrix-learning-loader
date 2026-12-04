@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-status-observed-generation",
+    "stem": "Right after `kubectl apply`, `kubectl rollout status` prints \"Waiting for deployment spec update to be observed...\". What does this tell you?",
+    "options": [
+      {
+        "id": "generation",
+        "text": "status.observedGeneration still lags metadata.generation for the new spec"
+      },
+      {
+        "id": "pull",
+        "text": "The kubelet is still pulling the new image on every node chosen for the new Pods"
+      },
+      {
+        "id": "paused",
+        "text": "The Deployment is paused, so the new spec is queued until you resume"
+      },
+      {
+        "id": "readiness",
+        "text": "The new Pods exist but have not yet passed their readiness probes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "generation",
+    "correct_feedback": "Every spec change increments metadata.generation, and the controller copies it to status.observedGeneration once it has acted on that spec. Until then the status still describes the previous spec, so rollout status waits.",
+    "incorrect_feedback": "Image pulls and readiness appear later as \"new replicas have been updated\" or \"updated replicas are available\" messages. A paused Deployment still has its spec observed; this message only means the controller has not caught up with the latest generation yet."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_status/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/apps/deployment-v1/"
+  ]
+}

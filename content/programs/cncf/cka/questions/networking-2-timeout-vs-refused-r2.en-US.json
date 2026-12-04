@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-timeout-vs-refused",
+    "stem": "From an allowed client, wget to api:8080 fails instantly with Connection refused. Is a NetworkPolicy the likely cause?",
+    "options": [
+      {
+        "id": "policy",
+        "text": "Yes: the policy engine answers blocked ports with a TCP reset"
+      },
+      {
+        "id": "dns",
+        "text": "Yes: an instant refusal means DNS egress to CoreDNS is blocked"
+      },
+      {
+        "id": "refused-not-policy",
+        "text": "Unlikely: the packet reached the Pod, and nothing listens on 8080"
+      },
+      {
+        "id": "egress",
+        "text": "Yes: the client's egress policy rejects the SYN locally with a reset"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "refused-not-policy",
+    "correct_feedback": "Most NetworkPolicy implementations drop packets, which shows up as a timeout. An immediate RST means the packet got through and the kernel found no listener on that port, so check the containerPort, the application and the Service mapping.",
+    "incorrect_feedback": "Policies usually drop rather than reject, so a blocked port times out. A DNS problem prints a resolution error, not a refusal. Egress isolation also drops, so it would time out too."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-tty-merges-streams",
+    "stem": "A container spec sets `tty: true`. On the node, every line of its log is tagged `stdout`, even the errors, and lines end with `\\r`. Why?",
+    "options": [
+      {
+        "id": "pty",
+        "text": "Both streams share one pseudo-terminal, whose line discipline adds `\\r`"
+      },
+      {
+        "id": "bug",
+        "text": "The CRI log writer has a known bug that affects every interactive container"
+      },
+      {
+        "id": "stdin",
+        "text": "`tty: true` closes stderr, so the application writes errors to stdout"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet rewrites stderr as stdout for interactive containers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pty",
+    "correct_feedback": "With a terminal, fd 1 and fd 2 point to the same pty, so the runtime cannot tell the streams apart, and the terminal line discipline turns each `\\n` into `\\r\\n`. Use `tty: true` only for interactive containers.",
+    "incorrect_feedback": "It is designed behaviour, not a bug. stderr is not closed, it simply points to the same terminal. The kubelet does not rewrite log records."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/",
+    "https://man7.org/linux/man-pages/man7/pty.7.html"
+  ]
+}

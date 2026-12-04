@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-client-ca-path",
+    "stem": "The kubelet exits at startup. Its log says it is unable to load the client CA file /etc/kubernetes/pki/ca.cert: no such file or directory. What is the fix?",
+    "options": [
+      {
+        "id": "daemon-reload",
+        "text": "Run systemctl daemon-reload so the kubelet rereads config.yaml, then restart"
+      },
+      {
+        "id": "fix-clientca",
+        "text": "Correct clientCAFile in config.yaml to /etc/kubernetes/pki/ca.crt and restart"
+      },
+      {
+        "id": "regen-ca",
+        "text": "Regenerate the cluster CA with kubeadm init phase certs ca, then restart"
+      },
+      {
+        "id": "kubeconfig-ca",
+        "text": "Replace certificate-authority-data in /etc/kubernetes/kubelet.conf, restart"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fix-clientca",
+    "correct_feedback": "authentication.x509.clientCAFile in /var/lib/kubelet/config.yaml tells the kubelet which CA signs the client certificates it accepts. The path has a typo (.cert instead of .crt); fixing it and restarting is enough.",
+    "incorrect_feedback": "Regenerating the CA would break every certificate in the cluster. The kubeconfig's CA data is for verifying the API server, not the file named in the error. daemon-reload rereads systemd unit files, not config.yaml, and the path would still be wrong."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+  ]
+}

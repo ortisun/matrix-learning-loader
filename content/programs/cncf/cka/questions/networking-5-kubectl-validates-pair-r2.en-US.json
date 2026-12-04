@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-5-kubectl-validates-pair",
+    "stem": "Someone builds a kubernetes.io/tls Secret by hand with a tls.key from an old certificate, and kubectl apply succeeds. Why did nothing catch the mismatch?",
+    "options": [
+      {
+        "id": "validated",
+        "text": "It was caught: the API server returned a warning that apply hides"
+      },
+      {
+        "id": "not-validated",
+        "text": "The API server checks that tls.crt and tls.key exist but never parses them"
+      },
+      {
+        "id": "controller",
+        "text": "The pair is checked later by the controller, which then deletes the Secret"
+      },
+      {
+        "id": "base64",
+        "text": "Base64 encoding keeps the API server from reading the certificate content"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-validated",
+    "correct_feedback": "For kubernetes.io/tls Secrets the API server requires the two keys but does not validate their values. kubectl create secret tls loads the certificate and key as a pair and fails early if they do not match, which a hand-built manifest skips.",
+    "incorrect_feedback": "No warning is hidden by apply. Controllers may log a bad pair, but they do not delete Secrets. Base64 is an encoding that the API server decodes; it simply does not check certificates."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/secret/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+  ]
+}

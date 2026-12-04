@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-hostpath-rwx-diverges",
+    "stem": "A hostPath PV is written with accessModes [ReadWriteMany]. A claim binds, and Pods on two nodes write files. What happens?",
+    "options": [
+      {
+        "id": "diverge",
+        "text": "It is accepted, but each node has its own directory, so the Pods see different data"
+      },
+      {
+        "id": "rejected",
+        "text": "The API server rejects the PV, since hostPath volumes support only ReadWriteOnce"
+      },
+      {
+        "id": "synced",
+        "text": "The kubelets on both nodes rsync the directory so that both Pods see the same files"
+      },
+      {
+        "id": "second-fails",
+        "text": "The second Pod stays ContainerCreating with a Multi-Attach error for the volume"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "diverge",
+    "correct_feedback": "The API does not check access modes against the backend. A hostPath directory exists separately on every node, so writers on two nodes never see each other's files.",
+    "incorrect_feedback": "The API does not validate access modes per volume plugin, and kubelets never synchronize directories between nodes. hostPath has no attach step, so there is no Multi-Attach error; both Pods start and write to different directories."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes.io/docs/reference/storage/volume-types/"
+  ]
+}

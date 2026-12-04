@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-refused-wrong-targetport",
+    "stem": "kubectl get endpointslices for Service api shows PORTS 9090 and two Pod IPs, and both Pods are Ready. The application inside the Pods listens on 8080. What does a client calling the Service observe, and why?",
+    "options": [
+      {
+        "id": "timeout",
+        "text": "A timeout, because kube-proxy drops traffic to ports that the Pods do not declare"
+      },
+      {
+        "id": "dns",
+        "text": "A DNS error, because the SRV record lists a port that differs from the Service port"
+      },
+      {
+        "id": "works",
+        "text": "The request succeeds, because kube-proxy discovers the listening port automatically"
+      },
+      {
+        "id": "refused-pod",
+        "text": "Connection refused, since traffic goes to port 9090 where nothing listens"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "refused-pod",
+    "correct_feedback": "The EndpointSlice PORTS column shows the resolved targetPort. Traffic is DNATed to PodIP:9090, and the Pod's kernel answers the SYN with a reset because no socket listens there.",
+    "incorrect_feedback": "kube-proxy does not inspect which ports Pods declare or listen on, and it never discovers ports. SRV records list the Service's own port, and a port mismatch has nothing to do with resolving the name to the ClusterIP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

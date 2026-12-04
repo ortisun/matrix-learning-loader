@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-cross-node",
+    "stem": "Pod-to-Pod requests work between Pods on the same node but time out between Pods on different nodes, in both directions, without any NetworkPolicy. What layer is most likely broken?",
+    "options": [
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy's iptables rules for Services, which are installed on every node"
+      },
+      {
+        "id": "inter-node",
+        "text": "The inter-node path: CNI agents, overlay tunnels, node routes or firewalls"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS answering Pod lookups with addresses from the wrong node"
+      },
+      {
+        "id": "selector",
+        "text": "The Service selectors, which match only Pods on the client's node"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "inter-node",
+    "correct_feedback": "Same-node traffic only crosses the local bridge or routes, while cross-node traffic needs the CNI's routes or tunnels and an open path between nodes. Check CNI agent Pods, ip route on nodes and cloud firewall rules (for example for VXLAN or BGP).",
+    "incorrect_feedback": "The test used Pod IPs directly, so kube-proxy's Service rules, CoreDNS and Service selectors are not involved. Selectors also never filter endpoints by the client's node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/networking/",
+    "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+  ]
+}

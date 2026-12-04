@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-emptydir-sizelimit",
+    "stem": "A Pod's disk-backed emptyDir has sizeLimit: 500Mi, and a container writes 2Gi into it. What does the kubelet do?",
+    "options": [
+      {
+        "id": "evict",
+        "text": "It evicts the Pod for exceeding the volume's ephemeral storage limit"
+      },
+      {
+        "id": "truncate",
+        "text": "It deletes the newest files in the volume until usage is under 500Mi"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing: sizeLimit only adds to the Pod's ephemeral-storage request"
+      },
+      {
+        "id": "expand",
+        "text": "It returns ENOSPC to the writer once the directory reaches 500Mi"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "evict",
+    "correct_feedback": "emptyDir usage counts as local ephemeral storage, and exceeding sizeLimit makes the Pod a candidate for eviction by the kubelet.",
+    "incorrect_feedback": "The kubelet never deletes individual files from a volume. sizeLimit is not a request used by the scheduler; the kubelet enforces it by eviction. A disk-backed emptyDir is a directory on the node's filesystem, not a filesystem of its own size, so writes do not fail with ENOSPC at 500Mi; the kubelet detects the usage and evicts the Pod."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+  ]
+}

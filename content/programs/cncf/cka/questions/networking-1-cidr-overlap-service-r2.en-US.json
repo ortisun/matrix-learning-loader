@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-cidr-overlap-service",
+    "stem": "Your node network is 10.100.0.0/16 and you plan to keep kubeadm's default Service range. What is the problem?",
+    "options": [
+      {
+        "id": "none",
+        "text": "None; 10.96.0.0/12 and 10.100.0.0/16 have different network prefixes"
+      },
+      {
+        "id": "too-small",
+        "text": "A /12 Service range is too small for a production cluster"
+      },
+      {
+        "id": "pods",
+        "text": "kubeadm carves the Pod range from 10.96.0.0/12, so Pods will collide"
+      },
+      {
+        "id": "overlap",
+        "text": "10.96.0.0/12 runs to 10.111.255.255, so it contains the node network"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "overlap",
+    "correct_feedback": "A /12 leaves 20 host bits, covering sixteen /16 blocks from 10.96 to 10.111. Service virtual IPs inside the node network would shadow real hosts. Choose a different --service-cidr.",
+    "incorrect_feedback": "The second octets look different, but the prefix length decides membership: a /12 covers 10.96 through 10.111. A /12 holds over a million addresses, so size is not the issue, and the Pod range is set separately with --pod-network-cidr."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+    "https://www.rfc-editor.org/rfc/rfc4632"
+  ]
+}

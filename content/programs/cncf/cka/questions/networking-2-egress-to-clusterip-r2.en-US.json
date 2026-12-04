@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-egress-to-clusterip",
+    "stem": "An egress rule allows ipBlock 10.96.45.12/32, the ClusterIP of Service orders, on TCP 80. Calls to orders still time out. What is the most portable rule?",
+    "options": [
+      {
+        "id": "nodeport",
+        "text": "Allow the Service's NodePort on the node IPs instead"
+      },
+      {
+        "id": "cidr",
+        "text": "Widen the ipBlock to cover the whole Service CIDR, 10.96.0.0/12"
+      },
+      {
+        "id": "pods",
+        "text": "Allow the backend Pods by the Service's selector on their targetPort"
+      },
+      {
+        "id": "dns",
+        "text": "Allow DNS only; the plugin then admits the resolved IP itself"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pods",
+    "correct_feedback": "Most plugins check egress after the ClusterIP has been translated to a backend Pod IP and target port. NetworkPolicy cannot name Services, so select the Pods that the Service selects, by label, on the port they listen on.",
+    "incorrect_feedback": "A NodePort is not what the Pod connects to; it dials the ClusterIP. A wider Service CIDR still fails if filtering happens after translation, and the API leaves that order undefined. Plugins do not track DNS answers, so allowing DNS lookups does not open the connection that follows."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

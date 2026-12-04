@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-flapping",
+    "stem": "An HPA oscillates between 4 and 8 replicas every few minutes. Pods use a lot of CPU for 60 seconds after starting, and someone set scaleDown.stabilizationWindowSeconds: 0. Which change addresses the cause best?",
+    "options": [
+      {
+        "id": "max",
+        "text": "Lower maxReplicas to 4 to stop the oscillation"
+      },
+      {
+        "id": "target",
+        "text": "Raise the CPU target to 95% so warm-up stays below it"
+      },
+      {
+        "id": "sync",
+        "text": "Set the controller's HPA sync period to 1 second so it reacts faster"
+      },
+      {
+        "id": "probes-window",
+        "text": "Add a probe covering warm-up and restore a scale-down window"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probes-window",
+    "correct_feedback": "Startup CPU looks like load, and with no scale-down window every dip removes Pods. Probes keep warming Pods out of the CPU calculation and a window damps the reversals.",
+    "incorrect_feedback": "Lowering maxReplicas hides the symptom by giving up capacity. A 95% target leaves no headroom and warm-up CPU can still exceed it. A faster sync period makes the controller react even more to transient noise."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+  ]
+}

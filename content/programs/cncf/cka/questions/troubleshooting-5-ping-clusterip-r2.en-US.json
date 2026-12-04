@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-ping-clusterip",
+    "stem": "A colleague says the Service is broken because ping 10.96.12.7 (its ClusterIP) gets no reply, although curl to the same IP on port 80 works. What do you explain?",
+    "options": [
+      {
+        "id": "icmp-policy",
+        "text": "A NetworkPolicy on the backend Pods blocks ICMP while allowing TCP 80"
+      },
+      {
+        "id": "broken",
+        "text": "kube-proxy lost the ICMP rule for the Service and must be restarted"
+      },
+      {
+        "id": "virtual",
+        "text": "A ClusterIP is virtual and only handles the Service's ports, so ping proves nothing"
+      },
+      {
+        "id": "dns",
+        "text": "ping resolves the address through a different resolver than curl does"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "virtual",
+    "correct_feedback": "In iptables and nftables modes, kube-proxy only translates the protocol and port pairs defined on the Service; no interface owns the ClusterIP, so ICMP echo gets no useful answer. Test with the real protocol.",
+    "incorrect_feedback": "A NetworkPolicy acts on traffic to Pod IPs, and a ping to the ClusterIP is never translated to a Pod IP, so no policy is involved. kube-proxy never creates ICMP rules for a Service, so there is nothing to lose or restore. The colleague pinged an IP address, so no resolver was involved."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

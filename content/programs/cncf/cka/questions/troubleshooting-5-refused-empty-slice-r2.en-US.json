@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-refused-empty-slice",
+    "stem": "A client Pod runs wget against http://web.shop/ and gets 'Connection refused' within a few milliseconds. kubectl get endpointslices -l kubernetes.io/service-name=web -n shop shows one slice with PORTS <unset> and ENDPOINTS <unset>. What is the most likely cause?",
+    "options": [
+      {
+        "id": "policy",
+        "text": "A default-deny NetworkPolicy in shop blocks ingress to the web Pods"
+      },
+      {
+        "id": "selector",
+        "text": "The Service's selector matches no Pods in namespace shop"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS returns a stale ClusterIP for web.shop after a restart"
+      },
+      {
+        "id": "mtu",
+        "text": "The Pod network MTU is larger than the VXLAN path allows"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "selector",
+    "correct_feedback": "An empty placeholder slice means the EndpointSlice controller found no Pods for the selector. kube-proxy rejects traffic to a Service with no endpoints, which is why the refusal is immediate.",
+    "incorrect_feedback": "A NetworkPolicy drops packets, which produces a timeout, not a refusal, and it would not empty the EndpointSlice. CoreDNS answers from the Service objects it watches, so it does not return stale ClusterIPs, and a wrong IP would not explain the empty slice either. An MTU problem affects large packets after the handshake and leaves the EndpointSlice alone."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

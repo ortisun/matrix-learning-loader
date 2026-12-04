@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-foundation-conflict",
+    "stem": "A script updates a PV and gets a 409 Conflict: the object has been modified; please apply your changes to the latest version and try again. What does this mean?",
+    "options": [
+      {
+        "id": "locked",
+        "text": "The PV controller holds a lease on bound PVs, so the script must wait for it to expire and retry"
+      },
+      {
+        "id": "immutable",
+        "text": "The script changed an immutable field such as spec.persistentVolumeSource"
+      },
+      {
+        "id": "rbac",
+        "text": "The script's ServiceAccount lacks the update verb on persistentvolumes"
+      },
+      {
+        "id": "rv",
+        "text": "The PV changed after the script read it, so its resourceVersion is stale; reread and retry"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rv",
+    "correct_feedback": "Updates carry the resourceVersion the client last saw. If the object changed since, the API rejects the write instead of overwriting the other change. Controllers handle this by rereading on their next pass.",
+    "incorrect_feedback": "Kubernetes has no locks or leases on PVs. Changing an immutable field produces a validation error (422 Invalid), not a conflict. Missing RBAC permissions give 403 Forbidden."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/names/"
+  ]
+}

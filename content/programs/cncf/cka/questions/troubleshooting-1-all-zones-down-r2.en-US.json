@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-all-zones-down",
+    "stem": "In a six-node, single-zone cluster, a switch failure cuts every worker off from the control plane at once. All nodes become Unknown, but no Pods are evicted. Why?",
+    "options": [
+      {
+        "id": "pdb",
+        "text": "PodDisruptionBudgets block taint-based eviction while nodes are Unknown"
+      },
+      {
+        "id": "assumes-cp-problem",
+        "text": "The node lifecycle controller stops evicting when every node is unhealthy"
+      },
+      {
+        "id": "min-nodes",
+        "text": "The scheduler pauses evictions until at least half the nodes are Ready again"
+      },
+      {
+        "id": "lease-cache",
+        "text": "The API server renews the node Leases on their behalf until the nodes return"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "assumes-cp-problem",
+    "correct_feedback": "The controller rate-limits evictions per zone. If the cluster is small or every node in every zone is unhealthy, it stops evicting, because a mass failure more likely means the control plane lost connectivity than that every node died.",
+    "incorrect_feedback": "Taint-based eviction is not governed by PodDisruptionBudgets. The scheduler places Pods; it does not evict them. Only each node's kubelet renews its Lease, and the nodes are Unknown precisely because those renewals stopped. The zone-aware rate limiting in the node lifecycle controller is the reason."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/architecture/nodes/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+  ]
+}

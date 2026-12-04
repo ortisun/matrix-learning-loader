@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-undo-then-apply",
+    "stem": "During an incident you fixed deployment/api with `kubectl rollout undo`. An hour later the CI pipeline runs `kubectl apply -f api.yaml` for an unrelated label change, and the broken image is back. Why?",
+    "options": [
+      {
+        "id": "bug",
+        "text": "rollout undo is temporary, and its effect expires after one hour"
+      },
+      {
+        "id": "history",
+        "text": "apply always restores the newest revision from the rollout history"
+      },
+      {
+        "id": "hash",
+        "text": "The label change forced the controller to reactivate the newest ReplicaSet"
+      },
+      {
+        "id": "manifest",
+        "text": "The manifest still names the broken image, so apply set it back"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "manifest",
+    "correct_feedback": "Undo changed only the live object. apply makes the live template match the file in Git, which still names the broken image, so a new rollout of the bad version starts. Write emergency fixes back to the source of truth.",
+    "incorrect_feedback": "Rollbacks do not expire, and apply does not consult rollout history; it compares the file with the live object. A label change alone would not choose an old ReplicaSet; the image in the file did."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/"
+  ]
+}

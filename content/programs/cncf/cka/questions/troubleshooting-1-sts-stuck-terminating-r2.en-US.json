@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-sts-stuck-terminating",
+    "stem": "A worker's VM was destroyed. Its StatefulSet Pod db-0 has shown Terminating for an hour, and no replacement starts. You have confirmed in the cloud console that the VM no longer exists. What is the recommended way to let db-0 start elsewhere?",
+    "options": [
+      {
+        "id": "scale",
+        "text": "Scale the StatefulSet to 2 replicas so db-1 takes over db-0's identity"
+      },
+      {
+        "id": "wait",
+        "text": "Wait; the controller replaces db-0 once the 300-second toleration ends"
+      },
+      {
+        "id": "rollout",
+        "text": "Run kubectl rollout restart statefulset db to recreate db-0"
+      },
+      {
+        "id": "out-of-service",
+        "text": "Taint the node node.kubernetes.io/out-of-service=nodeshutdown:NoExecute"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "out-of-service",
+    "correct_feedback": "Without a kubelet, nothing confirms db-0's deletion, and the StatefulSet will not create a second db-0. The out-of-service taint makes Kubernetes force-delete the Pods and detach their volumes once you have verified the node is really down. Remove the taint after the Pods have moved.",
+    "incorrect_feedback": "db-1 is a different identity and never takes over db-0. A rollout restart also waits for the old Pod to terminate. The 300-second toleration only triggers the eviction that is already stuck."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/",
+    "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/"
+  ]
+}

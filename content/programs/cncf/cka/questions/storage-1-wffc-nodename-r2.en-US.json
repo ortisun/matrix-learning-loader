@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-wffc-nodename",
+    "stem": "A Pod sets spec.nodeName: worker-2 and uses a claim from a WaitForFirstConsumer class. The claim never leaves Pending. Why, and what is the fix?",
+    "options": [
+      {
+        "id": "capacity",
+        "text": "worker-2 has no free disk for the volume; schedule the Pod to another node"
+      },
+      {
+        "id": "nodeselector",
+        "text": "nodeName bypasses the scheduler; use a kubernetes.io/hostname nodeSelector"
+      },
+      {
+        "id": "immediate",
+        "text": "WaitForFirstConsumer does not support single-node clusters; switch to Immediate"
+      },
+      {
+        "id": "rwx",
+        "text": "The claim needs ReadWriteMany, because nodeName pins the Pod outside scheduling"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nodeselector",
+    "correct_feedback": "WaitForFirstConsumer relies on the scheduler to choose a node and write volume.kubernetes.io/selected-node. With nodeName the scheduler never runs, so the provisioner never starts. A nodeSelector keeps the scheduler in the loop.",
+    "incorrect_feedback": "Capacity on worker-2 is not the issue: nothing even tried to provision. Switching to Immediate would lose topology awareness, and access modes are unrelated to nodeName."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+  ]
+}

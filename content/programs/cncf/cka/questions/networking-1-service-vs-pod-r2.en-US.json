@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-service-vs-pod",
+    "stem": "From a client Pod, wget to a backend Pod IP on port 8080 works, but wget to the ClusterIP Service in front of it on port 80 times out. Which layer should you investigate?",
+    "options": [
+      {
+        "id": "cni",
+        "text": "The CNI plugin's routes for the ClusterIP range between the two nodes"
+      },
+      {
+        "id": "mtu",
+        "text": "The Pod MTU, since the Service adds encapsulation overhead"
+      },
+      {
+        "id": "service",
+        "text": "The Service path: its selector, endpoints, targetPort and kube-proxy"
+      },
+      {
+        "id": "arp",
+        "text": "ARP resolution for the ClusterIP on the backend's node"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "service",
+    "correct_feedback": "Pod-to-Pod connectivity is proven by the direct request. The Service adds a virtual IP translated by kube-proxy to endpoints, so the fault is in the Service definition, its EndpointSlices or kube-proxy.",
+    "incorrect_feedback": "The CNI plugin does not route the ClusterIP range; the virtual IP is translated to a Pod IP before routing, and Pod routes already work. A Service adds no encapsulation, so the MTU is the same as for the working direct request. A ClusterIP is never resolved with ARP. Check kubectl get endpointslices and the Service's targetPort first."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

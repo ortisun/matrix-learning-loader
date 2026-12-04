@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-taint-failed-scheduling-reading",
+    "stem": "An event reads: `0/4 nodes are available: 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 3 Insufficient memory.` What is the most direct fix if the control-plane node must stay reserved?",
+    "options": [
+      {
+        "id": "tolerate-cp",
+        "text": "Add a toleration for the control-plane taint so the Pod can use it"
+      },
+      {
+        "id": "limit",
+        "text": "Raise the Pod's memory limit above its request so it is Burstable"
+      },
+      {
+        "id": "untaint",
+        "text": "Remove the control-plane taint so the scheduler counts that node"
+      },
+      {
+        "id": "lower-request",
+        "text": "Lower the memory request to fit the workers, or add worker capacity"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lower-request",
+    "correct_feedback": "Every worker failed on memory requests. With the control-plane node off limits, the fix is to make the request fit what the workers can still hold, or free or add worker capacity. Check Allocated resources in kubectl describe node.",
+    "incorrect_feedback": "The event accounts for all 4 nodes: one is the reserved control-plane node and three lack memory for the request. Tolerating or removing the taint violates the constraint, and the limit and QoS class are irrelevant to the scheduler's fit check, which uses requests."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+  ]
+}

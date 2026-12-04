@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-egress-rule-defaults-ingress",
+    "stem": "You apply a policy that selects app=api, has one egress rule allowing app=postgres on TCP 5432, and has no policyTypes field. Immediately, nothing can connect to app=api. Why?",
+    "options": [
+      {
+        "id": "default-types",
+        "text": "policyTypes defaulted to [Ingress, Egress], and no ingress rule admits callers"
+      },
+      {
+        "id": "dns",
+        "text": "The egress rule blocked DNS, so callers can no longer resolve api"
+      },
+      {
+        "id": "postgres-only",
+        "text": "An egress rule also limits inbound traffic to the peer it lists"
+      },
+      {
+        "id": "restart",
+        "text": "Applying the policy restarted app=api and its readiness probe fails"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "default-types",
+    "correct_feedback": "When policyTypes is omitted, Ingress is always added and Egress is added because the policy has an egress rule. The policy has no ingress rules, so it denies all ingress to app=api. Setting policyTypes: [Egress] fixes it.",
+    "incorrect_feedback": "Blocked DNS would affect app=api's own outbound lookups, not callers, whose egress is not isolated. Egress rules describe outbound connections only and never limit inbound traffic. Policies never restart Pods or change readiness."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+  ]
+}

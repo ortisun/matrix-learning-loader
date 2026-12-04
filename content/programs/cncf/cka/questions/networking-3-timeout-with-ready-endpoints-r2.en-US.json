@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-timeout-with-ready-endpoints",
+    "stem": "Service orders has three ready endpoints and the right targetPort. Connections from Pods in namespace web time out, while connections from Pods in namespace orders succeed. What is the most likely cause?",
+    "options": [
+      {
+        "id": "selector",
+        "text": "The Service selector matches no Pods, so it has nothing to send to"
+      },
+      {
+        "id": "netpol",
+        "text": "A NetworkPolicy in orders admits ingress only from its own namespace"
+      },
+      {
+        "id": "dns",
+        "text": "The short name orders does not resolve from Pods in namespace web"
+      },
+      {
+        "id": "proxy",
+        "text": "kube-proxy on the nodes running web Pods uses a different proxy mode"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "netpol",
+    "correct_feedback": "A timeout with healthy endpoints means packets are dropped. A namespace-scoped ingress policy that only admits same-namespace sources produces exactly this pattern.",
+    "incorrect_feedback": "The Service has three ready endpoints, so its selector matches; with no endpoints, connections would be refused from every namespace. A DNS failure is an unknown-host error, not a timeout. kube-proxy in iptables, nftables or IPVS mode implements the same Service behaviour, so a different mode on some nodes would not drop only cross-namespace traffic."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

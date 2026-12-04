@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-admission-quota-failedcreate",
+    "stem": "You apply a Deployment with 4 replicas in a namespace with a ResourceQuota. kubectl reports the Deployment as created, but `kubectl get pods` shows only 2 Pods and none are Pending. Where do you find the reason?",
+    "options": [
+      {
+        "id": "sched-events",
+        "text": "In FailedScheduling events that the scheduler records on the two missing Pods"
+      },
+      {
+        "id": "rs-events",
+        "text": "In the ReplicaSet's events, as FailedCreate messages naming the quota"
+      },
+      {
+        "id": "kubelet-logs",
+        "text": "In the kubelet logs of the node that rejected the extra Pods for capacity"
+      },
+      {
+        "id": "deploy-status",
+        "text": "Nowhere: the quota silently caps the replica count without any events"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rs-events",
+    "correct_feedback": "Quota is enforced at admission, so the rejected Pods never exist. The ReplicaSet controller's create calls fail with 403 and it records FailedCreate events with the quota name, requested, used and limited values.",
+    "incorrect_feedback": "Rejected Pods are never stored, so the scheduler has nothing to record events on and no kubelet ever sees them. Quota does not cap replicas silently either. The ReplicaSet controller is the client whose create request failed, and it records FailedCreate events explaining the exceeded quota."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+  ]
+}

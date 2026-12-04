@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-cni-not-initialized",
+    "stem": "A newly joined worker stays NotReady. The Ready condition message mentions that the network plugin is not ready because the CNI plugin is not initialized, and /etc/cni/net.d is empty. What is the most direct fix?",
+    "options": [
+      {
+        "id": "kube-proxy",
+        "text": "Restart the kube-proxy Pod on that node to rebuild its iptables rules"
+      },
+      {
+        "id": "coredns",
+        "text": "Scale CoreDNS so one replica runs on every node, including the new one"
+      },
+      {
+        "id": "cni-ds",
+        "text": "Get the CNI add-on's DaemonSet Pod healthy on that node"
+      },
+      {
+        "id": "ip-forward",
+        "text": "Set net.ipv4.ip_forward to 1 and restart the kubelet"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cni-ds",
+    "correct_feedback": "Most network add-ons install their CNI configuration and binaries from a DaemonSet Pod on each node. If that Pod is missing or failing on the new node, /etc/cni/net.d stays empty and the node stays NotReady.",
+    "incorrect_feedback": "kube-proxy programs Service rules; it does not write CNI configuration. CoreDNS placement has nothing to do with node readiness. ip_forward matters for traffic between nodes, but it does not make the runtime report the network plugin as ready."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+  ]
+}

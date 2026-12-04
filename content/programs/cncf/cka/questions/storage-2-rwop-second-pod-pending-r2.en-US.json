@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-rwop-second-pod-pending",
+    "stem": "A PVC with accessModes [ReadWriteOncePod] is mounted by a running Pod. You create a second Pod that references the same claim. What do you observe?",
+    "options": [
+      {
+        "id": "evicts-first",
+        "text": "The kubelet evicts the first Pod so that the second one can mount the volume"
+      },
+      {
+        "id": "readonly-second",
+        "text": "The second Pod starts on the same node with the volume mounted read-only"
+      },
+      {
+        "id": "rejected",
+        "text": "The API server rejects the second Pod with a Forbidden error at admission"
+      },
+      {
+        "id": "pending",
+        "text": "The second Pod stays Pending, as the RWOP claim is already in use by a Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pending",
+    "correct_feedback": "RWOP is enforced by the scheduler: a Pod that would become a second user of the claim cannot be scheduled, and its events say the claim is already used by a Pod with the ReadWriteOncePod access mode. It stays Pending until the first one is gone.",
+    "incorrect_feedback": "The kubelet does not evict the current holder (only scheduler preemption by a higher-priority Pod could), and Kubernetes never downgrades the second Pod to a read-only mount. The API server accepts the Pod object; the restriction shows up at scheduling time."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes.io/blog/2023/12/18/read-write-once-pod-access-mode-ga/"
+  ]
+}

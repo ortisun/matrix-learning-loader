@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-iptables-backend",
+    "stem": "On a node, iptables -t nat -L shows no kube-proxy chains, yet Services work. iptables -V prints iptables v1.8.x (legacy). What is the likely explanation?",
+    "options": [
+      {
+        "id": "nft-backend",
+        "text": "kube-proxy uses the nf_tables back end, which legacy iptables cannot list"
+      },
+      {
+        "id": "no-proxy",
+        "text": "kube-proxy keeps its Service rules in the raw table, which -t nat does not list"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS returns endpoint Pod IPs instead of ClusterIPs, so no NAT is needed"
+      },
+      {
+        "id": "cached",
+        "text": "The kernel keeps deleted chains active until the next conntrack flush"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nft-backend",
+    "correct_feedback": "The legacy and nf_tables back ends keep separate rule sets. Use iptables-nft-save, or nft list ruleset, to see rules written through nf_tables (or by kube-proxy's nftables mode).",
+    "incorrect_feedback": "kube-proxy's Service DNAT rules live in the nat table, not the raw table. CoreDNS returns the ClusterIP for a normal Service, so the virtual IP still needs translation. The kernel does not keep deleted chains active; conntrack only remembers existing flows, while new connections need rules."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/iptables.8.html",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

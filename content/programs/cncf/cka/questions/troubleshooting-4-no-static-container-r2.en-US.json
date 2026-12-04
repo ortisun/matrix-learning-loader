@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-no-static-container",
+    "stem": "After a manifest edit, `crictl ps -a --name kube-scheduler` lists no container at all, not even an exited one. Where do you look next?",
+    "options": [
+      {
+        "id": "pods",
+        "text": "`/var/log/pods/kube-system_kube-scheduler-*` for the last output"
+      },
+      {
+        "id": "events",
+        "text": "`kubectl get events -n kube-system` for the scheduler's mirror Pod"
+      },
+      {
+        "id": "kubelet",
+        "text": "`journalctl -u kubelet`, for manifest or sandbox errors"
+      },
+      {
+        "id": "etcd",
+        "text": "`etcdctl get /registry/pods/kube-system --prefix` for the Pod object"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet",
+    "correct_feedback": "If no container exists, the problem is before the runtime: the kubelet failed to read or validate the static Pod manifest, or to create its sandbox. The kubelet's journal records why.",
+    "incorrect_feedback": "No container means no new log file. Events need a working API and the kubelet may not have created a mirror Pod. etcd holds API objects, not the reason a manifest file was rejected on the node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+  ]
+}

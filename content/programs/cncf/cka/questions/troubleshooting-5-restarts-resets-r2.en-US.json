@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-restarts-resets",
+    "stem": "Clients of a Service report occasional 'connection reset by peer'. kubectl get pods shows one backend with RESTARTS 37. What is the most plausible link?",
+    "options": [
+      {
+        "id": "dns",
+        "text": "Each restart gives the Pod a new IP while clients keep the old one"
+      },
+      {
+        "id": "clusterip",
+        "text": "Each restart allocates a new ClusterIP for the Service"
+      },
+      {
+        "id": "selector",
+        "text": "Each restart briefly strips the Pod's labels, so kube-proxy drops it"
+      },
+      {
+        "id": "crash",
+        "text": "Each crash of that container aborts the connections open to it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crash",
+    "correct_feedback": "When a container dies, its sockets close and the kernel resets open connections. Frequent restarts therefore show up as intermittent resets; investigate the crash with logs --previous and describe.",
+    "incorrect_feedback": "A container restart keeps the Pod, its IP and its labels; only a new Pod gets a new IP. ClusterIPs are tied to the Service object and never change because a Pod restarts."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

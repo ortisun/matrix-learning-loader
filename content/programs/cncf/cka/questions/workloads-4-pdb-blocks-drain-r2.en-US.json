@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-pdb-blocks-drain",
+    "stem": "A Deployment has 3 replicas and a PDB with minAvailable: 3. You run `kubectl drain worker-1 --ignore-daemonsets`, and one of the Pods is on worker-1. What happens?",
+    "options": [
+      {
+        "id": "error-500",
+        "text": "The drain fails at once, as the Eviction API answers with HTTP 500"
+      },
+      {
+        "id": "deletes",
+        "text": "kubectl falls back to deleting the Pod directly after 30 seconds of 429s"
+      },
+      {
+        "id": "succeeds",
+        "text": "The drain evicts the Pod, since a replacement starts immediately"
+      },
+      {
+        "id": "blocked",
+        "text": "Evictions get 429 and the drain retries until the budget allows one"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "blocked",
+    "correct_feedback": "minAvailable equal to the replica count allows zero voluntary disruptions, so the Eviction API returns 429 Too Many Requests and kubectl drain retries until it succeeds or its --timeout expires. Lower minAvailable or use maxUnavailable: 1.",
+    "incorrect_feedback": "A replacement is created only after the eviction succeeds, which the budget forbids; kubectl drain does not fall back to deletion unless you use --disable-eviction; 500 is returned for misconfigurations such as overlapping PDBs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/run-application/configure-pdb/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/"
+  ]
+}

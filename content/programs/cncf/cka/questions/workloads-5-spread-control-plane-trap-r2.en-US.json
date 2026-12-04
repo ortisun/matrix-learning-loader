@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-spread-control-plane-trap",
+    "stem": "A kind cluster has a tainted control-plane node and two workers. A Deployment with 3 replicas uses a spread constraint `maxSkew: 1`, `topologyKey: kubernetes.io/hostname`, `DoNotSchedule`. Two Pods run, one per worker; the third is Pending with 'didn't match pod topology spread constraints'. What fixes it with the least change?",
+    "options": [
+      {
+        "id": "maxskew-0",
+        "text": "Lower maxSkew to 0 so that no skew is tolerated"
+      },
+      {
+        "id": "taints-honor",
+        "text": "Add nodeTaintsPolicy: Honor to the constraint"
+      },
+      {
+        "id": "min-domains",
+        "text": "Add minDomains: 3 so that all three nodes count"
+      },
+      {
+        "id": "affinity-ignore",
+        "text": "Set nodeAffinityPolicy: Ignore on the constraint"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "taints-honor",
+    "correct_feedback": "With the default nodeTaintsPolicy Ignore, the untolerated control-plane node counts as a domain with 0 Pods, keeping the global minimum at 0 so a second Pod on a worker gives skew 2. Honor excludes nodes whose taints the Pod does not tolerate.",
+    "incorrect_feedback": "The empty, untolerated control-plane domain keeps the minimum at 0. nodeTaintsPolicy: Honor removes it from the calculation. maxSkew must be greater than 0, minDomains 3 would make things stricter, and nodeAffinityPolicy is about node affinity, which is already honoured by default."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+  ]
+}

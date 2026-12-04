@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-conntrack-full",
+    "stem": "A busy node shows random new-connection timeouts, and journalctl -k contains 'nf_conntrack: table full, dropping packet'. What is happening?",
+    "options": [
+      {
+        "id": "dns",
+        "text": "CoreDNS is overloaded, so lookups for new connections time out before they start"
+      },
+      {
+        "id": "table-full",
+        "text": "The conntrack table reached nf_conntrack_max, so packets of new flows are dropped"
+      },
+      {
+        "id": "arp",
+        "text": "The ARP neighbour table passed gc_thresh3, so new next hops cannot be resolved"
+      },
+      {
+        "id": "ports",
+        "text": "The node ran out of ephemeral source ports for SNAT on new outgoing flows"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "table-full",
+    "correct_feedback": "When conntrack has no room for a new entry, the kernel drops the packet that would create it. Compare nf_conntrack_count with nf_conntrack_max and tune kube-proxy's conntrack settings or reduce connection churn.",
+    "incorrect_feedback": "The kernel message names conntrack explicitly. An overloaded CoreDNS shows up as lookup errors, not kernel drops. A full neighbour table logs 'neighbour table overflow'. Source-port exhaustion causes insertion failures for SNAT, not a 'table full' message."
+  },
+  "references": [
+    "https://conntrack-tools.netfilter.org/manual.html",
+    "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+  ]
+}

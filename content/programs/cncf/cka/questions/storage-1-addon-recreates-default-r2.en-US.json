@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-addon-recreates-default",
+    "stem": "On a managed cluster you delete the default StorageClass to replace it, and a few minutes later it is back. What is the likely cause, and what should you do?",
+    "options": [
+      {
+        "id": "pvc-protection",
+        "text": "Bound claims that name the class make the PV controller recreate it; delete those claims first"
+      },
+      {
+        "id": "addon-manager",
+        "text": "An addon manager reconciles it; set its default annotation to \"false\" instead of deleting it"
+      },
+      {
+        "id": "cache",
+        "text": "kubectl served a stale discovery cache; clear ~/.kube/cache and list the classes again"
+      },
+      {
+        "id": "finalizer",
+        "text": "A finalizer on the class rolled the deletion back; remove the finalizer and delete it again"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "addon-manager",
+    "correct_feedback": "The documentation warns that an addon manager may recreate the default class. Setting is-default-class to \"false\" on it removes its effect without fighting the reconciler; disabling the addon, where the platform documents how, also works.",
+    "incorrect_feedback": "Claims never recreate classes, the PV controller does not create StorageClasses, and a finalizer can only delay a deletion, never undo it. kubectl's discovery cache holds API resource lists, not objects. The object was genuinely recreated by a controller."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/"
+  ]
+}

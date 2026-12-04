@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-mtu",
+    "stem": "Through a VXLAN overlay, health checks and small API calls succeed, but downloads larger than a few kilobytes hang and some TLS handshakes stall. What is the most likely cause?",
+    "options": [
+      {
+        "id": "mtu",
+        "text": "An MTU mismatch: full-size packets no longer fit after VXLAN encapsulation"
+      },
+      {
+        "id": "conntrack",
+        "text": "A full conntrack table on the node that drops packets of busy connections"
+      },
+      {
+        "id": "policy",
+        "text": "A default egress bandwidth limit that the bandwidth CNI plugin sets on Pods"
+      },
+      {
+        "id": "dns",
+        "text": "An ndots:5 search list that delays each lookup and stalls large downloads"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mtu",
+    "correct_feedback": "Encapsulation adds overhead (50 bytes for VXLAN). If the Pod MTU is not reduced accordingly and path MTU discovery fails, large packets vanish while small ones pass. Compare MTUs and test with ping -M do -s SIZE.",
+    "incorrect_feedback": "A full conntrack table drops the packets that would create new entries, so it breaks new connections whatever their size, while established flows continue. The bandwidth plugin limits only Pods that carry the kubernetes.io/egress-bandwidth or ingress-bandwidth annotations, and a limit slows transfers rather than making them hang. Search-list lookups happen before the connection opens; once small API calls succeed on a connection, DNS cannot stall the larger responses."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/networking/",
+    "https://man7.org/linux/man-pages/man7/tcp.7.html"
+  ]
+}

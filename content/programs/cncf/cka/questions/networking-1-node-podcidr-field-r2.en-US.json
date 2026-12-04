@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-node-podcidr-field",
+    "stem": "You need each node's assigned Pod range on a kubeadm cluster. Which command shows it?",
+    "options": [
+      {
+        "id": "svc-range",
+        "text": "kubectl cluster-info dump | grep -m1 service-cluster-ip-range"
+      },
+      {
+        "id": "pods-wide",
+        "text": "kubectl get pods -A -o wide --sort-by=.spec.nodeName"
+      },
+      {
+        "id": "describe-ns",
+        "text": "kubectl get configmap kubeadm-config -n kube-system -o yaml"
+      },
+      {
+        "id": "podcidr",
+        "text": "kubectl get nodes -o custom-columns=NAME:.metadata.name,CIDR:.spec.podCIDR"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "podcidr",
+    "correct_feedback": "When kube-controller-manager allocates node CIDRs, it writes each node's block to spec.podCIDR (and spec.podCIDRs for dual-stack). The custom columns print it per node.",
+    "incorrect_feedback": "service-cluster-ip-range is the Service range, a different block. Pod IPs sorted by node hint at each range but do not show the allocation. The kubeadm-config ConfigMap holds the cluster-wide podSubnet, not the block given to each node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/node-v1/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+  ]
+}

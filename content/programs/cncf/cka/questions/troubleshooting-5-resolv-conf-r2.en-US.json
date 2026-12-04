@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-resolv-conf",
+    "stem": "Which /etc/resolv.conf content do you expect in a Pod in namespace shop with the default dnsPolicy on a cluster whose DNS Service IP is 10.96.0.10?",
+    "options": [
+      {
+        "id": "node",
+        "text": "nameserver copied from the node's resolv.conf, search shop.svc.cluster.local, options ndots:5"
+      },
+      {
+        "id": "expected",
+        "text": "nameserver 10.96.0.10, search shop.svc.cluster.local svc.cluster.local cluster.local, options ndots:5"
+      },
+      {
+        "id": "ndots1",
+        "text": "nameserver 10.96.0.10, search shop.svc.cluster.local svc.cluster.local cluster.local, options ndots:1"
+      },
+      {
+        "id": "coredns-pod",
+        "text": "nameserver 10.244.0.5 (one CoreDNS Pod), search shop.svc.cluster.local cluster.local, options ndots:5"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "expected",
+    "correct_feedback": "With dnsPolicy ClusterFirst, the kubelet points the Pod at the cluster DNS Service and adds a search list that starts with the Pod's namespace, plus ndots:5.",
+    "incorrect_feedback": "The node's nameserver is used only with dnsPolicy Default, and then without the cluster search list. The kubelet sets ndots:5, not ndots:1, so short names go through the search list first. The nameserver is the stable DNS Service IP, never an individual CoreDNS Pod, and the search list includes svc.cluster.local."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

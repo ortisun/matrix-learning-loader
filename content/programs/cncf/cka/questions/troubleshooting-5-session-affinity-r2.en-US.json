@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-session-affinity",
+    "stem": "One user always gets errors from a Service while other users are fine. The Service has sessionAffinity: ClientIP, and one of its three Pods is misbehaving. What explains the pattern?",
+    "options": [
+      {
+        "id": "dns-cache",
+        "text": "The user's DNS cache still holds the ClusterIP of an older Service"
+      },
+      {
+        "id": "etp",
+        "text": "Session affinity implies externalTrafficPolicy: Local for that client"
+      },
+      {
+        "id": "round-robin",
+        "text": "ClientIP affinity disables load balancing, so it sends every client to one Pod"
+      },
+      {
+        "id": "sticky",
+        "text": "ClientIP affinity pins that user's source IP to one endpoint for up to 3 hours"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sticky",
+    "correct_feedback": "With ClientIP affinity, kube-proxy keeps sending a client IP to the endpoint it chose first, until the stickiness timeout (10800 seconds, 3 hours, by default). A client stuck on the bad Pod always fails.",
+    "incorrect_feedback": "A ClusterIP stays the same for the life of a Service, and an older Service's IP would not route to this bad Pod. Session affinity and traffic policies are independent fields. Other clients still get distributed across endpoints, which is why only one user fails."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

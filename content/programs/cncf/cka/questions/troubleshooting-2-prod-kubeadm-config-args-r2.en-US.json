@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-prod-kubeadm-config-args",
+    "stem": "You added --audit-log-maxage=30 directly to kube-apiserver.yaml on all control plane nodes. Three months later, after kubeadm upgrade, the setting is gone. How do you make it permanent?",
+    "options": [
+      {
+        "id": "immutable",
+        "text": "Make kube-apiserver.yaml immutable with chattr +i first"
+      },
+      {
+        "id": "kubelet",
+        "text": "Add it to the kubelet's KubeletConfiguration on each node"
+      },
+      {
+        "id": "annotation",
+        "text": "Annotate the kube-apiserver mirror Pod with the flag and value"
+      },
+      {
+        "id": "extraargs",
+        "text": "Add it to apiServer.extraArgs in the kubeadm ClusterConfiguration"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "extraargs",
+    "correct_feedback": "kubeadm regenerates static Pod manifests from its stored configuration, the kubeadm-config ConfigMap, during upgrades. Flags that live only in the file are lost; flags in apiServer.extraArgs are rendered into every new manifest.",
+    "incorrect_feedback": "Locking the file would break the upgrade itself. The kubelet configuration does not hold API server flags. Mirror Pod annotations do not affect the static Pod."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

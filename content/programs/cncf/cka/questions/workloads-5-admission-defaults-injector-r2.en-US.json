@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-admission-defaults-injector",
+    "stem": "A namespace has a LimitRange with defaultRequest cpu 100m. A developer creates a Pod whose container declares no resources, and the stored Pod shows a CPU request of 100m. Which component wrote that value, and when?",
+    "options": [
+      {
+        "id": "scheduler",
+        "text": "kube-scheduler, while filtering and scoring nodes for the Pod"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet, when it builds the container's cgroup on the node"
+      },
+      {
+        "id": "limitranger",
+        "text": "The LimitRanger admission plug-in, before the Pod was stored"
+      },
+      {
+        "id": "rs-controller",
+        "text": "The ReplicaSet controller, when it rendered the Pod from its template"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "limitranger",
+    "correct_feedback": "LimitRanger is a mutating and validating admission plug-in in the API server. It fills missing requests and limits from the namespace's LimitRange before the Pod is persisted, so every later component already sees the defaults.",
+    "incorrect_feedback": "Defaults come from the LimitRanger admission plug-in inside the API server, before the Pod is stored. The scheduler only reads requests while filtering and scoring, the kubelet only applies what is stored when it creates cgroups, and the ReplicaSet controller copies its template without consulting LimitRanges."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/limit-range/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}

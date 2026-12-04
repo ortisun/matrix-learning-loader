@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-retroactive-default",
+    "stem": "A claim was created without storageClassName while the cluster had no default StorageClass, so it is Pending. An administrator now marks a class as default. What happens to the claim?",
+    "options": [
+      {
+        "id": "updated",
+        "text": "The control plane fills in the new default class, and the claim can be provisioned"
+      },
+      {
+        "id": "unchanged",
+        "text": "Nothing; storageClassName is immutable, so the claim must be deleted and recreated"
+      },
+      {
+        "id": "binds-classless",
+        "text": "It binds to any Available PV without a class, because no class was ever set"
+      },
+      {
+        "id": "deleted",
+        "text": "It is deleted and recreated by the PersistentVolume controller with the new class"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "updated",
+    "correct_feedback": "Retroactive default StorageClass assignment, stable since v1.28, sets storageClassName on claims that have none once a default exists, so they can be provisioned. That is what makes it safe to switch defaults by removing the old one first.",
+    "incorrect_feedback": "The field is normally immutable, but the control plane is allowed to fill in an unset class exactly once for this purpose. A claim with an unset class is not the same as one with \"\", so it does not bind to classless PVs. Kubernetes never deletes and recreates your claims."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

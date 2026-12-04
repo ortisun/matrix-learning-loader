@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-throttling-hides-demand",
+    "stem": "Latency is high, kubectl top shows each Pod at exactly its 500m limit, and the HPA target is 80% of a 500m request. Pods report a growing nr_throttled in cpu.stat. What does this tell you?",
+    "options": [
+      {
+        "id": "throttled",
+        "text": "Demand exceeds the limit, so measured usage understates it"
+      },
+      {
+        "id": "idle",
+        "text": "The containers are idle, and the HPA should scale down soon"
+      },
+      {
+        "id": "metrics-bug",
+        "text": "metrics-server rounds usage up to the limit when it is close"
+      },
+      {
+        "id": "memory",
+        "text": "The Pods are short of memory, and nr_throttled counts page faults"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "throttled",
+    "correct_feedback": "CFS throttling stops a container when it exhausts its quota each period. Usage then sits at the limit while work queues up. Here the HPA still sees 100% of request and scales up, but per-Pod latency suffers; raising or removing the limit often helps.",
+    "incorrect_feedback": "A container at its limit is not idle. metrics-server reports measured usage without rounding, and nr_throttled counts CFS periods in which the CPU quota ran out, not memory events."
+  },
+  "references": [
+    "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

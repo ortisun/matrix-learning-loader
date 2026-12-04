@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-3-pod-age-message",
+    "stem": "kubectl top pod api-7f9 fails with \"Metrics not available for pod shop/api-7f9, age: 3h12m\". Other Pods on the same node also lack metrics. Where do you look next?",
+    "options": [
+      {
+        "id": "wait",
+        "text": "Wait two more minutes for metrics-server to complete its next scrape"
+      },
+      {
+        "id": "hpa",
+        "text": "The Deployment's HPA status, which records why metrics are missing"
+      },
+      {
+        "id": "apiservice",
+        "text": "The metrics.k8s.io APIService, deleting and recreating it if it is stale"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet's /metrics/resource endpoint on that node, through the API proxy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet",
+    "correct_feedback": "An old Pod without metrics means the pipeline works but that node's kubelet reports nothing for it. Querying the kubelet's resource endpoint, with kubectl get --raw /api/v1/nodes/NODE/proxy/metrics/resource, shows whether the problem is in the kubelet or runtime rather than in metrics-server.",
+    "incorrect_feedback": "Waiting helps only for young Pods, and this one is three hours old. The HPA is a consumer of metrics, not a source, and does not diagnose them. The APIService works, since the error names a specific Pod rather than the whole API."
+  },
+  "references": [
+    "https://github.com/kubernetes-sigs/metrics-server/blob/master/KNOWN_ISSUES.md",
+    "https://kubernetes.io/docs/reference/instrumentation/node-metrics/"
+  ]
+}

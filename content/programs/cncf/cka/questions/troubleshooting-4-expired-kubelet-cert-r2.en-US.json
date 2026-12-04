@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-expired-kubelet-cert",
+    "stem": "Log requests for Pods on one node fail with an `x509: certificate has expired` error about the kubelet. You need the output now. What is the appropriate short-term step?",
+    "options": [
+      {
+        "id": "insecure",
+        "text": "`kubectl logs POD --insecure-skip-tls-verify`, then renew the kubelet's cert"
+      },
+      {
+        "id": "restart",
+        "text": "Delete the Pod so it is recreated on a healthy node, then read its logs"
+      },
+      {
+        "id": "backend",
+        "text": "`kubectl logs POD --insecure-skip-tls-verify-backend`, then renew the cert"
+      },
+      {
+        "id": "kubeconfig",
+        "text": "Regenerate your kubeconfig with `kubeadm kubeconfig user` and retry"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "backend",
+    "correct_feedback": "`--insecure-skip-tls-verify-backend` tells the API server to skip verifying the kubelet's serving certificate for this request, which is the documented workaround for expired kubelet certificates. The real fix is to renew or approve a valid serving certificate.",
+    "incorrect_feedback": "`--insecure-skip-tls-verify` concerns kubectl's connection to the API server, which is not the failing hop. Deleting the Pod destroys the evidence you want. Your kubeconfig is not involved in the API server to kubelet connection."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

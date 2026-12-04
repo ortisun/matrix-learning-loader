@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-intree-removed",
+    "stem": "An old manifest defines a PV with the in-tree gcePersistentDisk source. What is needed for it to work on a v1.37 cluster?",
+    "options": [
+      {
+        "id": "feature-gate",
+        "text": "Set the CSIMigrationGCE feature gate to false so the in-tree driver handles it"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing; the gcePersistentDisk driver is still compiled into the kube-controller-manager"
+      },
+      {
+        "id": "hostpath",
+        "text": "Convert it to a hostPath PV pointing at the disk's /dev/disk/by-id path"
+      },
+      {
+        "id": "csi-driver",
+        "text": "The GCE PD CSI driver, since the in-tree code is gone and calls are redirected to it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "csi-driver",
+    "correct_feedback": "The in-tree GCE PD driver was removed (v1.28); Kubernetes redirects operations on gcePersistentDisk volumes to the GCE PD CSI driver, which must be installed. New manifests should use csi directly.",
+    "incorrect_feedback": "CSI migration for GCE PD is locked on, so no feature gate brings back the removed in-tree code, and it is no longer compiled into any component. A hostPath PV cannot attach a cloud disk to a node; it only mounts a path that already exists there."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

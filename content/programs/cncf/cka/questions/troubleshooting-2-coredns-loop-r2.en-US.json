@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-coredns-loop",
+    "stem": "CoreDNS Pods crash with a log message that the loop plugin detected a forwarding loop. What is the usual cause?",
+    "options": [
+      {
+        "id": "replicas",
+        "text": "Running more than two CoreDNS replicas, which query each other"
+      },
+      {
+        "id": "service-ip",
+        "text": "The kube-dns Service IP falls outside the --service-cluster-ip-range"
+      },
+      {
+        "id": "ndots",
+        "text": "The ndots:5 option in Pods' resolv.conf, which retries each name five times"
+      },
+      {
+        "id": "resolv",
+        "text": "The node's resolv.conf points at a local resolver such as 127.0.0.53"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "resolv",
+    "correct_feedback": "CoreDNS forwards external names to the upstream in the node's /etc/resolv.conf. If that upstream is a loopback resolver such as systemd-resolved's 127.0.0.53, or CoreDNS itself, queries come back to CoreDNS and the loop plugin stops the server.",
+    "incorrect_feedback": "CoreDNS replicas do not query each other, so their count does not create loops. A Service IP outside the Service range is rejected by the API server. ndots controls how many dots make a name absolute and so the search order in clients; it does not make CoreDNS forward to itself."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/",
+    "https://coredns.io/plugins/loop/"
+  ]
+}

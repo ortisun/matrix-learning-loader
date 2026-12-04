@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-nftables-localhost",
+    "stem": "After switching kube-proxy from iptables to nftables mode, a node-local script that calls http://127.0.0.1:31080 (a NodePort) stops working, while http://NODE_IP:31080 still works. Why?",
+    "options": [
+      {
+        "id": "removed",
+        "text": "The mode switch reallocated the Service's nodePort to a different number"
+      },
+      {
+        "id": "firewall",
+        "text": "nftables mode drops NodePort traffic whose source is the node's own address"
+      },
+      {
+        "id": "primary",
+        "text": "nftables mode serves NodePorts only on the node's primary IPs, not on 127.0.0.1"
+      },
+      {
+        "id": "ipv6",
+        "text": "The kernel lacks the nf_tables module, so NodePorts fall back to the node's own IPs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "primary",
+    "correct_feedback": "The nftables mode defaults to --nodeport-addresses primary and does not serve NodePorts on 127.0.0.1 (a feature gate can enable it in v1.37). The iptables mode serves NodePorts on all local addresses, including localhost.",
+    "incorrect_feedback": "Changing the proxy mode does not change Service objects or their allocated ports, and NODE_IP:31080 still works. A request from the node to NODE_IP also has the node's own source address, and it succeeds. Without the nf_tables module kube-proxy could not program any nftables rules, so NODE_IP:31080 would fail too."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

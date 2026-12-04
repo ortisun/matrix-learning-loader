@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-terminating-endpoint-errors",
+    "stem": "Rollouts of a healthy service cause a short burst of connection errors each time an old Pod is deleted. The application exits immediately on SIGTERM. Which change addresses the cause?",
+    "options": [
+      {
+        "id": "liveness",
+        "text": "Add a liveness probe so the kubelet restarts dead or hung Pods faster"
+      },
+      {
+        "id": "surge",
+        "text": "Raise maxSurge so that more new Pods are already ready to take the traffic"
+      },
+      {
+        "id": "prestop",
+        "text": "Add a short preStop sleep and finish in-flight requests on SIGTERM"
+      },
+      {
+        "id": "grace-zero",
+        "text": "Set terminationGracePeriodSeconds to 0 so old Pods leave the endpoints faster"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "prestop",
+    "correct_feedback": "Removing a Pod from endpoints and stopping it happen at about the same time, and proxies learn about the removal slightly later. A short preStop delay keeps the process serving until traffic has moved away; graceful SIGTERM handling finishes requests already accepted.",
+    "incorrect_feedback": "More surge or faster restarts do not change how an old Pod stops. A grace period of 0 kills Pods abruptly before proxies have stopped sending them traffic, which makes dropped requests worse."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-tcpdump-flags",
+    "stem": "tcpdump in the backend Pod shows: '10.244.1.5.40312 > 10.244.2.9.8080: Flags [S]' followed immediately by '10.244.2.9.8080 > 10.244.1.5.40312: Flags [R.]'. What happened?",
+    "options": [
+      {
+        "id": "dropped",
+        "text": "A NetworkPolicy dropped the SYN, and the reset was sent by kube-proxy"
+      },
+      {
+        "id": "refused",
+        "text": "The Pod refused the SYN with a reset; nothing listens on 8080 there"
+      },
+      {
+        "id": "established",
+        "text": "The handshake completed, and the server then closed the idle connection"
+      },
+      {
+        "id": "retransmit",
+        "text": "The client retransmitted its SYN, and the reset acknowledged the retry"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "refused",
+    "correct_feedback": "[S] is a SYN and [R.] is a RST with ACK. The kernel in the Pod answered for a port with no listening socket, the packet-level picture of 'connection refused'.",
+    "incorrect_feedback": "A dropped SYN gets no reply at all, and kube-proxy does not send resets for Pod IPs. A completed handshake shows [S], [S.] and [.] before any close. A retransmission appears as a repeated [S] from the client, and only one SYN was captured here."
+  },
+  "references": [
+    "https://www.tcpdump.org/manpages/tcpdump.1.html",
+    "https://www.rfc-editor.org/rfc/rfc9293"
+  ]
+}

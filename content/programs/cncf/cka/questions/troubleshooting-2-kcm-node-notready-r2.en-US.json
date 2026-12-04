@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-kcm-node-notready",
+    "stem": "You powered off worker-2 ten minutes ago, yet kubectl get nodes still shows it Ready and its Pods are not replaced. Other symptoms: new Deployments get no ReplicaSets. What explains both?",
+    "options": [
+      {
+        "id": "kcm",
+        "text": "The controller manager is down, so its controllers do not run"
+      },
+      {
+        "id": "kubelet",
+        "text": "worker-2's kubelet keeps reporting Ready from its last saved state"
+      },
+      {
+        "id": "scheduler",
+        "text": "kube-scheduler is down, which freezes node status and Pod placement"
+      },
+      {
+        "id": "etcd-read-only",
+        "text": "etcd is read-only, so node status updates are silently dropped"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kcm",
+    "correct_feedback": "kube-controller-manager is down. Marking silent nodes and evicting their Pods is the node lifecycle controller's job, and it lives in the controller manager along with the Deployment controller, so neither symptom is reconciled.",
+    "incorrect_feedback": "A powered-off kubelet cannot report anything. The scheduler only binds Pods and does not manage node status. A read-only etcd would also make kubectl create fail, yet new Deployments are stored."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/architecture/nodes/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+  ]
+}

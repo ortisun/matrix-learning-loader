@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-wrong-api-port",
+    "stem": "worker-2 is NotReady with all conditions Unknown. journalctl -u kubelet shows repeated 'dial tcp 10.0.0.10:6444: connect: connection refused'. The API server listens on 6443. What do you fix?",
+    "options": [
+      {
+        "id": "healthz",
+        "text": "healthzPort in /var/lib/kubelet/config.yaml, then restart"
+      },
+      {
+        "id": "firewall-10250",
+        "text": "Open port 10250 on the control plane node's firewall, then retry"
+      },
+      {
+        "id": "kubeconfig-server",
+        "text": "The server: URL in /etc/kubernetes/kubelet.conf, then restart"
+      },
+      {
+        "id": "config-yaml-port",
+        "text": "The port field in /var/lib/kubelet/config.yaml, then restart"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubeconfig-server",
+    "correct_feedback": "The kubelet reaches the API server through the cluster entry in its kubeconfig, /etc/kubernetes/kubelet.conf. Correcting the port there and restarting restores the heartbeat.",
+    "incorrect_feedback": "The port field in config.yaml is the kubelet's own serving port (10250), and healthzPort is its local health endpoint (10248). Neither is how the kubelet reaches the API server, and opening 10250 on the control plane does not fix a wrong destination port."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+  ]
+}

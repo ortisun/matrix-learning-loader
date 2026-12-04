@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-found-mtls-etcd",
+    "stem": "curl --cacert /etc/kubernetes/pki/etcd/ca.crt https://127.0.0.1:2379/health fails during the TLS exchange, but the same command with --cert and --key for healthcheck-client succeeds. What does this show?",
+    "options": [
+      {
+        "id": "wrong-ca",
+        "text": "The etcd CA file does not match etcd's serving certificate"
+      },
+      {
+        "id": "port",
+        "text": "Port 2379 speaks only gRPC, so curl requests are refused"
+      },
+      {
+        "id": "mtls",
+        "text": "etcd requires a client certificate signed by its own CA"
+      },
+      {
+        "id": "http",
+        "text": "etcd serves /health only over plain HTTP on that port"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mtls",
+    "correct_feedback": "etcd requires mutual TLS: kubeadm starts it with --client-cert-auth=true, so a client without a certificate signed by the etcd CA is rejected during the handshake.",
+    "incorrect_feedback": "The CA was right; adding only a client certificate fixed it. etcd's client port serves both gRPC and HTTPS, so curl works. /health is served on 2379 for authenticated clients, and over plain HTTP only on the separate 2381 listener."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/",
+    "https://kubernetes.io/docs/setup/best-practices/certificates/"
+  ]
+}

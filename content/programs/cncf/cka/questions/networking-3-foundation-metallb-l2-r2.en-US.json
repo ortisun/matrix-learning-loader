@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-foundation-metallb-l2",
+    "stem": "MetalLB runs in layer 2 mode. A LoadBalancer IP carries 15 Gbit/s of traffic, but each node has a 10 Gbit/s link. What limits throughput?",
+    "options": [
+      {
+        "id": "ecmp",
+        "text": "ECMP hashing on the router pins flows to the first next hop"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy's random endpoint choice sends most flows to one Pod"
+      },
+      {
+        "id": "one-node",
+        "text": "One node answers ARP for the IP, so all traffic uses its link"
+      },
+      {
+        "id": "conntrack",
+        "text": "The conntrack timeout caps how many flows each node can carry"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "one-node",
+    "correct_feedback": "Layer 2 announcement elects one node per address to answer ARP (or NDP); others take over only on failure. All traffic for the address enters through that node's link. BGP mode with ECMP spreads flows across nodes and removes that bottleneck.",
+    "incorrect_feedback": "ECMP is used in BGP mode, not layer 2 mode, and it spreads flows rather than pinning them. Endpoint choice happens after traffic has entered the node, so it cannot raise or lower the link limit. Conntrack timeouts decide how long idle entries live; they do not cap bandwidth."
+  },
+  "references": [
+    "https://metallb.io/concepts/",
+    "https://www.rfc-editor.org/rfc/rfc826"
+  ]
+}

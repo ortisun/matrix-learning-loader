@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-nodeport-out-of-range-error",
+    "stem": "Creating a Service fails with: spec.ports[0].nodePort: Invalid value: 8443: provided port is not in the valid range. What is the right fix in a cluster you do not administer?",
+    "options": [
+      {
+        "id": "in-range",
+        "text": "Use a nodePort in 30000-32767, or omit it so one is allocated"
+      },
+      {
+        "id": "lb",
+        "text": "Switch the type to LoadBalancer, whose node ports may sit outside the range"
+      },
+      {
+        "id": "target",
+        "text": "Keep nodePort: 8443 and also set targetPort: 8443 so the two ports agree"
+      },
+      {
+        "id": "protocol",
+        "text": "Set protocol: UDP, since UDP node ports are checked against their own range"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "in-range",
+    "correct_feedback": "Node ports must be inside the API server's --service-node-port-range, 30000-32767 by default. Pick a port in that range or omit nodePort and let the control plane allocate one; changing the flag is a cluster administrator decision.",
+    "incorrect_feedback": "LoadBalancer Services allocate their node ports from the same range, so 8443 is rejected again. targetPort is the Pod's port and has no effect on node port validation; keeping nodePort: 8443 fails the same way. TCP and UDP node ports share one range."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

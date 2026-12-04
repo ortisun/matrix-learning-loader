@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-br-netfilter",
+    "stem": "Two Pods on the same Linux bridge talk through a ClusterIP Service, and replies are dropped by the client as unexpected. The module br_netfilter is not loaded. Why does that matter?",
+    "options": [
+      {
+        "id": "forwarding",
+        "text": "br_netfilter turns on net.ipv4.ip_forward, so without it the node drops routed replies"
+      },
+      {
+        "id": "bridged",
+        "text": "Bridged frames skip the iptables hooks, so the reply bypasses conntrack and is never un-NATed"
+      },
+      {
+        "id": "arp",
+        "text": "br_netfilter answers ARP for Service IPs, so without it replies go to the wrong MAC"
+      },
+      {
+        "id": "mtu",
+        "text": "br_netfilter aligns the bridge MTU with the veths, so without it replies are fragmented"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bridged",
+    "correct_feedback": "The request was DNATed when it was routed, but the reply goes directly across the bridge. With bridge-nf-call-iptables enabled, it passes netfilter and is un-NATed; without it, the client sees the backend Pod IP as the source and drops the reply.",
+    "incorrect_feedback": "IP forwarding is controlled by net.ipv4.ip_forward, a separate switch that br_netfilter does not set. br_netfilter neither answers ARP nor changes the MTU; it passes bridged traffic through the iptables hooks."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+    "https://man7.org/linux/man-pages/man8/iptables.8.html"
+  ]
+}
