@@ -336,9 +336,30 @@ fn list_item(line: &str) -> Option<(bool, &str)> {
         .map(|rest| (true, rest))
 }
 
-fn table_cells(line: &str) -> Option<Vec<&str>> {
+/// Splits a table row into cells. As in GitHub-flavoured Markdown, `\|`
+/// is a literal pipe inside a cell (also inside a code span), so commands
+/// such as `ps aux \| grep kubelet` can appear in a table.
+fn table_cells(line: &str) -> Option<Vec<String>> {
     let inner = line.trim().strip_prefix('|')?.strip_suffix('|')?;
-    Some(inner.split('|').map(str::trim).collect())
+    // A trailing `\|` escapes the closing pipe, so the row has no end.
+    if inner.ends_with('\\') {
+        return None;
+    }
+    let mut cells = Vec::new();
+    let mut cell = String::new();
+    let mut characters = inner.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' if characters.peek() == Some(&'|') => {
+                cell.push('|');
+                characters.next();
+            }
+            '|' => cells.push(std::mem::take(&mut cell).trim().to_owned()),
+            _ => cell.push(character),
+        }
+    }
+    cells.push(cell.trim().to_owned());
+    Some(cells)
 }
 
 fn separator(line: &str) -> bool {
@@ -507,11 +528,11 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
                 let mut rows = Vec::new();
                 index += 2;
                 while let Some(cells) = lines.get(index).and_then(|line| table_cells(line)) {
-                    rows.push(cells.into_iter().map(inline).collect());
+                    rows.push(cells.iter().map(|cell| inline(cell)).collect());
                     index += 1;
                 }
                 output.push(Block::Table {
-                    head: head.into_iter().map(inline).collect(),
+                    head: head.iter().map(|cell| inline(cell)).collect(),
                     rows,
                 });
                 continue;
@@ -870,6 +891,22 @@ mod tests {
             &document.blocks[8],
             Block::Heading { level: 3, .. }
         ));
+    }
+
+    #[test]
+    fn escaped_pipes_stay_inside_their_table_cell() {
+        let document =
+            parse("| Command | Use |\n|---|---|\n| `ps aux \\| grep kubelet` | find the kubelet |");
+        let Block::Table { head, rows } = &document.blocks[0] else {
+            panic!("expected a table, got {:?}", document.blocks);
+        };
+        assert_eq!(head.len(), 2);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].len(), 2);
+        assert_eq!(
+            rows[0][0],
+            vec![Inline::Code("ps aux | grep kubelet".into())]
+        );
     }
 
     #[test]
