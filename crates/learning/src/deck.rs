@@ -127,6 +127,56 @@ mod tests {
         }
     }
 
+    /// CKS ships in English and Brazilian Portuguese: every deck edition has
+    /// a counterpart with the same deck, revision and card identifiers.
+    #[test]
+    fn cks_deck_editions_pair_up() {
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../content/programs/cncf/cks/flashcards");
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            return;
+        };
+        let read = |path: &std::path::Path| -> Deck {
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap())
+                .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            let deck = read(&path);
+            let other = if deck.locale == "en-US" {
+                "pt-BR"
+            } else {
+                "en-US"
+            };
+            let name = path.file_name().unwrap().to_str().unwrap();
+            let stem = name
+                .strip_suffix(&format!(".{}.json", deck.locale))
+                .unwrap_or_else(|| panic!("{name} does not end with its locale"));
+            let counterpart = read(&directory.join(format!("{stem}.{other}.json")));
+            assert_eq!(counterpart.locale, other, "{name}");
+            assert_eq!(
+                (&deck.objective, &deck.deck, deck.revision),
+                (
+                    &counterpart.objective,
+                    &counterpart.deck,
+                    counterpart.revision
+                ),
+                "{name}"
+            );
+            let ids = |deck: &Deck| {
+                deck.cards
+                    .iter()
+                    .map(|card| card.id.clone())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                ids(&deck),
+                ids(&counterpart),
+                "card identifiers differ in {name}"
+            );
+        }
+    }
+
     #[test]
     fn valid_decks_pass() {
         assert_eq!(deck().validate(), Ok(()));

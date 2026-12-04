@@ -353,8 +353,13 @@ mod tests {
             } else {
                 "en-US"
             };
-            let translation_path =
-                directory.join(format!("{}.{translation_locale}.json", draft.prompt.id));
+            // Editions pair by file name, so `<id>-r2.en-US.json` pairs with
+            // `<id>-r2.pt-BR.json` rather than with revision 1.
+            let file_name = path.file_name().unwrap().to_str().unwrap();
+            let stem = file_name
+                .strip_suffix(&format!(".{}.json", draft.locale))
+                .unwrap_or_else(|| panic!("{file_name} does not end with its locale"));
+            let translation_path = directory.join(format!("{stem}.{translation_locale}.json"));
             let translation = load(&translation_path)
                 .unwrap_or_else(|error| panic!("{}: {error}", translation_path.display()));
 

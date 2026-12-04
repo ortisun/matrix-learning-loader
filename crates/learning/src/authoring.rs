@@ -210,6 +210,93 @@ mod tests {
         assert!(inventory.inventory().is_err());
     }
 
+    /// The YAML and JSON examples of a lesson, in order, without comment lines.
+    fn manifest_blocks(body: &str) -> Vec<String> {
+        let mut blocks = Vec::new();
+        let mut current: Option<String> = None;
+        for line in body.lines() {
+            match current.as_mut() {
+                Some(block) if line.trim_start().starts_with("```") => {
+                    blocks.push(std::mem::take(block));
+                    current = None;
+                }
+                // Comments may be translated; the manifest itself may not.
+                Some(_) if line.trim_start().starts_with('#') => {}
+                Some(block) => {
+                    block.push_str(line);
+                    block.push('\n');
+                }
+                None => {
+                    if let Some(info) = line.trim_start().strip_prefix("```") {
+                        let language = info.split_whitespace().next().unwrap_or("");
+                        // Other fenced blocks are skipped: their lines and
+                        // closing fence never open a manifest block.
+                        if matches!(language, "yaml" | "json") {
+                            current = Some(String::new());
+                        }
+                    }
+                }
+            }
+        }
+        blocks
+    }
+
+    /// CKS ships in English and Brazilian Portuguese: each lesson edition has
+    /// a counterpart with the same lesson, revision, objective and figures,
+    /// where a figure may be a translated `<name>-pt-br.svg` copy,
+    /// and its YAML and JSON examples are the same apart from comment lines.
+    #[test]
+    fn cks_lesson_editions_pair_up() {
+        let directory =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs/cncf/cks/lessons");
+        let read = |path: &Path| -> LessonDraft {
+            serde_json::from_str(&fs::read_to_string(path).unwrap())
+                .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+        };
+        for entry in fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            let lesson = read(&path);
+            let other = if lesson.locale == "en-US" {
+                "pt-BR"
+            } else {
+                "en-US"
+            };
+            let name = path.file_name().unwrap().to_str().unwrap();
+            let stem = name
+                .strip_suffix(&format!(".{}.json", lesson.locale))
+                .unwrap_or_else(|| panic!("{name} does not end with its locale"));
+            let counterpart = read(&directory.join(format!("{stem}.{other}.json")));
+            assert_eq!(counterpart.locale, other, "{name}");
+            assert_eq!(
+                (&lesson.objective, &lesson.lesson, lesson.revision),
+                (
+                    &counterpart.objective,
+                    &counterpart.lesson,
+                    counterpart.revision
+                ),
+                "{name}"
+            );
+            // A Portuguese edition may use a translated copy of a figure,
+            // `<name>-pt-br.svg` in place of `<name>.svg` (figure names are lowercase).
+            let figures = |body: &str| {
+                referenced_figures(body)
+                    .into_iter()
+                    .map(|figure| figure.replace("-pt-br.svg", ".svg"))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                figures(&lesson.body),
+                figures(&counterpart.body),
+                "figures differ in {name}"
+            );
+            assert_eq!(
+                manifest_blocks(&lesson.body),
+                manifest_blocks(&counterpart.body),
+                "YAML or JSON examples differ in {name}"
+            );
+        }
+    }
+
     #[test]
     fn every_package_lesson_is_valid() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
