@@ -32,6 +32,9 @@ pub struct PracticalExam {
     /// The open task (1-based) of a mock exam.
     #[serde(default)]
     pub current: u32,
+    /// Review cards and attempt history of a graded mock exam.
+    #[serde(default)]
+    pub review: Option<crate::practical_exam_tasks::ExamReview>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -203,6 +206,7 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
         result,
         tasks,
         current,
+        review,
     } = exam;
     let strict = access_profile == AccessProfile::StrictClosedBook;
     let ready = state == "ready";
@@ -214,10 +218,9 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
         .flatten()
         .map(|csrf| view! { <Terminal locale attempt_id=id.clone() csrf/> }.into_any());
     let route = format!("/{}/exams/practical/{id}", locale.code());
-    let exam_results = result
-        .as_ref()
-        .filter(|_| !tasks.is_empty())
-        .map(|result| crate::practical_exam_tasks::results(locale, &tasks, &result.criteria));
+    let exam_results = result.as_ref().filter(|_| !tasks.is_empty()).map(|result| {
+        crate::practical_exam_tasks::results(locale, &route, &tasks, &result.criteria, review)
+    });
     let exam_tasks = (!tasks.is_empty() && result.is_none()).then(|| {
         view! {
             <div class="exam-task-layout">
@@ -370,6 +373,7 @@ mod tests {
             result: None,
             tasks: Vec::new(),
             current: 0,
+            review: None,
         }
     }
 

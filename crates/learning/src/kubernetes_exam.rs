@@ -305,9 +305,79 @@ pub fn domain_totals<'a>(
     rows
 }
 
+/// A check the learner did not pass, with what a review card needs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FailedCheck {
+    pub task: String,
+    pub task_title: String,
+    pub objective: String,
+    pub check: String,
+    pub description: String,
+    /// The task's solution as a script ([`crate::kubernetes_task::solution_script`]).
+    pub solution: String,
+}
+
+/// The checks of a graded exam that earned fewer points than possible, in
+/// task and check order. A check missing from the grade counts as failed.
+pub fn failed_checks(exam: &Exam, criteria: &[WeightedCriterion]) -> Vec<FailedCheck> {
+    exam.tasks
+        .iter()
+        .flat_map(|item| {
+            let task = &item.task;
+            let solution = crate::kubernetes_task::solution_script(&task.solution);
+            task.checks
+                .iter()
+                .filter(|check| {
+                    let path = format!("{}/{}", task.id, check.id);
+                    !criteria.iter().any(|criterion| {
+                        criterion.path == path && criterion.earned >= criterion.possible
+                    })
+                })
+                .map(move |check| FailedCheck {
+                    task: task.id.clone(),
+                    task_title: task.title.clone(),
+                    objective: task.objective.clone(),
+                    check: check.id.clone(),
+                    description: check.description.clone(),
+                    solution: solution.clone(),
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_checks_carry_the_solution_of_their_task() {
+        let exam = exam();
+        let first = &exam.tasks[0].task;
+        let criteria = vec![
+            WeightedCriterion {
+                path: format!("{}/replicas", first.id),
+                earned: 60,
+                possible: 60,
+            },
+            WeightedCriterion {
+                path: format!("{}/ready", first.id),
+                earned: 0,
+                possible: 40,
+            },
+        ];
+        let failed = failed_checks(&exam, &criteria);
+        assert_eq!(failed[0].task, first.id);
+        assert_eq!(failed[0].check, "ready");
+        assert!(failed[0].solution.starts_with("kubectl -n "));
+        assert!(failed[0].solution.contains("--replicas=3"));
+        let total_checks: usize = exam.tasks.iter().map(|item| item.task.checks.len()).sum();
+        assert_eq!(
+            failed.len(),
+            total_checks - 1,
+            "checks absent from the grade count as failed"
+        );
+    }
 
     fn task(id: &str, namespace: &str) -> serde_json::Value {
         serde_json::json!({

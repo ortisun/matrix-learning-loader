@@ -4,6 +4,7 @@
 BEGIN;
 SELECT set_config('test.task_manager', :'manager_token', true) AS manager_token \gset
 SELECT set_config('test.task_reviewer', :'reviewer_token', true) AS reviewer_token \gset
+SELECT set_config('test.task_learner', :'learner_token', true) AS learner_token \gset
 
 CREATE FUNCTION pg_temp.task_report(document text,setup_passed boolean[],solution_passed boolean[])
 RETURNS jsonb LANGUAGE sql IMMUTABLE
@@ -206,4 +207,98 @@ BEGIN
   'exams are offered through practical blueprints, not lessons';
 END
 $exam$;
+-- ADR 0023: after grading, the review shows the exam, the grade, lessons
+-- and attempt history, and turns only missed checks into command cards.
+DO $review$
+DECLARE
+ learner_token text:=current_setting('test.task_learner');
+ manager_token text:=current_setting('test.task_manager');
+ learner record;
+ edition uuid;
+ blueprint uuid:=gen_random_uuid();
+ earlier_blueprint uuid:=gen_random_uuid();
+ earlier uuid:=gen_random_uuid();
+ attempt uuid:=gen_random_uuid();
+ exam jsonb;
+ task jsonb;
+ passed_check jsonb;
+ missed_check jsonb;
+ grade jsonb;
+ review jsonb;
+ card jsonb;
+ created jsonb;
+BEGIN
+ SELECT specification INTO STRICT exam FROM simulation.scenario
+ WHERE id='01060000-0000-4000-8000-000000000001';
+ task:=exam->'tasks'->0->'task';
+ passed_check:=task->'checks'->0;
+ missed_check:=task->'checks'->1;
+ SELECT * INTO STRICT learner FROM identity.resolve_session(learner_token);
+ SELECT lesson.edition_id INTO STRICT edition FROM content.published_lesson AS lesson
+ WHERE lesson.program_id='cks' AND lesson.curriculum_version='1.37'
+  AND lesson.objective_id=task->>'objective' AND lesson.locale='pt-BR'
+ ORDER BY lesson.lesson_id LIMIT 1;
+ grade:=jsonb_build_object('scenario','sql-mock-exam','version',1,'evaluator','kubernetes-exam/1',
+  'score',(passed_check->>'points')::integer,
+  'maximum',(passed_check->>'points')::integer+(missed_check->>'points')::integer,
+  'criteria',jsonb_build_array(
+   jsonb_build_object('path',(task->>'id')||'/'||(passed_check->>'id'),
+    'earned',(passed_check->>'points')::integer,'possible',(passed_check->>'points')::integer),
+   jsonb_build_object('path',(task->>'id')||'/'||(missed_check->>'id'),
+    'earned',0,'possible',(missed_check->>'points')::integer)));
+ -- The fixture skips the provisioning triggers: it stands for two graded attempts.
+ SET LOCAL session_replication_role=replica;
+ INSERT INTO examination.practical_blueprint(id,edition_id,scenario_id,title,duration_seconds,
+  available,specification,specification_hash)
+ VALUES(blueprint,edition,'01060000-0000-4000-8000-000000000001','SQL mock exam',1800,true,'{}',
+  decode(repeat('00',32),'hex')),
+  (earlier_blueprint,edition,'01060000-0000-4000-8000-000000000001','SQL mock exam (earlier)',1800,true,'{}',
+  decode(repeat('00',32),'hex'));
+ INSERT INTO simulation.attempt(id,tenant_id,learner_id,edition_id,scenario_id,specification,state,
+  expires_at,result,cleaned_at,submission_requested_at,practical_blueprint_id,execution_provider)
+ VALUES
+  (earlier,learner.tenant_id,learner.user_id,edition,'01060000-0000-4000-8000-000000000001',exam,
+   'completed',clock_timestamp()+interval '1 hour',jsonb_set(grade,'{score}','0'),clock_timestamp(),
+   clock_timestamp()-interval '2 days',earlier_blueprint,'kubernetes-exam'),
+  (attempt,learner.tenant_id,learner.user_id,edition,'01060000-0000-4000-8000-000000000001',exam,
+   'completed',clock_timestamp()+interval '1 hour',grade,clock_timestamp(),
+   clock_timestamp()-interval '1 minute',blueprint,'kubernetes-exam');
+ INSERT INTO simulation.submission(attempt_id,evidence,sealed_at,execution_provider)
+ VALUES(earlier,'{}',clock_timestamp(),'kubernetes-exam'),
+  (attempt,'{}',clock_timestamp(),'kubernetes-exam');
+ SET LOCAL session_replication_role=origin;
+
+ SET LOCAL ROLE web_test;
+ review:=examination.practical_exam_review(learner_token,attempt,'pt-BR');
+ ASSERT review->>'status'='ok', review::text;
+ ASSERT review->'exam'->>'id'='sql-mock-exam' AND review->'result'=grade;
+ ASSERT review->'lessons'->0->>'edition'=edition::text
+  AND review->'lessons'->0->>'objective'=task->>'objective', review->'lessons'::text;
+ ASSERT jsonb_array_length(review->'attempts')=2
+  AND (review->'attempts'->1->>'current')::boolean
+  AND (review->'attempts'->0->>'score')::integer=0, review->'attempts'::text;
+ ASSERT (review->>'cards')::integer=0;
+ ASSERT examination.practical_exam_review(manager_token,attempt,'pt-BR')->>'status'='not_found',
+  'reviews are private';
+
+ card:=jsonb_build_object('task',task->>'id','check',missed_check->>'id','edition',edition,
+  'question','Simulado: '||(task->>'title'),'answer','kubectl get pods');
+ ASSERT examination.create_practical_review_cards(learner_token,attempt,
+  jsonb_build_array(jsonb_set(card,'{check}',passed_check->'id')))->>'status'='invalid',
+  'a passed check makes no card';
+ ASSERT examination.create_practical_review_cards(learner_token,attempt,
+  jsonb_build_array(jsonb_set(card,'{edition}',to_jsonb(gen_random_uuid()))))->>'status'='invalid',
+  'the card needs a lesson on the task';
+ ASSERT examination.create_practical_review_cards(manager_token,attempt,
+  jsonb_build_array(card))->>'status'='not_found';
+ created:=examination.create_practical_review_cards(learner_token,attempt,jsonb_build_array(card));
+ ASSERT created=jsonb_build_object('status','created','created',1), created::text;
+ ASSERT examination.create_practical_review_cards(learner_token,attempt,jsonb_build_array(card))
+  =jsonb_build_object('status','created','created',0), 'a repeated request creates nothing';
+ ASSERT (examination.practical_exam_review(learner_token,attempt,'pt-BR')->>'cards')::integer=1;
+ RESET ROLE;
+ ASSERT (SELECT kind='command' AND edition_id=edition AND answer='kubectl get pods'
+  FROM memory.card WHERE source_card=format('practical-exam/%s/%s/%s',attempt,task->>'id',missed_check->>'id'));
+END
+$review$;
 ROLLBACK;
