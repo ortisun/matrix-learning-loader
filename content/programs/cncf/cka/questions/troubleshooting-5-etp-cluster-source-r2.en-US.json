@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-etp-cluster-source",
+    "stem": "An application behind a NodePort Service with the default externalTrafficPolicy logs the client IP for every request, but all logged IPs are node addresses. Why?",
+    "options": [
+      {
+        "id": "bug",
+        "text": "kube-proxy in iptables mode replaces client IPs on all NodePort traffic"
+      },
+      {
+        "id": "coredns",
+        "text": "The CNI plugin masquerades all traffic that enters a Pod from outside"
+      },
+      {
+        "id": "snat",
+        "text": "With externalTrafficPolicy Cluster, packets are source-NATed to a node IP"
+      },
+      {
+        "id": "headless",
+        "text": "The Service must be headless for client IPs to reach the Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "snat",
+    "correct_feedback": "Cluster lets any node forward to any endpoint, which requires masquerading to a node IP so that replies return through the same node. Use externalTrafficPolicy Local, or proxy headers from a load balancer, to keep the client IP.",
+    "incorrect_feedback": "kube-proxy keeps the client IP for NodePort traffic when externalTrafficPolicy is Local, in any proxy mode; it is the Cluster policy that masquerades. CNI masquerading applies to Pod traffic leaving the cluster, not to incoming requests. Headless Services have no NodePort."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

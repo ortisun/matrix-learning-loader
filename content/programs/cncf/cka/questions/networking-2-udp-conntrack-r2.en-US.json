@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-udp-conntrack",
+    "stem": "A Pod's egress policy allows only UDP 53 to CoreDNS, and no ingress policy admits CoreDNS. Yet DNS answers arrive. Which mechanism allows them?",
+    "options": [
+      {
+        "id": "dns-exempt",
+        "text": "Plugins always exempt UDP 53 traffic to kube-dns from policy"
+      },
+      {
+        "id": "conntrack",
+        "text": "conntrack matches the answer to the query as its reply"
+      },
+      {
+        "id": "node",
+        "text": "Answers are sent from the node's IP, which is always allowed"
+      },
+      {
+        "id": "broadcast",
+        "text": "DNS answers are broadcast on the bridge and bypass filters"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "conntrack",
+    "correct_feedback": "Although UDP is connectionless, conntrack keeps an entry for the first datagram, keyed by the five-tuple, and recognises the swapped-direction datagram as its reply. NetworkPolicy relies on this to allow replies implicitly.",
+    "incorrect_feedback": "There is no DNS exemption: a default-deny egress policy blocks DNS. Answers come from the CoreDNS Pod, not the node, and DNS uses unicast, not broadcast."
+  },
+  "references": [
+    "https://docs.kernel.org/networking/nf_conntrack-sysctl.html",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

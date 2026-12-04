@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-troubleshoot-refused-vs-timeout",
+    "stem": "Two Services fail differently: requests to svc-a are refused immediately, requests to svc-b hang until they time out. Where do you look first for each?",
+    "options": [
+      {
+        "id": "same",
+        "text": "Both: CoreDNS logs, since name resolution fails before any connection"
+      },
+      {
+        "id": "swap",
+        "text": "svc-a: its NetworkPolicy rules; svc-b: its selector and EndpointSlices"
+      },
+      {
+        "id": "split",
+        "text": "svc-a: its selector and EndpointSlices; svc-b: NetworkPolicy or the Pod network"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "Both: restart the kube-proxy Pods on every node, then retry before checking anything"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "split",
+    "correct_feedback": "kube-proxy rejects connections to Services without ready endpoints, and a Pod that does not listen on the port refuses too, so svc-a points at its selector and EndpointSlices. Drops cause timeouts: NetworkPolicy, Local traffic policies without local endpoints, CNI faults or firewalls.",
+    "incorrect_feedback": "DNS failures surface as unknown hosts, not refusals or hangs. The swap has it backwards: NetworkPolicy drops packets, which causes timeouts, while a Service without endpoints is rejected immediately. Restarting kube-proxy before diagnosing hides evidence and rarely helps."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

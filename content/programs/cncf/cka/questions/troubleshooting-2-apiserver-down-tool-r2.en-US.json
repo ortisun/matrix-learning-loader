@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-apiserver-down-tool",
+    "stem": "The API server on a single control plane node is down, so kubectl cannot connect. Which tool shows you whether a kube-apiserver container exists, its restart attempts and its last output?",
+    "options": [
+      {
+        "id": "kubectl-logs",
+        "text": "kubectl -n kube-system logs kube-apiserver-cp1 --previous"
+      },
+      {
+        "id": "systemctl",
+        "text": "systemctl status kube-apiserver and journalctl -u kube-apiserver"
+      },
+      {
+        "id": "kubectl-debug",
+        "text": "kubectl debug node/cp1 -it --image=busybox, then chroot /host"
+      },
+      {
+        "id": "crictl",
+        "text": "crictl ps -a --name kube-apiserver, then crictl logs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl",
+    "correct_feedback": "crictl talks to the container runtime directly over the CRI socket, so it works without the API server and sees every container the kubelet started, including exited ones. Run crictl logs on the newest container ID.",
+    "incorrect_feedback": "kubectl logs and kubectl debug both go through the API server, which is down, so the debug Pod is never created. On kubeadm the API server is a static Pod, not a systemd unit, so there is no kube-apiserver service or journal unit."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+  ]
+}

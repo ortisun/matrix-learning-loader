@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-itp-local-misuse",
+    "stem": "Someone set internalTrafficPolicy: Local on a Service whose Deployment has 2 replicas in a 6-node cluster. What do clients observe?",
+    "options": [
+      {
+        "id": "works",
+        "text": "Everything works; Local is a preference that falls back to remote Pods"
+      },
+      {
+        "id": "timeouts",
+        "text": "Clients on the four nodes without a replica time out"
+      },
+      {
+        "id": "refused",
+        "text": "Every client is refused, including those on nodes with a replica"
+      },
+      {
+        "id": "dns",
+        "text": "DNS returns no address to Pods on nodes that run no replica"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "timeouts",
+    "correct_feedback": "Local is a hard rule: kube-proxy drops traffic when its node has no local endpoint, so clients on the four nodes without a replica time out. Use it only for workloads that run on every node, such as DaemonSets; for preferences use trafficDistribution.",
+    "incorrect_feedback": "internalTrafficPolicy: Local has no fallback; preferences are what trafficDistribution expresses. Clients on the two nodes with a replica still reach their local Pod. DNS answers are the same on every node, because the policy is applied by kube-proxy, not CoreDNS."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service-traffic-policy/"
+  ]
+}

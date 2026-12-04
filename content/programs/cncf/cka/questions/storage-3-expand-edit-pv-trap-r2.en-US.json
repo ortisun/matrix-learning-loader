@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-expand-edit-pv-trap",
+    "stem": "To grow a volume, an engineer edits the PV's spec.capacity to 50Gi, then the claim's request to 50Gi. The disk stays 20Gi. Why?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "The new size applies only after the kubelet restarts and remounts the volume"
+      },
+      {
+        "id": "rwx",
+        "text": "Only volumes whose StorageClass uses volumeBindingMode Immediate can expand"
+      },
+      {
+        "id": "trap",
+        "text": "Claim and PV already agree on 50Gi, so the controller sees no resize to do"
+      },
+      {
+        "id": "pv-immutable",
+        "text": "PV spec.capacity is immutable, so the first edit was silently dropped"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "trap",
+    "correct_feedback": "Expansion is triggered by a claim request larger than the PV's capacity. If you first make the PV match, the control plane assumes the volume was resized already and does nothing. Always expand by editing only the claim.",
+    "incorrect_feedback": "PV capacity is editable, which is exactly why this trap exists. No kubelet restart is needed; filesystem growth happens on the next mount or online. Expansion depends on allowVolumeExpansion and the driver, not on the binding mode."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

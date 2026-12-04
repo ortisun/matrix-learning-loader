@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-cross-namespace-name",
+    "stem": "A Pod in namespace checkout cannot resolve 'payments' (wget: bad address 'payments'), while a Pod in namespace billing resolves it. The payments Service lives in billing. What is the correct fix in the checkout application?",
+    "options": [
+      {
+        "id": "coredns",
+        "text": "Restart the CoreDNS Deployment so it reloads the records for billing"
+      },
+      {
+        "id": "ndots",
+        "text": "Set ndots to 1 in the checkout Pod's dnsConfig so the name is tried first"
+      },
+      {
+        "id": "qualify",
+        "text": "Use the name payments.billing or payments.billing.svc.cluster.local"
+      },
+      {
+        "id": "selector",
+        "text": "Add the checkout namespace to the payments Service's selector field"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "qualify",
+    "correct_feedback": "A short name is expanded with the search list, whose first entry is the client's own namespace. From checkout, 'payments' becomes payments.checkout.svc.cluster.local, which does not exist; the namespace must be part of the name.",
+    "incorrect_feedback": "CoreDNS works, since billing resolves the name, so a restart changes nothing. Lowering ndots makes the resolver try the name as absolute earlier but does not add the namespace. A Service selector selects Pods by labels in its own namespace; it has nothing to do with who may resolve it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

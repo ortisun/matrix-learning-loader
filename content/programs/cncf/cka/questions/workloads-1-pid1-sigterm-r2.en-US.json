@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-pid1-sigterm",
+    "stem": "Each old Pod takes exactly 30 seconds to terminate during rollouts, and connections are cut abruptly. The image starts the server with sh -c \"server\". What is the most likely explanation?",
+    "options": [
+      {
+        "id": "slow-probe",
+        "text": "The readiness probe keeps the Pod alive until its periodSeconds: 30 window has elapsed"
+      },
+      {
+        "id": "surge",
+        "text": "maxSurge is set to 30%, so each old Pod waits for a surge slot"
+      },
+      {
+        "id": "pid1",
+        "text": "The shell as PID 1 never forwards SIGTERM, so SIGKILL ends the server after 30s"
+      },
+      {
+        "id": "image-pull",
+        "text": "The kubelet waits 30 seconds for the next image pull before stopping it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pid1",
+    "correct_feedback": "SIGTERM goes to the container's PID 1. Signals with no installed handler are ignored for PID 1 in its namespace, and a plain shell does not pass SIGTERM to its child. The kubelet then sends SIGKILL after terminationGracePeriodSeconds, which defaults to 30.",
+    "incorrect_feedback": "Readiness probes do not delay termination, whatever their period, maxSurge does not affect how long a Pod takes to stop, and image pulls concern new Pods, not terminating ones. Use the exec form of the entrypoint or exec in wrapper scripts."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-agnhost-timeout",
+    "stem": "A test Pod runs /agnhost connect --timeout=2s db:5432 and prints a message starting with TIMEOUT. A second test against a port nothing listens on prints REFUSED. What does the first result suggest?",
+    "options": [
+      {
+        "id": "listener",
+        "text": "No process is listening on port 5432 in the db Pods"
+      },
+      {
+        "id": "dns",
+        "text": "The name db failed to resolve through CoreDNS"
+      },
+      {
+        "id": "dropped",
+        "text": "The SYN got no reply, as when a policy drops it"
+      },
+      {
+        "id": "auth",
+        "text": "PostgreSQL closed the session over bad credentials"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dropped",
+    "correct_feedback": "agnhost connect distinguishes failure types with fixed prefixes. TIMEOUT means the SYN got no reply at all, which is what a dropping filter produces, while REFUSED means a reset from a host with no listener and DNS marks a resolution error.",
+    "incorrect_feedback": "A missing listener answers with a reset, which agnhost prints as REFUSED, as the second test shows. A resolution failure prints DNS, not TIMEOUT. agnhost connect only opens a TCP connection and never speaks the PostgreSQL protocol, so credentials never come into play."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/master/test/images/agnhost/README.md",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

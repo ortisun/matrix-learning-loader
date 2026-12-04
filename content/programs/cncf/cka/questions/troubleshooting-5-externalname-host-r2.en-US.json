@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-externalname-host",
+    "stem": "Service partner of type ExternalName points to api.partner.example. In-cluster HTTPS clients calling https://partner get certificate name errors, and plain HTTP clients get 404. What is the cause?",
+    "options": [
+      {
+        "id": "host",
+        "text": "Clients send 'partner' as Host and SNI; ExternalName only returns a CNAME"
+      },
+      {
+        "id": "proxy",
+        "text": "kube-proxy fails to forward ClusterIP traffic to addresses outside the cluster"
+      },
+      {
+        "id": "port",
+        "text": "The Service's ports map 443 and 80 to the wrong ports on the partner host"
+      },
+      {
+        "id": "nxdomain",
+        "text": "CoreDNS cannot resolve ExternalName Services without a stub domain"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "host",
+    "correct_feedback": "An ExternalName Service is purely a DNS alias and rewrites nothing. The external server sees the name the client used in the Host header and TLS SNI, which does not match its virtual hosts or certificates. Use the external name in the client, or a proxy that rewrites it.",
+    "incorrect_feedback": "An ExternalName Service has no ClusterIP, and kube-proxy does not handle it at all. Its ports are ignored. CoreDNS answers it with a CNAME without any stub domain, which evidently worked because the clients connected."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

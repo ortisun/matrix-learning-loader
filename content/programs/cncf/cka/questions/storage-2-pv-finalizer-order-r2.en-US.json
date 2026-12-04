@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-pv-finalizer-order",
+    "stem": "With v1.37, an administrator deletes a CSI-provisioned PV that has reclaim policy Delete before deleting its claim, then deletes the claim. What happens to the backing volume?",
+    "options": [
+      {
+        "id": "leaked",
+        "text": "It leaks: the PV object is already gone, so nothing deletes the backend volume"
+      },
+      {
+        "id": "deleted",
+        "text": "It is deleted: a finalizer holds the PV until the provisioner removes the volume"
+      },
+      {
+        "id": "released",
+        "text": "The backend volume is kept, and the provisioner creates a new Released PV for it"
+      },
+      {
+        "id": "blocked",
+        "text": "The claim deletion is rejected by admission while its bound PV is Terminating"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "deleted",
+    "correct_feedback": "PVs with Delete carry finalizers (external-provisioner.volume.kubernetes.io/finalizer for CSI), so the PV object is removed only after the backend volume is deleted, whatever the deletion order.",
+    "incorrect_feedback": "The finalizer exists to prevent exactly that leak: the PV stays Terminating until the provisioner deletes the volume. No new PV is created, and claim deletion is not rejected."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

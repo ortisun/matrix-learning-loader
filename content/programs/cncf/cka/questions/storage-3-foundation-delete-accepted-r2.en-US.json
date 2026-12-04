@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-foundation-delete-accepted",
+    "stem": "You run kubectl -n shop delete pvc data --wait=false. kubectl prints that the claim was deleted, but kubectl get pvc still lists it as Terminating. What did the API server do?",
+    "options": [
+      {
+        "id": "failed",
+        "text": "It rejected the delete with 409 Conflict, and kubectl printed a misleading success message"
+      },
+      {
+        "id": "queued",
+        "text": "It queued the delete for the garbage collector, which processes deletions every five minutes"
+      },
+      {
+        "id": "cached",
+        "text": "It deleted the claim, and kubectl get shows a stale copy from its local cache"
+      },
+      {
+        "id": "marked",
+        "text": "It set metadata.deletionTimestamp and kept the object while its finalizers remain"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "marked",
+    "correct_feedback": "For an object with finalizers, a delete request only marks it: the API sets deletionTimestamp, answers 202 Accepted, and removes the object once every finalizer has been removed.",
+    "incorrect_feedback": "A rejected delete returns an error, and kubectl reports it instead of a deleted message. There is no periodic deletion queue; finalizers are processed by their controllers as soon as they can. kubectl get reads from the API server, which still stores the object; only discovery data is cached locally."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+  ]
+}

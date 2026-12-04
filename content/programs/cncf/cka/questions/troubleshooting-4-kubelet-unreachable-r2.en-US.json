@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-kubelet-unreachable",
+    "stem": "`kubectl get pods -o wide` works, but `kubectl logs` for every Pod on node `w3` fails with `dial tcp 10.0.2.13:10250: i/o timeout`. What is the problem?",
+    "options": [
+      {
+        "id": "etcd",
+        "text": "etcd is unavailable, so the API server cannot load the logs"
+      },
+      {
+        "id": "kubelet",
+        "text": "The API server cannot reach the kubelet on `w3` at port 10250"
+      },
+      {
+        "id": "deleted",
+        "text": "The Pods on `w3` were deleted and their log files removed with them"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS is down, so the node name cannot be resolved"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet",
+    "correct_feedback": "Logs are streamed by the API server from the kubelet's port 10250. Reads from etcd work, so `get pods` succeeds, but the proxy connection to that node times out: check the node, the kubelet and any firewall on port 10250. The output still exists on the node and can be read there.",
+    "incorrect_feedback": "Logs are never stored in etcd. Deleted Pods would give `NotFound`, not a timeout to the node's IP. The error shows an IP address, so name resolution is not involved."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+  ]
+}

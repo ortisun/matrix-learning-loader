@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-static-mirror-delete",
+    "stem": "To restart the API server on cp1, a colleague ran kubectl -n kube-system delete pod kube-apiserver-cp1. The Pod reappeared within seconds, and crictl shows the same container still running with no restart. What happened?",
+    "options": [
+      {
+        "id": "rs",
+        "text": "A ReplicaSet in kube-system recreated the Pod at once, which is normal self-healing"
+      },
+      {
+        "id": "mirror",
+        "text": "It is a mirror Pod; deleting it does not touch the static Pod's container"
+      },
+      {
+        "id": "finalizer",
+        "text": "A finalizer blocked the deletion, so the object and container remain"
+      },
+      {
+        "id": "grace",
+        "text": "The deletion waits out the 30-second grace period before the restart"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mirror",
+    "correct_feedback": "The kubelet runs static Pods from files and only mirrors them into the API. Removing the mirror changes nothing on the node and the kubelet recreates the mirror. To restart the component, move its manifest out of /etc/kubernetes/manifests and back.",
+    "incorrect_feedback": "No ReplicaSet owns control plane Pods on a kubeadm cluster; their owner reference points at the Node. Finalizers and grace periods would leave the Pod Terminating, not reappear it with the same container untouched."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+  ]
+}

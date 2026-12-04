@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-apiserver-logs-exec-fail",
+    "stem": "kubectl get, create and delete all work, but kubectl logs and kubectl exec fail for every Pod with TLS errors. Which configuration is involved?",
+    "options": [
+      {
+        "id": "etcd",
+        "text": "The API server's --etcd-certfile and --etcd-keyfile client certificate pair"
+      },
+      {
+        "id": "kubelet-client",
+        "text": "The API server's kubelet client certificate, or the kubelets' serving certificates"
+      },
+      {
+        "id": "scheduler",
+        "text": "The scheduler's kubeconfig, /etc/kubernetes/scheduler.conf, and its client certificate"
+      },
+      {
+        "id": "coredns",
+        "text": "--requestheader-client-ca-file, the front-proxy CA that aggregated APIs use"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet-client",
+    "correct_feedback": "logs and exec are proxied from the API server to the kubelet on port 10250. The API server authenticates with --kubelet-client-certificate and --kubelet-client-key and checks the kubelet's serving certificate. If that TLS connection fails, only these subresources break.",
+    "incorrect_feedback": "A broken etcd connection would break every request, including get and create. The scheduler only places Pods and is not on the path of logs or exec. The front-proxy CA concerns requests forwarded to aggregated API servers, not the core logs and exec subresources."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+    "https://kubernetes.io/docs/setup/best-practices/certificates/"
+  ]
+}

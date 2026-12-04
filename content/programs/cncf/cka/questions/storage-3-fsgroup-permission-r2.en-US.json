@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-fsgroup-permission",
+    "stem": "A container runs as UID 1000 and gets Permission denied writing to a freshly provisioned block-backed volume whose root directory is owned by root. What is the usual fix?",
+    "options": [
+      {
+        "id": "retain",
+        "text": "Set persistentVolumeReclaimPolicy: Retain so the volume keeps the user's ownership"
+      },
+      {
+        "id": "privileged",
+        "text": "Set securityContext.privileged: true so the container can bypass file permissions"
+      },
+      {
+        "id": "fsgroup",
+        "text": "Set the Pod's securityContext.fsGroup so the volume becomes group-writable"
+      },
+      {
+        "id": "rwx",
+        "text": "Request ReadWriteMany so every user ID gets write access to the volume"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fsgroup",
+    "correct_feedback": "For volumes that support ownership management, fsGroup makes the kubelet change group ownership and permissions for that GID before the container starts. fsGroupChangePolicy: OnRootMismatch keeps that fast on large volumes.",
+    "incorrect_feedback": "Access modes and reclaim policies do not change file ownership or permissions. privileged grants device and capability access but a process running as UID 1000 is still checked against file permissions, and it widens the attack surface without addressing ownership."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

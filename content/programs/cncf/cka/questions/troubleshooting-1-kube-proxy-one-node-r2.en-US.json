@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-kube-proxy-one-node",
+    "stem": "From Pods on worker-3 only, connections to ClusterIP Services time out, while direct Pod IP connections work. The node is Ready. What do you check first?",
+    "options": [
+      {
+        "id": "lease",
+        "text": "The renewTime of worker-3's Lease in kube-node-lease"
+      },
+      {
+        "id": "kubelet-config",
+        "text": "The clusterDNS address in worker-3's kubelet configuration"
+      },
+      {
+        "id": "kube-proxy-pod",
+        "text": "The kube-proxy Pod on worker-3, its status and its logs"
+      },
+      {
+        "id": "cni-config",
+        "text": "The CNI configuration in /etc/cni/net.d on worker-3"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kube-proxy-pod",
+    "correct_feedback": "Pod-to-Pod traffic works, so CNI is fine. Service IPs are implemented by kube-proxy rules on each node, so a broken kube-proxy Pod on that node fits the symptom. Find it with kubectl -n kube-system get pods -l k8s-app=kube-proxy -o wide and read its logs.",
+    "incorrect_feedback": "A CNI problem would break direct Pod traffic too. clusterDNS affects name resolution, not connections to a known ClusterIP. The Lease shows liveness and is unrelated to Service routing."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+  ]
+}

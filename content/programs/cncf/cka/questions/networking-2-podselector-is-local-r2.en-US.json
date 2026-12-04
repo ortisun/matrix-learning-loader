@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-podselector-is-local",
+    "stem": "A policy in namespace api selects app=backend and admits - podSelector: {matchLabels: {app: frontend}} on TCP 8080. The frontend Pods run in namespace web and time out. Why?",
+    "options": [
+      {
+        "id": "local",
+        "text": "A podSelector alone matches Pods in the policy's namespace, api, not in web"
+      },
+      {
+        "id": "label-typo",
+        "text": "Peers in other namespaces must be written with matchExpressions, not matchLabels"
+      },
+      {
+        "id": "port",
+        "text": "The rule must also admit the frontend Pods' ephemeral source ports"
+      },
+      {
+        "id": "needs-service",
+        "text": "Cross-namespace traffic is admitted only when it arrives through a NodePort"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "local",
+    "correct_feedback": "In a peer, a podSelector without a namespaceSelector refers to the namespace of the NetworkPolicy. Add namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: web}} to the same list item to admit frontend Pods from web.",
+    "incorrect_feedback": "matchLabels and matchExpressions are interchangeable ways to write a selector; neither reaches into another namespace on its own. Ephemeral ports are on the client side and replies are tracked, so rules name only the destination port. Pods in different namespaces reach each other directly; no NodePort is needed."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+  ]
+}

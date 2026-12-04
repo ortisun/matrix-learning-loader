@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-node-specific",
+    "stem": "Pods on node worker-2 cannot reach any Service by ClusterIP, but they can reach Pod IPs directly. Pods on other nodes use the same Services without problems. Where do you look first?",
+    "options": [
+      {
+        "id": "coredns",
+        "text": "The CoreDNS Deployment and the Corefile in its ConfigMap"
+      },
+      {
+        "id": "selectors",
+        "text": "The selectors of the affected Services and the labels on their Pods"
+      },
+      {
+        "id": "apiserver",
+        "text": "The --service-cluster-ip-range flag in the kube-apiserver manifest"
+      },
+      {
+        "id": "kube-proxy-node",
+        "text": "The kube-proxy Pod on worker-2: its status, restarts and logs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kube-proxy-node",
+    "correct_feedback": "Service translation happens on the client's node. If ClusterIPs fail only from one node while Pod IPs work, that node's kube-proxy (or its rules) is the prime suspect.",
+    "incorrect_feedback": "CoreDNS, Service selectors and Pod labels are shared by all nodes, so a fault there would break Pods on every node. The Service IP range is used by the API server when it allocates ClusterIPs, which affects the whole cluster, not one node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+  ]
+}

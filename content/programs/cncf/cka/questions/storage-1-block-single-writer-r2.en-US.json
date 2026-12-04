@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-block-single-writer",
+    "stem": "Why can an ext4-formatted block volume not be mounted read-write on two nodes at the same time?",
+    "options": [
+      {
+        "id": "licensing",
+        "text": "Cloud providers forbid multi-node attachment for licensing reasons, though ext4 would cope"
+      },
+      {
+        "id": "cache-corruption",
+        "text": "Each node caches and updates the filesystem metadata on its own, so their writes corrupt it"
+      },
+      {
+        "id": "performance",
+        "text": "It works, but journal replays on both nodes halve throughput, so Kubernetes discourages it"
+      },
+      {
+        "id": "kernel-lock",
+        "text": "The Linux kernel holds a block-device lock across the network that blocks the second mount"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cache-corruption",
+    "correct_feedback": "ext4 and XFS assume a single host. Two nodes each believe they own the free-block maps and inode tables and will allocate the same blocks. Safe sharing needs a cluster filesystem or file storage.",
+    "incorrect_feedback": "No kernel lock spans hosts for an ordinary filesystem, which is exactly the danger: the second mount succeeds. The problem is data corruption, not licensing or a slowdown, because ext4 is not a cluster filesystem."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

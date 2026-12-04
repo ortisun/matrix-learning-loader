@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-client-uses-targetport",
+    "stem": "Service web has port 80 and targetPort 8080. A developer's client calls http://web.shop:8080 and fails, while http://web.shop works. Why?",
+    "options": [
+      {
+        "id": "policy",
+        "text": "A NetworkPolicy in shop allows port 80 to the Pods but blocks port 8080"
+      },
+      {
+        "id": "dns",
+        "text": "The DNS lookup for web.shop:8080 returns NXDOMAIN, so the client cannot connect"
+      },
+      {
+        "id": "protocol",
+        "text": "The Service maps port 8080 to UDP by default, so the TCP request is dropped"
+      },
+      {
+        "id": "no-rule",
+        "text": "Only the Service port 80 is programmed on the ClusterIP; port 8080 has no rule"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-rule",
+    "correct_feedback": "Clients use the Service port; the targetPort is only used after translation to a Pod IP. Nothing is defined for port 8080 on the ClusterIP, so depending on the proxy mode the request times out (iptables) or is rejected (nftables).",
+    "incorrect_feedback": "Policies apply to Pod ports after translation, and the request to port 80 is translated to Pod port 8080 and succeeds, so no policy blocks 8080. DNS resolves only the host name; the port is never part of the query. Every Service port defaults to TCP, and this Service has no port 8080 at all."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

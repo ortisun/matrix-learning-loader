@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-kube-proxy-restart-connections",
+    "stem": "You restart the kube-proxy Pod on a busy node. What happens to established connections through Services on that node?",
+    "options": [
+      {
+        "id": "survive",
+        "text": "They keep working; kernel rules and conntrack entries stay in place"
+      },
+      {
+        "id": "reset",
+        "text": "All of them are reset, because kube-proxy flushes its chains on start"
+      },
+      {
+        "id": "pause",
+        "text": "They stall until kube-proxy finishes its first full sync"
+      },
+      {
+        "id": "move",
+        "text": "They are rebalanced across the current endpoints after the first sync"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "survive",
+    "correct_feedback": "kube-proxy only programs the kernel; it is not in the packet path. The kernel rules and conntrack entries stay in place, so established flows keep following them. During the restart, changes to Services and endpoints are not applied until kube-proxy syncs again.",
+    "incorrect_feedback": "kube-proxy replaces its rules on sync rather than flushing them, and replacing rules does not reset connections. Packets never wait for kube-proxy, because the kernel forwards them. A sync changes where new connections go; existing flows keep their conntrack entries and are not rebalanced."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

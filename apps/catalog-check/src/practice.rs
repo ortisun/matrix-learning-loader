@@ -254,6 +254,90 @@ mod tests {
         );
     }
 
+    /// A learner should not be able to find the key by its length: by picking
+    /// the longest or the shortest option, or by ruling either one out. With
+    /// four options chance gives about 25%, so each objective with enough
+    /// questions must keep both shares between 10% and 30%.
+    #[test]
+    fn option_length_does_not_give_away_the_key() {
+        use std::collections::BTreeMap;
+        const MIN_QUESTIONS: usize = 20;
+        const MIN_PERCENT: usize = 10;
+        const MAX_PERCENT: usize = 30;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        let mut failures = Vec::new();
+        for vendor in fs::read_dir(&root).unwrap() {
+            for program in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let program = program.unwrap().path();
+                let Ok(entries) = fs::read_dir(program.join("questions")) else {
+                    continue;
+                };
+                // Learners see only the highest approved revision of a question.
+                let mut latest: BTreeMap<(String, String, String), Draft> = BTreeMap::new();
+                for entry in entries {
+                    let path = entry.unwrap().path();
+                    let draft = load(&path).unwrap();
+                    let key = (
+                        draft.objective.clone(),
+                        draft.locale.clone(),
+                        draft.prompt.id.clone(),
+                    );
+                    if latest
+                        .get(&key)
+                        .is_none_or(|current| current.revision < draft.revision)
+                    {
+                        latest.insert(key, draft);
+                    }
+                }
+                let mut tally: BTreeMap<(String, String), [usize; 3]> = BTreeMap::new();
+                for ((objective, locale, _), draft) in &latest {
+                    let lengths: Vec<(usize, bool)> = draft
+                        .prompt
+                        .options
+                        .iter()
+                        .map(|option| {
+                            (
+                                option.text.chars().count(),
+                                option.id == draft.grading.import_material().correct_option_id,
+                            )
+                        })
+                        .collect();
+                    if lengths.len() < 3 {
+                        continue;
+                    }
+                    let key = lengths.iter().find(|(_, correct)| *correct).unwrap().0;
+                    let longest = lengths.iter().map(|(length, _)| *length).max().unwrap();
+                    let shortest = lengths.iter().map(|(length, _)| *length).min().unwrap();
+                    let only = |target: usize| {
+                        lengths
+                            .iter()
+                            .filter(|(length, _)| *length == target)
+                            .count()
+                            == 1
+                    };
+                    let counts = tally
+                        .entry((objective.clone(), locale.clone()))
+                        .or_default();
+                    counts[0] += 1;
+                    counts[1] += usize::from(key == longest && only(longest));
+                    counts[2] += usize::from(key == shortest && only(shortest));
+                }
+                for ((objective, locale), [total, longest, shortest]) in tally {
+                    let outside = |count: usize| {
+                        count * 100 > total * MAX_PERCENT || count * 100 < total * MIN_PERCENT
+                    };
+                    if total >= MIN_QUESTIONS && (outside(longest) || outside(shortest)) {
+                        failures.push(format!(
+                            "{} {objective} {locale}: key longest {longest}/{total}, shortest {shortest}/{total}",
+                            program.display()
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
     #[test]
     fn cks_question_editions_keep_the_same_choices_and_grading_key() {
         let directory =

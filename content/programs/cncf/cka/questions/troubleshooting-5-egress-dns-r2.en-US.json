@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-egress-dns",
+    "stem": "A namespace receives a default-deny egress NetworkPolicy. Immediately, all Pods there fail with 'bad address' for every name. Other egress rules allow the Pods' HTTP traffic. What is missing?",
+    "options": [
+      {
+        "id": "ingress",
+        "text": "An ingress rule allowing the replies from the CoreDNS Pods on port 53"
+      },
+      {
+        "id": "ndots",
+        "text": "A dnsConfig with ndots:1 so names are resolved without the search list"
+      },
+      {
+        "id": "allow-53",
+        "text": "An egress rule allowing UDP and TCP port 53 to the CoreDNS Pods"
+      },
+      {
+        "id": "hostnetwork",
+        "text": "hostNetwork: true on the Pods so they use the node's resolver"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "allow-53",
+    "correct_feedback": "A default-deny egress policy also blocks DNS. Allow port 53 over both UDP and TCP to the CoreDNS Pods (for example by namespaceSelector for kube-system and podSelector k8s-app=kube-dns).",
+    "incorrect_feedback": "Replies to allowed connections are permitted automatically, so no ingress rule is needed. ndots changes query order, not reachability. hostNetwork bypasses the Pod network instead of fixing the policy and changes the Pods' DNS behaviour."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+  ]
+}

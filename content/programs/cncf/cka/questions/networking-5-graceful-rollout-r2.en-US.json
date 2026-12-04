@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-5-graceful-rollout",
+    "stem": "Users see a few 502 errors through the ingress during every rollout of an application, although readiness probes pass. What is a common fix on the application side?",
+    "options": [
+      {
+        "id": "prestop",
+        "text": "A short preStop sleep, so Pods serve until the proxy drops their endpoints"
+      },
+      {
+        "id": "recreate",
+        "text": "Switch the Deployment strategy to Recreate so old and new Pods never overlap"
+      },
+      {
+        "id": "replicas",
+        "text": "Set maxUnavailable to zero so no Pod stops before its replacement is ready"
+      },
+      {
+        "id": "liveness",
+        "text": "Remove the liveness probe so the kubelet stops restarting Pods during the rollout"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "prestop",
+    "correct_feedback": "The proxy learns about terminating Pods from EndpointSlice updates, which arrive asynchronously. A Pod that exits immediately on SIGTERM can still be sent requests. A brief preStop delay, plus proper SIGTERM handling, covers that window.",
+    "incorrect_feedback": "Recreate adds downtime. maxUnavailable: 0 waits for new Pods to be ready but does not change how old Pods exit, so the race remains. Liveness probes do not restart Pods during normal termination."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

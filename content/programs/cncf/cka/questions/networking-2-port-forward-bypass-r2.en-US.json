@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-port-forward-bypass",
+    "stem": "With a default-deny ingress policy in place, kubectl port-forward pod/api 8080:8080 still lets you reach the application from your laptop. Why?",
+    "options": [
+      {
+        "id": "bug",
+        "text": "Policies filter only traffic that arrives through a Service, not on Pod ports"
+      },
+      {
+        "id": "rbac",
+        "text": "Your cluster-admin role makes the plugin exempt your connections"
+      },
+      {
+        "id": "node-port",
+        "text": "port-forward opens a temporary NodePort that bypasses the policy"
+      },
+      {
+        "id": "inside",
+        "text": "The kubelet opens the connection inside the Pod's network namespace"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "inside",
+    "correct_feedback": "port-forward travels through the API server and the kubelet, which opens the connection from inside the Pod's own network namespace. A Pod cannot block its own loopback traffic, so this path never meets the filter.",
+    "incorrect_feedback": "Policies filter traffic to the Pod's ports whether or not it came through a Service. RBAC controls the port-forward API call, not packet filtering, and plugins know nothing about your user. No NodePort is created; the stream is tunnelled through the API server."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

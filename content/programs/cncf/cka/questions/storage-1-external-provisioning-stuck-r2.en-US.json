@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-external-provisioning-stuck",
+    "stem": "A claim of class fast (provisioner: csi.vendor.example) has shown only Normal ExternalProvisioning events for 20 minutes: waiting for a volume to be created either by the external provisioner or manually. What do you check first?",
+    "options": [
+      {
+        "id": "driver-running",
+        "text": "Whether the csi.vendor.example driver and its csi-provisioner sidecar are running"
+      },
+      {
+        "id": "pv-controller",
+        "text": "Whether kube-controller-manager is running, because its PV controller creates CSI volumes"
+      },
+      {
+        "id": "kubelet",
+        "text": "Whether the kubelet on the target node is running, because it calls CreateVolume on the driver"
+      },
+      {
+        "id": "quota",
+        "text": "Whether a ResourceQuota on requests.storage in the namespace is already exhausted"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "driver-running",
+    "correct_feedback": "ExternalProvisioning means the PV controller handed the claim to an external provisioner by name. If nothing follows, no provisioner with that exact name is answering: check kubectl get csidrivers, the controller Pods and the csi-provisioner logs, and the spelling of provisioner.",
+    "incorrect_feedback": "kube-controller-manager is already working: it emitted the event, and it hands CSI volumes to the external provisioner instead of creating them. The kubelet mounts volumes but never calls CreateVolume. An exhausted storage quota would have rejected the claim at creation, so it could not be Pending."
+  },
+  "references": [
+    "https://kubernetes-csi.github.io/docs/external-provisioner.html",
+    "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+  ]
+}

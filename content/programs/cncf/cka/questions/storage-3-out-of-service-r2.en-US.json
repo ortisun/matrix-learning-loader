@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-out-of-service",
+    "stem": "A node lost power. A StatefulSet Pod on it is stuck Terminating, and its replacement cannot attach the RWO volume. The node is confirmed powered off. What lets the volume move?",
+    "options": [
+      {
+        "id": "delete-pvc",
+        "text": "Delete the claim so the StatefulSet provisions a fresh volume on one of the healthy nodes"
+      },
+      {
+        "id": "rwx",
+        "text": "Change the claim's accessModes to ReadWriteMany so both nodes can attach it"
+      },
+      {
+        "id": "wait",
+        "text": "Wait; once the node lease expires, the volume detaches after five minutes"
+      },
+      {
+        "id": "taint",
+        "text": "Add the node.kubernetes.io/out-of-service taint, and remove it once the Pods have moved"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "taint",
+    "correct_feedback": "The out-of-service taint tells Kubernetes the node is gone: Pods without a matching toleration are force-deleted and their volumes detached immediately, so the replacement can attach.",
+    "incorrect_feedback": "Deleting the claim would lose the data on the old volume. Access modes cannot be changed on an existing claim. An expired node lease only marks the node NotReady; without the taint, Pods on an unreachable node can stay Terminating indefinitely and the volume stays attached."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/"
+  ]
+}

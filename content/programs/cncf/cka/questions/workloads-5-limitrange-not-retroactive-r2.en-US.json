@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-limitrange-not-retroactive",
+    "stem": "You create a LimitRange with `max.memory: 512Mi` in a namespace where a Deployment's Pods already run with 1Gi limits. What happens to those Pods?",
+    "options": [
+      {
+        "id": "evicted",
+        "text": "They are evicted and recreated with 512Mi limits by their ReplicaSet"
+      },
+      {
+        "id": "unchanged",
+        "text": "They keep running; only new or replacement Pods are checked"
+      },
+      {
+        "id": "patched",
+        "text": "LimitRanger patches their limits down to 512Mi with an in-place resize"
+      },
+      {
+        "id": "crash",
+        "text": "They keep running but are OOM-killed once they pass 512Mi"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "unchanged",
+    "correct_feedback": "LimitRange is an admission-time policy, checked only when Pods are created or updated. Existing Pods keep running unchanged. The next time the ReplicaSet creates a Pod from the 1Gi template, admission rejects it, so fix the template too.",
+    "incorrect_feedback": "Admission policies are not retroactive: running Pods are neither evicted, resized in place nor killed, and their 1Gi cgroup limit stays as it was. The danger is later: new Pods from the same template violate max and are rejected with FailedCreate."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/limit-range/"
+  ]
+}

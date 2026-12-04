@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-cpu-over-limit",
+    "stem": "A container with `limits.cpu: 500m` runs a CPU-bound loop that would happily use two cores. What happens?",
+    "options": [
+      {
+        "id": "killed",
+        "text": "The kernel kills it with SIGKILL and the kubelet reports OOMKilled"
+      },
+      {
+        "id": "evicted",
+        "text": "The kubelet evicts the Pod and its controller recreates it elsewhere"
+      },
+      {
+        "id": "throttled",
+        "text": "The kernel throttles it to about 50 ms of CPU per 100 ms period"
+      },
+      {
+        "id": "unlimited",
+        "text": "Nothing; CPU limits are only used by the scheduler for placement"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "throttled",
+    "correct_feedback": "CPU is compressible. The limit becomes a CFS bandwidth quota (cpu.max 50000 100000), so the container is throttled once it has used its quota in each period and keeps running more slowly. Containers are never killed for CPU use.",
+    "incorrect_feedback": "Exceeding a CPU limit causes throttling, not killing or eviction: the kernel makes the container wait until the next period. OOMKilled applies to memory, eviction is a node-pressure mechanism that does not act on a container's own CPU limit, and the scheduler places Pods by requests while the kernel enforces limits."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://docs.kernel.org/scheduler/sched-bwc.html"
+  ]
+}

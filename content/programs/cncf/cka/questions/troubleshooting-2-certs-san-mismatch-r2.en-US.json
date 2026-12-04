@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-certs-san-mismatch",
+    "stem": "You added a load balancer name, api.example.internal, in front of the API server. kubectl through it fails with x509: certificate is valid for kubernetes, kubernetes.default, ..., 10.0.0.10, not api.example.internal. What fixes this?",
+    "options": [
+      {
+        "id": "insecure",
+        "text": "Set insecure-skip-tls-verify: true in every kubeconfig that uses it"
+      },
+      {
+        "id": "dns",
+        "text": "Add a DNS CNAME from api.example.internal to kubernetes.default"
+      },
+      {
+        "id": "reissue",
+        "text": "Reissue the API server certificate with the name added to certSANs"
+      },
+      {
+        "id": "client-ca",
+        "text": "Add the load balancer's certificate to the API server's --client-ca-file"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reissue",
+    "correct_feedback": "Clients verify that the name they dial is listed in the server certificate's subject alternative names. Add the name to certSANs in the kubeadm configuration, regenerate the API server serving certificate, then restart the API server.",
+    "incorrect_feedback": "Skipping verification removes protection against impersonation. A CNAME does not change the name the client checks. --client-ca-file is about client certificates, not the server's name."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/best-practices/certificates/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+  ]
+}

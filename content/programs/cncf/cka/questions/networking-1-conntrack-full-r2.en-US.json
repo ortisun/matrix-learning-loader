@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-conntrack-full",
+    "stem": "On a busy ingress node, the kernel log shows nf_conntrack: table full, dropping packet. What is happening?",
+    "options": [
+      {
+        "id": "dns",
+        "text": "CoreDNS is overloaded, so the kernel drops queued DNS query packets"
+      },
+      {
+        "id": "mtu",
+        "text": "Packets exceed the node's MTU and the kernel drops them as too large"
+      },
+      {
+        "id": "cni",
+        "text": "The CNI plugin ran out of Pod IPs, so new Pod traffic is dropped"
+      },
+      {
+        "id": "conntrack",
+        "text": "The conntrack table hit nf_conntrack_max, so new flows are dropped"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "conntrack",
+    "correct_feedback": "Each tracked flow takes an entry; when nf_conntrack_max is reached, new flows cannot be tracked and their packets are dropped. Raise the limit (kube-proxy can set it) and look at timeouts.",
+    "incorrect_feedback": "DNS overload, MTU problems and IPAM exhaustion each have their own symptoms, and none of them fills a kernel table. This message names the conntrack table explicitly."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/iptables.8.html",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

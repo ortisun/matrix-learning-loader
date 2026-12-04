@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-readiness-wrong-port",
+    "stem": "New Pods are Running but 0/1 ready, and the rollout is stuck. Events show: Readiness probe failed: dial tcp 10.244.1.7:80: connect: connection refused. The application listens on 8080. What fixes it?",
+    "options": [
+      {
+        "id": "fix-probe",
+        "text": "Set the readiness probe port to 8080 in the Pod template, starting a new rollout"
+      },
+      {
+        "id": "delete",
+        "text": "Delete the new Pods so the ReplicaSet recreates them with a fresh probe state"
+      },
+      {
+        "id": "liveness",
+        "text": "Add a liveness probe on port 8080 so the kubelet restarts the unready containers"
+      },
+      {
+        "id": "service",
+        "text": "Change the Service's targetPort to 80 so the probe and the traffic share a port"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fix-probe",
+    "correct_feedback": "The probe checks a port nothing listens on, so the Pods never become Ready. Fixing the probe in the template creates a new revision whose Pods can pass it, and the rollover replaces the stuck ones.",
+    "incorrect_feedback": "Recreated Pods run the same template and fail the same probe. A liveness probe restarts containers but never marks them ready, and the Service's targetPort affects traffic routing, not the readiness probe."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

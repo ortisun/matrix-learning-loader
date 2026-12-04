@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-replicas-see-different-data",
+    "stem": "A Deployment with three replicas uses a hostPath volume /data. Users report that each request sees different uploaded files. What is the cause?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "The application caches uploads in memory per replica and never rereads /data"
+      },
+      {
+        "id": "rwo",
+        "text": "hostPath enforces ReadWriteOnce, so each extra replica writes to a private copy"
+      },
+      {
+        "id": "selinux",
+        "text": "SELinux relabels /data for each Pod, hiding files written by the other Pods"
+      },
+      {
+        "id": "hostpath",
+        "text": "Each replica runs on another node and gets that node's own /data directory"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hostpath",
+    "correct_feedback": "hostPath is node-local: replicas on different nodes write to unrelated directories. Shared data across nodes needs ReadWriteMany on a shared filesystem.",
+    "incorrect_feedback": "A per-replica cache would not explain files missing after a restart on the same node, and the symptom follows node placement. hostPath does not create copies or enforce access modes. SELinux relabelling changes labels, not which files exist."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/"
+  ]
+}

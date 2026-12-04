@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-ping-cluster-ip",
+    "stem": "From a Pod, ping 10.96.45.10 (the cluster IP of Service web) gets no reply, but wget http://10.96.45.10:80 works. Why?",
+    "options": [
+      {
+        "id": "icmp",
+        "text": "No interface owns the cluster IP; its rules match only the Service's ports"
+      },
+      {
+        "id": "netpol",
+        "text": "kube-proxy rate-limits ICMP sent to cluster IPs to protect nodes from floods"
+      },
+      {
+        "id": "dns",
+        "text": "The backend Pods drop ICMP with a host firewall while port 80 stays open"
+      },
+      {
+        "id": "down",
+        "text": "The Service has no ready endpoints, and wget is answered by a proxy cache"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "icmp",
+    "correct_feedback": "No process or interface owns a cluster IP in iptables or nftables mode. The rules match specific ports and protocols, so ICMP to the cluster IP is never translated to a Pod and gets no reply. ping is not a valid test; use a real connection to the port.",
+    "incorrect_feedback": "kube-proxy has no ICMP rate limiting for Services. ICMP to a cluster IP is never translated to a Pod address, so a firewall in the Pods never sees it. A Service without ready endpoints rejects the wget connection, and no cache sits in the path; wget really connected to a backend."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

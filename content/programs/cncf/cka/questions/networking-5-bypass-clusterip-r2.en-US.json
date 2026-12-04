@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-5-bypass-clusterip",
+    "stem": "A Service has sessionAffinity: ClientIP, but users routed through the ingress are spread across all Pods. What is the usual reason?",
+    "options": [
+      {
+        "id": "bug",
+        "text": "kube-proxy in nftables mode does not implement sessionAffinity: ClientIP for Services"
+      },
+      {
+        "id": "tls",
+        "text": "TLS termination at the controller opens a new connection per request, which resets ClientIP affinity"
+      },
+      {
+        "id": "direct",
+        "text": "The controller sends requests to Pod IPs from EndpointSlices, so kube-proxy affinity is bypassed"
+      },
+      {
+        "id": "source",
+        "text": "Each request arrives from a different client source IP because of carrier-grade NAT on the user side"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "direct",
+    "correct_feedback": "Controllers usually use the Service only to discover endpoints and balance across Pods themselves. Configure stickiness in the controller, for example through its cookie-affinity feature.",
+    "incorrect_feedback": "kube-proxy supports ClientIP affinity in its nftables and iptables modes. ClientIP affinity is keyed on the source address, not on connections, so new connections do not reset it. And the Service never sees user addresses at all: if traffic did pass through it, the source would be the controller's Pod IP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

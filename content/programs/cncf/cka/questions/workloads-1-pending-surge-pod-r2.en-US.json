@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-pending-surge-pod",
+    "stem": "During a rollout with maxSurge: 1 and maxUnavailable: 0, the new Pod stays Pending. kubectl describe pod shows: 0/3 nodes are available: 3 Insufficient cpu. What is happening?",
+    "options": [
+      {
+        "id": "image",
+        "text": "The image is too large for the nodes' free disk space, so the kubelet cannot pull it"
+      },
+      {
+        "id": "quota",
+        "text": "A ResourceQuota on CPU requests rejected the surge Pod in this namespace at admission"
+      },
+      {
+        "id": "probe",
+        "text": "The readiness probe reserves CPU on each node, leaving none for the new Pod"
+      },
+      {
+        "id": "capacity",
+        "text": "No node has enough unrequested CPU for the surge Pod, so the rollout waits"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "capacity",
+    "correct_feedback": "The scheduler compares the Pod's CPU request with each node's unrequested capacity. With no room for the surge Pod and no permission to remove an old Pod first, the rollout waits until capacity appears or the limits change, while the old Pods keep serving.",
+    "incorrect_feedback": "A quota rejection prevents the Pod from being created at all; here it exists and is Pending. Image pulls happen after scheduling and are unrelated to the CPU message, and probes reserve nothing and do not run before a Pod is scheduled."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-describe-vs-get",
+    "stem": "kubectl describe svc web shows only one address on its Endpoints line, while kubectl get endpointslices -l kubernetes.io/service-name=web shows two addresses. What explains the difference?",
+    "options": [
+      {
+        "id": "two-svc",
+        "text": "Two Services share the same selector, and get merges both slices"
+      },
+      {
+        "id": "stale",
+        "text": "kubectl describe reads a client-side discovery cache that is out of date"
+      },
+      {
+        "id": "ipv6",
+        "text": "One address is IPv6, and describe prints only the IPv4 family"
+      },
+      {
+        "id": "unready",
+        "text": "One endpoint is not ready, and describe lists only ready endpoints"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "unready",
+    "correct_feedback": "The ENDPOINTS column of kubectl get endpointslices prints all addresses in the slice, while describe svc lists only endpoints with ready=true. Check the conditions in the slice and the readiness probe of the missing Pod.",
+    "incorrect_feedback": "Other Services have their own slices and would not appear under this Service's label. The discovery cache stores API groups, not objects; kubectl reads the Service and its endpoints from the API server. Address families are not the reason here; a dual-stack Service would have separate slices per family."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+  ]
+}

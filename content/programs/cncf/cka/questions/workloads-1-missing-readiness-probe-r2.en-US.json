@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-missing-readiness-probe",
+    "stem": "An API takes about 40 seconds to warm its caches after start. Its Deployment has no readiness probe. Users see errors during every rollout, although all Pods end up healthy. What is the cause?",
+    "options": [
+      {
+        "id": "surge",
+        "text": "maxSurge is too low, so too few new Pods exist to absorb the incoming traffic"
+      },
+      {
+        "id": "grace",
+        "text": "terminationGracePeriodSeconds is too long, so old Pods hold connections open"
+      },
+      {
+        "id": "no-probe",
+        "text": "With no readiness probe, Pods count as Ready before their caches are warm"
+      },
+      {
+        "id": "history",
+        "text": "revisionHistoryLimit keeps too many old ReplicaSets that still receive traffic"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-probe",
+    "correct_feedback": "Readiness gates both Service traffic and rollout progress. Without a probe, each new Pod is Ready as soon as its containers start, so it receives traffic and old Pods are removed while it is still warming up.",
+    "incorrect_feedback": "A larger surge would add more cold Pods, not fewer. A long grace period helps old Pods finish requests rather than causing errors, and old ReplicaSets kept for history are scaled to 0 and receive no traffic."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

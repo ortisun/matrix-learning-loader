@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-all-unready",
+    "stem": "Pods of Deployment web show READY 0/1 and STATUS Running. kubectl describe pod shows 'Readiness probe failed: dial tcp 10.244.1.7:8081: connect: connection refused', while the application listens on 8080. What happens to traffic to the web Service, and what is the fix?",
+    "options": [
+      {
+        "id": "timeout",
+        "text": "Requests time out while the kubelet restarts the containers; raise the probe's failureThreshold"
+      },
+      {
+        "id": "routed",
+        "text": "Traffic still reaches the Pods because they are Running; readiness only gates rolling updates"
+      },
+      {
+        "id": "selector",
+        "text": "The Pods are removed from the Service's EndpointSlice; recreate the Service to rebuild it"
+      },
+      {
+        "id": "probe",
+        "text": "No endpoint is ready, so connections are refused; set the readiness probe's port to 8080"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe",
+    "correct_feedback": "Unready Pods stay in the EndpointSlice with ready=false, and kube-proxy only routes to ready endpoints. With none ready, the Service behaves like one with no endpoints. The probe checks the wrong port, so correcting it in the Pod template brings the Pods into service.",
+    "incorrect_feedback": "A failing readiness probe never restarts a container (a liveness probe does), and a higher failureThreshold only delays the verdict on the wrong port. Running is not enough for traffic: readiness decides, and not only during rollouts. Unready Pods stay in the EndpointSlice with ready=false, so recreating the Service changes nothing."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+  ]
+}

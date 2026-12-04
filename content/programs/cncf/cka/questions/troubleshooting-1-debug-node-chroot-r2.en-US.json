@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-debug-node-chroot",
+    "stem": "You started kubectl debug node/worker-1 -it --image=busybox:1.37 and ran chroot /host, which failed with a permission error. What do you change?",
+    "options": [
+      {
+        "id": "sysadmin",
+        "text": "Rerun it with --profile=sysadmin so the container is privileged"
+      },
+      {
+        "id": "host-network",
+        "text": "Rerun it with --profile=netadmin so the container gets NET_ADMIN"
+      },
+      {
+        "id": "ssh",
+        "text": "Nothing works there; use SSH, since debug Pods never allow chroot"
+      },
+      {
+        "id": "root-image",
+        "text": "Use --image=ubuntu instead, whose default user is root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sysadmin",
+    "correct_feedback": "kubectl debug node shares the host namespaces and mounts the root filesystem at /host, but with the default general profile the container is not privileged, so chroot fails. The sysadmin profile grants privilege.",
+    "incorrect_feedback": "The image's default user is not the issue; the missing privilege is. The netadmin profile adds network capabilities only, and node debug Pods already use the host network. chroot is not forbidden in debug Pods: with the sysadmin profile, chroot /host works."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+  ]
+}

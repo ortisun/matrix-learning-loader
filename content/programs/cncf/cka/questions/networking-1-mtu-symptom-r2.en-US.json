@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-mtu-symptom",
+    "stem": "After moving a cluster's nodes behind a site-to-site VPN, health checks and small API calls between Pods on different sites succeed, but large JSON responses and some TLS handshakes hang. Which cause fits best?",
+    "options": [
+      {
+        "id": "dns",
+        "text": "DNS responses over 512 bytes are truncated by the VPN"
+      },
+      {
+        "id": "policy",
+        "text": "A NetworkPolicy blocks the ephemeral ports large replies use"
+      },
+      {
+        "id": "mtu",
+        "text": "Path MTU shrank, and the ICMP messages that would signal it are dropped"
+      },
+      {
+        "id": "conntrack",
+        "text": "The conntrack table fills up with the VPN's tunnel flows"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mtu",
+    "correct_feedback": "Small packets fit and succeed, while full-size Pod packets are dropped somewhere on the smaller-MTU path. If ICMP fragmentation-needed messages do not reach the sender, connections hang: a classic MTU black hole. Lower the Pod MTU or clamp TCP MSS.",
+    "incorrect_feedback": "DNS truncation would affect name lookups, which then retry over TCP, not large responses on connections already open. NetworkPolicy matches addresses and ports, and replies belong to the allowed connection regardless of size. A full conntrack table drops new connections, not the large packets of established ones."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc7348",
+    "https://docs.cilium.io/en/stable/network/concepts/routing/"
+  ]
+}

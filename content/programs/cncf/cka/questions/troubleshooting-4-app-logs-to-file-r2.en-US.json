@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-app-logs-to-file",
+    "stem": "A legacy application writes all its logs to `/var/log/app/app.log` inside the container, and `kubectl logs` is empty. What is the simplest fix that keeps `kubectl logs` and node agents working?",
+    "options": [
+      {
+        "id": "hostpath",
+        "text": "Mount `/var/log/app` from the node with a `hostPath` volume so node agents read it"
+      },
+      {
+        "id": "stdout",
+        "text": "Symlink `/var/log/app/app.log` to `/dev/stdout`, or make the app log to stdout"
+      },
+      {
+        "id": "exec",
+        "text": "Read the file with `kubectl exec POD -- cat /var/log/app/app.log` when needed"
+      },
+      {
+        "id": "termination",
+        "text": "Set `terminationMessagePath: /var/log/app/app.log` on the container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stdout",
+    "correct_feedback": "Only stdout and stderr are captured. Pointing the single log file at `/dev/stdout` sends it to fd 1, where the runtime, the kubelet's rotation and the node agent all handle it. The official nginx image uses this technique.",
+    "incorrect_feedback": "A hostPath leaks files onto the node without rotation, needs extra privileges and still leaves `kubectl logs` empty. `kubectl exec` is a workaround for one person, not a fix. A termination message holds at most 4096 bytes at exit."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+  ]
+}

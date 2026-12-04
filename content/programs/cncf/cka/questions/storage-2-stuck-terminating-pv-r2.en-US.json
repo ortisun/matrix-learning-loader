@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-stuck-terminating-pv",
+    "stem": "An administrator deletes a PV that is Bound to a claim used by a running Pod. The PV shows Terminating for a long time. What is the correct way forward?",
+    "options": [
+      {
+        "id": "unbind",
+        "text": "Delete the Pod and the claim; the pv-protection finalizer then lets it go"
+      },
+      {
+        "id": "strip",
+        "text": "Remove the kubernetes.io/pv-protection finalizer to force the deletion"
+      },
+      {
+        "id": "restart",
+        "text": "Restart the kubelet on the node that mounts it to release the mount"
+      },
+      {
+        "id": "phase",
+        "text": "Patch the PV's status.phase to Released so the deletion continues"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "unbind",
+    "correct_feedback": "kubernetes.io/pv-protection postpones removal of a PV that is still bound to a claim. Removing the Pod and the claim lets the deletion complete safely; if the deletion was a mistake, keep the workload and plan the change instead.",
+    "incorrect_feedback": "Stripping the finalizer risks data loss and leaves the claim pointing at nothing. The kubelet does not hold PV finalizers, so restarting it changes nothing. Phases are status owned by the controller, and the finalizer checks the binding, not the phase."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

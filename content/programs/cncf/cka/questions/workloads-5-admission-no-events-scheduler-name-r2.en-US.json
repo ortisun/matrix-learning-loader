@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-admission-no-events-scheduler-name",
+    "stem": "A Pod has been Pending for ten minutes. `kubectl describe pod` shows no events at all, not even FailedScheduling. Its spec contains `schedulerName: fast-scheduler`. What is the most likely cause?",
+    "options": [
+      {
+        "id": "quota",
+        "text": "The namespace ResourceQuota is exhausted, so the Pod waits in the queue for headroom"
+      },
+      {
+        "id": "taint",
+        "text": "Every node has a NoSchedule taint that the Pod does not tolerate"
+      },
+      {
+        "id": "no-scheduler",
+        "text": "No running scheduler is named fast-scheduler, so nothing tries to place it"
+      },
+      {
+        "id": "image",
+        "text": "The image cannot be pulled, so the kubelet keeps retrying with back-off"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-scheduler",
+    "correct_feedback": "Each scheduler only processes Pods whose schedulerName matches its own profile. If none matches, the Pod is never attempted, so no FailedScheduling events are written.",
+    "incorrect_feedback": "Silence is the clue. Taints or insufficient resources produce FailedScheduling events, quota is enforced at admission so an over-quota Pod never exists and never waits in a queue, and image pulls happen only after the Pod is bound to a node. A schedulerName that no running scheduler serves leaves the Pod untouched and eventless."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+  ]
+}

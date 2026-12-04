@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-egress-to-apiserver",
+    "stem": "An operator Pod is isolated for egress and can no longer call the Kubernetes API through the kubernetes Service. A rule admitting the kube-apiserver static Pods by label does not help. What does?",
+    "options": [
+      {
+        "id": "service-name",
+        "text": "A to peer with serviceName: kubernetes in namespace default on 443"
+      },
+      {
+        "id": "ipblock",
+        "text": "An ipBlock for the addresses in the kubernetes EndpointSlice"
+      },
+      {
+        "id": "rbac",
+        "text": "A ClusterRoleBinding that grants the operator's ServiceAccount access"
+      },
+      {
+        "id": "ns",
+        "text": "A namespaceSelector for kube-system on TCP 443, where the API runs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ipblock",
+    "correct_feedback": "The kubernetes Service's endpoints are host addresses of the control plane, not Pod IPs, so selectors cannot match them. Look them up with kubectl get endpointslices -n default -l kubernetes.io/service-name=kubernetes and allow them with ipBlock on their port, usually 6443; whether you must also allow the ClusterIP depends on the plugin.",
+    "incorrect_feedback": "NetworkPolicy peers have no serviceName field; they accept only podSelector, namespaceSelector and ipBlock. RBAC decides what the API server permits after a connection exists, not whether packets get through. The API server runs with host networking, so a kube-system selector does not match its address."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

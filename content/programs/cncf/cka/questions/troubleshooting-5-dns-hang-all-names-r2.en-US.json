@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-dns-hang-all-names",
+    "stem": "In every namespace, lookups of any name, including kubernetes.default.svc.cluster.local, hang for several seconds and then report that no servers could be reached. Services work when addressed by ClusterIP. What is the most likely area of the fault?",
+    "options": [
+      {
+        "id": "search",
+        "text": "The search list in the Pods' /etc/resolv.conf, which misses cluster.local"
+      },
+      {
+        "id": "dns-path",
+        "text": "The CoreDNS Pods or the path to them: kube-dns Service, endpoints or network"
+      },
+      {
+        "id": "app-svc",
+        "text": "The selectors of the application Services, which leave them without endpoints"
+      },
+      {
+        "id": "ndots",
+        "text": "The ndots option, which is too high and expands every name five times"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dns-path",
+    "correct_feedback": "When even the kubernetes Service name cannot be resolved and queries get no answer at all, cluster DNS itself is unreachable or down. Debug it like any Service: CoreDNS Pods (label k8s-app=kube-dns), the kube-dns EndpointSlices and the network path.",
+    "incorrect_feedback": "A wrong search list would cause NXDOMAIN for short names but not for fully qualified names, and it would not cause silence. Application Service selectors do not affect DNS, and these Services work by ClusterIP. ndots changes the order and number of queries, not whether the server answers."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

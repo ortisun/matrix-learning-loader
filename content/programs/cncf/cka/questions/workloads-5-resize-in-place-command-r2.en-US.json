@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-resize-in-place-command",
+    "stem": "On a v1.37 cluster you must raise the CPU limit of the running standalone Pod `report` (container `app`) to 1 without recreating it. Which command does it?",
+    "options": [
+      {
+        "id": "set",
+        "text": "kubectl set resources pod report --limits=cpu=1 --in-place"
+      },
+      {
+        "id": "edit",
+        "text": "kubectl patch pod report --patch '{\"spec\":{\"containers\":[{\"name\":\"app\",\"resources\":{\"limits\":{\"cpu\":\"1\"}}}]}}'"
+      },
+      {
+        "id": "replace",
+        "text": "kubectl patch pod report --subresource status --patch '{\"spec\":{\"containers\":[{\"name\":\"app\",\"resources\":{\"limits\":{\"cpu\":\"1\"}}}]}}'"
+      },
+      {
+        "id": "resize",
+        "text": "kubectl patch pod report --subresource resize --patch '{\"spec\":{\"containers\":[{\"name\":\"app\",\"resources\":{\"limits\":{\"cpu\":\"1\"}}}]}}'"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "resize",
+    "correct_feedback": "In-place resize is stable since v1.35 and goes through the Pod's resize subresource, for example with kubectl patch --subresource resize. The kubelet applies it and reports progress through the PodResizePending and PodResizeInProgress conditions.",
+    "incorrect_feedback": "Container resources of a running Pod can only change through the resize subresource. A plain patch or edit of the Pod is rejected for resources, the status subresource ignores changes to spec, and set resources has no --in-place flag."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+  ]
+}

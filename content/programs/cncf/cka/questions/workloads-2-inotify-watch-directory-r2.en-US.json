@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-2-inotify-watch-directory",
+    "stem": "An application watches /etc/app/app.conf with inotify and stops noticing updates after the first ConfigMap change. What should it do instead?",
+    "options": [
+      {
+        "id": "subpath",
+        "text": "Mount the file with subPath so its inode never changes"
+      },
+      {
+        "id": "directory",
+        "text": "Watch the /etc/app directory and reread the file on changes"
+      },
+      {
+        "id": "bigger",
+        "text": "Raise the node's fs.inotify.max_user_watches limit for the Pod"
+      },
+      {
+        "id": "poll-env",
+        "text": "Poll its environment variables for the new value instead"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "directory",
+    "correct_feedback": "The update swaps symlinks to new files, so the watch on the old file's inode stops firing once that file is replaced and deleted. Watching the directory catches the swap every time.",
+    "incorrect_feedback": "Environment variables never change in a running process, the watch limit is not the problem, and subPath keeps the inode stable only because it stops updates entirely."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/inotify.7.html",
+    "https://kubernetes.io/docs/concepts/configuration/configmap/"
+  ]
+}

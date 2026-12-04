@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-selector-typo-no-endpoints",
+    "stem": "Pods of deployment/web carry app=web and are all Ready. Service web has selector app=wbe. From a client Pod, wget http://web fails at once with \"Connection refused\". What is the cause?",
+    "options": [
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy is not running on the client's node, so no Service rules exist"
+      },
+      {
+        "id": "selector",
+        "text": "No Pod matches app=wbe, so the Service has no endpoints to send to"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS cannot resolve web, so the client has no address to connect to"
+      },
+      {
+        "id": "targetport",
+        "text": "targetPort defaults to a port that the Pods' containers do not listen on"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "selector",
+    "correct_feedback": "A Service selects Pods only by label. With app=wbe nothing matches, the EndpointSlice is empty, and kube-proxy installs a reject rule for a Service without endpoints, which produces an immediate refusal.",
+    "incorrect_feedback": "A DNS failure reports an unknown host before any connection is attempted, not a refused connection. Without kube-proxy rules the packets to the cluster IP go unanswered, which usually ends in a timeout rather than a clean refusal. A wrong targetPort is possible in general, but here the selector visibly matches nothing; check kubectl get endpointslices -l kubernetes.io/service-name=web first."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-taint-toleration-does-not-attract",
+    "stem": "GPU nodes are tainted `gpu=true:NoSchedule`, and the training Pods tolerate it. After a week, training Pods are found on CPU-only nodes while GPU nodes sit idle. What is missing?",
+    "options": [
+      {
+        "id": "noexecute",
+        "text": "The GPU taint must use NoExecute so it also pulls tolerating Pods"
+      },
+      {
+        "id": "priority",
+        "text": "A higher PriorityClass so training Pods win the GPU nodes"
+      },
+      {
+        "id": "prefer",
+        "text": "A PreferNoSchedule taint on every CPU node to push the Pods off"
+      },
+      {
+        "id": "affinity",
+        "text": "Node affinity or a nodeSelector for a label the GPU nodes carry"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "affinity",
+    "correct_feedback": "A toleration permits but does not attract: it only removes an obstacle, and the scheduler may still choose any other feasible node. Dedicated nodes need a taint to keep others off and affinity to pull the intended Pods on.",
+    "incorrect_feedback": "The fix is a node affinity or nodeSelector on a label the GPU nodes carry. No taint effect attracts Pods (NoExecute only evicts), priority does not choose nodes, and PreferNoSchedule on every other node is an indirect, soft workaround that still does not guarantee placement."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+  ]
+}

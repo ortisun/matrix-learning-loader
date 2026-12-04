@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-found-single-writer",
+    "stem": "Why can an ext4 filesystem on a block device be mounted read-write by only one node at a time?",
+    "options": [
+      {
+        "id": "license",
+        "text": "The block device driver rejects a second read-write open from another host"
+      },
+      {
+        "id": "cache",
+        "text": "Each kernel caches metadata as its sole owner, so two writers corrupt the filesystem"
+      },
+      {
+        "id": "iscsi",
+        "text": "The iSCSI protocol allows only one session per target LUN at a time"
+      },
+      {
+        "id": "kubelet",
+        "text": "A VolumeAttachment object can record only one node per volume, so a second attach fails"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cache",
+    "correct_feedback": "Non-clustered filesystems such as ext4 and XFS keep data and metadata state in each kernel's memory and assume exclusive ownership. Two kernels writing the same device make conflicting allocation decisions that neither can see.",
+    "incorrect_feedback": "Block devices and iSCSI targets can be opened by several hosts at once; that is how shared-disk clusters work. Kubernetes creates one VolumeAttachment per volume and node, so several can exist for a multi-attach volume. The limit is a filesystem property, which clustered filesystems with a lock manager exist to lift."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/mount.8.html",
+    "https://man7.org/linux/man-pages/man2/fsync.2.html"
+  ]
+}

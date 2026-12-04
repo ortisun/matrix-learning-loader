@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-2-apply-pipe-update",
+    "stem": "You keep a ConfigMap's source in app.conf and want to update the existing ConfigMap idempotently after editing the file. Which command does it?",
+    "options": [
+      {
+        "id": "apply-pipe",
+        "text": "kubectl create configmap app --from-file=app.conf --dry-run=client -o yaml | kubectl apply -f -"
+      },
+      {
+        "id": "create",
+        "text": "kubectl create configmap app --from-file=app.conf --save-config"
+      },
+      {
+        "id": "replace",
+        "text": "kubectl create configmap app --from-file=app.conf --dry-run=server -o yaml | kubectl apply -f -"
+      },
+      {
+        "id": "edit",
+        "text": "kubectl create configmap app --from-file=app.conf -o yaml | kubectl replace -f -"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "apply-pipe",
+    "correct_feedback": "Generating the manifest with a client dry run and piping it to kubectl apply creates or updates the object, so the command works whether the ConfigMap exists or not.",
+    "incorrect_feedback": "kubectl create fails with AlreadyExists once the ConfigMap exists, and --save-config does not change that. Without --dry-run, create -o yaml still tries to create the object first, so the pipe into replace fails the same way. --dry-run=server sends the create request to the API server, which also answers AlreadyExists for an existing object; only a client dry run builds the manifest locally."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+  ]
+}

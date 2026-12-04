@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-etcd-slow-disk",
+    "stem": "The API server is intermittently slow and etcd logs repeat warnings that applying requests took too long, with frequent leader elections. CPU and memory are low. What is the most likely cause?",
+    "options": [
+      {
+        "id": "quota",
+        "text": "The NOSPACE alarm on the etcd backend database"
+      },
+      {
+        "id": "disk",
+        "text": "Slow disk fsync for etcd's write-ahead log"
+      },
+      {
+        "id": "cert",
+        "text": "An etcd peer certificate that is close to expiry"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS latency when members resolve their peer URLs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "disk",
+    "correct_feedback": "etcd is very sensitive to disk latency. Every write waits for fsync of the write-ahead log, so slow fsync delays every commit and heartbeat, causing elections and slow API responses. Use dedicated low-latency storage.",
+    "incorrect_feedback": "NOSPACE produces explicit space errors and blocks writes, not slow applies. Certificates work or fail; they do not get slower before expiry. etcd members use IPs in kubeadm and do not depend on CoreDNS."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.6/op-guide/hardware/",
+    "https://etcd.io/docs/v3.6/faq/"
+  ]
+}

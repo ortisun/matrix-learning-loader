@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-proxy-configmap-restart",
+    "stem": "You changed mode in the kube-proxy ConfigMap (key config.conf) from iptables to nftables on a kubeadm cluster. What is the reliable way to make every node use the new mode?",
+    "options": [
+      {
+        "id": "annotation",
+        "text": "Add the annotation kube-proxy.kubernetes.io/reload=true to the ConfigMap"
+      },
+      {
+        "id": "kubeadm",
+        "text": "Run kubeadm upgrade apply with the same version to re-render kube-proxy"
+      },
+      {
+        "id": "reboot",
+        "text": "Reboot every node, since nftables mode is set at boot"
+      },
+      {
+        "id": "restart",
+        "text": "Run kubectl -n kube-system rollout restart daemonset kube-proxy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restart",
+    "correct_feedback": "kube-proxy loads its configuration when it starts. A rollout restart replaces the DaemonSet's Pods node by node, so every one starts with the edited ConfigMap; confirm the mode in the new Pods' logs.",
+    "incorrect_feedback": "There is no reload annotation. Re-running an upgrade is a heavy and unrelated operation. nftables mode needs a recent kernel, not a reboot; rebooting every node is disruptive and unnecessary."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

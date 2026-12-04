@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-foundation-snat-cross-node",
+    "stem": "Node-1 receives an external connection on a node port and forwards it to a Pod on node-2. Why does it source-NAT the packet to its own IP under the default policy?",
+    "options": [
+      {
+        "id": "security",
+        "text": "To hide node-2's address from the client for security reasons"
+      },
+      {
+        "id": "mtu",
+        "text": "To shrink the headers so the packet fits node-2's MTU"
+      },
+      {
+        "id": "reply-path",
+        "text": "So the Pod's reply returns via node-1 to be un-NATed there"
+      },
+      {
+        "id": "dns",
+        "text": "So the Pod can resolve the client's name through reverse DNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reply-path",
+    "correct_feedback": "Without SNAT, the Pod would answer the client directly with its own address as source. The client expects a reply from node-1's IP and node port and drops it. SNAT forces symmetric routing through node-1, where conntrack recorded the translation and can reverse it.",
+    "incorrect_feedback": "Hiding node-2 is a side effect, not the reason; the client never sees node-2 either way. SNAT rewrites addresses, not header size, so it does not help with the MTU. DNS does not take part in forwarding, and SNAT would hide the client's address rather than help resolve it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/tutorials/services/source-ip/"
+  ]
+}

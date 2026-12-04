@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-port-forward-bypass",
+    "stem": "Which hops does kubectl port-forward svc/web 8080:80 bypass compared with a request from another Pod to the web ClusterIP?",
+    "options": [
+      {
+        "id": "none",
+        "text": "None; kubectl connects to the ClusterIP and kube-proxy picks a Pod, like any client"
+      },
+      {
+        "id": "dns-only",
+        "text": "Only DNS, because kubectl resolves the Service to its ClusterIP itself"
+      },
+      {
+        "id": "bypass",
+        "text": "DNS, ClusterIP rules and NetworkPolicy; it tunnels via the kubelet into one Pod"
+      },
+      {
+        "id": "policy-only",
+        "text": "Only NetworkPolicy, because traffic from the API server is always allowed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bypass",
+    "correct_feedback": "Port-forward streams through the API server to the kubelet, which connects inside one selected Pod's network namespace. It skips DNS, the ClusterIP and kube-proxy rules, and NetworkPolicy, so success proves the application answers, not that the Service path works.",
+    "incorrect_feedback": "kubectl picks one Pod behind the Service through the API and never sends traffic to the ClusterIP, so kube-proxy is not involved. It also skips more than one hop: the kubelet connects inside the Pod's namespace, so DNS, the Service rules and NetworkPolicy are all bypassed."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+  ]
+}

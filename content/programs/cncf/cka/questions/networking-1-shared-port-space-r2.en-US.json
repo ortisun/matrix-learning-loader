@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-shared-port-space",
+    "stem": "A Pod has two containers. The main container listens on TCP port 8080. A sidecar is added that also tries to listen on 0.0.0.0:8080. What happens when the Pod starts?",
+    "options": [
+      {
+        "id": "both-work",
+        "text": "Both listen, because each container has its own network namespace"
+      },
+      {
+        "id": "kubelet-remaps",
+        "text": "The kubelet remaps the sidecar's listener to a free host port"
+      },
+      {
+        "id": "rejected",
+        "text": "The API server rejects the Pod for a duplicate containerPort"
+      },
+      {
+        "id": "bind-fails",
+        "text": "The second container to bind fails with address already in use"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bind-fails",
+    "correct_feedback": "All containers of a Pod join the sandbox's network namespace, so they share one IP address and one port space. The second bind to the same address and port fails, and that container typically crashes.",
+    "incorrect_feedback": "Containers in a Pod share one network namespace, one IP and one port space, and Kubernetes never remaps container ports. The API does not reject the Pod for this, and the conflict happens even if neither container declares containerPort, because the listening sockets collide at run time."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/",
+    "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+  ]
+}

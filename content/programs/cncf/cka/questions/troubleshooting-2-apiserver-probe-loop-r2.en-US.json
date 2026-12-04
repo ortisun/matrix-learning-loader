@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-apiserver-probe-loop",
+    "stem": "The API server works for about two minutes, then restarts, over and over. Its own log shows no fatal error before each restart. The kubelet journal reports a failed liveness probe on port 6444. What is wrong?",
+    "options": [
+      {
+        "id": "oom",
+        "text": "The API server exceeds its memory limit and is OOM killed"
+      },
+      {
+        "id": "etcd-flap",
+        "text": "etcd loses its leader every two minutes and cuts client streams"
+      },
+      {
+        "id": "probe-port",
+        "text": "The liveness probe in kube-apiserver.yaml targets the wrong port"
+      },
+      {
+        "id": "cert-reload",
+        "text": "The API server reloads its certificates every two minutes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe-port",
+    "correct_feedback": "When a probe targets a port nothing serves, every check fails; after failureThreshold failures the kubelet kills a healthy process and restarts the container. Restoring the probe to the secure port fixes it.",
+    "incorrect_feedback": "An OOM kill would show as OOMKilled with exit code 137, not as a probe failure. etcd leader loss shows as etcd errors in the API server log. Certificate reloads do not restart the process."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

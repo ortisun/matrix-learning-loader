@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-vxlan-port-blocked",
+    "stem": "Your Flannel cluster uses the VXLAN backend. Pods on the same node talk fine, but traffic between Pods on different nodes times out. Node-to-node SSH works. Which firewall rule is most likely missing between the nodes?",
+    "options": [
+      {
+        "id": "tcp-6443",
+        "text": "TCP 6443, the API server port Flannel watches"
+      },
+      {
+        "id": "udp-8472",
+        "text": "UDP 8472, the Linux VXLAN port Flannel uses"
+      },
+      {
+        "id": "tcp-10250",
+        "text": "TCP 10250, the kubelet port for Pod streams"
+      },
+      {
+        "id": "udp-53",
+        "text": "UDP 53, the CoreDNS port for Pod lookups"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "udp-8472",
+    "correct_feedback": "Flannel's VXLAN backend carries cross-node Pod traffic in UDP on port 8472 (the Linux default; IANA's VXLAN port is 4789). If security groups block it, only cross-node Pod traffic fails.",
+    "incorrect_feedback": "Flannel does watch the API server, and the kubelet port carries kubectl logs and exec streams, but neither port is on the data path between Pods. DNS is irrelevant when Pods are addressed by IP."
+  },
+  "references": [
+    "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md",
+    "https://www.rfc-editor.org/rfc/rfc7348"
+  ]
+}

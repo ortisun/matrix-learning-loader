@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-clusterip-immutable",
+    "stem": "An application vendor insists the Service use cluster IP 10.96.0.50, but the existing Service has 10.96.37.4. kubectl apply of the changed manifest fails. What must you do?",
+    "options": [
+      {
+        "id": "patch",
+        "text": "Run kubectl patch with a merge patch on spec.clusterIP"
+      },
+      {
+        "id": "annotate",
+        "text": "Annotate the Service so the allocator reassigns 10.96.0.50"
+      },
+      {
+        "id": "recreate",
+        "text": "Recreate the Service with spec.clusterIP: 10.96.0.50"
+      },
+      {
+        "id": "restart",
+        "text": "Edit the Service, then restart kube-proxy to apply the new IP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "recreate",
+    "correct_feedback": "spec.clusterIP is immutable for a Service of type ClusterIP, NodePort or LoadBalancer, so you delete the Service and create it again with the requested address. The address must be inside a Service CIDR and unused; low addresses are a good choice because automatic allocation prefers the upper band.",
+    "incorrect_feedback": "kubectl patch goes through the same API validation, so the immutable field is rejected exactly as with apply. No annotation makes the allocator reassign a Service's cluster IP. Editing hits the same immutability error, and kube-proxy only programs addresses the API server assigned; it never chooses them."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/service-v1/"
+  ]
+}

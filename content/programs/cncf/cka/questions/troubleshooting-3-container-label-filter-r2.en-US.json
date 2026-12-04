@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-3-container-label-filter",
+    "stem": "A PromQL sum of container_memory_working_set_bytes per Pod is about twice what kubectl top shows. Which filter is probably missing?",
+    "options": [
+      {
+        "id": "namespace",
+        "text": "namespace!=\"kube-system\", dropping the system Pods from the total"
+      },
+      {
+        "id": "container",
+        "text": "container!=\"\", dropping the Pod-level cgroup series from cAdvisor"
+      },
+      {
+        "id": "job",
+        "text": "job=\"kubelet\", dropping series duplicated by a second scrape job"
+      },
+      {
+        "id": "image",
+        "text": "image!~\"pause.*\", dropping the sandbox pause container series"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "container",
+    "correct_feedback": "cAdvisor exports series for each container and also for the Pod-level cgroup that contains them, with an empty container label. Summing both counts memory twice; container!=\"\" keeps only the per-container series.",
+    "incorrect_feedback": "Excluding a namespace does not remove double counting inside a Pod. A job filter selects the scrape target, not the cgroup level, and the duplicates come from the same job. The pause container is tiny and cannot double a sum."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/system-metrics/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+  ]
+}

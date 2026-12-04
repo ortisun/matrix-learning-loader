@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-3-oom-not-in-top",
+    "stem": "A container with a 256Mi memory limit restarts with reason OOMKilled, but kubectl top never showed it above 180Mi. What best explains the difference?",
+    "options": [
+      {
+        "id": "top-wrong",
+        "text": "kubectl top reports RSS only, which leaves out most heap allocations"
+      },
+      {
+        "id": "eviction",
+        "text": "The kubelet evicted it for using more memory than its request"
+      },
+      {
+        "id": "node",
+        "text": "Another Pod on the node consumed the container's memory allowance"
+      },
+      {
+        "id": "spike",
+        "text": "A spike between samples hit the limit; the kernel checks every allocation"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "spike",
+    "correct_feedback": "Gauges are sampled. A short allocation burst between two scrapes never shows up in metrics, but the kernel sees it instantly and kills the container when its cgroup reaches memory.max.",
+    "incorrect_feedback": "kubectl top shows the working set, not just RSS. Memory limits are per container, so other Pods cannot use its allowance. Evictions mark the Pod Failed with reason Evicted; OOMKilled is the kernel's container-level verdict."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-3-right-size-requests",
+    "stem": "A Deployment requests 2 CPU and 4Gi per Pod. A week of Prometheus data shows a p95 of 300m CPU and a peak working set of 1.1Gi. What is a sensible first change?",
+    "options": [
+      {
+        "id": "limits",
+        "text": "Remove the requests and keep only limits so nothing is reserved"
+      },
+      {
+        "id": "hpa",
+        "text": "Add an HPA targeting 50% CPU utilization while keeping the current requests"
+      },
+      {
+        "id": "lower",
+        "text": "Lower the requests to about 400m CPU and 1.5Gi memory, then keep watching"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing; generous requests protect performance under contention"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lower",
+    "correct_feedback": "Requests reserve capacity for scheduling. Setting them near observed demand with headroom, such as 400m CPU and 1.5Gi for a 300m p95 and a 1.1Gi peak, frees idle capacity while keeping the Pod protected under contention. Keep watching usage after the change.",
+    "incorrect_feedback": "If you set only limits, Kubernetes copies them into the requests, so nothing is freed. An HPA on 50% of a 2-CPU request would never trigger at 300m. Oversized requests block other Pods and cost money without improving performance."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler"
+  ]
+}

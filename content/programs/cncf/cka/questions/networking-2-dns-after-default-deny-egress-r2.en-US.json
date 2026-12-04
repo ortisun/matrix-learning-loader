@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-dns-after-default-deny-egress",
+    "stem": "Right after a default-deny egress policy lands in namespace shop, wget http://api from a shop Pod prints bad address 'api', although the api Pods are healthy. What fixes it?",
+    "options": [
+      {
+        "id": "dns-egress",
+        "text": "Allow egress from shop Pods to kube-dns on UDP and TCP 53"
+      },
+      {
+        "id": "ingress",
+        "text": "Add an ingress rule on the api Pods that admits shop clients"
+      },
+      {
+        "id": "restart-coredns",
+        "text": "Restart the CoreDNS Pods so they pick up the new policy"
+      },
+      {
+        "id": "hosts",
+        "text": "Add api's ClusterIP to /etc/hosts through hostAliases in the Pod spec"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dns-egress",
+    "correct_feedback": "bad address means name resolution failed: the client never reached api. Isolation for egress blocked the DNS query to CoreDNS. Allow egress to k8s-app=kube-dns in kube-system on UDP and TCP port 53, and then allow the egress to api itself.",
+    "incorrect_feedback": "An ingress rule on api cannot help a client that cannot resolve the name. CoreDNS has nothing to pick up; the client's own egress isolation stops the query before it arrives. Static hosts entries hide the problem and break when the Service is recreated with a new IP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

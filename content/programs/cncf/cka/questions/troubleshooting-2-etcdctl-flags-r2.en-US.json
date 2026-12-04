@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-etcdctl-flags",
+    "stem": "On the control plane node, etcdctl endpoint health against https://127.0.0.1:2379 fails with a TLS error. Which set of flags makes the check work on a kubeadm cluster?",
+    "options": [
+      {
+        "id": "certs",
+        "text": "--cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key"
+      },
+      {
+        "id": "cluster-ca",
+        "text": "--cacert=/etc/kubernetes/pki/ca.crt --cert=/etc/kubernetes/pki/apiserver-etcd-client.crt --key=/etc/kubernetes/pki/apiserver-etcd-client.key"
+      },
+      {
+        "id": "insecure",
+        "text": "--insecure-skip-tls-verify --cert=/etc/kubernetes/pki/apiserver.crt --key=/etc/kubernetes/pki/apiserver.key"
+      },
+      {
+        "id": "api",
+        "text": "--cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/apiserver-kubelet-client.crt --key=/etc/kubernetes/pki/apiserver-kubelet-client.key"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "certs",
+    "correct_feedback": "etcd verifies clients against its own CA (--client-cert-auth=true), so etcdctl needs the etcd CA and a client certificate it signed; kubeadm's healthcheck-client pair is meant for this.",
+    "incorrect_feedback": "The cluster CA in /etc/kubernetes/pki/ca.crt does not sign etcd's serving certificate, so etcdctl cannot verify the server. apiserver.crt and apiserver-kubelet-client.crt are signed by the cluster CA, which etcd does not trust for clients, so skipping server verification or pairing them with the etcd CA still fails."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

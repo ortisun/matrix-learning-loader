@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-calico-gateway",
+    "stem": "Inside a Pod on a Calico cluster, ip route shows default via 169.254.1.1 dev eth0. No interface on the node has that address. How does the Pod reach its gateway?",
+    "options": [
+      {
+        "id": "proxy-arp",
+        "text": "The node's veth end answers ARP for 169.254.1.1 with proxy ARP, so frames go to the node"
+      },
+      {
+        "id": "broken",
+        "text": "It cannot; the route shows Calico failed to assign the Pod a real gateway"
+      },
+      {
+        "id": "coredns",
+        "text": "A node-local CoreDNS cache owns 169.254.1.1 and forwards the Pod's packets"
+      },
+      {
+        "id": "metadata",
+        "text": "The cloud metadata service in the link-local range routes the Pod's traffic"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "proxy-arp",
+    "correct_feedback": "Calico uses routed point-to-point veths. The node-side interface has proxy ARP enabled and replies with its own MAC for the link-local gateway, so every packet from the Pod enters the node's routing table.",
+    "incorrect_feedback": "This route is Calico's normal configuration, not an error. A DNS cache, node-local or not, answers queries but does not route packets, and the cloud metadata service has nothing to do with Pod gateways even though it also uses a link-local address."
+  },
+  "references": [
+    "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip",
+    "https://www.rfc-editor.org/rfc/rfc826"
+  ]
+}

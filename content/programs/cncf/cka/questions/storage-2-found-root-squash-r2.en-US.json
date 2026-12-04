@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-found-root-squash",
+    "stem": "A container running as root can read an NFS volume but gets Permission denied when writing. The same export is writable for UID 1000. What is the likely cause?",
+    "options": [
+      {
+        "id": "squash",
+        "text": "The export uses root_squash, mapping the client's root to an anonymous user"
+      },
+      {
+        "id": "rox",
+        "text": "The claim's access mode is ReadOnlyMany, which the kubelet enforces for UID 0"
+      },
+      {
+        "id": "selinux",
+        "text": "The kubelet mounted the export read-only because the Pod runs as root"
+      },
+      {
+        "id": "mode",
+        "text": "The export uses all_squash, mapping every client UID to an anonymous user"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "squash",
+    "correct_feedback": "root_squash is a common server-side export option: requests from UID 0 are mapped to an unprivileged anonymous user, which lacks write permission.",
+    "incorrect_feedback": "Access modes are not enforced at the mount, for root or anyone else. A read-only mount would block UID 1000 too, and the kubelet does not choose the mount mode from the Pod's user. all_squash would map UID 1000 to the anonymous user as well, so it would not explain why UID 1000 can write."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man5/nfs.5.html"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-5",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-5-sni-resolve",
+    "stem": "You test HTTPS with curl -k -H 'Host: shop.example.com' https://203.0.113.10/ and the server presents the controller's default certificate, although the Ingress TLS is correct. What should you run instead?",
+    "options": [
+      {
+        "id": "insecure",
+        "text": "Repeat -k as --insecure so curl stops using the default certificate"
+      },
+      {
+        "id": "http2",
+        "text": "Add --http2 so the :authority pseudo-header picks the matching certificate"
+      },
+      {
+        "id": "resolve",
+        "text": "curl --resolve shop.example.com:443:203.0.113.10 https://shop.example.com/"
+      },
+      {
+        "id": "sni-header",
+        "text": "Add -H 'SNI: shop.example.com' so curl puts the name into the ClientHello"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "resolve",
+    "correct_feedback": "The certificate is chosen from SNI in the TLS ClientHello, before any HTTP header exists. Connecting to the IP sends no SNI for shop.example.com. --resolve keeps the real name in the URL, so curl sends it as SNI and as Host.",
+    "incorrect_feedback": "-k and --insecure are the same flag and only skip verification. HTTP/2 headers, :authority included, are sent after the handshake. There is no SNI HTTP header, and -H never changes the ClientHello."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc6066",
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+  ]
+}
