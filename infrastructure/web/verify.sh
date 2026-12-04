@@ -436,10 +436,16 @@ approve_practice reviewer_test "$review_fixture"
 concurso_package=content/programs/concursos/analista-ti
 db -c "INSERT INTO catalog.program(program_id,name,listed) VALUES('concurso-analista-ti','Analista de TI (modelo Cebraspe)',true)"
 import_matrix "$concurso_package/coverage.json"
-for question in "$concurso_package"/questions/*.json; do
-    import_practice "$question"
-    approve_practice reviewer_test "$question" >/dev/null
-done
+# Whole directories import and approve over one connection; an author still
+# cannot approve.
+DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --practice-dir "$concurso_package/questions"
+if DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --approve-practice-dir "$concurso_package/questions" 'author cannot approve'; then
+    echo "Author approved a question directory" >&2; exit 1
+fi
+DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --approve-practice-dir "$concurso_package/questions" 'Synthetic concurso fixture' >/dev/null
 [[ $(db -c "SELECT count(*) FROM assessment.approved_prompt WHERE program_id='concurso-analista-ti'") == 23 ]]
 # ADR 0025: essay prompts follow the author/reviewer split, and a deterministic
 # loopback model grades answers through the essay-grading worker.
