@@ -1,0 +1,340 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "deck": "networking-1-ip-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "IP networking foundations for Kubernetes",
+  "cards": [
+    {
+      "id": "l2-vs-l3",
+      "front": "Which address does a switch or Linux bridge forward on, and which does a router forward on?",
+      "back": "A switch or bridge forwards frames by destination MAC address (layer 2); a router forwards packets by destination IP address (layer 3).",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/bridge.8.html",
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "hop-rewrites",
+      "front": "Which fields change at each routing hop when no NAT is involved?",
+      "back": "The Ethernet source and destination MAC addresses, and the TTL (hop limit) decreases by one. IP addresses stay the same.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "cidr-count",
+      "front": "How many addresses does a CIDR block of prefix length n contain (IPv4)?",
+      "back": "2 to the power of (32 minus n): a /24 has 256, a /16 has 65,536, a /26 has 64.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4632"
+      ]
+    },
+    {
+      "id": "cidr-12",
+      "front": "Which range does 10.96.0.0/12 cover?",
+      "back": "10.96.0.0 to 10.111.255.255, sixteen /16 blocks and 1,048,576 addresses.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4632",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "rfc1918",
+      "front": "What are the three RFC 1918 private IPv4 ranges?",
+      "back": "10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1918"
+      ]
+    },
+    {
+      "id": "cgnat-range",
+      "front": "What is 100.64.0.0/10?",
+      "back": "The RFC 6598 shared address space for carrier-grade NAT, sometimes used for Pods when the private ranges are crowded.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6598"
+      ]
+    },
+    {
+      "id": "link-local",
+      "front": "What is special about 169.254.0.0/16?",
+      "back": "It is IPv4 link-local: valid only on one link and never forwarded by routers. Calico uses 169.254.1.1 as a fake Pod gateway.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3927",
+        "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip"
+      ]
+    },
+    {
+      "id": "ipv6-ula",
+      "front": "What is the IPv6 counterpart of RFC 1918 space?",
+      "back": "Unique local addresses, `fd00::/8` in practice (the `fc00::/7` block with the local bit set).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dual-stack/"
+      ]
+    },
+    {
+      "id": "longest-prefix",
+      "front": "How does Linux choose among several matching routes?",
+      "back": "Longest-prefix match: the most specific route wins, so a /32 beats a /24, which beats the default route.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "connected-route",
+      "front": "What is a connected route?",
+      "back": "A route the kernel adds when an address is assigned to an interface, shown as `proto kernel scope link`; its destinations are reached directly, without a gateway.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "ip-route-get",
+      "front": "Which command shows the route the kernel will actually use for a destination?",
+      "back": "`ip route get DEST`, which prints the device, gateway and source address after rules and tables are applied.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "ip-rule",
+      "front": "What does `ip rule` show?",
+      "back": "Policy-routing rules that choose among routing tables by source, incoming interface or mark. `ip route` alone shows only the main table.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "ip-forward",
+      "front": "Which sysctl must be 1 for a node to route Pod traffic?",
+      "back": "`net.ipv4.ip_forward` (and `net.ipv6.conf.all.forwarding` for IPv6). Persist it in a file under `/etc/sysctl.d/`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "kubeadm-preflight-forward",
+      "front": "Which networking sysctl does kubeadm check in preflight on Linux?",
+      "back": "That `/proc/sys/net/ipv4/ip_forward` is 1 (and IPv6 default forwarding for IPv6 clusters); `init` and `join` fail otherwise.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "rp-filter",
+      "front": "What does strict reverse path filtering (`rp_filter`) do?",
+      "back": "Drops a packet whose source address would not be routed back out of the interface it arrived on, which can silently break asymmetric paths.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "arp-purpose",
+      "front": "What does ARP do?",
+      "back": "Resolves a next-hop IPv4 address to a MAC address with a broadcast request and a unicast reply, then caches the result in the neighbor table.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc826"
+      ]
+    },
+    {
+      "id": "neigh-failed",
+      "front": "What does a `FAILED` entry in `ip neigh` mean?",
+      "back": "Address resolution for that neighbor got no answer, so it is unreachable at layer 2 on that link.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-neighbour.8.html"
+      ]
+    },
+    {
+      "id": "neigh-permanent",
+      "front": "Why do VXLAN plugins add PERMANENT neighbor entries?",
+      "back": "To preload remote VTEP MAC addresses so no ARP has to flood across the overlay.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-neighbour.8.html",
+        "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md"
+      ]
+    },
+    {
+      "id": "proxy-arp",
+      "front": "What is proxy ARP?",
+      "back": "A host answers ARP requests for addresses that are not its own, on behalf of something behind it, as Calico's node-side veths do for 169.254.1.1.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc826",
+        "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip"
+      ]
+    },
+    {
+      "id": "ipv6-nd",
+      "front": "What replaces ARP in IPv6?",
+      "back": "Neighbor Discovery: ICMPv6 neighbor solicitations to multicast addresses and neighbor advertisements in reply.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4861"
+      ]
+    },
+    {
+      "id": "bridge-fdb",
+      "front": "What is a bridge's forwarding database?",
+      "back": "The table of learned MAC addresses and the port behind each, shown by `bridge fdb show`; unknown destinations are flooded.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/bridge.8.html"
+      ]
+    },
+    {
+      "id": "dnat-vs-snat",
+      "front": "What do DNAT and SNAT rewrite?",
+      "back": "DNAT rewrites the destination address and port (Service virtual IPs, hostPort); SNAT rewrites the source address and port.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables.8.html"
+      ]
+    },
+    {
+      "id": "masquerade",
+      "front": "How does MASQUERADE differ from SNAT?",
+      "back": "MASQUERADE uses the address of the outgoing interface, chosen per packet, instead of a fixed address. It suits nodes whose address can change.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables.8.html"
+      ]
+    },
+    {
+      "id": "conntrack-role",
+      "front": "Why does a NAT rule only need to match the first packet of a connection?",
+      "back": "Connection tracking stores the translation for the flow and applies it, and its inverse for replies, to every later packet.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables.8.html"
+      ]
+    },
+    {
+      "id": "conntrack-full",
+      "front": "What does `nf_conntrack: table full, dropping packet` mean?",
+      "back": "The conntrack table reached `nf_conntrack_max`, so packets of new connections are dropped until entries expire or the limit is raised.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables.8.html"
+      ]
+    },
+    {
+      "id": "netfilter-hooks",
+      "front": "Name the five netfilter hooks.",
+      "back": "PREROUTING, INPUT, FORWARD, OUTPUT and POSTROUTING.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+      ]
+    },
+    {
+      "id": "dnat-hook",
+      "front": "In which hooks does DNAT happen, and why there?",
+      "back": "PREROUTING for arriving packets and OUTPUT for local ones, before the routing decision, so the packet is routed to the translated destination.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+      ]
+    },
+    {
+      "id": "snat-hook",
+      "front": "In which hook do SNAT and MASQUERADE happen?",
+      "back": "POSTROUTING, after the routing decision, just before the packet leaves an interface.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+      ]
+    },
+    {
+      "id": "forward-hook",
+      "front": "Which hook does Pod traffic routed through a node traverse?",
+      "back": "FORWARD, because the node is routing it between interfaces rather than delivering it to a local process.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+      ]
+    },
+    {
+      "id": "iptables-tables",
+      "front": "Name the iptables tables you meet on a Kubernetes node.",
+      "back": "`raw`, `mangle`, `nat` and `filter` (the default). kube-proxy's Service rules live mainly in `nat`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables.8.html"
+      ]
+    },
+    {
+      "id": "nftables-model",
+      "front": "How does nftables differ from iptables in structure?",
+      "back": "No predefined tables or chains: each program creates its own tables per family (`ip`, `ip6`, `inet`...) and chains bound to hooks with priorities, plus fast sets and maps.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+      ]
+    },
+    {
+      "id": "iptables-backend",
+      "front": "How do you tell whether the iptables command uses the legacy or nf_tables back end?",
+      "back": "`iptables -V` prints `(legacy)` or `(nf_tables)`. Rules from the two back ends are separate, so each tool sees only its own.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables.8.html"
+      ]
+    },
+    {
+      "id": "kube-proxy-mode-137",
+      "front": "Which kube-proxy mode is the Linux default in v1.37?",
+      "back": "`iptables`. `nftables` needs kernel 5.13+ and is expected to become the default later; `ipvs` is deprecated since v1.35.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "br-netfilter",
+      "front": "What does `net.bridge.bridge-nf-call-iptables = 1` (module br_netfilter) do?",
+      "back": "Sends bridged IPv4 traffic through the iptables hooks, which kube-proxy needs when Pods on one bridge talk through a Service.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://man7.org/linux/man-pages/man8/iptables.8.html"
+      ]
+    },
+    {
+      "id": "mtu-definition",
+      "front": "What is the MTU?",
+      "back": "The largest IP packet an interface sends in one frame: 1500 bytes on standard Ethernet, often 9001 in cloud VPCs.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348"
+      ]
+    },
+    {
+      "id": "pmtud",
+      "front": "What is path MTU discovery?",
+      "back": "A sender with the don't-fragment bit set learns a smaller path MTU from ICMP fragmentation-needed messages; filtering that ICMP creates MTU black holes.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348"
+      ]
+    },
+    {
+      "id": "clusterip-virtual",
+      "front": "Why can't you find a ClusterIP on any interface in iptables mode?",
+      "back": "It is a virtual address: kube-proxy's DNAT rules rewrite packets addressed to it, and no interface owns it. Pings to it usually get no reply.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "pod-egress-masq",
+      "front": "How do Pods with private IPs reach the internet?",
+      "back": "Their traffic is masqueraded to the node's address when it leaves the cluster network, configured by the plugin (ipMasq, natOutgoing) or ip-masq-agent.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "dual-stack-podips",
+      "front": "Which Pod field lists both addresses in a dual-stack cluster?",
+      "back": "`status.podIPs`, primary family first; `status.podIP` keeps the primary address.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dual-stack/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "ephemeral-debug",
+      "front": "How do you inspect a distroless Pod's network namespace without restarting it?",
+      "back": "`kubectl debug -it POD --image=busybox:1.36 --target=CONTAINER` adds an ephemeral container that shares its network namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    }
+  ]
+}

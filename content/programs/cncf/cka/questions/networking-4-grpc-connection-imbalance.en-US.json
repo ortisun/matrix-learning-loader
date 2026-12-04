@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-4-grpc-connection-imbalance",
+    "stem": "A gRPC client calls a Deployment of five Pods through a ClusterIP Service. Almost all calls land on one Pod. What is the most likely cause?",
+    "options": [
+      {
+        "id": "probe",
+        "text": "Four Pods fail their readiness probes"
+      },
+      {
+        "id": "session",
+        "text": "The Service has sessionAffinity: ClientIP set by default"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS caches the address of a single Pod"
+      },
+      {
+        "id": "l4-h2",
+        "text": "gRPC multiplexes all calls over one long-lived HTTP/2 connection, and kube-proxy balances per connection, not per call"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "l4-h2",
+    "correct_feedback": "Layer 4 balancing picks a backend when a connection opens. One HTTP/2 connection then carries every call to that Pod. An HTTP/2-aware proxy, such as a gateway with a GRPCRoute, balances each stream separately.",
+    "incorrect_feedback": "Unready Pods would be absent from the endpoints, which the symptom does not show. Session affinity defaults to None, and a ClusterIP name resolves to the Service's virtual IP, not to a Pod."
+  },
+  "references": [
+    "https://gateway-api.sigs.k8s.io/guides/user-guides/grpc-routing/",
+    "https://www.rfc-editor.org/rfc/rfc9113"
+  ]
+}

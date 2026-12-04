@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 450" role="img" aria-labelledby="title desc">
+  <title id="title">How a line of container output reaches kubectl logs</title>
+  <desc id="desc">A container process writes to file descriptors 1 and 2, which are pipes read by the container runtime. The runtime adds a timestamp, the stream name and a tag and appends the line to a CRI log file under /var/log/pods. The kubelet rotates that file and serves it on port 10250. kubectl logs asks the API server for the pods/log subresource, and the API server proxies the request to the kubelet. A node logging agent tails the same files and ships them to a log backend.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="16" y="16" width="888" height="262" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="32" y="40" font-size="13" fill="#6b7280">Worker node</text>
+
+    <rect x="32" y="56" width="184" height="128" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="124" y="82" text-anchor="middle" font-weight="700">Container process</text>
+    <text x="124" y="108" text-anchor="middle" font-size="13">fd 1 → stdout</text>
+    <text x="124" y="128" text-anchor="middle" font-size="13">fd 2 → stderr</text>
+    <text x="124" y="154" text-anchor="middle" font-size="13" fill="#6b7280">pipes, not a terminal</text>
+    <text x="124" y="172" text-anchor="middle" font-size="13" fill="#6b7280">(unless tty: true)</text>
+
+    <path d="M216 120 L250 120" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="254" y="56" width="184" height="128" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="346" y="82" text-anchor="middle" font-weight="700">Container runtime</text>
+    <text x="346" y="108" text-anchor="middle" font-size="13">containerd or CRI-O</text>
+    <text x="346" y="128" text-anchor="middle" font-size="13">reads both pipes</text>
+    <text x="346" y="154" text-anchor="middle" font-size="13" fill="#6b7280">adds time, stream</text>
+    <text x="346" y="172" text-anchor="middle" font-size="13" fill="#6b7280">and P/F tag</text>
+
+    <path d="M438 120 L472 120" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="476" y="56" width="236" height="128" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="594" y="82" text-anchor="middle" font-weight="700">CRI log file</text>
+    <text x="594" y="106" text-anchor="middle" font-size="13">/var/log/pods/</text>
+    <text x="594" y="124" text-anchor="middle" font-size="13">NS_POD_UID/CONTAINER/0.log</text>
+    <text x="594" y="152" text-anchor="middle" font-size="13" fill="#6b7280">…Z stdout F listening</text>
+    <text x="594" y="172" text-anchor="middle" font-size="13" fill="#c2410c">…Z stderr F db timeout</text>
+
+    <path d="M712 120 L746 120" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="750" y="56" width="138" height="128" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="819" y="82" text-anchor="middle" font-weight="700">kubelet</text>
+    <text x="819" y="108" text-anchor="middle" font-size="13">rotates files</text>
+    <text x="819" y="128" text-anchor="middle" font-size="13">10Mi × 5</text>
+    <text x="819" y="154" text-anchor="middle" font-size="13" fill="#6b7280">serves logs</text>
+    <text x="819" y="172" text-anchor="middle" font-size="13" fill="#6b7280">on :10250</text>
+
+    <path d="M594 184 L594 206" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="476" y="210" width="236" height="56" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="594" y="234" text-anchor="middle" font-weight="700">Node logging agent</text>
+    <text x="594" y="254" text-anchor="middle" font-size="13" fill="#6b7280">DaemonSet tails the files</text>
+
+    <path d="M476 238 L330 238 L330 326" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="216" y="330" width="228" height="64" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="330" y="356" text-anchor="middle" font-weight="700">Log backend</text>
+    <text x="330" y="378" text-anchor="middle" font-size="13" fill="#6b7280">outlives Pods and nodes</text>
+
+    <path d="M819 330 L819 188" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="724" y="330" width="180" height="64" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="814" y="356" text-anchor="middle" font-weight="700">kube-apiserver</text>
+    <text x="814" y="378" text-anchor="middle" font-size="13" fill="#6b7280">get pods/log</text>
+
+    <path d="M680 362 L720 362" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="480" y="330" width="200" height="64" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="580" y="356" text-anchor="middle" font-weight="700">kubectl logs</text>
+    <text x="580" y="378" text-anchor="middle" font-size="13" fill="#6b7280">streams merged</text>
+
+    <text x="32" y="430" font-size="13" fill="#6b7280">kubectl logs reads only the newest file; the files are deleted with the Pod.</text>
+  </g>
+</svg>

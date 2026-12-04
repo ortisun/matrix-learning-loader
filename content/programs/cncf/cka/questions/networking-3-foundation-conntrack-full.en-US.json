@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-foundation-conntrack-full",
+    "stem": "On an ingress node, some new connections hang while established ones keep working, and dmesg shows \"nf_conntrack: table full, dropping packet\". What is happening?",
+    "options": [
+      {
+        "id": "conntrack",
+        "text": "The connection tracking table is full, so the kernel drops packets of new flows; raise the limit or reduce flow churn"
+      },
+      {
+        "id": "cpu",
+        "text": "The node's CPU is throttled by its cgroup"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS is overloaded"
+      },
+      {
+        "id": "iptables",
+        "text": "kube-proxy failed to write its iptables rules"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "conntrack",
+    "correct_feedback": "Every flow needs a conntrack entry. When nf_conntrack_count reaches nf_conntrack_max, new flows cannot be tracked and are dropped. kube-proxy sets the maximum from conntrack.maxPerCore and conntrack.min.",
+    "incorrect_feedback": "CPU throttling would slow everything, not only new flows, and does not produce that kernel message. DNS overload would show resolution errors. Missing kube-proxy rules would break specific Services, not random new connections."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/",
+    "https://www.netfilter.org/documentation/"
+  ]
+}

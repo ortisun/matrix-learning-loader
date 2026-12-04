@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-all-unready",
+    "stem": "Pods of Deployment web show READY 0/1 and STATUS Running. kubectl describe pod shows 'Readiness probe failed: dial tcp 10.244.1.7:8081: connect: connection refused', while the application listens on 8080. What happens to traffic to the web Service, and what is the fix?",
+    "options": [
+      {
+        "id": "timeout",
+        "text": "Traffic times out because unready Pods drop packets; restart the Pods"
+      },
+      {
+        "id": "routed",
+        "text": "Traffic still reaches the Pods because they are Running; no fix is needed"
+      },
+      {
+        "id": "selector",
+        "text": "The Service loses its selector; set the selector again"
+      },
+      {
+        "id": "probe",
+        "text": "The Service has no ready endpoints and refuses connections; fix the readiness probe's port to 8080"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe",
+    "correct_feedback": "Unready Pods stay in the EndpointSlice with ready=false, and kube-proxy only routes to ready endpoints. With none ready, the Service behaves like one with no endpoints. The probe checks the wrong port, so correcting it in the Pod template brings the Pods into service.",
+    "incorrect_feedback": "Running is not enough for traffic: readiness decides. Restarting does not change a misconfigured probe. The Service's selector is unaffected by readiness."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+  ]
+}

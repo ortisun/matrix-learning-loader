@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-nodeport-fixed-value-workflow",
+    "stem": "A task asks you to expose deployment shop on Service port 80 (target 8080) as NodePort with node port 30080. kubectl expose has no flag for the node port. What is a fast, correct approach?",
+    "options": [
+      {
+        "id": "port-flag",
+        "text": "kubectl expose deployment shop --type=NodePort --port=30080 --target-port=8080"
+      },
+      {
+        "id": "target-flag",
+        "text": "kubectl expose deployment shop --type=NodePort --port=80 --target-port=30080"
+      },
+      {
+        "id": "dry-run",
+        "text": "Generate the Service with kubectl expose ... --type=NodePort --port=80 --target-port=8080 --dry-run=client -o yaml, add nodePort: 30080, then apply"
+      },
+      {
+        "id": "create-ext",
+        "text": "kubectl create service externalname shop --external-name=30080"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dry-run",
+    "correct_feedback": "expose copies the right selector, and generating YAML lets you add nodePort under the port entry before creating it. Patching /spec/ports/0/nodePort after an expose also works.",
+    "incorrect_feedback": "--port=30080 sets the Service port, not the node port, and the node port is still chosen at random. --target-port=30080 sends traffic to a port the Pods do not use. ExternalName is a DNS alias with no node port."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

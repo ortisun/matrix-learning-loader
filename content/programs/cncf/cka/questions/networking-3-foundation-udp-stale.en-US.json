@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-foundation-udp-stale",
+    "stem": "After a DNS Pod is replaced, some clients' UDP queries to the DNS Service's cluster IP keep being translated to the old Pod IP for a while. Which mechanism is involved, and what does kube-proxy do about it?",
+    "options": [
+      {
+        "id": "conntrack",
+        "text": "Stale UDP conntrack entries keep the old translation; kube-proxy deletes conntrack entries for removed UDP endpoints"
+      },
+      {
+        "id": "dns-cache",
+        "text": "CoreDNS caches the old Pod IP; kube-proxy flushes CoreDNS"
+      },
+      {
+        "id": "arp",
+        "text": "The ARP cache; kube-proxy sends gratuitous ARP"
+      },
+      {
+        "id": "tcp",
+        "text": "TCP keepalive; kube-proxy resets the connections"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "conntrack",
+    "correct_feedback": "UDP has no connection close, so a conntrack entry lives until its timeout. kube-proxy clears entries for UDP Services whose endpoints changed, which is why stale-entry problems are rare today but worth knowing.",
+    "incorrect_feedback": "Clients send to the DNS Service's cluster IP, and the translation to a Pod IP happens in the node's kernel, so CoreDNS caching is not the issue. ARP works at layer 2 and is not touched by kube-proxy. DNS queries here are UDP, not TCP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://www.netfilter.org/documentation/"
+  ]
+}

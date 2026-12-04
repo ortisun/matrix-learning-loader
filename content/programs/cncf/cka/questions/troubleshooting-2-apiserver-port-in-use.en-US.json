@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-apiserver-port-in-use",
+    "stem": "kube-apiserver exits at start with bind: address already in use for port 6443. Which command identifies the culprit fastest?",
+    "options": [
+      {
+        "id": "crictl-images",
+        "text": "crictl images | grep apiserver"
+      },
+      {
+        "id": "ss",
+        "text": "ss -ltnp 'sport = :6443'"
+      },
+      {
+        "id": "kubectl-svc",
+        "text": "kubectl get svc -A | grep 6443"
+      },
+      {
+        "id": "journal-etcd",
+        "text": "journalctl -u etcd"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ss",
+    "correct_feedback": "Control plane Pods use the host network, so any host process holding 6443 blocks the API server. ss shows the listening socket and the owning process.",
+    "incorrect_feedback": "Images say nothing about ports. kubectl cannot connect while the API server is down, and Services do not bind host ports. On kubeadm, etcd is not a systemd unit and does not use 6443."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/ss.8.html",
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+  ]
+}

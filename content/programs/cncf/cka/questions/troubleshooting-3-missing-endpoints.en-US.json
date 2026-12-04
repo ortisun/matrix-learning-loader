@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-3-missing-endpoints",
+    "stem": "kubectl get apiservice v1beta1.metrics.k8s.io shows AVAILABLE False (MissingEndpoints). What does that reason point to?",
+    "options": [
+      {
+        "id": "tls",
+        "text": "The API server rejects metrics-server's TLS certificate"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS cannot resolve metrics-server.kube-system.svc"
+      },
+      {
+        "id": "rbac",
+        "text": "metrics-server lacks RBAC on nodes/metrics"
+      },
+      {
+        "id": "not-ready",
+        "text": "The metrics-server Service has no ready endpoints, because no metrics-server Pod is ready"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-ready",
+    "correct_feedback": "MissingEndpoints means the Service behind the APIService has no ready Pods. Look at the metrics-server Pod's readiness and logs; a common reason is that it cannot scrape kubelets and therefore fails its readiness check.",
+    "incorrect_feedback": "TLS and network problems between the API server and a ready Pod show up as FailedDiscoveryCheck. The API server reaches Services by endpoints, not through CoreDNS. Missing RBAC shows up in metrics-server's logs as 403 errors from kubelets."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-aggregation-layer/",
+    "https://github.com/kubernetes-sigs/metrics-server/blob/master/KNOWN_ISSUES.md"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-stale-udp",
+    "stem": "After CoreDNS Pods were replaced, some clients keep sending DNS queries to the old Pod IP and time out, while new clients work. kube-proxy on that node had been failing. Which command clears the stale state by hand?",
+    "options": [
+      {
+        "id": "delete",
+        "text": "conntrack -D -p udp --orig-dst 10.96.0.10"
+      },
+      {
+        "id": "flush-dns",
+        "text": "kubectl -n kube-system rollout restart deployment coredns"
+      },
+      {
+        "id": "iptables",
+        "text": "iptables -F on the node"
+      },
+      {
+        "id": "ndots",
+        "text": "Change ndots to 1 in every Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "delete",
+    "correct_feedback": "UDP flows reuse their conntrack entry while packets keep flowing, so old entries keep pointing at the dead Pod. kube-proxy normally deletes them when endpoints change; when it did not, deleting the entries for the DNS Service IP fixes the clients.",
+    "incorrect_feedback": "Restarting CoreDNS replaces the Pods again and leaves the stale entries in place. Flushing iptables removes kube-proxy's and the CNI's rules and breaks the node. ndots has nothing to do with where packets are sent."
+  },
+  "references": [
+    "https://conntrack-tools.netfilter.org/manual.html",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

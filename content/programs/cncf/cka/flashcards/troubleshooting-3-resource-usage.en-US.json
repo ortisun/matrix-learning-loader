@@ -1,0 +1,505 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "deck": "troubleshooting-3-resource-usage",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Observing cluster and application resource usage",
+  "cards": [
+    {
+      "id": "top-node-cmd",
+      "front": "Which command shows current CPU and memory usage of every node?",
+      "back": "`kubectl top node`. It reads the Metrics API (metrics.k8s.io), so metrics-server or an equivalent must be installed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_node/"
+      ]
+    },
+    {
+      "id": "top-node-columns",
+      "front": "What columns does `kubectl top node` print?",
+      "back": "`NAME`, `CPU(cores)`, `CPU(%)`, `MEMORY(bytes)` and `MEMORY(%)`. `--show-swap` adds `SWAP(bytes)` and `SWAP(%)`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_node/"
+      ]
+    },
+    {
+      "id": "top-node-denominator",
+      "front": "What is `CPU(%)` in `kubectl top node` relative to by default?",
+      "back": "The node's allocatable CPU (`status.allocatable`). `--show-capacity` switches the denominator to `status.capacity`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_node/"
+      ]
+    },
+    {
+      "id": "top-node-over-100",
+      "front": "Why can `kubectl top node` show more than 100%?",
+      "back": "Node usage includes system daemons, the kubelet, the runtime and the kernel, which live outside allocatable, while the percentage divides by allocatable.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_node/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/"
+      ]
+    },
+    {
+      "id": "top-pod-cmd",
+      "front": "Which command shows CPU and memory usage of Pods in all namespaces, heaviest memory first?",
+      "back": "`kubectl top pod -A --sort-by=memory`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "sort-values",
+      "front": "Which values does `--sort-by` accept in `kubectl top`?",
+      "back": "Only `cpu` or `memory`. Sorting is from the highest to the lowest usage. Without the flag, rows are ordered by name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "containers-flag",
+      "front": "How do you see the usage of each container inside a Pod?",
+      "back": "`kubectl top pod POD --containers`. It prints one line per container and adds a `POD` column before `NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "sum-flag",
+      "front": "Which `kubectl top pod` flag prints a total line under the listed Pods?",
+      "back": "`--sum`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "no-headers",
+      "front": "Why add `--no-headers` before piping `kubectl top` into `head -n 1`?",
+      "back": "Otherwise the header line is the first line, and the script records `NAME` instead of the busiest Pod or node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "all-ns-column",
+      "front": "With `kubectl top pod -A`, which column holds the Pod name?",
+      "back": "The second. `-A` adds a `NAMESPACE` column first, so use `awk '{print $2}'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "field-selector-node",
+      "front": "How do you list the usage of only the Pods on node worker-1?",
+      "back": "`kubectl top pod -A --field-selector spec.nodeName=worker-1`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "name-or-selector",
+      "front": "Can you pass both a Pod name and `-l` to `kubectl top pod`?",
+      "back": "No. It accepts either one name or a selector and errors if you give both.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "exam-one-liner",
+      "front": "Write a one-liner that saves the name of the Pod labelled app=web using the most CPU in namespace shop to /tmp/top.txt.",
+      "back": "`kubectl -n shop top pod -l app=web --sort-by=cpu --no-headers | head -n 1 | awk '{print $1}' > /tmp/top.txt`, then `cat /tmp/top.txt` to check.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "top-units",
+      "front": "In which units does `kubectl top` print CPU and memory?",
+      "back": "CPU in millicores (`m`), rounded up to the next whole millicore; memory in `Mi` (mebibytes) with the fraction dropped.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/quantity/"
+      ]
+    },
+    {
+      "id": "top-no-percent-pods",
+      "front": "Why does `kubectl top pod` show no percentages?",
+      "back": "A Pod has no allocatable amount to divide by. Compare its usage with its requests and limits from the Pod spec yourself.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "pod-sum-of-containers",
+      "front": "How is a Pod's usage in `kubectl top pod` computed?",
+      "back": "As the sum of its containers' usage from the Metrics API, sidecars included.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "pending-not-listed",
+      "front": "Why do Pending or Completed Pods not appear in `kubectl top pod`?",
+      "back": "Usage is measured from running containers' cgroups; those Pods have no running containers to sample.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "not-available-yet",
+      "front": "What does `error: metrics not available yet` usually mean?",
+      "back": "The pipeline works but has no samples yet for these new Pods or nodes. Wait a scrape or two (about 30–60 seconds).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "api-not-available",
+      "front": "What does `error: Metrics API not available` mean?",
+      "back": "API discovery does not list the `metrics.k8s.io` group: metrics-server (or another Metrics API provider) is not installed or its APIService is gone.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "service-unavailable",
+      "front": "`kubectl top` returns ServiceUnavailable. What do you inspect first?",
+      "back": "`kubectl describe apiservice v1beta1.metrics.k8s.io`: its Available condition and reason show why the API server cannot use the backend.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-aggregation-layer/"
+      ]
+    },
+    {
+      "id": "missing-endpoints",
+      "front": "What does the APIService reason `MissingEndpoints` indicate?",
+      "back": "The metrics-server Service has no ready endpoints: no metrics-server Pod is ready.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-aggregation-layer/",
+        "https://github.com/kubernetes-sigs/metrics-server/blob/master/KNOWN_ISSUES.md"
+      ]
+    },
+    {
+      "id": "failed-discovery",
+      "front": "What does the APIService reason `FailedDiscoveryCheck` indicate?",
+      "back": "The API server tried to reach the backend and failed, usually because of network reachability or TLS between the control plane and the metrics-server Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/"
+      ]
+    },
+    {
+      "id": "unknown-row",
+      "front": "What does `<unknown>` in a `kubectl top node` row mean?",
+      "back": "The Node exists in the API but the Metrics API returned no sample for it, for example because it is NotReady or unreachable by metrics-server.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_node/"
+      ]
+    },
+    {
+      "id": "ms-not-default",
+      "front": "Do kubeadm and kind install metrics-server?",
+      "back": "No. It is an add-on you install, for example from the release's `components.yaml`. Many managed services install it for you.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "ms-resolution",
+      "front": "How often does metrics-server scrape kubelets with the official manifest?",
+      "back": "Every 15 seconds (`--metric-resolution=15s`). The binary's own default is 60 seconds and the minimum is 10 seconds.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "ms-latest-only",
+      "front": "How much history does metrics-server keep?",
+      "back": "Only the latest sample per node and container, in memory. Use a monitoring system such as Prometheus for history.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "ms-endpoint",
+      "front": "Which kubelet endpoint does metrics-server v0.6 and later scrape?",
+      "back": "`/metrics/resource` on the kubelet's port (10250 by default).",
+      "references": [
+        "https://kubernetes.io/docs/reference/instrumentation/node-metrics/"
+      ]
+    },
+    {
+      "id": "ms-apiservice",
+      "front": "Which APIService does the metrics-server v0.9 manifest register?",
+      "back": "`v1beta1.metrics.k8s.io`, pointing at the `metrics-server` Service in `kube-system`.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "metrics-v1",
+      "front": "What changed for the Metrics API in Kubernetes v1.37?",
+      "back": "A stable `metrics.k8s.io/v1` version exists and `kubectl top` prefers it when served, falling back to `v1beta1`. Which versions are served depends on the metrics-server release.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "insecure-tls",
+      "front": "What does metrics-server's `--kubelet-insecure-tls` do, and when is it acceptable?",
+      "back": "It skips verification of kubelet serving certificates. Acceptable only in disposable labs such as kind, whose kubelets use self-signed certificates.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "server-tls-bootstrap",
+      "front": "How do kubelets get serving certificates signed by the cluster CA?",
+      "back": "Set `serverTLSBootstrap: true` in the kubelet configuration, then approve the CSRs with signer `kubernetes.io/kubelet-serving` (they are not auto-approved).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "ms-rbac",
+      "front": "Which kubelet permission does metrics-server's ServiceAccount need?",
+      "back": "`get` on the `nodes/metrics` subresource, granted by the `system:metrics-server` ClusterRole.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "ms-readiness",
+      "front": "Why is a metrics-server Pod Running but 0/1 ready when it cannot scrape kubelets?",
+      "back": "Its readiness check requires stored metrics. Without successful scrapes it has none, so it stays unready and the APIService reports MissingEndpoints.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server",
+        "https://github.com/kubernetes-sigs/metrics-server/blob/master/KNOWN_ISSUES.md"
+      ]
+    },
+    {
+      "id": "ms-address-types",
+      "front": "Which metrics-server flag chooses which Node address to scrape?",
+      "back": "`--kubelet-preferred-address-types`, for example `InternalIP,ExternalIP,Hostname` in the official manifest.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "raw-metrics-api",
+      "front": "How do you read one Pod's metrics directly from the Metrics API?",
+      "back": "`kubectl get --raw /apis/metrics.k8s.io/v1beta1/namespaces/NS/pods/NAME` (use the version your cluster serves).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "metrics-objects",
+      "front": "Which kinds does the Metrics API return?",
+      "back": "`NodeMetrics` and `PodMetrics`, each with `timestamp`, `window` and `usage` (per container for Pods).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "window-field",
+      "front": "What is the `window` field of a NodeMetrics or PodMetrics object?",
+      "back": "The interval over which the CPU rate was averaged, roughly the time between two scrapes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "metrics-rbac",
+      "front": "Which ClusterRole does the metrics-server manifest aggregate into view, edit and admin?",
+      "back": "`system:aggregated-metrics-reader`, granting get, list and watch on `pods` and `nodes` in `metrics.k8s.io`.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cpu-is-rate",
+      "front": "How is CPU usage in the Metrics API computed?",
+      "back": "As a rate: the difference of the cumulative CPU counter (core-seconds) between two samples divided by the time between them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "working-set",
+      "front": "What memory figure does `kubectl top` report?",
+      "back": "The working set: memory in use that cannot easily be freed, roughly usage minus inactive file cache, measured at collection time.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "capacity-vs-allocatable",
+      "front": "What is the formula for a node's allocatable resources?",
+      "back": "Allocatable = capacity - kube-reserved - system-reserved - hard eviction threshold.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/"
+      ]
+    },
+    {
+      "id": "allocated-resources",
+      "front": "What does the Allocated resources block of `kubectl describe node` show?",
+      "back": "Sums of requests and limits of non-terminated Pods on the node, as percentages of allocatable. It is not usage.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_describe/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "limits-over-100",
+      "front": "What do limits above 100% in `kubectl describe node` mean?",
+      "back": "The node is overcommitted: if containers used their limits at once, it could not supply them. Normal, but it sets up memory pressure.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "scheduler-counts-requests",
+      "front": "Does the scheduler place Pods based on `kubectl top` usage?",
+      "back": "No. It compares requests with allocatable minus existing requests. Low usage does not help a Pending Pod when requests fill the node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "quota-used",
+      "front": "What does `Used` mean in `kubectl describe resourcequota`?",
+      "back": "The sum of declared requests or limits of Pods in the namespace, not their measured consumption.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "requests-columns",
+      "front": "How do you print each Pod's CPU and memory requests next to its name?",
+      "back": "`kubectl get pods -o custom-columns='NAME:.metadata.name,CPU:.spec.containers[*].resources.requests.cpu,MEM:.spec.containers[*].resources.requests.memory'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "summary-api",
+      "front": "How do you read a kubelet's Summary API without SSH?",
+      "back": "`kubectl get --raw /api/v1/nodes/NODE/proxy/stats/summary`. It needs RBAC on the `nodes/proxy` subresource.",
+      "references": [
+        "https://kubernetes.io/docs/reference/instrumentation/node-metrics/"
+      ]
+    },
+    {
+      "id": "summary-ephemeral",
+      "front": "Where does the Summary API report a Pod's ephemeral storage usage?",
+      "back": "`pods[].ephemeral-storage.usedBytes`; containers also have `rootfs` and `logs` filesystem stats.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubelet-api/stats.v1alpha1/"
+      ]
+    },
+    {
+      "id": "system-containers",
+      "front": "Which system containers does the Summary API list under `node.systemContainers`?",
+      "back": "`kubelet`, `runtime`, `pods` and `misc`, which split node usage between daemons and Pods.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubelet-api/stats.v1alpha1/"
+      ]
+    },
+    {
+      "id": "resource-metric-names",
+      "front": "Which metrics does the kubelet's `/metrics/resource` expose for containers?",
+      "back": "`container_cpu_usage_seconds_total` (counter), `container_memory_working_set_bytes`, `container_start_time_seconds` and swap metrics; similar `node_` and `pod_` series exist.",
+      "references": [
+        "https://kubernetes.io/docs/reference/instrumentation/node-metrics/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-metrics/"
+      ]
+    },
+    {
+      "id": "cadvisor-endpoint",
+      "front": "Which kubelet endpoint exposes detailed per-container series such as throttling and OOM events for Prometheus?",
+      "back": "`/metrics/cadvisor`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-metrics/"
+      ]
+    },
+    {
+      "id": "crictl-stats",
+      "front": "Which commands show container and Pod sandbox usage directly from the runtime on a node?",
+      "back": "`crictl stats` per container (CPU %, memory, disk, inodes) and `crictl statsp` per Pod sandbox. They work even if the API server is down.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "cgroup-slices",
+      "front": "Under which systemd slices do Pods appear on a node using the systemd cgroup driver?",
+      "back": "`kubepods.slice`, with `kubepods-burstable.slice` and `kubepods-besteffort.slice` for those QoS classes; Guaranteed Pods sit directly under `kubepods.slice`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "cpu-throttle-check",
+      "front": "Which cgroup v2 file shows whether a container is CPU throttled?",
+      "back": "`/sys/fs/cgroup/cpu.stat` inside the container: `nr_throttled` and `throttled_usec` grow while it hits its quota.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "oomkilled-trace",
+      "front": "Where do you see that a container was killed for exceeding its memory limit?",
+      "back": "`status.containerStatuses[].lastState.terminated.reason: OOMKilled` with exit code 137 (128 + SIGKILL).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "oom-between-samples",
+      "front": "Why can a container be OOMKilled while metrics never showed it near its limit?",
+      "back": "Metrics sample every few seconds, but the kernel enforces the limit on every allocation; a short spike between samples is invisible to metrics.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "evicted-trace",
+      "front": "What marks a Pod removed by node-pressure eviction?",
+      "back": "The Pod is `Failed` with reason `Evicted`; the node shows a pressure condition and an `EvictionThresholdMet` event.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "system-oom-event",
+      "front": "What does a Node event with reason `SystemOOM` mean?",
+      "back": "The kernel's OOM killer acted at machine level, because memory ran out faster than kubelet eviction could relieve it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "psi-meaning",
+      "front": "What do `some` and `full` mean in pressure stall information?",
+      "back": "`some`: share of time at least one task waited for the resource. `full`: share of time all non-idle tasks waited at once.",
+      "references": [
+        "https://kubernetes.io/docs/reference/instrumentation/understand-psi-metrics/",
+        "https://docs.kernel.org/accounting/psi.html"
+      ]
+    },
+    {
+      "id": "psi-status",
+      "front": "What is the status of kubelet PSI metrics in v1.37, and what do they require?",
+      "back": "Stable since v1.36 with the `KubeletPSI` gate locked on; they need Linux 4.20 or later and cgroup v2.",
+      "references": [
+        "https://kubernetes.io/docs/reference/instrumentation/node-metrics/"
+      ]
+    }
+  ]
+}

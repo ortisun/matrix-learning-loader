@@ -1,0 +1,515 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "deck": "networking-2-network-policies",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "NetworkPolicy: isolation, selectors and ports",
+  "cards": [
+    {
+      "id": "api-group",
+      "front": "Which API group, version and short name does NetworkPolicy use?",
+      "back": "`networking.k8s.io/v1`, kind `NetworkPolicy`, short name `netpol`. It is a namespaced resource.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "who-enforces",
+      "front": "Which component enforces NetworkPolicies?",
+      "back": "The network plugin, through an agent on each node. The API server only stores them; kube-proxy and the kubelet ignore them. Without a policy-capable plugin a NetworkPolicy has no effect.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "flannel",
+      "front": "Does Flannel on its own enforce NetworkPolicy?",
+      "back": "No. Flannel provides connectivity only; combine it with a policy engine such as Calico, or use a plugin that enforces policies (Calico, Cilium, Antrea, kube-router).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "kind-support",
+      "front": "Since which kind release does the default CNI enforce NetworkPolicy?",
+      "back": "kind v0.24.0. Its kindnet CNI uses the SIG Network kube-network-policies project.",
+      "references": [
+        "https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0"
+      ]
+    },
+    {
+      "id": "default-state",
+      "front": "What traffic does a Pod accept and send when no NetworkPolicy selects it?",
+      "back": "All of it. A non-isolated Pod accepts every inbound connection and may open every outbound connection.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ingress-isolation",
+      "front": "When does a Pod become isolated for ingress?",
+      "back": "When any NetworkPolicy in its namespace selects it with `spec.podSelector` and has `Ingress` in `policyTypes`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "egress-isolation",
+      "front": "When does a Pod become isolated for egress?",
+      "back": "When any NetworkPolicy in its namespace selects it and has `Egress` in `policyTypes`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "isolated-ingress-allowed",
+      "front": "Which inbound connections reach a Pod isolated for ingress?",
+      "back": "Those admitted by an `ingress` rule of some policy that selects it, plus connections from the Pod's own node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "additive",
+      "front": "How do several policies that select the same Pod combine?",
+      "back": "As a union of their rules. Policies are additive, have no order or priority, and never conflict.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "no-deny",
+      "front": "How do you deny a specific flow with NetworkPolicy?",
+      "back": "Indirectly: isolate the Pod and allow everything you want except that flow. The standard API has no deny rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "both-ends",
+      "front": "What must be true for a Pod-to-Pod connection to succeed when both Pods are isolated?",
+      "back": "The source's egress policies must allow the destination and port, and the destination's ingress policies must allow the source and port.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "replies",
+      "front": "Do you need rules for reply traffic?",
+      "back": "No. Replies of an allowed connection are allowed implicitly, because implementations track connections.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "node-exception",
+      "front": "Why do kubelet probes keep working under default deny ingress?",
+      "back": "Traffic between a Pod and the node it runs on is always allowed, and the kubelet probes from that node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "self-exception",
+      "front": "Can a Pod block traffic to itself, such as one container calling another on localhost?",
+      "back": "No. Containers share the Pod's network namespace, and a Pod cannot block its own loopback traffic.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "podselector-required",
+      "front": "What does `spec.podSelector: {}` select?",
+      "back": "Every Pod in the policy's namespace. The field is required but may be empty.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "namespaced",
+      "front": "Can a NetworkPolicy select Pods in another namespace with `spec.podSelector`?",
+      "back": "No. `spec.podSelector` only matches Pods in the policy's own namespace. Create the policy in the namespace of the Pods you protect.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "template-labels",
+      "front": "Which labels do policies see on a Deployment's Pods?",
+      "back": "The labels in `spec.template.metadata.labels`. The Deployment's own `metadata.labels` are not copied to its Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "policytypes-default",
+      "front": "What is `policyTypes` when you omit it?",
+      "back": "`Ingress` is always added; `Egress` is added only if the policy has at least one `egress` rule.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "egress-trap",
+      "front": "A policy has egress rules, no ingress rules and no `policyTypes`. What happens to inbound traffic of the selected Pods?",
+      "back": "It is blocked: the defaulted `policyTypes` is `[Ingress, Egress]`, and with no ingress rules nothing is admitted. Set `policyTypes: [Egress]`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "bare-policy",
+      "front": "What does a policy with only `podSelector: {matchLabels: {app: x}}` do?",
+      "back": "Denies all ingress to `app=x`. `policyTypes` defaults to `[Ingress]` and there are no rules. Egress is unaffected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "deny-ingress",
+      "front": "Write the spec of a default-deny ingress policy.",
+      "back": "`podSelector: {}` and `policyTypes: [Ingress]`, with no `ingress` rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "deny-egress",
+      "front": "Write the spec of a default-deny egress policy.",
+      "back": "`podSelector: {}` and `policyTypes: [Egress]`, with no `egress` rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "deny-all",
+      "front": "Write the spec that denies all ingress and egress in a namespace.",
+      "back": "`podSelector: {}` and `policyTypes: [Ingress, Egress]`, with no rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "allow-all",
+      "front": "What does `ingress: [{}]` (an ingress list with one empty rule) mean?",
+      "back": "Allow every source on every port. While such a policy selects a Pod, no other policy can block its ingress.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "empty-vs-missing-rules",
+      "front": "What is the difference between `ingress: []` and `ingress: [{}]`?",
+      "back": "`[]` has no rules: deny all (with Ingress in `policyTypes`). `[{}]` has one rule that matches everything: allow all.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "rule-match",
+      "front": "When does an ingress rule admit a connection?",
+      "back": "When the source matches any peer in `from` and the destination port matches any entry in `ports`. A missing `from` matches every source; a missing `ports` matches every port.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "peer-types",
+      "front": "Which selectors can a peer in `from` or `to` contain?",
+      "back": "`podSelector`, `namespaceSelector`, both together, or `ipBlock` alone.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "and-peer",
+      "front": "What does one list item with both `namespaceSelector` and `podSelector` admit?",
+      "back": "Pods that match the podSelector inside namespaces that match the namespaceSelector (AND).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "or-peers",
+      "front": "What do two list items, one `namespaceSelector` and one `podSelector`, admit?",
+      "back": "Every Pod in matching namespaces, OR matching Pods in the policy's own namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "podselector-alone",
+      "front": "Which namespace does a peer with only `podSelector` refer to?",
+      "back": "The policy's own namespace. It never matches Pods in other namespaces.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "empty-nsselector",
+      "front": "What does a peer `namespaceSelector: {}` match?",
+      "back": "Pods in every namespace. Combined with a podSelector in the same item, it matches those Pods in any namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "describe-and",
+      "front": "How does `kubectl describe netpol` show an AND peer?",
+      "back": "One `From:` block listing both `NamespaceSelector:` and `PodSelector:`. An OR shows separate `From:` blocks.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_describe/"
+      ]
+    },
+    {
+      "id": "ns-name-label",
+      "front": "Which label lets you select a namespace by its name?",
+      "back": "`kubernetes.io/metadata.name`, set by the control plane on every namespace, immutable, with the namespace's name as value.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "no-namespace-field",
+      "front": "Can a peer name a namespace directly, without a selector?",
+      "back": "No. There is no `namespace` field in a peer; use `namespaceSelector` with labels, such as `kubernetes.io/metadata.name`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "match-expressions",
+      "front": "How do you select namespaces `a` and `b` by name in one selector?",
+      "back": "`matchExpressions: [{key: kubernetes.io/metadata.name, operator: In, values: [a, b]}]`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "selector-operators",
+      "front": "Which operators does `matchExpressions` support?",
+      "back": "`In`, `NotIn`, `Exists` and `DoesNotExist`. All expressions and `matchLabels` pairs in a selector must hold.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "ipblock-purpose",
+      "front": "What is `ipBlock` meant for?",
+      "back": "Cluster-external address ranges. Pod IPs are ephemeral, so select Pods by label instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ipblock-except",
+      "front": "What constraint does the API put on `ipBlock.except`?",
+      "back": "Each entry must be a strict subset of `cidr`, otherwise validation fails with `must be a strict subset of cidr`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "ipblock-alone",
+      "front": "Can `ipBlock` share a peer with `podSelector` or `namespaceSelector`?",
+      "back": "No. The API rejects it with `may not specify both ipBlock and another peer`. Use separate list items.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "ipblock-nat",
+      "front": "Does `ipBlock` see addresses before or after NAT?",
+      "back": "Undefined by the API; it varies by plugin, cloud and Service implementation. Source NAT through NodePort or LoadBalancer can hide the client IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "metadata-except",
+      "front": "Write an egress peer that allows the internet but not the cloud metadata address.",
+      "back": "`ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "ports-destination",
+      "front": "Which port does a `ports` entry match?",
+      "back": "The destination port: on the selected Pod for ingress, on the peer for egress.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "service-port",
+      "front": "Service port 80 maps to targetPort 8080. Which port must an ingress rule on the backends name?",
+      "back": "8080. The Service translation happens before the packet reaches the Pod, so the Pod's filter sees the target port.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "protocol-default",
+      "front": "What is the default `protocol` of a `ports` entry?",
+      "back": "`TCP`. The API server writes it into the stored object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "protocol-values",
+      "front": "Which protocol values does NetworkPolicy accept?",
+      "back": "`TCP`, `UDP` and `SCTP`. SCTP needs plugin support. ICMP and other protocols are undefined.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "port-omitted",
+      "front": "What does a ports entry with `protocol: UDP` and no `port` match?",
+      "back": "Every UDP port.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "named-port",
+      "front": "What does `port: http` refer to?",
+      "back": "The container port named `http` on the destination Pod, resolved per Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "endport",
+      "front": "How do you admit TCP ports 32000 to 32768?",
+      "back": "`protocol: TCP`, `port: 32000`, `endPort: 32768`. Stable since v1.25.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "endport-rules",
+      "front": "What restrictions apply to `endPort`?",
+      "back": "`port` must be set and numeric, and `endPort` must be greater than or equal to `port`. A plugin without support applies only `port`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "icmp",
+      "front": "Why is `ping` a bad test of a NetworkPolicy?",
+      "back": "NetworkPolicy is defined for TCP, UDP and SCTP only; ICMP may be allowed or dropped depending on the plugin.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "dns-blocked",
+      "front": "What breaks first after a default-deny egress policy?",
+      "back": "DNS. Lookups to CoreDNS are egress on UDP and TCP 53; allow them explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "dns-label",
+      "front": "Which label do the CoreDNS Pods carry in kubeadm-based clusters, including kind?",
+      "back": "`k8s-app=kube-dns`, in namespace `kube-system`, behind the Service `kube-dns`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "dns-both-protocols",
+      "front": "Why should a DNS egress rule list both UDP and TCP 53?",
+      "back": "Queries use UDP, and fall back to TCP for large responses.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "egress-service",
+      "front": "How should an egress rule allow traffic to a Service?",
+      "back": "Select the backend Pods by the Service's selector labels, on their targetPort. Most plugins evaluate egress after the ClusterIP is translated.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "egress-apiserver",
+      "front": "How do you allow egress to the Kubernetes API from an isolated Pod?",
+      "back": "Use `ipBlock` for the addresses in the `kubernetes` EndpointSlice in `default`, usually on port 6443. They are host addresses, not Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "no-create",
+      "front": "Is there a `kubectl create networkpolicy` command?",
+      "back": "No. Write YAML, for example from the documentation's examples, and `kubectl apply -f` it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "Which command prints the fields of an ingress peer from your cluster's schema?",
+      "back": "`kubectl explain networkpolicy.spec.ingress.from`; add `--recursive` on `networkpolicy.spec` for the whole tree.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "get-none",
+      "front": "In `kubectl get netpol`, what does `POD-SELECTOR <none>` mean?",
+      "back": "An empty selector: the policy selects every Pod in its namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "existing-conns",
+      "front": "Does a new policy cut connections that are already open?",
+      "back": "Implementation-defined. Some plugins let tracked connections continue; test with a fresh connection.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "hostnetwork",
+      "front": "How are `hostNetwork` Pods treated by NetworkPolicy?",
+      "back": "Undefined. Most plugins ignore them in selectors and treat their traffic as node traffic, which `ipBlock` can match.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    }
+  ]
+}

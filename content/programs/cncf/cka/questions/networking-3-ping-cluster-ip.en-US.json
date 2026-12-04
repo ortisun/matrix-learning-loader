@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-ping-cluster-ip",
+    "stem": "From a Pod, ping 10.96.45.10 (the cluster IP of Service web) gets no reply, but wget http://10.96.45.10:80 works. Why?",
+    "options": [
+      {
+        "id": "icmp",
+        "text": "The cluster IP exists only as packet rules for the Service's ports and protocols; no interface answers ICMP for it"
+      },
+      {
+        "id": "netpol",
+        "text": "A NetworkPolicy blocks ICMP by default"
+      },
+      {
+        "id": "dns",
+        "text": "ping needs DNS, which is broken"
+      },
+      {
+        "id": "down",
+        "text": "The Service is down; wget answers from a cache"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "icmp",
+    "correct_feedback": "No process or interface owns a cluster IP in iptables or nftables mode. The rules match specific ports and protocols, so ping is not a valid test; use a real connection to the port.",
+    "incorrect_feedback": "NetworkPolicy does not block anything by default, and policies select Pods rather than ICMP to Service IPs. ping to an IP needs no DNS. wget has no cache here; it really connected."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+  <title id="title">The path of a request through a Kubernetes Service</title>
+  <desc id="desc">In the control plane, a Service selects Pods, the EndpointSlice controller lists the ready Pod addresses and kube-proxy on every node turns them into packet rules. On the data path, the client Pod resolves the name through CoreDNS, the node rewrites the ClusterIP to a Pod IP with DNAT and records the flow in conntrack, the CNI forwards the packet to the other node where NetworkPolicy is enforced, and the backend Pod must be listening on the target port.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="22" font-size="13" fill="#6b7280">Control plane: which Pods should receive traffic</text>
+
+    <rect x="20" y="34" width="250" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="145" y="60" text-anchor="middle" font-weight="700">Service web</text>
+    <text x="145" y="82" text-anchor="middle" font-size="13" fill="#6b7280">selector app=web · 80 → 8080</text>
+
+    <rect x="325" y="34" width="250" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="450" y="60" text-anchor="middle" font-weight="700">EndpointSlice</text>
+    <text x="450" y="82" text-anchor="middle" font-size="13" fill="#6b7280">Pod IPs, ready flag, port 8080</text>
+
+    <rect x="630" y="34" width="250" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="755" y="60" text-anchor="middle" font-weight="700">kube-proxy, every node</text>
+    <text x="755" y="82" text-anchor="middle" font-size="13" fill="#6b7280">writes iptables or nftables</text>
+
+    <path d="M270 67 L321 67" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M575 67 L626 67" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <text x="20" y="136" font-size="13" fill="#6b7280">Data path: where a packet can stop</text>
+
+    <rect x="20" y="148" width="520" height="300" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <text x="36" y="172" font-weight="700">Node A</text>
+
+    <rect x="40" y="190" width="200" height="80" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="140" y="222" text-anchor="middle" font-weight="700">Client Pod</text>
+    <text x="140" y="246" text-anchor="middle" font-size="13" fill="#6b7280">curl http://web.shop</text>
+
+    <rect x="40" y="340" width="200" height="80" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="140" y="372" text-anchor="middle" font-weight="700">CoreDNS</text>
+    <text x="140" y="396" text-anchor="middle" font-size="13" fill="#6b7280">web.shop → 10.96.12.7</text>
+
+    <path d="M140 270 L140 336" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+    <circle cx="162" cy="304" r="12" fill="#2f6fde"/>
+    <text x="162" y="309" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">1</text>
+
+    <rect x="300" y="190" width="220" height="130" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="410" y="216" text-anchor="middle" font-weight="700">netfilter on Node A</text>
+    <text x="410" y="240" text-anchor="middle" font-size="13">DNAT 10.96.12.7:80</text>
+    <text x="410" y="260" text-anchor="middle" font-size="13">→ 10.244.2.9:8080</text>
+    <text x="410" y="284" text-anchor="middle" font-size="13" fill="#6b7280">conntrack remembers</text>
+    <text x="410" y="302" text-anchor="middle" font-size="13" fill="#6b7280">the translation</text>
+
+    <path d="M240 230 L296 230" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+    <circle cx="268" cy="208" r="12" fill="#2f6fde"/>
+    <text x="268" y="213" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">2</text>
+
+    <path d="M705 100 L470 186" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)"/>
+    <text x="560" y="128" font-size="13" fill="#6b7280">rules</text>
+
+    <rect x="580" y="148" width="300" height="300" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <text x="596" y="172" font-weight="700">Node B</text>
+
+    <rect x="600" y="190" width="260" height="76" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="730" y="220" text-anchor="middle" font-weight="700">CNI and NetworkPolicy</text>
+    <text x="730" y="244" text-anchor="middle" font-size="13" fill="#6b7280">denied traffic is dropped</text>
+
+    <path d="M520 255 L596 232" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+    <circle cx="558" cy="270" r="12" fill="#2f6fde"/>
+    <text x="558" y="275" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">3</text>
+
+    <rect x="600" y="316" width="260" height="104" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="730" y="344" text-anchor="middle" font-weight="700">Backend Pod 10.244.2.9</text>
+    <text x="730" y="368" text-anchor="middle" font-size="13">Ready, so it is in the slice</text>
+    <text x="730" y="390" text-anchor="middle" font-size="13">listens on 0.0.0.0:8080</text>
+
+    <path d="M730 266 L730 312" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+    <circle cx="752" cy="290" r="12" fill="#2f6fde"/>
+    <text x="752" y="295" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">4</text>
+
+    <text x="20" y="480" font-size="13" fill="#6b7280">Test the hops in order: 1 name, 2 Service IP and rules, 3 Pod network and policy, 4 the listening process.</text>
+  </g>
+</svg>

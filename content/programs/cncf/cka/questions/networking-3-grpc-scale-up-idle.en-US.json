@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-grpc-scale-up-idle",
+    "stem": "A gRPC API behind a ClusterIP Service scales from 3 to 9 Pods during a traffic spike, but the 6 new Pods receive almost no requests. Why?",
+    "options": [
+      {
+        "id": "readiness",
+        "text": "New Pods are never added to endpoints until the next rollout"
+      },
+      {
+        "id": "connections",
+        "text": "Clients reuse long-lived HTTP/2 connections, and kube-proxy balances per connection, so existing connections stay on the old Pods"
+      },
+      {
+        "id": "affinity",
+        "text": "Services use ClientIP affinity by default"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS caches the old Pod IPs for the Service"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "connections",
+    "correct_feedback": "Layer 4 balancing chooses a backend once per connection. Remedies include client-side balancing through a headless Service, a maximum connection age on the server, or an L7 proxy or mesh that balances requests.",
+    "incorrect_feedback": "Ready Pods join the endpoints immediately. sessionAffinity defaults to None. A ClusterIP Service resolves to its virtual IP, which does not change when Pods are added."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://grpc.io/docs/guides/keepalive/"
+  ]
+}

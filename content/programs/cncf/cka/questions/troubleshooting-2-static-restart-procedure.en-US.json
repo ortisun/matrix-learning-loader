@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-static-restart-procedure",
+    "stem": "After renewing certificates with kubeadm, you must restart kube-scheduler on cp1. There is no Deployment for it. Which procedure is supported?",
+    "options": [
+      {
+        "id": "rollout",
+        "text": "Run kubectl -n kube-system rollout restart pod kube-scheduler-cp1"
+      },
+      {
+        "id": "crictl-rm",
+        "text": "Run crictl rm on the scheduler container and let the API server recreate it"
+      },
+      {
+        "id": "systemctl",
+        "text": "Run systemctl restart kube-scheduler on cp1"
+      },
+      {
+        "id": "move-out-in",
+        "text": "Move kube-scheduler.yaml out of /etc/kubernetes/manifests, wait until the container is gone, then move it back"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "move-out-in",
+    "correct_feedback": "The kubelet stops a static Pod when its file disappears and starts it again when the file returns, after one file check period (20 seconds by default). This is the procedure the kubeadm certificate documentation describes.",
+    "incorrect_feedback": "rollout restart works on Deployments, DaemonSets and StatefulSets, not on Pods. Removing containers with crictl fights the kubelet and the API server never creates static Pods. On kubeadm, the scheduler is not a systemd unit."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

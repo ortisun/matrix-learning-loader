@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" role="img" aria-labelledby="title desc">
+  <title id="title">How a Service is turned into packet rewriting on every node</title>
+  <desc id="desc">The Service stores a selector and a cluster IP. The EndpointSlice controller writes the ready and not-ready Pod addresses into EndpointSlices. kube-proxy on every node watches Services and EndpointSlices and installs rules that rewrite the cluster IP to one ready Pod address.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="22" font-size="13" fill="#6b7280">CONTROL PLANE: desired state in the API</text>
+
+    <rect x="20" y="34" width="250" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="36" y="58" font-weight="700">Service web</text>
+    <text x="36" y="80" font-size="13">selector app=web</text>
+    <text x="36" y="99" font-size="13">port 80 → targetPort 8080</text>
+    <text x="36" y="118" font-size="13">clusterIP 10.96.45.10</text>
+
+    <rect x="315" y="34" width="250" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="331" y="58" font-weight="700">EndpointSlice controller</text>
+    <text x="331" y="80" font-size="13" fill="#6b7280">in kube-controller-manager</text>
+    <text x="331" y="99" font-size="13" fill="#6b7280">matches Pods to the selector</text>
+    <text x="331" y="118" font-size="13" fill="#6b7280">and copies their readiness</text>
+
+    <rect x="610" y="34" width="250" height="118" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="626" y="58" font-weight="700">EndpointSlice web-x7k2p</text>
+    <text x="626" y="80" font-size="13">10.244.1.5:8080 ready</text>
+    <text x="626" y="99" font-size="13">10.244.2.7:8080 ready</text>
+    <text x="626" y="118" font-size="13" fill="#c2410c">10.244.2.9:8080 not ready</text>
+    <text x="626" y="140" font-size="13" fill="#6b7280">label kubernetes.io/service-name</text>
+
+    <path d="M270 82 L311 82" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M565 82 L606 82" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="568" y="74" font-size="13" fill="#6b7280">writes</text>
+
+    <path d="M735 152 L735 196 L440 196 L440 228" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <path d="M145 130 L145 196 L440 196" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="6 4"/>
+    <text x="160" y="186" font-size="13" fill="#6b7280">kube-proxy on every node watches Services and EndpointSlices</text>
+
+    <text x="20" y="226" font-size="13" fill="#6b7280">DATA PLANE: rules in each node's kernel</text>
+
+    <rect x="20" y="236" width="400" height="214" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="36" y="260" font-weight="700">Node A</text>
+    <rect x="40" y="276" width="140" height="56" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="110" y="299" text-anchor="middle">client Pod</text>
+    <text x="110" y="319" text-anchor="middle" font-size="13" fill="#6b7280">10.244.1.4</text>
+    <rect x="40" y="350" width="360" height="86" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="56" y="372" font-weight="700" font-size="13">kube-proxy rules (iptables or nftables)</text>
+    <text x="56" y="392" font-size="13">match 10.96.45.10:80/TCP</text>
+    <text x="56" y="410" font-size="13">pick one ready endpoint at random</text>
+    <text x="56" y="428" font-size="13">DNAT to 10.244.2.7:8080</text>
+    <path d="M110 332 L110 346" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+    <text x="196" y="300" font-size="13" fill="#6b7280">connects to</text>
+    <text x="196" y="318" font-size="13" fill="#6b7280">web:80</text>
+
+    <rect x="460" y="236" width="400" height="214" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="476" y="260" font-weight="700">Node B</text>
+    <rect x="500" y="276" width="150" height="62" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="575" y="300" text-anchor="middle">Pod 10.244.2.7</text>
+    <text x="575" y="320" text-anchor="middle" font-size="13" fill="#0f8a6a">ready, receives</text>
+    <rect x="680" y="276" width="160" height="62" rx="8" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="760" y="300" text-anchor="middle">Pod 10.244.2.9</text>
+    <text x="760" y="320" text-anchor="middle" font-size="13" fill="#c2410c">not ready, skipped</text>
+    <text x="500" y="380" font-size="13" fill="#6b7280">Node B's kube-proxy holds the same rules,</text>
+    <text x="500" y="400" font-size="13" fill="#6b7280">so a client here gets the same choice.</text>
+    <text x="500" y="428" font-size="13" fill="#6b7280">No process listens on 10.96.45.10.</text>
+
+    <path d="M400 380 L486 314 L496 310" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+  </g>
+</svg>

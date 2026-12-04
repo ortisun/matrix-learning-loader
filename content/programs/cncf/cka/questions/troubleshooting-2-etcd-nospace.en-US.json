@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-etcd-nospace",
+    "stem": "Writes to the cluster fail with etcdserver: mvcc: database space exceeded, while reads still work. etcdctl alarm list shows NOSPACE. What is the recovery sequence?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "Restart etcd so it clears the alarm"
+      },
+      {
+        "id": "delete-wal",
+        "text": "Delete the write-ahead log files in /var/lib/etcd/member/wal"
+      },
+      {
+        "id": "compact-defrag",
+        "text": "Compact old revisions, defragment the members, run etcdctl alarm disarm, then find what filled the database"
+      },
+      {
+        "id": "raise-only",
+        "text": "Only raise --quota-backend-bytes and restart"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "compact-defrag",
+    "correct_feedback": "The NOSPACE alarm puts etcd into a read and delete mode. Freeing space requires compaction and defragmentation, and the alarm stays until it is explicitly disarmed.",
+    "incorrect_feedback": "A restart does not free space and the alarm persists. Deleting WAL files destroys data. Raising the quota without compaction only postpones the problem, and the alarm still needs disarming."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.6/op-guide/maintenance/"
+  ]
+}

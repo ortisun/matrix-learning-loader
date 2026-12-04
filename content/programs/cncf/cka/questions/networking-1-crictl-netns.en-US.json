@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-crictl-netns",
+    "stem": "On a containerd node, you need the network namespace path of the sandbox for Pod api-7c9d so you can run ss inside it from the host. Which approach works?",
+    "options": [
+      {
+        "id": "docker",
+        "text": "docker inspect api-7c9d"
+      },
+      {
+        "id": "proc-1",
+        "text": "nsenter --net=/proc/1/ns/net ss -tln"
+      },
+      {
+        "id": "kubectl",
+        "text": "kubectl get pod api-7c9d -o jsonpath='{.status.netns}'"
+      },
+      {
+        "id": "crictl",
+        "text": "Find the sandbox with crictl pods --name api-7c9d -q, read the netns path from crictl inspectp, then nsenter --net=PATH ss -tln"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl",
+    "correct_feedback": "crictl talks to the CRI runtime, and inspectp shows the sandbox's runtime spec, including the network namespace path under /var/run/netns. nsenter can then run host tools inside it.",
+    "incorrect_feedback": "Docker is not the runtime here, and /proc/1 is the host's init process in the host namespace. The Pod API has no netns field; that is node-local runtime state."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://man7.org/linux/man-pages/man8/ip-netns.8.html"
+  ]
+}

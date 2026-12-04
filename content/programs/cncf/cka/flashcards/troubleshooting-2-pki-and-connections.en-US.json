@@ -1,0 +1,227 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "deck": "troubleshooting-2-pki-and-connections",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Cluster PKI and connection errors",
+  "cards": [
+    {
+      "id": "loopback-listeners",
+      "front": "Which kubeadm control plane listeners answer only on 127.0.0.1?",
+      "back": "kube-scheduler 10259, kube-controller-manager 10257, etcd's metrics and health listener 2381, and the kubelet's healthz 10248. Checks from another machine get refused.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "addr-in-use",
+      "front": "A control plane component logs \"bind: address already in use\". What do you check?",
+      "back": "Which process holds the port: `ss -ltnp 'sport = :PORT'`. Static control plane Pods use the host network, so any host process can block them.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "refused",
+      "front": "What does \"connection refused\" tell you before any TLS happens?",
+      "back": "The host is reachable and answered with a reset: nothing listens on that address and port.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "timeout",
+      "front": "What does a connect timeout tell you?",
+      "back": "Nothing answered: wrong IP, host down, or packets dropped by a firewall or routing problem.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "x509-def",
+      "front": "What does an X.509 certificate bind together?",
+      "back": "A public key and a subject, valid for a set of names (SANs) between two dates, signed by an issuer.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5280"
+      ]
+    },
+    {
+      "id": "client-checks",
+      "front": "Which three checks does a TLS client make on a server certificate?",
+      "back": "Signed by a trusted CA, currently within its validity window, and the dialed name or IP is among its SANs.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5280"
+      ]
+    },
+    {
+      "id": "x509-unknown",
+      "front": "What causes \"x509: certificate signed by unknown authority\"?",
+      "back": "The client's configured CA did not sign the presented certificate; compare the certificate's issuer with the CA's subject.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5280",
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "x509-expired",
+      "front": "What causes \"x509: certificate has expired or is not yet valid\" when the dates look fine?",
+      "back": "Clock skew on one machine; check `timedatectl` and NTP before reissuing anything.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5280"
+      ]
+    },
+    {
+      "id": "x509-san",
+      "front": "What does \"certificate is valid for a, b, not c\" mean?",
+      "back": "The name or IP the client dialed is not in the certificate's subject alternative names.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5280",
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "openssl-dates",
+      "front": "Which command prints a certificate's subject, issuer, dates and SANs?",
+      "back": "`openssl x509 -noout -subject -issuer -dates -ext subjectAltName -in FILE.crt`.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "openssl-verify",
+      "front": "How do you check offline that a CA signed a certificate?",
+      "back": "`openssl verify -CAfile ca.crt cert.crt` prints OK, or an error such as unable to get local issuer certificate.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "key-match",
+      "front": "How do you check that a certificate and a private key belong together?",
+      "back": "Hash both public keys: `openssl x509 -noout -pubkey -in cert | sha256sum` and `openssl pkey -pubout -in key | sha256sum` must match.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "mtls",
+      "front": "What is mutual TLS?",
+      "back": "Both sides present certificates and each verifies the other's against a trusted CA, as etcd requires with `--client-cert-auth=true`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "cert-identity",
+      "front": "How does the API server map a client certificate to a user and groups?",
+      "back": "User name from the subject's common name (CN), groups from its organization (O) fields.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "401-vs-403",
+      "front": "What separates a 401 from a 403 from the API server?",
+      "back": "401 Unauthorized: authentication failed (bad or expired credential). 403 Forbidden: authenticated, but authorization (RBAC) denied.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "no-revocation",
+      "front": "Can Kubernetes revoke a client certificate before it expires?",
+      "back": "No. That is why kubeadm grants admins rights through an RBAC-bound group and keeps the system:masters identity in a separate break-glass file.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "three-cas",
+      "front": "Which three CAs does a kubeadm cluster have?",
+      "back": "The cluster CA (`ca.crt`, CN kubernetes), the etcd CA (`etcd/ca.crt`, CN etcd-ca) and the front proxy CA (`front-proxy-ca.crt`).",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "apiserver-kubelet-client",
+      "front": "Which certificate does the API server present to kubelets for logs and exec?",
+      "back": "`/etc/kubernetes/pki/apiserver-kubelet-client.crt`, signed by the cluster CA (`--kubelet-client-certificate`).",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "front-proxy-client",
+      "front": "What is `front-proxy-client.crt` for?",
+      "back": "The API server's client certificate toward extension API servers in the aggregation layer, trusted via `--requestheader-client-ca-file`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "sa-keys",
+      "front": "What are `sa.key` and `sa.pub`?",
+      "back": "A key pair, not certificates: the API server signs service account tokens with `sa.key` and verifies them with `sa.pub`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "apiserver-sans",
+      "front": "Which names and IPs does kubeadm put in `apiserver.crt`'s SANs?",
+      "back": "The node name, `kubernetes`, `kubernetes.default`, `kubernetes.default.svc`, `kubernetes.default.svc.cluster.local`, the first Service IP (for example 10.96.0.1), the advertise address and any `certSANs`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "kubeconfig-ca-data",
+      "front": "What does `certificate-authority-data` in a kubeconfig verify?",
+      "back": "The API server's serving certificate: it is the base64-encoded CA the client trusts for that cluster.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/"
+      ]
+    },
+    {
+      "id": "kubeconfig-client-data",
+      "front": "What do `client-certificate-data` and `client-key-data` hold?",
+      "back": "The base64-encoded client certificate (the identity) and its private key. The variants without `-data` point at files instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/"
+      ]
+    },
+    {
+      "id": "decode-kubeconfig-cert",
+      "front": "How do you read the certificate embedded in a kubeconfig?",
+      "back": "Take `client-certificate-data`, `base64 -d` it, and pipe it to `openssl x509 -noout -subject -dates`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/",
+        "https://docs.openssl.org/3.0/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "curl-k",
+      "front": "What does `curl -k` skip, and why is that a trap in health checks?",
+      "back": "Verification of the server certificate. It proves the server answers, not that real clients trust it; use `--cacert` for that.",
+      "references": [
+        "https://curl.se/libcurl/c/libcurl-errors.html"
+      ]
+    },
+    {
+      "id": "curl-exit-60",
+      "front": "What does curl exit code 60 mean?",
+      "back": "The server certificate could not be verified with the given CA certificates.",
+      "references": [
+        "https://curl.se/libcurl/c/libcurl-errors.html"
+      ]
+    }
+  ]
+}

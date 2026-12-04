@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-block-metadata",
+    "stem": "Pods in namespace build need internet egress but must never reach the cloud metadata service at 169.254.169.254. Which egress peer expresses that?",
+    "options": [
+      {
+        "id": "except",
+        "text": "ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}"
+      },
+      {
+        "id": "two-rules",
+        "text": "Two rules: one allowing 0.0.0.0/0 and one denying 169.254.169.254/32"
+      },
+      {
+        "id": "namespace",
+        "text": "namespaceSelector: {} with ipBlock.except 169.254.169.254/32 in the same peer"
+      },
+      {
+        "id": "not-possible",
+        "text": "It is impossible because link-local addresses are always allowed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "except",
+    "correct_feedback": "except removes sub-ranges from an ipBlock's cidr. Because policies are allow-only, carving the metadata address out of the allowed range is how you block it, provided no other rule allows it.",
+    "incorrect_feedback": "There is no deny rule, so a second rule cannot subtract. ipBlock cannot share a peer with a namespaceSelector. Only traffic with the Pod's own node is always allowed, not link-local addresses in general."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+  ]
+}

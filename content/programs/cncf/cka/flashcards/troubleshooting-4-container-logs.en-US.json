@@ -1,0 +1,508 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "deck": "troubleshooting-4-container-logs",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Container logs: collecting and interpreting output",
+  "cards": [
+    {
+      "id": "only-std-streams",
+      "front": "Which output of a container does Kubernetes capture as its log?",
+      "back": "Only what the container's processes write to stdout (fd 1) and stderr (fd 2). Files written inside the container are not captured.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "logs-api-path",
+      "front": "Which hops does a `kubectl logs` request take?",
+      "back": "kubectl sends GET on the Pod's `log` subresource to the API server, which connects to the kubelet on the Pod's node (port 10250); the kubelet reads the CRI log file and streams it back.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "logs-not-etcd",
+      "front": "Is container output stored in etcd?",
+      "back": "No. It stays in files on the node. The API server only proxies log requests to the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "rbac-pods-log",
+      "front": "Which RBAC permission does `kubectl logs` need?",
+      "back": "The `get` verb on the `pods/log` subresource in the core API group.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "pods-log-can-i",
+      "front": "How do you check whether you may read logs in namespace `shop`?",
+      "back": "`kubectl auth can-i get pods/log -n shop`",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "pod-log-dir",
+      "front": "What is the default directory layout of container logs on a node?",
+      "back": "`/var/log/pods/NAMESPACE_PODNAME_PODUID/CONTAINER/N.log`, where N is the container's restart count.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "pod-logs-dir-field",
+      "front": "Which kubelet configuration field changes the root directory for Pod logs, and what is its default?",
+      "back": "`podLogsDir`, default `/var/log/pods/`. Changing it is discouraged because tools assume the default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "var-log-containers",
+      "front": "What is in `/var/log/containers`?",
+      "back": "Symbolic links named `POD_NAMESPACE_CONTAINER-CONTAINERID.log` pointing to the real files in `/var/log/pods`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "instance-file-name",
+      "front": "Container `api` restarted twice. Which file does its current instance write?",
+      "back": "`2.log` in the container's directory; each instance's file is named after its restart count.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "cri-line-format",
+      "front": "What are the four fields of a line in a CRI container log file?",
+      "back": "An RFC 3339 nanosecond timestamp, the stream (`stdout` or `stderr`), a tag (`F` full or `P` partial) and the content.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/constants.go"
+      ]
+    },
+    {
+      "id": "cri-tag-p",
+      "front": "What does the tag `P` mean in a CRI log line?",
+      "back": "A partial record: a piece of a long line that continues in the next record. The last piece is tagged `F`.",
+      "references": [
+        "https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/constants.go"
+      ]
+    },
+    {
+      "id": "containerd-line-size",
+      "front": "What is containerd's default maximum size of one log record before it splits a line?",
+      "back": "16384 bytes (`max_container_log_line_size`). Longer lines become `P` pieces plus a final `F` piece.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "rotation-owner",
+      "front": "Which component rotates container log files?",
+      "back": "The kubelet. It renames the file and asks the runtime through the CRI to reopen its log.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "max-size-default",
+      "front": "What is the default of `containerLogMaxSize`?",
+      "back": "`10Mi`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "max-files-default",
+      "front": "What is the default of `containerLogMaxFiles`?",
+      "back": "`5` files per container, including the current one.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "max-files-min",
+      "front": "What is the smallest valid `containerLogMaxFiles`?",
+      "back": "2. The kubelet rejects a configuration where it is not greater than 1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "monitor-interval",
+      "front": "How often does the kubelet check container log sizes by default?",
+      "back": "Every 10s (`containerLogMonitorInterval`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "max-workers",
+      "front": "What does `containerLogMaxWorkers` control, and what is its default?",
+      "back": "The number of concurrent log rotations; default 1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "rotated-names",
+      "front": "How are rotated container log files named?",
+      "back": "The original name plus a timestamp suffix such as `0.log.20261204-091502`; older rotated files are gzip-compressed with `.gz`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "kubectl-latest-file",
+      "front": "Which file does `kubectl logs` read when a container's log has been rotated?",
+      "back": "Only the latest (current) file. Rotated files are not served.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "terminated-kept",
+      "front": "How many terminated instances of each container does the kubelet keep with their logs by default?",
+      "back": "One. That is the instance `kubectl logs --previous` reads.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "pod-deleted",
+      "front": "What happens to a Pod's container logs when the Pod is deleted or evicted?",
+      "back": "They are deleted from the node together with the containers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "logs-ephemeral",
+      "front": "Do container logs count toward a Pod's ephemeral storage usage?",
+      "back": "Yes. The Pod's own logs under `/var/log/pods` are counted, so verbose output can push a Pod over its `ephemeral-storage` limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "synopsis",
+      "front": "What is the synopsis of `kubectl logs`?",
+      "back": "`kubectl logs [-f] [-p] (POD | TYPE/NAME) [-c CONTAINER]`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "default-container",
+      "front": "Which container does `kubectl logs POD` read in a multi-container Pod without `-c`?",
+      "back": "The one named by the annotation `kubectl.kubernetes.io/default-container`, otherwise the first entry of `spec.containers`, with a `Defaulted container` notice on stderr.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "previous-flag",
+      "front": "Which flag reads the previous, terminated instance of a container?",
+      "back": "`-p` or `--previous`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "previous-error",
+      "front": "What does `previous terminated container \"x\" in pod \"y\" not found` tell you?",
+      "back": "The container has not terminated and restarted in this Pod, so there is no previous instance to read.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "crashloop-plain",
+      "front": "While a container waits in `CrashLoopBackOff`, what does plain `kubectl logs` return?",
+      "back": "The last terminated instance. After the next attempt starts, plain logs show the new attempt and `--previous` shows the crash.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "tail-default",
+      "front": "What is the default of `--tail`?",
+      "back": "-1 (all lines) for a single Pod; 10 lines per container when a selector (`-l`) is used.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "since-format",
+      "front": "What does `--since` accept?",
+      "back": "A relative duration with a unit, such as `30s`, `15m` or `2h`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "since-time-format",
+      "front": "What does `--since-time` accept?",
+      "back": "An absolute RFC 3339 time, such as `2026-12-04T09:00:00Z`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "since-exclusive",
+      "front": "Can `--since` and `--since-time` be combined?",
+      "back": "No. Only one of the two may be used.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "timestamps-flag",
+      "front": "What does `--timestamps` add to each line?",
+      "back": "The runtime's timestamp from the CRI log file, in RFC 3339 with nanoseconds.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "prefix-flag",
+      "front": "What does `--prefix` do?",
+      "back": "Prefixes each line with its source, `[pod/NAME/CONTAINER]`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "all-containers",
+      "front": "Which containers does `--all-containers` read?",
+      "back": "All containers of the Pod: init, app and ephemeral containers.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "all-pods",
+      "front": "What does `--all-pods` do with `kubectl logs deploy/NAME`?",
+      "back": "Reads every Pod of the workload instead of one, and turns on `--prefix`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "type-name-one-pod",
+      "front": "Which Pods does `kubectl logs deploy/api` read without `--all-pods`?",
+      "back": "One Pod, chosen by kubectl from the workload's selector.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "max-log-requests",
+      "front": "What is the default of `--max-log-requests`, and when does it matter?",
+      "back": "5. It limits concurrent streams when following (`-f`) logs of several containers with a selector.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "limit-bytes",
+      "front": "Which flag caps the amount of log data returned?",
+      "back": "`--limit-bytes=N`. It defaults to no limit; `0` means no limit.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "pod-running-timeout",
+      "front": "What is the default of `--pod-running-timeout`?",
+      "back": "`20s`: how long kubectl waits for at least one Pod to be running.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "skip-backend-tls",
+      "front": "What does `--insecure-skip-tls-verify-backend` do?",
+      "back": "Tells the API server not to verify the kubelet's serving certificate for this log request. A workaround for expired kubelet certificates.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "follow-new-only",
+      "front": "How do you follow only new output without replaying history?",
+      "back": "`kubectl logs POD -c C -f --tail=0`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "save-to-file",
+      "front": "How do you save the lines matching `ERROR` from container `api` to a file?",
+      "back": "`kubectl -n NS logs POD -c api | grep ERROR > /path/file`. kubectl prints container output on its stdout.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+        "https://www.gnu.org/software/bash/manual/html_node/Redirections.html"
+      ]
+    },
+    {
+      "id": "streams-merged",
+      "front": "Does `kubectl logs` keep stdout and stderr separate?",
+      "back": "No. Both streams come back interleaved on kubectl's stdout. The stream of each line is only visible in the CRI file on the node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "stream-param",
+      "front": "How can the API return only one container stream, and what is its status in v1.37?",
+      "back": "The `stream` query parameter (`Stdout`, `Stderr`, `All`) of `pods/log`, alpha behind `PodLogsQuerySplitStreams` (since v1.32, off by default). kubectl has no flag for it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "stream-tail",
+      "front": "Which restriction applies to the `stream` parameter of `pods/log`?",
+      "back": "It cannot be combined with `tailLines` unless it is `All` or unset.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "waiting-error",
+      "front": "What does `kubectl logs` return for a container that never started, such as in `ContainerCreating`?",
+      "back": "An error: `container \"x\" in pod \"y\" is waiting to start: REASON`. Read the events with `kubectl describe pod`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "imagepull-logs",
+      "front": "What does `is waiting to start: trying and failing to pull image` correspond to?",
+      "back": "The container is in `ImagePullBackOff`; no process ever ran.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "init-logs",
+      "front": "How do you read the output of an init container named `migrate`?",
+      "back": "`kubectl logs POD -c migrate`, adding `--previous` if it has restarted.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "pod-initializing",
+      "front": "Why does `kubectl logs POD` fail with `waiting to start: PodInitializing`?",
+      "back": "App containers do not start until all init containers succeed. Read the init container with `-c`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/"
+      ]
+    },
+    {
+      "id": "termination-path",
+      "front": "What is the default `terminationMessagePath`?",
+      "back": "`/dev/termination-log`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "termination-policy-default",
+      "front": "What is the default `terminationMessagePolicy`?",
+      "back": "`File`: the message comes only from the termination message file.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "fallback-to-logs",
+      "front": "What does `terminationMessagePolicy: FallbackToLogsOnError` do?",
+      "back": "If the message file is empty and the container failed, the kubelet uses the tail of its output, at most 2048 bytes or 80 lines, whichever is smaller.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "termination-limits",
+      "front": "What size limits apply to termination messages?",
+      "back": "4096 bytes per container, and 12 KiB in total across all containers of the Pod, divided equally.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "termination-where",
+      "front": "Where is a termination message stored?",
+      "back": "In the container status: `state.terminated.message`, or `lastState.terminated.message` after a restart.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "termination-immutable",
+      "front": "Can `terminationMessagePolicy` be changed on an existing Pod?",
+      "back": "No. Change it in the controller's Pod template so new Pods get it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "event-ttl",
+      "front": "How long are events kept by default?",
+      "back": "One hour: kube-apiserver's `--event-ttl` defaults to `1h0m0s`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "kubectl-events",
+      "front": "How do you list warning events for one Pod?",
+      "back": "`kubectl events --for pod/NAME --types=Warning`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "oom-output",
+      "front": "A container ends with reason `OOMKilled` and exit code 137. Why is its output often missing the last lines?",
+      "back": "The kernel killed it with SIGKILL, which discards text still sitting in the process's stdout buffer. Read `lastState.terminated` and the events rather than expecting a final error message.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "sidecar-native",
+      "front": "How do you declare a native sidecar container, and since when is it stable?",
+      "back": "An init container with `restartPolicy: Always`; stable since v1.33.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    }
+  ]
+}

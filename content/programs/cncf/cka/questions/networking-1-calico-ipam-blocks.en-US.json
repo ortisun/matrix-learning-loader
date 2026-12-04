@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-calico-ipam-blocks",
+    "stem": "On a Calico cluster with default settings, you notice Pod IPs on one node come from 192.168.36.64/26 and 192.168.36.128/26, while kubectl get node shows spec.podCIDR as 10.244.3.0/24. Why?",
+    "options": [
+      {
+        "id": "broken",
+        "text": "The cluster is broken; Pod IPs must always come from spec.podCIDR"
+      },
+      {
+        "id": "dual-stack",
+        "text": "The node is dual-stack and these are its IPv6 blocks"
+      },
+      {
+        "id": "service-range",
+        "text": "These are Service addresses mistakenly assigned to Pods"
+      },
+      {
+        "id": "calico-ipam",
+        "text": "Calico's own IPAM hands out blocks from its IP pool on demand and does not use spec.podCIDR by default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "calico-ipam",
+    "correct_feedback": "Calico IPAM allocates affine blocks (/26 by default for IPv4) from its IP pools. spec.podCIDR is only used by plugins that rely on host-local IPAM with the node's range, such as Flannel or kindnet.",
+    "incorrect_feedback": "Using a plugin's own IPAM is legitimate, so the cluster is not broken, though the mismatch with --cluster-cidr is worth aligning. These are IPv4 addresses, and Services get virtual IPs from the API server's Service range, not from Calico pools."
+  },
+  "references": [
+    "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip",
+    "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/node-v1/"
+  ]
+}

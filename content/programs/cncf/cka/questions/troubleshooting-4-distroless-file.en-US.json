@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-distroless-file",
+    "stem": "An application in a distroless image (no shell, no `cat`) writes diagnostics to `/var/log/app/debug.log`. `kubectl exec` fails because there is no shell. How can you read the file?",
+    "options": [
+      {
+        "id": "logs",
+        "text": "`kubectl logs POD -c app --all-containers`"
+      },
+      {
+        "id": "cp",
+        "text": "`kubectl cp POD:/var/log/app/debug.log ./debug.log`, which works without tools in the image"
+      },
+      {
+        "id": "debug",
+        "text": "`kubectl debug -it POD --image=busybox:1.36 --target=app -- sh`, then read it through `/proc/1/root/var/log/app/debug.log`"
+      },
+      {
+        "id": "describe",
+        "text": "`kubectl describe pod POD`, which shows open files"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "debug",
+    "correct_feedback": "An ephemeral container that targets `app` shares its process namespace and brings its own tools. The target's filesystem is reachable through `/proc/<pid>/root`, given sufficient privileges.",
+    "incorrect_feedback": "`kubectl logs` only reads stdout and stderr. `kubectl cp` relies on `tar` inside the container, which distroless images lack. `describe` does not list files."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+  ]
+}

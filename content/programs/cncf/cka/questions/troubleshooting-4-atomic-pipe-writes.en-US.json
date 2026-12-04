@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-atomic-pipe-writes",
+    "stem": "Two processes in a container share the same stdout pipe and each writes whole 200-byte lines with one `write()` call. Can their lines be mixed in the middle?",
+    "options": [
+      {
+        "id": "atomic",
+        "text": "No: writes of up to `PIPE_BUF` bytes (4096 on Linux) are atomic, so lines may alternate but not mix"
+      },
+      {
+        "id": "always",
+        "text": "Yes: pipes interleave bytes from writers arbitrarily"
+      },
+      {
+        "id": "runtime",
+        "text": "No, because the runtime gives each process its own pipe"
+      },
+      {
+        "id": "buffer",
+        "text": "Yes, unless both run unbuffered"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "atomic",
+    "correct_feedback": "POSIX guarantees that a write of at most `PIPE_BUF` bytes to a pipe is not interleaved with other writers. Long writes have no such guarantee.",
+    "incorrect_feedback": "Small writes are not interleaved arbitrarily. Child processes inherit the same pipe rather than getting their own. Buffering decides when `write()` happens, not whether one call is atomic."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/pipe.7.html"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-python-no-output",
+    "stem": "A Python worker prints a short line every 30 seconds. Run locally it shows each line immediately, but in a Pod `kubectl logs` stays empty for over an hour. What is the fix?",
+    "options": [
+      {
+        "id": "tty",
+        "text": "Set `tty: true` so that output appears"
+      },
+      {
+        "id": "follow",
+        "text": "Use `kubectl logs -f`, which bypasses buffering"
+      },
+      {
+        "id": "unbuffered",
+        "text": "Set `PYTHONUNBUFFERED=1` (or run `python -u`, or print with `flush=True`)"
+      },
+      {
+        "id": "rotation",
+        "text": "Lower `containerLogMaxSize` so the kubelet flushes sooner"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "unbuffered",
+    "correct_feedback": "In a container, stdout is a pipe, so Python block-buffers it and short lines accumulate for a long time before a `write()`. Unbuffered mode or explicit flushes send each line immediately.",
+    "incorrect_feedback": "A terminal would change the buffering but also merge the streams and add carriage returns; it is the wrong tool. `-f` only reads what has reached the file. Rotation cannot flush memory inside the process."
+  },
+  "references": [
+    "https://docs.python.org/3/using/cmdline.html#cmdoption-u",
+    "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+  ]
+}

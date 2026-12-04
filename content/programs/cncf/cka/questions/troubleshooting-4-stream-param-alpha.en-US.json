@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-stream-param-alpha",
+    "stem": "You need only the stderr lines of a container through the Kubernetes API, not by reading files on the node. What does Kubernetes v1.37 offer?",
+    "options": [
+      {
+        "id": "flag",
+        "text": "`kubectl logs POD --stream=stderr`, available by default"
+      },
+      {
+        "id": "param",
+        "text": "The `stream=Stderr` query parameter on the `pods/log` subresource, alpha behind the `PodLogsQuerySplitStreams` feature gate and not exposed as a kubectl flag"
+      },
+      {
+        "id": "none",
+        "text": "Nothing, because the runtime merges the streams before writing the file"
+      },
+      {
+        "id": "redirect",
+        "text": "`kubectl logs POD 2>&1 >/dev/null` to keep only stderr"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "param",
+    "correct_feedback": "The split-stream feature has been alpha since v1.32 and is disabled by default. Where an administrator enables it, `kubectl get --raw \"/api/v1/namespaces/NS/pods/POD/log?stream=Stderr\"` returns one stream; it cannot be combined with `tailLines`.",
+    "incorrect_feedback": "kubectl has no `--stream` flag. The runtime does record the stream of each line, so separation is possible on disk. Shell redirections act on kubectl's streams, and kubectl prints all container output on stdout."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+  ]
+}

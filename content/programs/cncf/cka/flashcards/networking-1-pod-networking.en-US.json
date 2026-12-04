@@ -1,0 +1,503 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "deck": "networking-1-pod-networking",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "How Pods connect: namespaces, CNI and overlays",
+  "cards": [
+    {
+      "id": "model-unique-ip",
+      "front": "What does the Kubernetes network model say about Pod IP addresses?",
+      "back": "Every Pod gets its own IP address, unique across the whole cluster, so a Pod can be addressed like a small virtual machine.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/"
+      ]
+    },
+    {
+      "id": "model-no-nat",
+      "front": "Does Pod-to-Pod traffic go through NAT in Kubernetes?",
+      "back": "No. All Pods can reach all other Pods, on any node, directly and without NAT, so the receiver sees the sender's real Pod IP. NetworkPolicies may restrict this on purpose.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/"
+      ]
+    },
+    {
+      "id": "model-node-agents",
+      "front": "Which rule of the network model lets the kubelet probe a Pod's IP?",
+      "back": "Agents on a node, such as the kubelet and system daemons, can communicate with all Pods on that node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/"
+      ]
+    },
+    {
+      "id": "four-problems",
+      "front": "Name the four networking problems Kubernetes separates.",
+      "back": "Container to container inside a Pod (localhost), Pod to Pod (Pod IPs via CNI), Pod to Service (virtual IPs) and external to Service (NodePort, LoadBalancer, Ingress, Gateway).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "who-creates-netns",
+      "front": "Which component creates a Pod's network namespace?",
+      "back": "The container runtime (containerd or CRI-O) when the kubelet asks it over CRI to run the Pod sandbox.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "who-wires-pod",
+      "front": "Which component gives a Pod sandbox its interface, IP address and routes?",
+      "back": "A CNI plugin, executed by the container runtime with CNI_COMMAND=ADD.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "who-enforces-netpol",
+      "front": "Which component enforces NetworkPolicy objects?",
+      "back": "The network plugin, if it supports them. The API server only stores policies; with a plugin that does not enforce them, they have no effect.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "netns-definition",
+      "front": "What is a Linux network namespace?",
+      "back": "An isolated copy of the network stack: its own interfaces, addresses, routing table, neighbor table, netfilter rules, sockets and port numbers.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "new-netns-contents",
+      "front": "What does a brand-new network namespace contain?",
+      "back": "Only a loopback interface `lo`, in the down state, and an empty routing table.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html",
+        "https://man7.org/linux/man-pages/man8/ip-netns.8.html"
+      ]
+    },
+    {
+      "id": "pod-one-netns",
+      "front": "How many network namespaces does a normal (non-host-network) Pod have?",
+      "back": "One, shared by all its containers. They share one IP address, one port space and the loopback interface.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "same-port-conflict",
+      "front": "Two containers in one Pod both listen on TCP 8080. What happens?",
+      "back": "The second bind fails with an address-in-use error, because the containers share the Pod's network namespace and port space.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "pause-container",
+      "front": "What does the pause container do?",
+      "back": "It holds the Pod sandbox's namespaces open for the Pod's lifetime so that application containers can join them and restart without losing the network namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "restart-keeps-ip",
+      "front": "Does a container restart change the Pod's IP?",
+      "back": "No. The IP belongs to the sandbox's network namespace, which survives container restarts. A new Pod gets a new IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "netns-path-containerd",
+      "front": "Where does containerd pin Pod network namespaces on the node?",
+      "back": "As files under `/var/run/netns/`, named like `cni-<uuid>`, so `ip netns list` shows one entry per Pod sandbox.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-netns.8.html",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "hostnetwork-field",
+      "front": "Which Pod field makes a Pod use the node's network namespace?",
+      "back": "`spec.hostNetwork: true`. The Pod's `status.podIP` is then the node's IP and it can bind node ports directly.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "hostnetwork-dnspolicy",
+      "front": "Which dnsPolicy lets a host-network Pod use cluster DNS?",
+      "back": "`ClusterFirstWithHostNet`. With the default `ClusterFirst`, a host-network Pod falls back to the node's resolver configuration.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "veth-definition",
+      "front": "What is a veth pair?",
+      "back": "Two virtual Ethernet interfaces joined like a cable: a frame sent into one end comes out of the other. CNI plugins put one end in the Pod and keep the other on the node.",
+      "references": [
+        "https://man7.org/linux/man-pages/man4/veth.4.html"
+      ]
+    },
+    {
+      "id": "veth-iflink",
+      "front": "Inside a Pod, `ip link` shows `eth0@if14`. What does `if14` mean?",
+      "back": "The peer of the Pod's eth0 is interface index 14 in the node's namespace. `/sys/class/net/eth0/iflink` shows the same number.",
+      "references": [
+        "https://man7.org/linux/man-pages/man4/veth.4.html"
+      ]
+    },
+    {
+      "id": "veth-delete-pair",
+      "front": "What happens to a veth pair when one end's namespace is deleted?",
+      "back": "The end in the namespace is destroyed, and because a veth cannot exist alone, the other end disappears too.",
+      "references": [
+        "https://man7.org/linux/man-pages/man4/veth.4.html",
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "bridge-design",
+      "front": "How does the bridge design connect Pods on one node?",
+      "back": "The node's veth ends are attached to a Linux bridge (often `cni0`) that holds the Pods' gateway address. Same-node Pods reach each other at layer 2 through the bridge.",
+      "references": [
+        "https://www.cni.dev/plugins/current/",
+        "https://man7.org/linux/man-pages/man8/bridge.8.html"
+      ]
+    },
+    {
+      "id": "ptp-design",
+      "front": "How does the point-to-point (ptp) design connect Pods on one node?",
+      "back": "No bridge: each Pod's veth is its own link, the node adds a `/32` host route per Pod, and all Pod traffic is routed by the node, even between local Pods.",
+      "references": [
+        "https://www.cni.dev/plugins/current/"
+      ]
+    },
+    {
+      "id": "calico-gateway",
+      "front": "Why does a Calico Pod's default route point to 169.254.1.1?",
+      "back": "It is a link-local gateway no interface owns. The node's end of the Pod's veth answers ARP for it with proxy ARP, so every packet goes to the node's routing table.",
+      "references": [
+        "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip"
+      ]
+    },
+    {
+      "id": "pod-cidr-purpose",
+      "front": "Why does each node usually get its own Pod CIDR?",
+      "back": "So that one route per node is enough to reach all its Pods: everything in a node's block is behind that node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "kubeadm-pod-network-cidr",
+      "front": "What does `kubeadm init --pod-network-cidr` cause?",
+      "back": "kube-controller-manager runs with `--allocate-node-cidrs=true` and `--cluster-cidr` set to that range, and assigns each node a block in `spec.podCIDR`. It has no default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "node-cidr-mask-default",
+      "front": "What are the default node CIDR mask sizes in kube-controller-manager?",
+      "back": "`/24` for IPv4 and `/64` for IPv6 (`--node-cidr-mask-size`, or the `-ipv4` and `-ipv6` variants in dual-stack).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "podcidr-field",
+      "front": "Which Node fields hold the node's assigned Pod ranges?",
+      "back": "`spec.podCIDR` (first range) and `spec.podCIDRs` (one per IP family). They can be set once and not changed afterward.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/node-v1/"
+      ]
+    },
+    {
+      "id": "podcidr-jsonpath",
+      "front": "Print every node's Pod CIDR with one kubectl command.",
+      "back": "`kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{\" \"}{.spec.podCIDR}{\"\\n\"}{end}'`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/node-v1/"
+      ]
+    },
+    {
+      "id": "service-cidr-default",
+      "front": "What is kubeadm's default Service range?",
+      "back": "`10.96.0.0/12` (`--service-cidr`), which spans 10.96.0.0 to 10.111.255.255. It must not overlap the Pod or node networks.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "service-range-flag",
+      "front": "Where do you read a kubeadm cluster's Service range?",
+      "back": "`--service-cluster-ip-range` in `/etc/kubernetes/manifests/kube-apiserver.yaml`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "cluster-cidr-flag",
+      "front": "Where do you read a kubeadm cluster's Pod range?",
+      "back": "`--cluster-cidr` in `/etc/kubernetes/manifests/kube-controller-manager.yaml` (present when node CIDR allocation is enabled).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "calico-ipam",
+      "front": "Does Calico use `Node.spec.podCIDR` by default?",
+      "back": "No. Calico IPAM carves its IP pools into blocks, `/26` by default for IPv4, and assigns them to nodes on demand.",
+      "references": [
+        "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip"
+      ]
+    },
+    {
+      "id": "host-local-store",
+      "front": "Where does the host-local IPAM plugin record allocated addresses by default?",
+      "back": "One file per address under `/var/lib/cni/networks/<network-name>/` on the node (kind's kindnet uses `/run/cni-ipam-state`).",
+      "references": [
+        "https://www.cni.dev/plugins/current/"
+      ]
+    },
+    {
+      "id": "ipam-exhausted",
+      "front": "What does `no IP addresses available in range set` in a Pod event usually mean?",
+      "back": "The node's IPAM range is full, often because allocations leaked when sandboxes were removed without a successful CNI DEL.",
+      "references": [
+        "https://www.cni.dev/plugins/current/",
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "native-routing",
+      "front": "What is native routing for Pod traffic?",
+      "back": "Pod packets travel between nodes unencapsulated; the network delivers Pod addresses via routes per node (shared L2, BGP or cloud route tables).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/",
+        "https://docs.cilium.io/en/stable/network/concepts/routing/"
+      ]
+    },
+    {
+      "id": "native-requirements",
+      "front": "What must be true for native routing to work?",
+      "back": "Something must route the Pod ranges: all nodes on one L2 segment, BGP announcing Pod blocks, or a cloud network that knows the Pod ranges.",
+      "references": [
+        "https://docs.cilium.io/en/stable/network/concepts/routing/",
+        "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip"
+      ]
+    },
+    {
+      "id": "overlay-definition",
+      "front": "What does an encapsulating overlay do?",
+      "back": "The source node wraps each Pod packet in a node-to-node packet, so the underlay only sees node addresses. It works over any IP network but costs MTU and CPU.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348"
+      ]
+    },
+    {
+      "id": "vxlan-ports",
+      "front": "Which UDP ports are used for VXLAN?",
+      "back": "IANA assigned 4789. The Linux kernel's historical default 8472 is still used by Flannel and Cilium.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348",
+        "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md"
+      ]
+    },
+    {
+      "id": "vxlan-vni",
+      "front": "What is a VXLAN VNI?",
+      "back": "The 24-bit VXLAN network identifier in the VXLAN header that separates overlay networks; Flannel uses VNI 1 by default.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348",
+        "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md"
+      ]
+    },
+    {
+      "id": "vtep",
+      "front": "What is a VTEP, and give two examples of names.",
+      "back": "A VXLAN tunnel endpoint, the interface that encapsulates and decapsulates: `flannel.1` (Flannel), `vxlan.calico` (Calico), `cilium_vxlan` (Cilium).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348"
+      ]
+    },
+    {
+      "id": "vxlan-overhead",
+      "front": "How many bytes of the underlay MTU does VXLAN over IPv4 use?",
+      "back": "50: outer IP 20, UDP 8, VXLAN 8 and the inner Ethernet header 14. Pods on a 1500-byte network get an MTU of 1450.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348"
+      ]
+    },
+    {
+      "id": "ipip-overhead",
+      "front": "How much overhead does IP-in-IP add?",
+      "back": "20 bytes, one extra IPv4 header (IP protocol 4), so the Pod MTU is 1480 on a 1500-byte network. Calico's device is `tunl0`.",
+      "references": [
+        "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip"
+      ]
+    },
+    {
+      "id": "geneve-port",
+      "front": "Which UDP port does Geneve use?",
+      "back": "6081. It is an extensible alternative to VXLAN used, for example, by Cilium and OVN-Kubernetes.",
+      "references": [
+        "https://docs.cilium.io/en/stable/network/concepts/routing/"
+      ]
+    },
+    {
+      "id": "crosssubnet",
+      "front": "What does Calico's CrossSubnet encapsulation mode do?",
+      "back": "Routes Pod traffic natively between nodes in the same subnet and encapsulates only when traffic crosses a subnet boundary.",
+      "references": [
+        "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip"
+      ]
+    },
+    {
+      "id": "mtu-symptom",
+      "front": "What symptom points to an MTU problem in the Pod network?",
+      "back": "Small requests and pings work, but large responses and TLS handshakes hang, because full-size packets are dropped and ICMP feedback is lost.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7348"
+      ]
+    },
+    {
+      "id": "flannel-route",
+      "front": "On a Flannel VXLAN node, what does `10.244.2.0/24 via 10.244.2.0 dev flannel.1 onlink` do?",
+      "back": "Sends packets for node 2's Pod range into the VXLAN device, with node 2's subnet address as the next hop to resolve.",
+      "references": [
+        "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md"
+      ]
+    },
+    {
+      "id": "flannel-fdb",
+      "front": "What does `bridge fdb show dev flannel.1` map on a Flannel node?",
+      "back": "Each remote VTEP's MAC address to that node's underlay IP, telling the kernel where to send the encapsulated frame.",
+      "references": [
+        "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md",
+        "https://man7.org/linux/man-pages/man8/bridge.8.html"
+      ]
+    },
+    {
+      "id": "cni-definition",
+      "front": "What is a CNI plugin, technically?",
+      "back": "An executable that the runtime runs with an operation in environment variables and a JSON network configuration on stdin; it prints a JSON result.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-conf-dir",
+      "front": "Where is CNI network configuration stored on a node by default?",
+      "back": "`/etc/cni/net.d/`. containerd and CRI-O use the first file in lexical order, hence prefixes like `10-calico.conflist`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "cni-bin-dir",
+      "front": "Where are CNI plugin binaries stored on a node by default?",
+      "back": "`/opt/cni/bin/`. Each plugin's `type` in the config must match a file name there.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "kubelet-cni-removed",
+      "front": "When were the kubelet's CNI flags (`--network-plugin`, `--cni-bin-dir`, `--cni-conf-dir`) removed?",
+      "back": "In Kubernetes v1.24, with dockershim. Since then the container runtime alone manages CNI.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "cni-min-version",
+      "front": "Which CNI spec versions does Kubernetes v1.37 support?",
+      "back": "Plugins must be compatible with CNI spec v0.4.0 or later; v1.0.0 compatibility is recommended. The current spec is 1.1.0.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-operations",
+      "front": "List the CNI operations in spec 1.1.",
+      "back": "ADD, DEL, CHECK and VERSION, plus STATUS and GC added in 1.1. Whether a runtime uses the new ones depends on its version.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-netns-var",
+      "front": "Which CNI environment variable holds the path of the Pod's network namespace?",
+      "back": "`CNI_NETNS`, for example `/var/run/netns/cni-...`. `CNI_IFNAME` names the interface to create, usually `eth0`.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-chain-order",
+      "front": "In which order are chained plugins run for ADD and for DEL?",
+      "back": "ADD runs them in list order, passing each the previous result (`prevResult`); DEL runs them in reverse order.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "portmap-plugin",
+      "front": "Which plugin implements `hostPort`?",
+      "back": "A chained plugin with the `portMappings` capability, usually the reference `portmap` plugin, which adds DNAT rules from the node's port to the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+        "https://www.cni.dev/plugins/current/"
+      ]
+    },
+    {
+      "id": "bandwidth-annotations",
+      "front": "Which Pod annotations does the bandwidth plugin read?",
+      "back": "`kubernetes.io/ingress-bandwidth` and `kubernetes.io/egress-bandwidth`, for example `10M`. Traffic shaping is documented as experimental.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "addon-daemonset",
+      "front": "How does a network add-on install its plugin on every node?",
+      "back": "A DaemonSet whose init containers copy binaries to `/opt/cni/bin` and the config to `/etc/cni/net.d`; its agent programs routes, tunnels or eBPF.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "notready-no-cni",
+      "front": "A fresh kubeadm node is NotReady with a message that the CNI plugin is not initialized. What is missing?",
+      "back": "A network configuration in `/etc/cni/net.d`, normally written by the network add-on you have not installed yet. CoreDNS stays Pending until then.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/",
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "flannel-no-policy",
+      "front": "Does Flannel enforce NetworkPolicy?",
+      "back": "No. Policies are accepted by the API but have no effect; use Calico, Cilium or a separate policy engine.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md"
+      ]
+    }
+  ]
+}

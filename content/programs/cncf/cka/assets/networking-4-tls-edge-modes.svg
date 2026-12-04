@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="tls-title tls-desc">
+  <title id="tls-title">Three ways to handle TLS at the edge: terminate, terminate and re-encrypt, and passthrough</title>
+  <desc id="tls-desc">In termination the edge proxy holds the certificate, decrypts the request and can route on the Host header and path, then talks plain HTTP to the Pod. In re-encryption the proxy decrypts, routes, and opens a new TLS connection to the Pod, validating the Pod's certificate. In passthrough the proxy reads only the SNI name from the ClientHello and forwards the encrypted bytes; the Pod holds the certificate and key.</desc>
+  <defs>
+    <marker id="tls-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0f8a6a"/>
+    </marker>
+    <marker id="tls-arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c2410c"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="30" font-weight="700">Terminate</text>
+    <rect x="20" y="44" width="130" height="64" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="85" y="72" text-anchor="middle" font-weight="600">Client</text>
+    <text x="85" y="92" text-anchor="middle" font-size="13" fill="#6b7280">verifies cert</text>
+    <path d="M150 76 L330 76" stroke="#0f8a6a" stroke-width="3" fill="none" marker-end="url(#tls-arrow-green)"/>
+    <text x="240" y="66" text-anchor="middle" font-size="13" fill="#0f8a6a">TLS · SNI shop.example.com</text>
+    <rect x="334" y="36" width="260" height="80" rx="10" fill="#2f6fde" fill-opacity="0.10" stroke="#2f6fde" stroke-width="2"/>
+    <text x="464" y="60" text-anchor="middle" font-weight="700">Gateway: cert + key here</text>
+    <text x="464" y="80" text-anchor="middle" font-size="13">decrypts; sees Host, path,</text>
+    <text x="464" y="98" text-anchor="middle" font-size="13">headers; routes per request</text>
+    <path d="M594 76 L736 76" stroke="#c2410c" stroke-width="3" stroke-dasharray="8 5" fill="none" marker-end="url(#tls-arrow-orange)"/>
+    <text x="665" y="66" text-anchor="middle" font-size="13" fill="#c2410c">plain HTTP</text>
+    <rect x="740" y="44" width="140" height="64" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="810" y="72" text-anchor="middle" font-weight="600">Pod</text>
+    <text x="810" y="92" text-anchor="middle" font-size="13" fill="#6b7280">no certificate</text>
+    <text x="464" y="140" text-anchor="middle" font-size="13" fill="#6b7280">Gateway API: HTTPS listener, mode Terminate, with an HTTPRoute</text>
+
+    <text x="20" y="180" font-weight="700">Terminate and re-encrypt</text>
+    <rect x="20" y="194" width="130" height="64" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="85" y="222" text-anchor="middle" font-weight="600">Client</text>
+    <text x="85" y="242" text-anchor="middle" font-size="13" fill="#6b7280">verifies cert</text>
+    <path d="M150 226 L330 226" stroke="#0f8a6a" stroke-width="3" fill="none" marker-end="url(#tls-arrow-green)"/>
+    <text x="240" y="216" text-anchor="middle" font-size="13" fill="#0f8a6a">TLS session 1</text>
+    <rect x="334" y="186" width="260" height="80" rx="10" fill="#2f6fde" fill-opacity="0.10" stroke="#2f6fde" stroke-width="2"/>
+    <text x="464" y="210" text-anchor="middle" font-weight="700">Gateway: edge cert + key</text>
+    <text x="464" y="230" text-anchor="middle" font-size="13">decrypts and routes, then</text>
+    <text x="464" y="248" text-anchor="middle" font-size="13">validates the backend cert</text>
+    <path d="M594 226 L736 226" stroke="#0f8a6a" stroke-width="3" fill="none" marker-end="url(#tls-arrow-green)"/>
+    <text x="665" y="216" text-anchor="middle" font-size="13" fill="#0f8a6a">TLS session 2</text>
+    <rect x="740" y="194" width="140" height="64" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="810" y="222" text-anchor="middle" font-weight="600">Pod</text>
+    <text x="810" y="242" text-anchor="middle" font-size="13" fill="#6b7280">backend cert</text>
+    <text x="464" y="290" text-anchor="middle" font-size="13" fill="#6b7280">Gateway API: HTTPS listener plus BackendTLSPolicy on the Service</text>
+
+    <text x="20" y="340" font-weight="700">Passthrough</text>
+    <rect x="20" y="354" width="130" height="64" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="85" y="382" text-anchor="middle" font-weight="600">Client</text>
+    <text x="85" y="402" text-anchor="middle" font-size="13" fill="#6b7280">verifies cert</text>
+    <path d="M150 386 L736 386" stroke="#0f8a6a" stroke-width="3" fill="none" marker-end="url(#tls-arrow-green)"/>
+    <text x="240" y="376" text-anchor="middle" font-size="13" fill="#0f8a6a">one TLS session, end to end</text>
+    <rect x="334" y="346" width="260" height="80" rx="10" fill="#6b7280" fill-opacity="0.08" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="464" y="370" text-anchor="middle" font-weight="700">Gateway: no key</text>
+    <text x="464" y="404" text-anchor="middle" font-size="13">reads only SNI in ClientHello,</text>
+    <text x="464" y="420" text-anchor="middle" font-size="13">forwards encrypted bytes</text>
+    <rect x="740" y="354" width="140" height="64" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="810" y="382" text-anchor="middle" font-weight="600">Pod</text>
+    <text x="810" y="402" text-anchor="middle" font-size="13" fill="#6b7280">cert + key here</text>
+    <text x="464" y="452" text-anchor="middle" font-size="13" fill="#6b7280">Gateway API: TLS listener, mode Passthrough, with a TLSRoute</text>
+  </g>
+</svg>

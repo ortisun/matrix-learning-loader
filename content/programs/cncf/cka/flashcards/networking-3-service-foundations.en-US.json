@@ -1,0 +1,276 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "deck": "networking-3-service-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Service foundations and operations: NAT, conntrack and load balancing",
+  "cards": [
+    {
+      "id": "five-tuple",
+      "front": "What identifies a network flow for NAT and connection tracking?",
+      "back": "The 5-tuple: protocol, source IP, source port, destination IP, destination port.",
+      "references": [
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "dnat-snat",
+      "front": "What is the difference between DNAT and SNAT?",
+      "back": "DNAT rewrites a packet's destination (where it goes); SNAT rewrites its source (where it appears to come from). Masquerading is SNAT to the outgoing interface's address.",
+      "references": [
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "netfilter-hooks",
+      "front": "Name the five netfilter hooks in Linux.",
+      "back": "PREROUTING, INPUT, FORWARD, OUTPUT and POSTROUTING.",
+      "references": [
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "dnat-hooks",
+      "front": "In which hooks does DNAT for Services happen, and why does the order matter?",
+      "back": "PREROUTING (arriving traffic, including Pods) and OUTPUT (the node's own processes). It runs before routing, so the kernel routes the packet by its new destination, a Pod IP.",
+      "references": [
+        "https://www.netfilter.org/documentation/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "snat-hook",
+      "front": "In which hook is SNAT or masquerading applied?",
+      "back": "POSTROUTING, after the routing decision, when the outgoing interface and source address are known.",
+      "references": [
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "conntrack-role",
+      "front": "What does connection tracking add to NAT?",
+      "back": "It records each flow's original and reply tuples, so replies are translated back automatically and later packets reuse the first packet's translation.",
+      "references": [
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "first-packet-only",
+      "front": "Why do all packets of one TCP connection reach the same Service endpoint?",
+      "back": "NAT rules run only for a flow's first packet; later packets follow its conntrack entry. Balancing is therefore per connection.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "conntrack-list",
+      "front": "Which command lists conntrack entries whose original destination is cluster IP 10.96.45.10?",
+      "back": "`conntrack -L -d 10.96.45.10` (from the conntrack-tools package).",
+      "references": [
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "conntrack-full",
+      "front": "What happens when the conntrack table is full?",
+      "back": "The kernel drops packets of new flows and logs `nf_conntrack: table full, dropping packet`; established flows keep working.",
+      "references": [
+        "https://www.netfilter.org/documentation/"
+      ]
+    },
+    {
+      "id": "conntrack-defaults",
+      "front": "How does kube-proxy size the conntrack table by default?",
+      "back": "To the larger of 32768 entries per CPU core (`conntrack.maxPerCore`) and 131072 (`conntrack.min`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    },
+    {
+      "id": "udp-stale",
+      "front": "Why does kube-proxy delete conntrack entries for UDP Services when endpoints change?",
+      "back": "UDP has no close, so a stale entry would keep sending a client's packets to a removed endpoint until it times out.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "why-snat-cross-node",
+      "front": "Why must a node that forwards node port traffic to another node source-NAT it?",
+      "back": "So the reply returns through the same node, whose conntrack holds the translation; otherwise the Pod answers the client directly from the wrong address and the reply is dropped.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/services/source-ip/"
+      ]
+    },
+    {
+      "id": "masq-mark",
+      "front": "How does kube-proxy's iptables mode decide which packets to masquerade?",
+      "back": "Rules jump to `KUBE-MARK-MASQ`, which sets mark bit 0x4000; `KUBE-POSTROUTING` masquerades packets carrying the mark.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    },
+    {
+      "id": "hairpin",
+      "front": "What is hairpin traffic for a Service?",
+      "back": "A Pod connecting to its own Service and being chosen as its own backend. It needs masquerading and a network plugin that lets the packet re-enter the same interface.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "iptables-random",
+      "front": "With three endpoints, which probabilities do kube-proxy's iptables rules use, and why?",
+      "back": "1/3, then 1/2, then the rest: each rule sees only the connections earlier rules did not take, so every endpoint gets one third.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "nftables-vs-iptables",
+      "front": "Why does nftables scale better than iptables for kube-proxy?",
+      "back": "It looks Services up in sets and maps instead of walking long rule lists, and applies updates as atomic transactions.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Main_Page",
+        "https://kubernetes.io/blog/2025/02/28/nftables-kube-proxy/"
+      ]
+    },
+    {
+      "id": "l4-vs-l7",
+      "front": "What is the core difference between layer 4 and layer 7 load balancing?",
+      "back": "L4 balances connections using addresses and ports. L7 terminates the connection, parses the protocol and can route and balance individual requests by host, path or headers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "long-lived-connections",
+      "front": "Why do new Pods stay idle behind a Service when clients use gRPC?",
+      "back": "gRPC multiplexes requests over long-lived HTTP/2 connections, and a Service balances per connection, so existing connections stay on old Pods.",
+      "references": [
+        "https://grpc.io/docs/guides/keepalive/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "grpc-remedies",
+      "front": "Name three remedies for unbalanced long-lived connections behind a Service.",
+      "back": "Client-side balancing over a headless Service; a maximum connection age on the server; an L7 proxy or service mesh that balances requests.",
+      "references": [
+        "https://grpc.io/docs/guides/keepalive/"
+      ]
+    },
+    {
+      "id": "random-balancing",
+      "front": "Why is random endpoint choice a good fit for kube-proxy?",
+      "back": "Every node decides on its own without shared state, and random choice converges to an even spread across many connections.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "arp-l2-vip",
+      "front": "How does a layer 2 load balancer VIP (for example MetalLB L2 mode) attract traffic?",
+      "back": "One elected node answers ARP (IPv4) or neighbour discovery (IPv6) for the VIP; on failure another node takes over and sends gratuitous ARP.",
+      "references": [
+        "https://metallb.io/concepts/",
+        "https://www.rfc-editor.org/rfc/rfc826"
+      ]
+    },
+    {
+      "id": "l2-limit",
+      "front": "What is the main limitation of layer 2 VIP announcement?",
+      "back": "All traffic for one address enters through a single node, so that node's bandwidth is the ceiling; failover takes seconds.",
+      "references": [
+        "https://metallb.io/concepts/"
+      ]
+    },
+    {
+      "id": "bgp-ecmp",
+      "front": "How does BGP mode spread a VIP's traffic across nodes?",
+      "back": "Several nodes announce the same route; routers with ECMP hash each flow's 5-tuple to pick a node, keeping each flow on one path.",
+      "references": [
+        "https://metallb.io/concepts/",
+        "https://www.rfc-editor.org/rfc/rfc4271"
+      ]
+    },
+    {
+      "id": "dsr",
+      "front": "What is direct server return?",
+      "back": "The backend replies straight to the client using the VIP as source, bypassing the balancer on the return path. Standard Linux kube-proxy does not use it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "refused-vs-timeout",
+      "front": "What does a refused connection versus a timeout suggest when testing a Service?",
+      "back": "Refused: no ready endpoints, or nothing listening on the target port. Timeout: something drops packets, such as NetworkPolicy, a Local policy without local endpoints, or the Pod network.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "port-forward-not-a-test",
+      "front": "Why is `kubectl port-forward svc/NAME` not a test of the Service data path?",
+      "back": "kubectl resolves the Service to one Pod and tunnels through the API server, bypassing the cluster IP and kube-proxy.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    },
+    {
+      "id": "create-service-selector",
+      "front": "Which selector does `kubectl create service nodeport web-np --tcp=80:8080` create?",
+      "back": "`app=web-np`. Pods labelled otherwise will not match; fix with `kubectl set selector service web-np app=<label>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_service_nodeport/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_selector/"
+      ]
+    },
+    {
+      "id": "expose-no-nodeport-flag",
+      "front": "How do you set a specific node port when `kubectl expose` has no flag for it?",
+      "back": "Generate YAML with `--dry-run=client -o yaml`, add `nodePort`, apply; or patch `/spec/ports/0/nodePort` afterwards. `kubectl create service nodeport --node-port` also exists.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_service_nodeport/"
+      ]
+    },
+    {
+      "id": "run-expose",
+      "front": "What does `kubectl run NAME --image=IMG --port=P --expose` create?",
+      "back": "A Pod and a ClusterIP Service with the same name, selecting the Pod on port P.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "headless-no-port-map",
+      "front": "Does a headless Service translate `port` to `targetPort`?",
+      "back": "No. Clients connect directly to Pod IPs returned by DNS, so keep port and targetPort equal.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "env-var-headless",
+      "front": "Do headless Services get `{NAME}_SERVICE_HOST` environment variables in Pods?",
+      "back": "No. The kubelet only injects variables for Services with a cluster IP, and only for Services that exist when the container starts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "etp-local-imbalance",
+      "front": "Why can `externalTrafficPolicy: Local` overload some Pods?",
+      "back": "Load balancers usually weight nodes equally, so a node with one Pod gets as much traffic as a node with five. Spread Pods evenly across nodes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/"
+      ]
+    }
+  ]
+}
