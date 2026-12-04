@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-commit-not-reproducible",
+    "stem": "During an incident, an engineer installs a fix inside a running container and runs `docker commit` to create `api:1.8.0-hotfix`, which is now in production. What is the main long-term problem?",
+    "options": [
+      {
+        "id": "noconfig",
+        "text": "Committed images lose their ENTRYPOINT and CMD, so they cannot start"
+      },
+      {
+        "id": "size",
+        "text": "Commit flattens all layers, so nodes must pull the full image again"
+      },
+      {
+        "id": "history",
+        "text": "Nothing records how the image was made, so the next build loses the fix"
+      },
+      {
+        "id": "signals",
+        "text": "Committed images run as a shell process and ignore SIGTERM"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "history",
+    "correct_feedback": "A commit snapshots the container's filesystem changes into a new layer, with no recipe. The next release built from the Dockerfile will silently drop the fix. Put the change in the Dockerfile and rebuild.",
+    "incorrect_feedback": "docker commit keeps the container's configuration, including entrypoint and command. It adds one layer on top of the existing ones rather than flattening them. Signal handling depends on the entrypoint, which commit does not change."
+  },
+  "references": [
+    "https://docs.docker.com/reference/cli/docker/container/commit/",
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}

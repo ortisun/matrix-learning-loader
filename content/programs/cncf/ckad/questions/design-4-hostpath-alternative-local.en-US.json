@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-hostpath-alternative-local",
+    "stem": "A team wants a database to use a node's dedicated NVMe disk for low latency, and wants the scheduler to always place the Pod where its data is. What should they ask the platform team for, instead of a hostPath?",
+    "options": [
+      {
+        "id": "emptydir",
+        "text": "An emptyDir with `medium: \"\"` pinned to that node with nodeName"
+      },
+      {
+        "id": "hostpath-type",
+        "text": "A hostPath of type `BlockDevice` with `readOnly: true` on the mount"
+      },
+      {
+        "id": "rwx",
+        "text": "A ReadWriteMany claim, so any node can reach the NVMe disk directly"
+      },
+      {
+        "id": "local-pv",
+        "text": "A `local` PersistentVolume with node affinity, bound through a PVC"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "local-pv",
+    "correct_feedback": "A local PersistentVolume carries node affinity, so the scheduler only places consumers on the node that holds the disk, and the data is managed through the normal claim lifecycle.",
+    "incorrect_feedback": "An emptyDir is deleted with the Pod, so it is not durable. A read-only block device cannot hold a database, and hostPath still hides the dependency from the scheduler. An NVMe disk inside one node cannot be reached from other nodes through an access mode."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

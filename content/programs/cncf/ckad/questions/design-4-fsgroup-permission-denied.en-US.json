@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-fsgroup-permission-denied",
+    "stem": "A container runs as UID 1000 and logs `Permission denied` when writing to a freshly provisioned PVC mounted at /data. `ls -ld /data` shows `drwxr-xr-x root root`. What is the cleanest fix?",
+    "options": [
+      {
+        "id": "root",
+        "text": "Set `runAsUser: 0` so the process runs as root and can write anywhere on the disk"
+      },
+      {
+        "id": "readonly",
+        "text": "Set `readOnly: false` on the volumeMount, which removes the root-only default"
+      },
+      {
+        "id": "fsgroup",
+        "text": "Set the Pod's `securityContext.fsGroup` so the volume is group-writable"
+      },
+      {
+        "id": "chmod",
+        "text": "Add `defaultMode: 0777` to the persistentVolumeClaim volume source in the Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fsgroup",
+    "correct_feedback": "With fsGroup, the kubelet makes supported volumes group-owned by that GID with group write permission, and adds the GID to the container's processes.",
+    "incorrect_feedback": "Running as root works around the problem by removing protection and often fails on NFS with root_squash. readOnly is already false by default. defaultMode exists for ConfigMap, Secret, downwardAPI and projected volumes, not for claims."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-effective-request-reorder",
+    "stem": "A Pod is Pending with Insufficient cpu. Its effective request is driven by a 1 CPU init container listed after a 300m sidecar; the app requests 400m. Without changing any request, how can you lower the Pod's request?",
+    "options": [
+      {
+        "id": "move",
+        "text": "List the init container before the sidecar, so the init phase needs only 1 CPU"
+      },
+      {
+        "id": "limits",
+        "text": "Remove the CPU limits from all containers, so only requests are compared"
+      },
+      {
+        "id": "app",
+        "text": "Move the sidecar into spec.containers, where its request is no longer counted during init"
+      },
+      {
+        "id": "qos",
+        "text": "Set requests equal to limits everywhere so the Pod becomes Guaranteed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "move",
+    "correct_feedback": "Sidecars listed before an init container add to its request during init: 1000m + 300m = 1300m. Listed after, the init phase needs 1000m, and steady state is 700m, so the Pod needs 1 CPU.",
+    "incorrect_feedback": "Removing limits does not change requests used for scheduling. A sidecar in spec.containers is still counted in the steady-state sum, and it loses its ordering. QoS class does not change how requests are summed."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/"
+  ]
+}

@@ -1,0 +1,506 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "deck": "design-3-multi-container-pods",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Multi-container Pods: init containers, sidecars and patterns",
+  "cards": [
+    {
+      "id": "pod-definition",
+      "front": "What makes a Pod different from a single container?",
+      "back": "A Pod is a group of one or more containers that are scheduled to the same node, share a network namespace and can share volumes; Kubernetes creates, scales and deletes the group as one unit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "colocate-rule",
+      "front": "When do two processes belong in the same Pod?",
+      "back": "When they are tightly coupled: they must run on the same node, share a lifecycle and scale together, and communicate through localhost or shared files. Independent tiers belong in separate Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "shared-network",
+      "front": "Which network resources do containers in one Pod share?",
+      "back": "One network namespace: one Pod IP, one loopback interface (localhost) and one port space. Two containers cannot listen on the same port.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/",
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "shared-uts-ipc",
+      "front": "Besides the network, which Linux namespaces do a Pod's containers share by default?",
+      "back": "UTS (same hostname, the Pod name by default) and IPC (System V IPC and POSIX message queues, shared memory). PID is shared only with shareProcessNamespace: true.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/",
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "not-shared-rootfs",
+      "front": "Does a file written to /tmp in one container appear in another container of the same Pod?",
+      "back": "No. Each container has its own root filesystem and writable layer. Files are shared only through a volume mounted in both containers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "pause-container",
+      "front": "What does the pause (infrastructure) container do in a Pod?",
+      "back": "It anchors the Pod sandbox and holds the shared network, IPC and UTS namespaces, so app containers can restart without the Pod losing its IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "namespaces-vs-cgroups",
+      "front": "Namespaces vs cgroups: which controls what a process can see, and which what it can use?",
+      "back": "Namespaces limit what a process can see (network, PIDs, mounts, hostname, IPC, users). Cgroups limit what it can use (CPU, memory, PIDs, I/O).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "emptydir-lifetime",
+      "front": "When is an emptyDir volume created and deleted?",
+      "back": "Created empty when the Pod is assigned to a node; deleted when the Pod is removed from that node. A container crash or restart keeps its contents.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "emptydir-memory",
+      "front": "What does `emptyDir.medium: Memory` change?",
+      "back": "The volume is a tmpfs in RAM. It is fast, but the written files count against the writing container's memory limit and vanish on node reboot.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "emptydir-sizelimit",
+      "front": "What happens when a disk-backed emptyDir grows beyond its `sizeLimit`?",
+      "back": "The kubelet evicts the Pod for exceeding its local ephemeral storage limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "volume-name-match",
+      "front": "Two containers mount the same volume at different paths. What must match?",
+      "back": "Only the volume `name` in each `volumeMounts` entry, referencing one entry in `spec.volumes`. The `mountPath` can differ per container.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/",
+        "https://kubernetes.io/docs/tasks/access-application-cluster/communicate-containers-same-pod-shared-volume/"
+      ]
+    },
+    {
+      "id": "readonly-consumer",
+      "front": "How do you stop a consumer container from changing files a producer writes to a shared volume?",
+      "back": "Set `readOnly: true` on the consumer's `volumeMounts` entry.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "spn-field",
+      "front": "Which Pod field puts all containers in one PID namespace?",
+      "back": "`spec.shareProcessNamespace: true`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+      ]
+    },
+    {
+      "id": "spn-pid1",
+      "front": "With shareProcessNamespace enabled, which process is PID 1?",
+      "back": "The pause process of the Pod sandbox. Your entrypoint gets another PID, so `kill -HUP 1` signals the pause process, not your app.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+      ]
+    },
+    {
+      "id": "spn-proc-root",
+      "front": "How can a container read another container's files when the process namespace is shared?",
+      "back": "Through `/proc/<pid>/root/...` of a process in the other container, subject to normal Unix permissions.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+      ]
+    },
+    {
+      "id": "spn-risk",
+      "front": "What is the main security cost of shareProcessNamespace?",
+      "back": "Every container can see the others' processes, command lines, environment variables and filesystems via /proc, protected only by Unix permissions.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+      ]
+    },
+    {
+      "id": "four-kinds",
+      "front": "Name the four kinds of containers a Pod spec can hold.",
+      "back": "Regular init containers, sidecar containers (init containers with restartPolicy: Always), app containers (`spec.containers`) and ephemeral containers (added by `kubectl debug`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "names-unique",
+      "front": "Can an init container and an app container in one Pod share a name?",
+      "back": "No. Container names must be unique across all container lists in a Pod; the API rejects duplicates.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "init-order",
+      "front": "In what order do init containers run?",
+      "back": "One at a time in the order of `spec.initContainers`; each must exit 0 before the next starts, and app containers start after the last one succeeds.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "init-phase",
+      "front": "What are a Pod's phase and Initialized condition while init containers run?",
+      "back": "Phase `Pending`, condition `Initialized=False`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "init-app-waiting",
+      "front": "What state do app containers show while init containers run?",
+      "back": "`Waiting` with reason `PodInitializing`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "init-always-means-onfailure",
+      "front": "How does Pod restartPolicy Always apply to regular init containers?",
+      "back": "As OnFailure: a failed init container is retried, a successful one is not restarted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "init-never-fails-pod",
+      "front": "What happens when an init container fails in a Pod with restartPolicy: Never?",
+      "back": "The Pod is marked Failed; app containers never start.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "init-backoff",
+      "front": "What is the default restart backoff for a failing init container?",
+      "back": "Exponential: starts at 10 s, doubles after each failure, capped at 300 s (five minutes).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "init-no-probes",
+      "front": "Which fields are not allowed on a regular init container?",
+      "back": "`livenessProbe`, `readinessProbe`, `startupProbe` and `lifecycle`; validation rejects them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "init-idempotent",
+      "front": "Why must init containers be idempotent?",
+      "back": "They can run more than once: after failures and again when the Pod sandbox is recreated, while an emptyDir may still hold their earlier output.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "init-active-deadline",
+      "front": "Does `activeDeadlineSeconds` include time spent in init containers?",
+      "back": "Yes; it counts the Pod's whole active time, so it also kills a healthy running Pod. Use it mainly for Jobs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "init-image-mutable",
+      "front": "Which init container field can you change on a running Pod, and what happens?",
+      "back": "Only `image`. Changing it does not restart or recreate the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "init-ports",
+      "front": "Are ports declared on an init container added to a Service's endpoints?",
+      "back": "No. Init container ports are not aggregated under a Service.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-definition",
+      "front": "How do you declare a native sidecar container?",
+      "back": "As an entry in `spec.initContainers` with container-level `restartPolicy: Always`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-version",
+      "front": "What is the status of native sidecars in Kubernetes v1.37?",
+      "back": "Stable since v1.33 (alpha v1.28, beta and on by default v1.29); the SidecarContainers gate is locked on.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-started",
+      "front": "When does the kubelet start the init container that follows a sidecar?",
+      "back": "When the sidecar is started: its process runs and, if it has a startupProbe, that probe has succeeded.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-startup-probe-why",
+      "front": "Why give a sidecar that others depend on a startupProbe?",
+      "back": "Without one, the sidecar counts as started as soon as its process exists, possibly before it listens, so later containers may get connection refused.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "sidecar-restart",
+      "front": "When is a sidecar container restarted?",
+      "back": "Whenever it exits, with any exit code, regardless of the Pod's restartPolicy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "sidecar-probes",
+      "front": "Which probes and hooks can a sidecar have?",
+      "back": "Liveness, readiness and startup probes, and lifecycle hooks, like app containers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-readiness",
+      "front": "Does a sidecar's readiness affect the Pod?",
+      "back": "Yes. A sidecar's readinessProbe result counts toward the Pod's Ready condition, and so toward Service endpoints.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-liveness",
+      "front": "What does a failing liveness probe on a sidecar restart?",
+      "back": "Only that sidecar container; the app containers keep running.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "sidecar-shutdown",
+      "front": "In what order are app containers and sidecars stopped on Pod deletion?",
+      "back": "App containers get SIGTERM first; after the last one exits, sidecars get SIGTERM in reverse order of their position in initContainers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "sidecar-grace",
+      "front": "Do sidecars get their own termination grace period?",
+      "back": "No. App drain and sidecar shutdown share the Pod's terminationGracePeriodSeconds (default 30). If it runs out, the remaining containers are killed together.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "sidecar-exit-codes",
+      "front": "Should you alert on non-zero sidecar exit codes during Pod termination?",
+      "back": "No. Sidecars are often stopped late in the grace period and killed, so non-zero exit codes on termination are normal.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-jobs",
+      "front": "Does a native sidecar stop a Job from completing?",
+      "back": "No. When the main containers finish, the kubelet stops the sidecars and the Job can complete.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "sidecar-image-change",
+      "front": "What happens when you change a sidecar's image on a running Pod?",
+      "back": "That container restarts with the new image; the Pod is not restarted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "old-sidecar-problems",
+      "front": "What three problems did sidecars in spec.containers have before native sidecars?",
+      "back": "No start order (app could start before the proxy), Jobs never completing because the helper never exited, and no stop order (helper could exit while the app drained).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "pattern-sidecar",
+      "front": "What is the sidecar pattern?",
+      "back": "A helper that extends or enhances the main container without changing it, for example a log shipper, git-sync or a config reloader.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "pattern-ambassador",
+      "front": "What is the ambassador pattern?",
+      "back": "A helper that represents an external service to the app on localhost and handles routing, discovery, TLS or sharding, for example a database or cache proxy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "pattern-adapter",
+      "front": "What is the adapter pattern?",
+      "back": "A helper that converts the app's output or interface into a standard shape for consumers, for example a Prometheus exporter for a custom status page.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "streaming-sidecar",
+      "front": "How does a streaming log sidecar work?",
+      "back": "The app writes a file to a shared emptyDir; the sidecar runs `tail -F` on it and prints to its own stdout, which kubectl logs and node agents read.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "tail-follow-name",
+      "front": "Why use `tail -F` rather than `tail -f` in a log sidecar?",
+      "back": "`-F` follows the file by name and reopens it after rotation; `-f` keeps reading the old renamed file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "effective-request",
+      "front": "How is a Pod's effective request calculated?",
+      "back": "Max of (a) each init container's request plus the sidecars listed before it, and (b) the sum of all sidecars and app containers, plus any Pod overhead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/"
+      ]
+    },
+    {
+      "id": "effective-example",
+      "front": "Sidecar 100m listed before init 800m; app 500m. Effective CPU request?",
+      "back": "900m: init phase 800m + 100m = 900m beats steady state 100m + 500m = 600m.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/"
+      ]
+    },
+    {
+      "id": "effective-order",
+      "front": "How can the order of initContainers change a Pod's request?",
+      "back": "Sidecars listed before an init container add to its request during init; moving the init container above them can lower the effective request.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/"
+      ]
+    },
+    {
+      "id": "effective-reserved",
+      "front": "Does the node release the larger init request after initialization?",
+      "back": "No. The effective request is reserved for the Pod's whole lifetime.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/"
+      ]
+    },
+    {
+      "id": "qos-all-containers",
+      "front": "Which containers decide a Pod's QoS class?",
+      "back": "All of them, init and sidecar containers included. Guaranteed needs equal CPU and memory requests and limits in every container.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "limitrange-per-container",
+      "front": "Do LimitRange container defaults apply to init and sidecar containers?",
+      "back": "Yes, to every container individually, so helpers without requests get the defaults too.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "quota-effective",
+      "front": "Which value does ResourceQuota charge for a Pod with init containers?",
+      "back": "The Pod's effective request and limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "top-containers",
+      "front": "Which command shows CPU and memory usage per container?",
+      "back": "`kubectl top pod POD --containers`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "default-container",
+      "front": "Which container do kubectl logs and exec use when you omit -c?",
+      "back": "The one named in annotation `kubectl.kubernetes.io/default-container`; otherwise the first entry in spec.containers, with a \"Defaulted container\" note.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "logs-all",
+      "front": "How do you read every container's logs in a Pod, labelled by source?",
+      "back": "`kubectl logs POD --all-containers --prefix`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "logs-selector-tail",
+      "front": "What is kubectl logs' default `--tail` with a label selector?",
+      "back": "10 lines per container; without a selector it is -1 (everything).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "debug-target",
+      "front": "What does `kubectl debug -it POD --image=busybox:1.36 --target=app` do?",
+      "back": "Adds an ephemeral container to the running Pod that joins the app container's process namespace, so you can see its processes and /proc/<pid>/root.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    }
+  ]
+}

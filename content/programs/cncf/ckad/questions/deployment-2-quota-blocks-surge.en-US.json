@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "deployment-2-quota-blocks-surge",
+    "stem": "Namespace shop has a ResourceQuota of pods: 4. Deployment web runs 4 replicas with maxSurge: 1 and maxUnavailable: 0. After kubectl set image, nothing changes and the new ReplicaSet has 0 Pods. Which change lets the rollout proceed within the quota?",
+    "options": [
+      {
+        "id": "min-ready",
+        "text": "Set minReadySeconds: 0 so the new Pod is counted sooner"
+      },
+      {
+        "id": "surge0",
+        "text": "Set maxSurge: 0 and maxUnavailable: 1 on the Deployment"
+      },
+      {
+        "id": "restart",
+        "text": "Run kubectl rollout restart to retry the Pod creation"
+      },
+      {
+        "id": "deadline",
+        "text": "Raise progressDeadlineSeconds so the rollout can wait longer"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "surge0",
+    "correct_feedback": "The surge Pod would be the fifth Pod and the quota rejects it, which shows as FailedCreate on the new ReplicaSet. With maxSurge 0 and maxUnavailable 1 the controller first removes an old Pod, freeing a slot for its replacement. Raising the quota would also work.",
+    "incorrect_feedback": "minReadySeconds and the progress deadline only change timing; the Pod is never created at all. A restart makes another template change that hits the same quota with the same surge Pod."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

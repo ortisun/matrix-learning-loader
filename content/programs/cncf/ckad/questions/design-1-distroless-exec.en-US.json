@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-distroless-exec",
+    "stem": "Pod `api` runs one container, also named `api`, from a distroless image. `kubectl exec -it api -- sh` fails with `executable file not found in $PATH`. You need to inspect the process's environment and files. What is the usual approach?",
+    "options": [
+      {
+        "id": "execbash",
+        "text": "kubectl exec -it api -- /bin/bash, since distroless only lacks sh"
+      },
+      {
+        "id": "rebuild",
+        "text": "Rebuild the image FROM debian and redeploy it to get a shell"
+      },
+      {
+        "id": "cp",
+        "text": "kubectl cp a busybox binary into the container and run it there"
+      },
+      {
+        "id": "debug",
+        "text": "kubectl debug -it api --image=busybox:1.37 --target=api"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "debug",
+    "correct_feedback": "An ephemeral debug container brings its own tools, and --target shares the process namespace of the named container so you can see its processes and reach its filesystem through /proc/<pid>/root.",
+    "incorrect_feedback": "Distroless images contain no shell at all, bash included. Rebuilding changes the thing you are debugging. kubectl cp relies on tar inside the container, which distroless images also lack."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+  ]
+}

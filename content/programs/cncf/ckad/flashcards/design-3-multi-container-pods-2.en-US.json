@@ -1,0 +1,127 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "deck": "design-3-multi-container-pods-2",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Multi-container Pods: debugging and accounting",
+  "cards": [
+    {
+      "id": "debug-copy-container",
+      "front": "How do you get a shell in a copy of a Pod whose app container crashes on start?",
+      "back": "`kubectl debug POD -it --copy-to=NEW --container=app -- sh` creates a copy where app runs sh instead of its command.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "ready-column-sidecars",
+      "front": "Which containers does kubectl get pod count in the READY column?",
+      "back": "App containers plus sidecars (restartable init containers). Completed regular init containers are not counted, so one app plus one sidecar shows 2/2.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "status-init-n-m",
+      "front": "What does STATUS `Init:1/3` mean?",
+      "back": "One of three init containers has completed (or, for a sidecar, started); the second is in progress.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/"
+      ]
+    },
+    {
+      "id": "status-init-error-vs-crashloop",
+      "front": "Init:Error vs Init:CrashLoopBackOff?",
+      "back": "Init:Error: an init container just exited non-zero. Init:CrashLoopBackOff: it keeps failing and the kubelet is waiting out the backoff before the next attempt.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/"
+      ]
+    },
+    {
+      "id": "init-logs-previous",
+      "front": "Which command shows the last failed attempt of init container migrate?",
+      "back": "`kubectl logs POD -c migrate --previous`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/"
+      ]
+    },
+    {
+      "id": "exec-needs-running",
+      "front": "Can you kubectl exec into a completed init container?",
+      "back": "No. exec needs a running container. You can still read its logs with `kubectl logs POD -c NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/"
+      ]
+    },
+    {
+      "id": "cp-container",
+      "front": "How do you copy a file out of one container in a multi-container Pod?",
+      "back": "`kubectl cp POD:/path/file ./file -c CONTAINER`; the container image needs tar.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/"
+      ]
+    },
+    {
+      "id": "ephemeral-immutable",
+      "front": "Can you remove an ephemeral container after debugging?",
+      "back": "No. Ephemeral containers cannot be removed or changed; they disappear only when the Pod is deleted. They also cannot have ports, probes or resources.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "debug-share-processes",
+      "front": "What does `--share-processes` do with `kubectl debug --copy-to`?",
+      "back": "Creates the Pod copy with shareProcessNamespace enabled, so the added debug container sees the other containers' processes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "init-why",
+      "front": "Name three reasons to use an init container instead of extending the app's entrypoint.",
+      "back": "Keep tools such as psql or git out of the runtime image; run with different privileges or Secrets; guarantee the step finishes before the app process exists.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "loopback-bind",
+      "front": "An adapter bound to 127.0.0.1:9102 is reachable from the app but not from Prometheus. Why?",
+      "back": "A loopback-bound socket accepts only loopback traffic. External scrapers arrive on the Pod IP, so bind to 0.0.0.0.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/",
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "migrate-native",
+      "front": "How do you convert a helper in spec.containers into a native sidecar?",
+      "back": "Move it to initContainers (usually first), add `restartPolicy: Always` on the container, and add a startupProbe if others depend on it.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/configuration/pod-sidecar-containers/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "pod-level-resources",
+      "front": "What is `spec.resources` on a Pod, and its status in v1.37?",
+      "back": "Pod-level resources: one CPU and memory budget shared by all containers. Beta and enabled by default since v1.34, still beta in v1.37.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-pod-level-resources/"
+      ]
+    },
+    {
+      "id": "restart-rules",
+      "front": "What do container `restartPolicyRules` allow, and what is their status?",
+      "back": "An app or regular init container can set its own restartPolicy and rules such as restart on specific exit codes. ContainerRestartRules is beta, on by default, since v1.35.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    }
+  ]
+}

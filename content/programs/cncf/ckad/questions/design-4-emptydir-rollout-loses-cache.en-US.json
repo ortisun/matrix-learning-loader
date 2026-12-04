@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-emptydir-rollout-loses-cache",
+    "stem": "A Deployment keeps a warm cache in an emptyDir. After `kubectl set image` triggers a rollout, every Pod starts with a cold cache. Why?",
+    "options": [
+      {
+        "id": "new-pods",
+        "text": "The rollout creates new Pods, and each new Pod gets a new, empty emptyDir"
+      },
+      {
+        "id": "image-change",
+        "text": "A changed image makes the kubelet wipe the volumes of the old Pods in place"
+      },
+      {
+        "id": "rs-owner",
+        "text": "The emptyDir is owned by the old ReplicaSet and is deleted when it scales to zero"
+      },
+      {
+        "id": "medium",
+        "text": "The default medium is memory, so the cache is lost whenever a container stops"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "new-pods",
+    "correct_feedback": "An emptyDir's lifetime is the Pod's. A rolling update replaces Pods rather than restarting containers in them, so every replacement starts empty. Data that must survive a rollout needs a PersistentVolumeClaim or an external cache.",
+    "incorrect_feedback": "Pods are not updated in place on a rollout, and emptyDir is not an object owned by a ReplicaSet. The default medium is the node's disk, not memory; memory backing requires `medium: Memory`."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

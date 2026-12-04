@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-mount-hides-image-files",
+    "stem": "You mount a ConfigMap with one key, `site.conf`, at `/etc/nginx`. The nginx container now fails with `open() \"/etc/nginx/nginx.conf\" failed`. What is the cause?",
+    "options": [
+      {
+        "id": "rename",
+        "text": "The ConfigMap key must be named nginx.conf for nginx to read the directory"
+      },
+      {
+        "id": "hidden",
+        "text": "The mount hides everything the image had under /etc/nginx"
+      },
+      {
+        "id": "permissions",
+        "text": "ConfigMap files are mode 0600 and the nginx worker user cannot read them"
+      },
+      {
+        "id": "subpath",
+        "text": "ConfigMap volumes must always be mounted with subPath to be readable"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hidden",
+    "correct_feedback": "A mount covers the directory it is mounted on. Inside the container, /etc/nginx now contains only site.conf, so nginx.conf and mime.types are gone. Mount at /etc/nginx/conf.d, or mount the single file with subPath.",
+    "incorrect_feedback": "Renaming the key would replace the main file but still hide mime.types and the rest. ConfigMap files default to mode 0644, readable by all. subPath is optional; it is one of two fixes, not a requirement."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+  ]
+}

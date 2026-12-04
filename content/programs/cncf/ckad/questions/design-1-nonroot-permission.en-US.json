@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-nonroot-permission",
+    "stem": "After adding `USER 10001` to a Dockerfile, the app fails with `permission denied` writing `/app/cache`. The directory was created by an earlier `RUN mkdir /app/cache`. What is the cleanest fix?",
+    "options": [
+      {
+        "id": "chown",
+        "text": "Create it with the right owner, for example COPY --chown or chown in the same RUN"
+      },
+      {
+        "id": "chmod",
+        "text": "Run chmod 777 /app/cache in a later RUN so every user can write it"
+      },
+      {
+        "id": "root",
+        "text": "Add USER root at the end of the Dockerfile and drop privileges inside the application code"
+      },
+      {
+        "id": "priv",
+        "text": "Set privileged: true in the Pod so the process can override file modes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "chown",
+    "correct_feedback": "Directories created during the build are owned by root unless you say otherwise. Give the runtime user ownership when the directory is created, or mount a writable volume such as an emptyDir at that path.",
+    "incorrect_feedback": "World-writable directories are a needless risk and add a layer. Ending as root undoes the change. A privileged container is the opposite of the goal and still runs the process as UID 10001."
+  },
+  "references": [
+    "https://docs.docker.com/reference/dockerfile/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

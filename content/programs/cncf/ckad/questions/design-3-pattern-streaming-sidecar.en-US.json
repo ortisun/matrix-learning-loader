@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-pattern-streaming-sidecar",
+    "stem": "A legacy app writes only to /var/log/app/audit.log, so kubectl logs shows nothing useful. What is the least invasive way to make the audit log visible to kubectl logs?",
+    "options": [
+      {
+        "id": "symlink",
+        "text": "A postStart hook that replaces the file with a link to the node journal"
+      },
+      {
+        "id": "hostpath",
+        "text": "A hostPath mount of /var/log/app so the node agent can find the file"
+      },
+      {
+        "id": "sidecar",
+        "text": "A sidecar that tails the file from a shared emptyDir to its own stdout"
+      },
+      {
+        "id": "daemon",
+        "text": "A DaemonSet that runs kubectl cp to collect the file from every Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sidecar",
+    "correct_feedback": "A streaming sidecar mounts the same emptyDir, runs tail -F on the file and writes it to stdout, where the container runtime captures it for kubectl logs and node agents.",
+    "incorrect_feedback": "The node journal is not where container logs are read from. A hostPath couples the Pod to node paths and still does not feed kubectl logs. Copying files with kubectl cp from a DaemonSet is fragile and needs broad API access."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/"
+  ]
+}

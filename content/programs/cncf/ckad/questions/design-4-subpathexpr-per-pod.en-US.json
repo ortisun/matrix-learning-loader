@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-subpathexpr-per-pod",
+    "stem": "Several Pods share one ReadWriteMany claim for logs, and each Pod must write into its own directory named after the Pod. Which mount configuration achieves this?",
+    "options": [
+      {
+        "id": "subpath",
+        "text": "An env var POD_NAME from `metadata.name` and `subPath: ${POD_NAME}` on the mount"
+      },
+      {
+        "id": "subpathexpr",
+        "text": "An env var POD_NAME from `metadata.name` and `subPathExpr: $(POD_NAME)` on the mount"
+      },
+      {
+        "id": "downward",
+        "text": "A downwardAPI volume with `metadata.name` mounted inside the claim's mountPath"
+      },
+      {
+        "id": "mountpath",
+        "text": "A mountPath of `/logs/$(POD_NAME)` with the claim mounted at its root directory"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "subpathexpr",
+    "correct_feedback": "subPathExpr expands `$(VAR)` references from the container's environment, and the downward API supplies the Pod name. Each Pod mounts its own subdirectory, created if it does not exist.",
+    "incorrect_feedback": "subPath is taken literally, and Kubernetes uses `$(VAR)`, not `${VAR}`. A downwardAPI volume publishes the name as a file; it does not change which directory is mounted. mountPath does not expand variables either."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/downward-api/"
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-2",
+  "deck": "deployment-2-rollout-troubleshooting",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Rollouts: troubleshooting and production",
+  "cards": [
+    {
+      "id": "configmap-env",
+      "front": "You changed a ConfigMap consumed with `envFrom`. Why do Pods keep old values, and what is the fix?",
+      "back": "Env vars are read only when a container starts and the template did not change. Run `kubectl rollout restart deployment/NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_restart/"
+      ]
+    },
+    {
+      "id": "same-tag",
+      "front": "Does pushing new content under an existing tag trigger a rollout?",
+      "back": "No. Rollouts react to the template text, which did not change. Use a new tag per build or a digest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "pull-policy-default",
+      "front": "Which `imagePullPolicy` does a container get when the field is omitted?",
+      "back": "`Always` for `:latest` or no tag; `IfNotPresent` for any other tag or a digest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "scale-paused",
+      "front": "Does `kubectl scale` work on a paused Deployment?",
+      "back": "Yes. Pausing holds back template changes only; the existing ReplicaSets are resized.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/"
+      ]
+    },
+    {
+      "id": "proportional",
+      "front": "How does the controller scale a Deployment in the middle of a rollout?",
+      "back": "Proportionally: added or removed replicas are spread over ReplicaSets with Pods, by their size.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "rollover",
+      "front": "What happens if you change the template while a rollout is still running?",
+      "back": "A rollover: a ReplicaSet for the newest template is created, and the one being scaled up is treated as old and scaled down.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "hpa-manifest",
+      "front": "Why leave `spec.replicas` out of a manifest when an HPA manages the Deployment?",
+      "back": "Each `kubectl apply` would reset the count to the file's value, and the HPA would have to scale up again.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "wait-available",
+      "front": "Why is `kubectl wait --for=condition=Available` not a rollout check?",
+      "back": "Available is true once replicas minus maxUnavailable Pods are available, old ones included. Use `kubectl rollout status`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "deadline-condition",
+      "front": "Which condition and reason mark a failed rollout?",
+      "back": "`Progressing=False` with reason `ProgressDeadlineExceeded`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "replica-failure",
+      "front": "What does the Deployment condition `ReplicaFailure` with reason `FailedCreate` mean?",
+      "back": "The ReplicaSet could not create Pods, for example because of a ResourceQuota or an admission denial. Read `kubectl describe rs`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "running-not-ready",
+      "front": "New Pods show Running and READY 0/1 and the rollout is stuck. First suspect?",
+      "back": "The readiness probe: wrong port or path, or the app is not ready. `kubectl describe pod` shows probe failures.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "crash-logs",
+      "front": "How do you read the logs of the container instance that just crashed?",
+      "back": "`kubectl logs POD --previous`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "surge-pending",
+      "front": "A surge Pod is Pending with Insufficient memory. Which strategy change lets the rollout finish on the same nodes?",
+      "back": "`maxSurge: 0` with `maxUnavailable: 1`, so an old Pod frees its resources before its replacement starts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "recreate-switch",
+      "front": "Why might a patch that sets `strategy.type: Recreate` be rejected?",
+      "back": "The existing `rollingUpdate` block must be removed in the same patch: set `rollingUpdate` to null.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/apps/deployment-v1/"
+      ]
+    },
+    {
+      "id": "strategy-patch",
+      "front": "Command: set maxSurge 1 and maxUnavailable 0 on deployment/web without an editor.",
+      "back": "`kubectl patch deployment web -p '{\"spec\":{\"strategy\":{\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "How do you read rolling update field defaults in the terminal?",
+      "back": "`kubectl explain deployment.spec.strategy.rollingUpdate`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "two-versions",
+      "front": "Which versions does a Service route to during a rolling update?",
+      "back": "Ready Pods of both the old and the new ReplicaSet. Changes must be backward compatible for the rollout window.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "prestop",
+      "front": "Why add a short `preStop` sleep to Pods that are replaced by rollouts?",
+      "back": "Proxies learn about endpoint removal with a delay; the sleep keeps the old Pod serving until they catch up, before SIGTERM.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "grace-default",
+      "front": "What is the default `terminationGracePeriodSeconds`?",
+      "back": "30 seconds. Anything still running after it, including preStop time, is killed with SIGKILL.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "undo-then-apply",
+      "front": "Why can the next `kubectl apply` re-break an app you fixed with `rollout undo`?",
+      "back": "Undo changes only the live object; the manifest still holds the broken template. Fix the source of truth too.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_undo/"
+      ]
+    }
+  ]
+}

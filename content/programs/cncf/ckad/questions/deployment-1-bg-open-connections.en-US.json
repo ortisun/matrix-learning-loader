@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "deployment-1-bg-open-connections",
+    "stem": "Right after a blue/green switch, the EndpointSlice lists only green Pods, but a gRPC client keeps reaching blue for an hour. Why?",
+    "options": [
+      {
+        "id": "conntrack",
+        "text": "Its connection was opened before the switch and stays on that Pod"
+      },
+      {
+        "id": "readiness",
+        "text": "Blue Pods still pass their readiness probes, so they stay in rotation"
+      },
+      {
+        "id": "affinity",
+        "text": "Services default to ClientIP session affinity for gRPC traffic"
+      },
+      {
+        "id": "dns-ttl",
+        "text": "The client cached the old ClusterIP of the Service for the DNS TTL"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "conntrack",
+    "correct_feedback": "Service load balancing happens per connection. An established TCP connection keeps its translation to the Pod it reached, so a gRPC channel opened before the switch continues to use blue until it closes. Keep blue running until connections drain.",
+    "incorrect_feedback": "The ClusterIP does not change when the selector changes, so caching it is harmless. Readiness only matters for Pods the selector matches; blue no longer matches. sessionAffinity defaults to None, whatever the protocol."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

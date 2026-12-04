@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-kind-latest",
+    "stem": "You ran `kind load docker-image billing:latest` and then `kubectl create deployment billing --image=billing:latest`. The Pods show `ErrImagePull`. What is the quickest correct fix?",
+    "options": [
+      {
+        "id": "reload",
+        "text": "Run kind load again with --all-nodes, since only the control plane got the image"
+      },
+      {
+        "id": "secret",
+        "text": "Create an imagePullSecret for docker.io, which kind requires for local images"
+      },
+      {
+        "id": "restart",
+        "text": "Restart the kind node container so containerd indexes the newly loaded image"
+      },
+      {
+        "id": "policy",
+        "text": "Set imagePullPolicy: IfNotPresent on the container, or use a tag other than latest"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "policy",
+    "correct_feedback": "The latest tag defaults the policy to Always, so the kubelet ignores the loaded copy and tries docker.io/library/billing:latest. With IfNotPresent, or with a versioned tag, the preloaded image is used.",
+    "incorrect_feedback": "kind load copies the image into every node of the cluster by default. No pull secret helps, since the image does not exist on Docker Hub. The image is already in the node's containerd; the policy is what sends the kubelet to the registry."
+  },
+  "references": [
+    "https://kind.sigs.k8s.io/docs/user/quick-start/",
+    "https://kubernetes.io/docs/concepts/containers/images/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-sidecar-shutdown-order",
+    "stem": "initContainers lists sidecars mesh-proxy then log-shipper; the app container is api. In what order do they receive SIGTERM when the Pod is deleted?",
+    "options": [
+      {
+        "id": "all",
+        "text": "All three at once, since the grace period is shared by the Pod"
+      },
+      {
+        "id": "listed",
+        "text": "mesh-proxy, then log-shipper, then api, in spec order"
+      },
+      {
+        "id": "api-last",
+        "text": "log-shipper, then mesh-proxy, and api last of all"
+      },
+      {
+        "id": "reverse",
+        "text": "api first; after it exits, log-shipper, then mesh-proxy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reverse",
+    "correct_feedback": "The kubelet terminates app containers first and waits for them to exit. Then it stops sidecars in the reverse order of their appearance in initContainers.",
+    "incorrect_feedback": "Simultaneous SIGTERM is what happens without native sidecars. Spec order is the start order, not the stop order. The app is stopped first so that its helpers can serve it while it drains."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+  ]
+}

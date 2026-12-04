@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-file-outside-volume",
+    "stem": "An init container writes /tmp/app.conf, and the app container later fails because /tmp/app.conf does not exist. Both containers use the same image. What is the cause?",
+    "options": [
+      {
+        "id": "cleanup",
+        "text": "The kubelet empties /tmp in every container after each init step"
+      },
+      {
+        "id": "readonly",
+        "text": "The app container's root filesystem is read-only by default"
+      },
+      {
+        "id": "timing",
+        "text": "The init container exited before its writes were synced to disk"
+      },
+      {
+        "id": "ownfs",
+        "text": "Each container has its own root filesystem; only mounted volumes are shared"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ownfs",
+    "correct_feedback": "Even with the same image, every container gets its own writable layer. Files pass between containers only through a volume (for example an emptyDir) that both containers mount.",
+    "incorrect_feedback": "The kubelet does not clean /tmp; the file was simply written into a different container's layer. Root filesystems are writable unless readOnlyRootFilesystem is set. A container's writes are visible after exit; the problem is where, not when, the file was written."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "https://kubernetes.io/docs/tasks/access-application-cluster/communicate-containers-same-pod-shared-volume/"
+  ]
+}

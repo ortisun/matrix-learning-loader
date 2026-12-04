@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-shell-form-sigterm",
+    "stem": "A service image ends with `ENTRYPOINT java -jar /app.jar`. On every rollout, old Pods take the full 30-second grace period and the app logs no shutdown message. What is the most likely cause?",
+    "options": [
+      {
+        "id": "grace",
+        "text": "terminationGracePeriodSeconds defaults to 30 and always waits for the full period"
+      },
+      {
+        "id": "prestop",
+        "text": "Kubernetes sends SIGTERM only when a preStop hook is defined in the Pod"
+      },
+      {
+        "id": "shellpid1",
+        "text": "The shell form makes /bin/sh PID 1, and it does not pass SIGTERM to Java"
+      },
+      {
+        "id": "jvm",
+        "text": "The JVM ignores SIGTERM unless it is started with the -Xrs flag"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shellpid1",
+    "correct_feedback": "Shell form runs /bin/sh -c, so the shell is PID 1 and receives SIGTERM. A typical shell does not forward it, so Java never hears it and is killed with SIGKILL at the end of the grace period. Use exec form: ENTRYPOINT [\"java\", \"-jar\", \"/app.jar\"].",
+    "incorrect_feedback": "The grace period is an upper limit; a process that exits on SIGTERM ends early. The kubelet sends SIGTERM whether or not a preStop hook exists. The JVM runs its shutdown hooks on SIGTERM by default; -Xrs reduces signal use rather than enabling it."
+  },
+  "references": [
+    "https://docs.docker.com/reference/dockerfile/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

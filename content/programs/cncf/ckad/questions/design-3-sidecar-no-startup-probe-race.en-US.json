@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-sidecar-no-startup-probe-race",
+    "stem": "A native sidecar proxy has no startupProbe. The app container sometimes logs \"connection refused\" to localhost:15001 in its first second. What is the cause?",
+    "options": [
+      {
+        "id": "order",
+        "text": "Sidecars start after app containers unless they are listed before the regular init containers"
+      },
+      {
+        "id": "network",
+        "text": "The sidecar's network namespace is joined to the Pod only after its first readiness check"
+      },
+      {
+        "id": "probe",
+        "text": "Without a startupProbe the proxy counts as started once its process runs, maybe before it listens"
+      },
+      {
+        "id": "restart",
+        "text": "The proxy restarts once on every Pod start because its restartPolicy is Always"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe",
+    "correct_feedback": "Without a startupProbe, started means only that the process exists. Add a startupProbe (for example tcpSocket on 15001) so the app starts after the proxy listens.",
+    "incorrect_feedback": "Sidecars always start before app containers, wherever they sit in initContainers. The network namespace is shared from the start. restartPolicy Always restarts the proxy only when it exits."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

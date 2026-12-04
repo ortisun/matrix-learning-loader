@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" role="img" aria-labelledby="title desc">
+  <title id="title">Diagnosing a stuck rollout from the Deployment down to its Pods</title>
+  <desc id="desc">Three levels. At the Deployment, read the conditions and whether it is paused. At the new ReplicaSet, look for FailedCreate events from quotas or admission. At the new Pods, read the status: Pending, ImagePullBackOff, CrashLoopBackOff or Running but not ready.</desc>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="24" y="28" font-weight="700" font-size="15" fill="#6b7280">Where to look</text>
+    <text x="500" y="28" font-weight="700" font-size="15" fill="#6b7280">What it usually means</text>
+
+    <rect x="24" y="44" width="440" height="110" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="44" y="72" font-weight="700">1  Deployment</text>
+    <text x="44" y="96" font-size="13">kubectl describe deployment web</text>
+    <text x="44" y="120" font-size="13" fill="#6b7280">Progressing condition, spec.paused,</text>
+    <text x="44" y="140" font-size="13" fill="#6b7280">Replicas: desired | updated | available</text>
+    <rect x="500" y="44" width="356" height="110" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="518" y="72" font-size="13">paused: true → rollout resume</text>
+    <text x="518" y="96" font-size="13">ProgressDeadlineExceeded → go down</text>
+    <text x="518" y="120" font-size="13">no new ReplicaSet → change was</text>
+    <text x="518" y="140" font-size="13">outside spec.template</text>
+
+    <path d="M244 154 L244 186" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="24" y="190" width="440" height="110" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="44" y="218" font-weight="700">2  New ReplicaSet</text>
+    <text x="44" y="242" font-size="13">kubectl describe rs web-6b9f7c8d5</text>
+    <text x="44" y="266" font-size="13" fill="#6b7280">fewer Pods than desired,</text>
+    <text x="44" y="286" font-size="13" fill="#6b7280">FailedCreate events</text>
+    <rect x="500" y="190" width="356" height="110" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="518" y="218" font-size="13">ResourceQuota has no room</text>
+    <text x="518" y="242" font-size="13">for the surge Pod</text>
+    <text x="518" y="266" font-size="13">admission policy or webhook</text>
+    <text x="518" y="286" font-size="13">rejects the Pod spec</text>
+
+    <path d="M244 300 L244 332" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="24" y="336" width="440" height="120" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="44" y="364" font-weight="700">3  New Pods</text>
+    <text x="44" y="388" font-size="13">kubectl describe pod NAME</text>
+    <text x="44" y="410" font-size="13">kubectl logs NAME --previous</text>
+    <text x="44" y="436" font-size="13" fill="#6b7280">STATUS and READY columns, events</text>
+    <rect x="500" y="336" width="356" height="120" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="518" y="364" font-size="13">Pending → no node room, affinity, taints</text>
+    <text x="518" y="388" font-size="13">ImagePullBackOff → bad image or tag</text>
+    <text x="518" y="412" font-size="13">CrashLoopBackOff → config or command</text>
+    <text x="518" y="436" font-size="13">Running 0/1 → readiness probe fails</text>
+  </g>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+</svg>

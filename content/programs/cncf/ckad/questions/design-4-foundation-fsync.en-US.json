@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-foundation-fsync",
+    "stem": "A service acknowledges each order after `write()` returns, without calling fsync. The node loses power one second later. What is at risk?",
+    "options": [
+      {
+        "id": "lost",
+        "text": "Recent orders still in the page cache, which never reached stable storage"
+      },
+      {
+        "id": "none",
+        "text": "Nothing, because write() returns only after the data is on the disk"
+      },
+      {
+        "id": "corrupt-pvc",
+        "text": "The whole PVC, which Kubernetes marks Lost after an unclean shutdown"
+      },
+      {
+        "id": "only-tmp",
+        "text": "Only files in /tmp, because volumes are always mounted with the sync option"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lost",
+    "correct_feedback": "write() returns once the kernel has the data in memory. Only fsync (or O_SYNC) forces it to stable storage. Data acknowledged before that can be lost on a power failure.",
+    "incorrect_feedback": "write() does not wait for the disk. Kubernetes marks a claim Lost only when its PV disappears, not after a crash. Volumes are not mounted synchronously by default."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man2/fsync.2.html"
+  ]
+}

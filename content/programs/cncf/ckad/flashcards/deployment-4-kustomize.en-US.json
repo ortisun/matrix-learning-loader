@@ -1,0 +1,490 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-4",
+  "deck": "deployment-4-kustomize",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Kustomize: kustomization fields, overlays and patches",
+  "cards": [
+    {
+      "id": "embedded-version",
+      "front": "Which Kustomize version is embedded in kubectl 1.37?",
+      "back": "Kustomize v5.8.1, the same release as kubectl 1.36. kubectl 1.35 embedded v5.7.1.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/v1.37.0/staging/src/k8s.io/kubectl/go.mod"
+      ]
+    },
+    {
+      "id": "check-version",
+      "front": "Which command shows the Kustomize version built into your kubectl?",
+      "back": "`kubectl version --client`. It prints a `Kustomize Version:` line under the client version.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/v1.37.0/staging/src/k8s.io/kubectl/go.mod",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_kustomize/"
+      ]
+    },
+    {
+      "id": "since-1-14",
+      "front": "Since which kubectl minor version can you use `kubectl apply -k`?",
+      "back": "Since kubectl 1.14, when Kustomize was integrated into kubectl.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    },
+    {
+      "id": "build-command",
+      "front": "Which kubectl command renders a kustomization to standard output without touching the cluster?",
+      "back": "`kubectl kustomize DIR`. DIR defaults to the current directory, and the command needs no kubeconfig.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_kustomize/"
+      ]
+    },
+    {
+      "id": "apply-command",
+      "front": "How do you build and apply a kustomization in one step?",
+      "back": "`kubectl apply -k DIR` (long form `--kustomize DIR`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_apply/"
+      ]
+    },
+    {
+      "id": "f-and-k",
+      "front": "What happens if you pass both `-f` and `-k` to `kubectl apply`?",
+      "back": "kubectl refuses with `error: only one of -f or -k can be specified`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_apply/"
+      ]
+    },
+    {
+      "id": "k-commands",
+      "front": "Name kubectl commands besides `apply` that accept `-k`.",
+      "back": "`create`, `delete`, `diff`, `get`, `describe`, `replace`, `label`, `annotate`, `patch`, `edit` and the `rollout` subcommands.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    },
+    {
+      "id": "edit-not-in-kubectl",
+      "front": "Is `kustomize edit set image` available through kubectl?",
+      "back": "No. kubectl embeds only the build engine; `kustomize edit ...` and `kustomize edit fix` need the standalone kustomize binary.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_kustomize/"
+      ]
+    },
+    {
+      "id": "file-names",
+      "front": "Which file names make a directory a kustomization?",
+      "back": "`kustomization.yaml`, `kustomization.yml` or `Kustomization`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    },
+    {
+      "id": "header",
+      "front": "What apiVersion and kind does a kustomization file declare?",
+      "back": "`apiVersion: kustomize.config.k8s.io/v1beta1` and `kind: Kustomization`. kubectl tolerates a missing header, but writing it is good practice.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/"
+      ]
+    },
+    {
+      "id": "component-header",
+      "front": "What apiVersion and kind does a Kustomize component declare?",
+      "back": "`apiVersion: kustomize.config.k8s.io/v1alpha1` and `kind: Component`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/components/"
+      ]
+    },
+    {
+      "id": "unknown-field",
+      "front": "What does `invalid Kustomization: json: unknown field \"resource\"` mean?",
+      "back": "kustomization.yaml contains a key Kustomize does not know; here a typo for `resources`. Parsing is strict.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/"
+      ]
+    },
+    {
+      "id": "resources-kinds",
+      "front": "What can an entry under `resources` be?",
+      "back": "A manifest file, a directory containing its own kustomization, or a remote target such as a Git URL.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/resource/"
+      ]
+    },
+    {
+      "id": "load-restrictor-default",
+      "front": "What is the default `--load-restrictor` of `kubectl kustomize`, and what does it forbid?",
+      "back": "`LoadRestrictionsRootOnly`: a kustomization may not read files outside its own directory tree. Directories that are kustomizations, such as `../../base`, are allowed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_kustomize/"
+      ]
+    },
+    {
+      "id": "load-restrictor-error",
+      "front": "Which error excerpt signals a file outside the kustomization root?",
+      "back": "`security; file '...' is not in or below '...'`. Turn the shared files into a base rather than disabling the restrictor.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_kustomize/"
+      ]
+    },
+    {
+      "id": "duplicate-id",
+      "front": "What causes `may not add resource with an already registered id`?",
+      "back": "The same object (group, version, kind, namespace, name) enters the build twice, for example via a base directory and one of its files.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/resource/"
+      ]
+    },
+    {
+      "id": "remote-ref",
+      "front": "What should a remote base URL always pin in production?",
+      "back": "A `?ref=` with a tag or commit SHA, so each build reads identical content.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/resource/"
+      ]
+    },
+    {
+      "id": "bases-deprecated",
+      "front": "What replaces the deprecated `bases:` field?",
+      "back": "List base directories under `resources`. v5.8.1 still accepts `bases` but prints a deprecation warning.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/"
+      ]
+    },
+    {
+      "id": "base-definition",
+      "front": "What is a base in Kustomize?",
+      "back": "A kustomization with environment-neutral manifests that other kustomizations list under `resources`. It never refers to its overlays.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/glossary/"
+      ]
+    },
+    {
+      "id": "overlay-definition",
+      "front": "What is an overlay in Kustomize?",
+      "back": "A kustomization that lists a base under `resources` and adds environment-specific changes such as namespace, images, replicas and patches.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/glossary/"
+      ]
+    },
+    {
+      "id": "components-purpose",
+      "front": "When do you use a Kustomize component instead of another overlay?",
+      "back": "For an optional feature that several overlays opt into, such as metrics or a debug sidecar. Overlays list it under `components`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/components/"
+      ]
+    },
+    {
+      "id": "component-in-resources",
+      "front": "What error appears when a Component is listed under `resources`?",
+      "back": "An error mentioning `expected kind != 'Component'`. Components go under `components`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/components/"
+      ]
+    },
+    {
+      "id": "namespace-field",
+      "front": "What does the `namespace` field do to objects that already declare a namespace?",
+      "back": "It overrides it: every namespaced object in the build gets the kustomization's namespace.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/namespace/"
+      ]
+    },
+    {
+      "id": "namespace-not-created",
+      "front": "Does setting `namespace:` create the Namespace?",
+      "back": "No. Without a Namespace manifest in the build, `kubectl apply -k` fails with `namespaces \"...\" not found` unless it already exists.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/namespace/"
+      ]
+    },
+    {
+      "id": "namespace-object-renamed",
+      "front": "What happens to a Namespace object in the build when `namespace:` is set?",
+      "back": "It is renamed to that namespace. Two Namespace objects would collide and the build fails with an ID conflict.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/namespace/"
+      ]
+    },
+    {
+      "id": "namespace-cluster-scoped",
+      "front": "Does the `namespace` field touch ClusterRoles or other cluster-scoped objects?",
+      "back": "No. Cluster-scoped objects get no namespace, though binding subjects that name a ServiceAccount from the build are updated.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/namespace/"
+      ]
+    },
+    {
+      "id": "prefix-scope",
+      "front": "Which objects does `namePrefix` rename?",
+      "back": "Every object in the build, cluster-scoped ones included, plus generated ConfigMaps and Secrets.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/nameprefix/"
+      ]
+    },
+    {
+      "id": "prefix-references",
+      "front": "After `namePrefix: qa-`, what happens to a Deployment's `configMapRef.name: settings` when ConfigMap settings is in the build?",
+      "back": "It becomes `qa-settings`. Kustomize rewrites references to renamed objects in the same build.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/nameprefix/"
+      ]
+    },
+    {
+      "id": "prefix-not-labels",
+      "front": "Does `namePrefix` change labels or Service selectors?",
+      "back": "No. Two prefixed copies in one namespace still share labels, so their Services select each other's Pods.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/nameprefix/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "labels-default",
+      "front": "Where does a `labels` entry with only `pairs` write?",
+      "back": "To `metadata.labels` of every object, and nowhere else: no Pod templates, no selectors.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/labels/"
+      ]
+    },
+    {
+      "id": "labels-include-templates",
+      "front": "What does `includeTemplates: true` add to a `labels` entry?",
+      "back": "The labels are also written to Pod templates (`spec.template.metadata.labels`), but not to selectors.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/labels/"
+      ]
+    },
+    {
+      "id": "labels-include-selectors",
+      "front": "What does `includeSelectors: true` add to a `labels` entry?",
+      "back": "The labels also go into Pod templates and selectors, such as a Deployment's `spec.selector.matchLabels` and a Service's `spec.selector`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/labels/"
+      ]
+    },
+    {
+      "id": "commonlabels-equivalent",
+      "front": "Which `labels` form produces the same output as deprecated `commonLabels`?",
+      "back": "A `labels` entry with the same `pairs` and `includeSelectors: true`. That is what `kustomize edit fix` writes.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/labels/",
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/commonlabels/"
+      ]
+    },
+    {
+      "id": "commonlabels-warning",
+      "front": "What does Kustomize v5.8.1 print when a kustomization uses `commonLabels`?",
+      "back": "`# Warning: 'commonLabels' is deprecated. Please use 'labels' instead. Run 'kustomize edit fix' ...` on standard error.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/commonlabels/"
+      ]
+    },
+    {
+      "id": "commonlabels-immutable",
+      "front": "Why does adding a common label to an existing Deployment fail on apply?",
+      "back": "It changes `spec.selector`, which is immutable in apps/v1: `spec.selector: Invalid value: ... field is immutable`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/commonlabels/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "partial-apply",
+      "front": "Is a failing `kubectl apply -k` atomic?",
+      "back": "No. Objects are applied one by one; a Service may accept a new selector even though the Deployment update is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_apply/"
+      ]
+    },
+    {
+      "id": "common-annotations-scope",
+      "front": "Where does `commonAnnotations` write?",
+      "back": "To `metadata.annotations` of every object and to Pod template annotations, so changing it rolls workloads.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/commonannotations/"
+      ]
+    },
+    {
+      "id": "images-fields",
+      "front": "Which keys does an `images` entry support?",
+      "back": "`name` (to match), `newName`, `newTag` and `digest`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/images/"
+      ]
+    },
+    {
+      "id": "images-match",
+      "front": "Does `images: [{name: docker.io/library/nginx}]` match a container using `nginx:1.27`?",
+      "back": "No. Matching uses the name as written in the manifest; no registry normalization happens, and no error is reported.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/images/"
+      ]
+    },
+    {
+      "id": "images-digest",
+      "front": "With `images: [{name: nginx, digest: sha256:abc...}]`, what does `nginx:1.27` become?",
+      "back": "`nginx@sha256:abc...`: the tag is replaced by the digest.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/images/"
+      ]
+    },
+    {
+      "id": "images-init",
+      "front": "Does the `images` transformer change init containers?",
+      "back": "Yes. It rewrites matching images in containers and initContainers of Pod templates.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/images/"
+      ]
+    },
+    {
+      "id": "images-quote-tag",
+      "front": "Why quote `newTag: \"1.30\"`?",
+      "back": "Unquoted, 1.30 is a YAML number and the build fails with `cannot unmarshal number into Go struct field ... newTag of type string`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/images/"
+      ]
+    },
+    {
+      "id": "replicas-field",
+      "front": "What does a `replicas` entry contain, and which kinds does it change?",
+      "back": "`name` and `count`. It sets `spec.replicas` on a Deployment, ReplicaSet, StatefulSet or ReplicationController with that name.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/replicas/"
+      ]
+    },
+    {
+      "id": "replicas-missing",
+      "front": "What happens when a `replicas` name matches no workload?",
+      "back": "The build fails with `resource with name ... does not match a config with the following GVK`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/replicas/"
+      ]
+    },
+    {
+      "id": "replicas-vs-patch",
+      "front": "A patch sets replicas to 5 and a `replicas` entry sets 2 in the same kustomization. Result?",
+      "back": "2. The replica transformer runs after patches.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/replicas/",
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "patches-field",
+      "front": "Which field replaces `patchesStrategicMerge` and `patchesJson6902` in Kustomize v5?",
+      "back": "`patches`. Each entry has `path` or inline `patch`, an optional `target` and optional `options`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "patch-kind-detection",
+      "front": "How does Kustomize tell a strategic merge patch from a JSON 6902 patch under `patches`?",
+      "back": "From the content: a list of operations is JSON 6902; an object with apiVersion, kind and metadata is a strategic merge patch.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "target-fields",
+      "front": "Which selectors can a patch `target` use?",
+      "back": "`group`, `version`, `kind`, `name`, `namespace`, `labelSelector` and `annotationSelector`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "target-regex",
+      "front": "Can a patch target's `name` be a pattern?",
+      "back": "Yes. `name` and `namespace` accept regular expressions, such as `web-.*`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "json-patch-target",
+      "front": "What error do you get for a JSON 6902 patch without `target`?",
+      "back": "`must specify a target for JSON patch`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "smp-no-target",
+      "front": "How is a strategic merge patch without `target` matched?",
+      "back": "By the group, version, kind and `metadata.name` written in the patch itself.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "no-matches-for-id",
+      "front": "What does `no matches for Id Deployment.v1.apps/api.[noNs]` point to?",
+      "back": "A strategic merge patch names an object (Deployment api, no namespace) that is not in the build.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "patch-base-names",
+      "front": "Which name should an overlay patch use for a base object that the base already prefixed?",
+      "back": "Either works, because targets match current and earlier names; the base's original name is the most readable.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "allow-name-change",
+      "front": "What does `options.allowNameChange: true` on a patch entry do?",
+      "back": "Lets a strategic merge patch with a target apply the new `metadata.name` it contains; by default that name is ignored.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/"
+      ]
+    },
+    {
+      "id": "smp-crd-lists",
+      "front": "What happens to lists when Kustomize applies a strategic merge patch to a custom resource?",
+      "back": "They are replaced whole, because Kustomize has no merge keys for the kind. Use JSON 6902 for one element.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/",
+        "https://github.com/kubernetes/community/blob/master/contributors/devel/sig-api-machinery/strategic-merge-patch.md"
+      ]
+    },
+    {
+      "id": "deprecated-fields",
+      "front": "Which kustomization fields print deprecation warnings in v5.8.1?",
+      "back": "`bases`, `commonLabels`, `imageTags`, `patchesJson6902`, `patchesStrategicMerge` and `vars`.",
+      "references": [
+        "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/"
+      ]
+    },
+    {
+      "id": "warnings-stderr",
+      "front": "Do deprecation warnings corrupt `kubectl kustomize DIR | kubectl apply -f -`?",
+      "back": "No. They go to standard error, and the build still exits 0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_kustomize/"
+      ]
+    },
+    {
+      "id": "apply-f-on-dir",
+      "front": "What happens with `kubectl apply -f` on a kustomization directory?",
+      "back": "Plain manifests apply without customization, then kustomization.yaml fails: `no matches for kind \"Kustomization\" in version \"kustomize.config.k8s.io/v1beta1\"`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    },
+    {
+      "id": "delete-k",
+      "front": "What does `kubectl delete -k DIR` delete?",
+      "back": "The objects of the current build. Older hashed ConfigMaps and Secrets from earlier builds stay.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    }
+  ]
+}

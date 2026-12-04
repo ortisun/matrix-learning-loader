@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-emptydir-disk-sizelimit-evict",
+    "stem": "An emptyDir on the default medium has `sizeLimit: 500Mi`. A batch job writes 800Mi into it. What is the expected outcome?",
+    "options": [
+      {
+        "id": "enospc",
+        "text": "Writes fail with ENOSPC at 500Mi, because the kubelet mounts a 500Mi filesystem"
+      },
+      {
+        "id": "throttled",
+        "text": "The kubelet throttles the container's disk I/O until usage drops below the limit"
+      },
+      {
+        "id": "evicted",
+        "text": "The writes succeed, then the kubelet evicts the Pod for exceeding the limit"
+      },
+      {
+        "id": "pvc",
+        "text": "The kubelet converts the volume into a PersistentVolumeClaim of 800Mi on demand"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "evicted",
+    "correct_feedback": "A disk-backed emptyDir is a plain directory on the node's filesystem with no per-volume quota by default. The kubelet measures usage and evicts the Pod when it exceeds sizeLimit.",
+    "incorrect_feedback": "Only memory-backed volumes get a sized filesystem that returns ENOSPC. The kubelet does not throttle I/O for storage limits, and it never turns an emptyDir into a claim."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+  ]
+}

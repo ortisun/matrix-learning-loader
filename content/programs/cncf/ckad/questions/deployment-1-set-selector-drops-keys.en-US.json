@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "deployment-1-set-selector-drops-keys",
+    "stem": "After running kubectl set selector svc web version=green, requests to web are sometimes answered by the admin application, whose Pods are also labelled version=green. What happened?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "kube-proxy kept stale endpoints from the admin Service in its rules"
+      },
+      {
+        "id": "merge",
+        "text": "set selector merged version=green as an OR with the existing keys"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS resolved web to the ClusterIP of the admin Service"
+      },
+      {
+        "id": "replaced",
+        "text": "set selector replaced the whole selector, so app=web was removed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "replaced",
+    "correct_feedback": "kubectl set selector overwrites the previous selector. The Service now matches every Pod in the namespace labelled version=green, including the admin Pods. Run it again with every key: 'app=web,version=green'.",
+    "incorrect_feedback": "kube-proxy programs only the endpoints of each Service, and EndpointSlices follow the selector. Service selectors are a conjunction of equality matches; there is no OR. DNS maps a Service name to its own ClusterIP and has no part in endpoint selection."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_selector/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

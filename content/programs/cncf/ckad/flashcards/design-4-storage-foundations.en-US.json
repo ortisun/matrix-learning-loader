@@ -1,0 +1,131 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "deck": "design-4-storage-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Storage foundations for developers",
+  "cards": [
+    {
+      "id": "writable-layer",
+      "front": "Why is a container's writable layer unsuitable for data?",
+      "back": "It belongs to one container instance: a restart creates a fresh layer, other containers cannot see it, and copy-on-write makes heavy writes slow.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "block-file-object",
+      "front": "How do block, file and object storage differ in what you address?",
+      "back": "Block: numbered blocks on a device. File: paths and byte ranges, often over a network protocol. Object: whole objects by key over an HTTP API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "single-writer",
+      "front": "Why does an ordinary filesystem on a disk allow only one read-write node?",
+      "back": "Each kernel caches data and metadata and assumes it alone changes the device; two writers corrupt each other's view.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "nfs-many-writers",
+      "front": "Why can NFS support ReadWriteMany?",
+      "back": "The server owns the filesystem and serializes changes, so many clients can read and write over the network.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7530"
+      ]
+    },
+    {
+      "id": "close-to-open",
+      "front": "What consistency do NFS clients guarantee?",
+      "back": "Close-to-open: changes flushed when one client closes a file are seen by a client that opens it afterwards.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7530"
+      ]
+    },
+    {
+      "id": "root-squash",
+      "front": "What is NFS `root_squash` and why does it matter for containers?",
+      "back": "The server maps the client's root user to an anonymous user, so a container running as root can get `Permission denied`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7530"
+      ]
+    },
+    {
+      "id": "bind-mount",
+      "front": "What is a bind mount?",
+      "back": "A mount that makes an existing directory or file appear at another path without copying; the kubelet and runtime use it to place volumes at `mountPath`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "mount-ns",
+      "front": "Why does a container see only its own mounts?",
+      "back": "Each container has its own mount namespace, a private copy of the mount table.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/mount_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "erofs",
+      "front": "Which error does a write to a read-only mount produce?",
+      "back": "`Read-only file system` (EROFS).",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "tmpfs-memcg",
+      "front": "Why does tmpfs usage count as a container's memory?",
+      "back": "Linux charges tmpfs pages to the memory cgroup of the process that wrote them.",
+      "references": [
+        "https://docs.kernel.org/filesystems/tmpfs.html"
+      ]
+    },
+    {
+      "id": "fsync",
+      "front": "When is data from `write()` safe against a power loss?",
+      "back": "Only after `fsync()` (or a write with O_SYNC) has flushed it to stable storage.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/fsync.2.html"
+      ]
+    },
+    {
+      "id": "uid-gid",
+      "front": "How does Linux decide whether a container process may write a file?",
+      "back": "By numeric UID and GID against the file's owner, group and mode bits, not by user names.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "fsgroup",
+      "front": "What does `securityContext.fsGroup` do to supported volumes?",
+      "back": "Makes them group-owned by that GID with group write permission and adds the GID to the container processes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "fsgroup-policy",
+      "front": "What does `fsGroupChangePolicy: OnRootMismatch` change?",
+      "back": "The kubelet skips the recursive ownership change when the volume root already matches, which speeds up mounts of large volumes. The default is `Always`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "df-check",
+      "front": "How do you check what filesystem backs a path inside a container and how full it is?",
+      "back": "`kubectl exec POD -- df -h PATH`, plus `kubectl exec POD -- mount` for the mount options.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    }
+  ]
+}

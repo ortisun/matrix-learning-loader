@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-init-idempotent-append",
+    "stem": "An init container runs echo \"server=db\" >> /config/app.conf on an emptyDir. After a node incident recreated the Pod sandbox, the app fails on a duplicate key. What is the lesson?",
+    "options": [
+      {
+        "id": "readonly",
+        "text": "The emptyDir should be mounted read-only in the init container to prevent rewrites"
+      },
+      {
+        "id": "memory",
+        "text": "The emptyDir should use medium: Memory so that a sandbox restart clears it first"
+      },
+      {
+        "id": "idempotent",
+        "text": "Init containers can run again, so they must be idempotent, for example overwrite with > instead of append"
+      },
+      {
+        "id": "never",
+        "text": "The Pod should use restartPolicy: Never so the init container cannot run twice"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "idempotent",
+    "correct_feedback": "When the Pod sandbox is recreated, every init container runs again while the emptyDir may keep its content. Init code must tolerate existing output; overwriting the file makes the step idempotent.",
+    "incorrect_feedback": "A read-only mount would stop the init container from writing at all. medium: Memory does not guarantee a clean volume on a sandbox restart and changes the storage cost. restartPolicy Never would fail the Pod on any error and does not stop re-execution after a sandbox restart."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+  ]
+}

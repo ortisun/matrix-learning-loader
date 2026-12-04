@@ -1,0 +1,179 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-1",
+  "deck": "deployment-1-progressive-delivery",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Progressive delivery tools and release risk",
+  "cards": [
+    {
+      "id": "argo-rollout-kind",
+      "front": "Which resource does Argo Rollouts use instead of a Deployment?",
+      "back": "A `Rollout` (`argoproj.io/v1alpha1`) with a Pod template and a `canary` or `blueGreen` strategy, or a `workloadRef` to an existing Deployment.",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/canary/"
+      ]
+    },
+    {
+      "id": "argo-setweight",
+      "front": "What does an Argo Rollouts canary step `setWeight: 20` do?",
+      "back": "Sends about 20% of traffic to the canary: with a traffic router by weight, without one by replica counts.",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/canary/"
+      ]
+    },
+    {
+      "id": "argo-pause",
+      "front": "Difference between `pause: {duration: 10m}` and `pause: {}` in Argo Rollouts?",
+      "back": "The first resumes after 10 minutes; the second waits until someone runs `kubectl argo rollouts promote`.",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/canary/"
+      ]
+    },
+    {
+      "id": "argo-abort",
+      "front": "Which command aborts an Argo Rollouts canary and returns traffic to stable?",
+      "back": "`kubectl argo rollouts abort <name>`.",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/canary/"
+      ]
+    },
+    {
+      "id": "argo-bg-services",
+      "front": "Which two Services does an Argo Rollouts blueGreen strategy manage?",
+      "back": "`activeService` (required, production traffic) and optional `previewService` (the new version before promotion).",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/bluegreen/"
+      ]
+    },
+    {
+      "id": "argo-scaledown-delay",
+      "front": "Default `scaleDownDelaySeconds` in an Argo Rollouts blueGreen strategy?",
+      "back": "30 seconds: the old ReplicaSet stays up briefly after the switch before scaling down.",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/bluegreen/"
+      ]
+    },
+    {
+      "id": "argo-autopromote",
+      "front": "Default of `autoPromotionEnabled` in Argo Rollouts blueGreen?",
+      "back": "`true`: the active Service switches as soon as the new ReplicaSet is ready (and any pre-promotion analysis passed).",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/bluegreen/"
+      ]
+    },
+    {
+      "id": "argo-analysis",
+      "front": "What does an Argo Rollouts AnalysisTemplate define?",
+      "back": "Metrics with a provider (for example Prometheus), `interval`, `successCondition`, `failureCondition`, `failureLimit` and `count`.",
+      "references": [
+        "https://argoproj.github.io/argo-rollouts/features/analysis/"
+      ]
+    },
+    {
+      "id": "flagger-canary-kind",
+      "front": "Which resource configures Flagger?",
+      "back": "A `Canary` (`flagger.app/v1beta1`) whose `targetRef` points at your Deployment.",
+      "references": [
+        "https://docs.flagger.app/usage/how-it-works"
+      ]
+    },
+    {
+      "id": "flagger-primary",
+      "front": "What does Flagger create from the target Deployment podinfo?",
+      "back": "`podinfo-primary` (serves production) and Services `podinfo`, `podinfo-primary` and `podinfo-canary`.",
+      "references": [
+        "https://docs.flagger.app/usage/how-it-works"
+      ]
+    },
+    {
+      "id": "flagger-trigger",
+      "front": "What starts a Flagger analysis?",
+      "back": "A change to the target Deployment, or to a ConfigMap or Secret it uses.",
+      "references": [
+        "https://docs.flagger.app/usage/how-it-works"
+      ]
+    },
+    {
+      "id": "flagger-steps",
+      "front": "With `stepWeight: 10` and `maxWeight: 50`, how does Flagger shift traffic?",
+      "back": "10, 20, 30, 40, 50% at each `interval` while checks pass, then promotes.",
+      "references": [
+        "https://docs.flagger.app/usage/deployment-strategies"
+      ]
+    },
+    {
+      "id": "flagger-rollback",
+      "front": "When does Flagger roll back?",
+      "back": "When failed metric or webhook checks reach `threshold`; it routes all traffic to the primary and scales the canary to zero. Time is about `interval × threshold`.",
+      "references": [
+        "https://docs.flagger.app/usage/deployment-strategies"
+      ]
+    },
+    {
+      "id": "flagger-ab",
+      "front": "How does Flagger run an A/B test instead of a weighted canary?",
+      "back": "With `analysis.match` conditions on headers or cookies plus `iterations`; `stepWeight` and `maxWeight` are then ignored.",
+      "references": [
+        "https://docs.flagger.app/usage/deployment-strategies"
+      ]
+    },
+    {
+      "id": "blast-radius-math",
+      "front": "A 5% canary fails 20% of its requests. What share of all requests fails?",
+      "back": "About 1% (5% × 20%).",
+      "references": [
+        "https://sre.google/workbook/canarying-releases/"
+      ]
+    },
+    {
+      "id": "baseline-compare",
+      "front": "Why compare a canary with a concurrent control group?",
+      "back": "Time-of-day effects make before/after comparisons noisy, and fleet-wide metrics dilute a small canary.",
+      "references": [
+        "https://sre.google/workbook/canarying-releases/"
+      ]
+    },
+    {
+      "id": "golden-signals",
+      "front": "What are the four golden signals?",
+      "back": "Latency, traffic, errors and saturation.",
+      "references": [
+        "https://sre.google/sre-book/monitoring-distributed-systems/"
+      ]
+    },
+    {
+      "id": "sample-size",
+      "front": "Why can a small, low-traffic canary miss a small regression?",
+      "back": "Too few requests: at 600 requests and a 0.1% base rate, 0.6 versus 1.2 expected errors is indistinguishable from chance.",
+      "references": [
+        "https://sre.google/workbook/canarying-releases/"
+      ]
+    },
+    {
+      "id": "expand-contract",
+      "front": "What is the expand-and-contract pattern?",
+      "back": "Make a breaking data change in compatible steps: add the new form and write both, move readers, then remove the old form only when no version needs it.",
+      "references": [
+        "https://sre.google/workbook/canarying-releases/"
+      ]
+    },
+    {
+      "id": "dora-stability",
+      "front": "Which DORA metrics measure release stability?",
+      "back": "Change failure rate and failed deployment recovery time (time to restore).",
+      "references": [
+        "https://dora.dev/guides/dora-metrics-four-keys/"
+      ]
+    },
+    {
+      "id": "gitops-drift",
+      "front": "Why can an emergency `kubectl patch` be reverted during an incident?",
+      "back": "A GitOps controller with self-heal (for example Argo CD) re-applies the state in Git. Commit the same change.",
+      "references": [
+        "https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/"
+      ]
+    }
+  ]
+}

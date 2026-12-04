@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-cache-order",
+    "stem": "A Node.js team's Dockerfile has `COPY . .` followed by `RUN npm ci`. Every one-line code change reinstalls all dependencies and the build takes six minutes. Which change fixes the build time without changing the result?",
+    "options": [
+      {
+        "id": "nocache",
+        "text": "Build with --no-cache so the builder stops comparing stale layer checksums"
+      },
+      {
+        "id": "order",
+        "text": "Copy package.json and the lockfile first, run npm ci, then copy the rest of the source"
+      },
+      {
+        "id": "squash",
+        "text": "Merge COPY and RUN npm ci into one RUN step so that both share a single cached layer and checksum"
+      },
+      {
+        "id": "env",
+        "text": "Set ENV NODE_ENV=production before COPY so that npm skips the dependency install"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "order",
+    "correct_feedback": "A COPY step's cache key is a checksum of the copied files, and once a step misses the cache every later step runs again. Copying only the dependency manifests first keeps the npm ci layer cached until dependencies actually change.",
+    "incorrect_feedback": "--no-cache disables the cache and makes every build slower. A RUN step cannot copy files from the build context, so the two cannot be merged that way, and fewer layers would not help the cache anyway. NODE_ENV changes which dependencies npm installs, not whether the step is cached."
+  },
+  "references": [
+    "https://docs.docker.com/build/cache/",
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-emptydir-memory-limit",
+    "stem": "A container with a 256Mi memory limit writes 200Mi of scratch files to an emptyDir with medium: Memory, and soon it is OOMKilled although its heap is small. Why?",
+    "options": [
+      {
+        "id": "eviction",
+        "text": "The kubelet evicts any Pod whose emptyDir exceeds half of its memory limit"
+      },
+      {
+        "id": "tmpfs",
+        "text": "tmpfs pages written by the container count toward its memory limit"
+      },
+      {
+        "id": "swap",
+        "text": "Memory-backed volumes are swapped to disk, and swap counts twice"
+      },
+      {
+        "id": "node",
+        "text": "The volume is charged to the node's system reserve and starves it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tmpfs",
+    "correct_feedback": "medium: Memory mounts a tmpfs. The documentation states that files written there count against the writing container's memory limit, so 200Mi of files plus the process itself exceed 256Mi.",
+    "incorrect_feedback": "There is no half-of-limit eviction rule. tmpfs pages may be swapped only on nodes with swap configured, and they are not counted twice. The usage is charged to the container's cgroup, not to the node's system reserve."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "deployment-4-old-configmaps-remain",
+    "stem": "After ten configuration changes, kubectl get configmaps in the namespace lists ten web-config-* objects. kubectl delete -k later removes only one of them. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "delete -k fails after the first object it deletes"
+      },
+      {
+        "id": "b",
+        "text": "Old ConfigMaps are protected by a finalizer"
+      },
+      {
+        "id": "c",
+        "text": "The other nine belong to the ReplicaSets and are garbage-collected"
+      },
+      {
+        "id": "d",
+        "text": "apply -k never prunes; delete -k only knows the current build"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "Each content change created a new ConfigMap; apply creates and updates objects but does not delete ones no longer in the build. delete -k deletes what the current build describes, so the old hashes remain until you prune them or delete the namespace.",
+    "incorrect_feedback": "delete -k deletes all objects of the build, not just one. Kustomize adds no finalizer, and ConfigMaps have no ownerReferences to ReplicaSets."
+  },
+  "references": [
+    "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/",
+    "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-2-deployment-shared-claim",
+    "stem": "A Deployment with replicas: 3 mounts a PersistentVolumeClaim named data with access mode ReadWriteOnce. Its Pods land on three different nodes. What do you most likely observe?",
+    "options": [
+      {
+        "id": "three-claims",
+        "text": "Kubernetes creates data-0, data-1 and data-2, one claim for each replica"
+      },
+      {
+        "id": "readonly",
+        "text": "All three Pods mount the volume, but the extra two in read-only mode"
+      },
+      {
+        "id": "one-attached",
+        "text": "One Pod mounts the volume; Pods on other nodes stay in ContainerCreating"
+      },
+      {
+        "id": "rejected",
+        "text": "The API server rejects the Deployment because the claim is ReadWriteOnce"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "one-attached",
+    "correct_feedback": "Every replica of a Deployment references the same claim. ReadWriteOnce lets one node mount it at a time, so Pods scheduled to other nodes cannot attach it and stay stuck with attach or mount errors in their events.",
+    "incorrect_feedback": "Per-replica claims come only from a StatefulSet's volumeClaimTemplates. There is no automatic read-only fallback, and the API does not check access modes against replica counts."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

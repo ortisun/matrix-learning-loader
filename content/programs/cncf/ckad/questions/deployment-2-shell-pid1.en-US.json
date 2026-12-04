@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "deployment-2-shell-pid1",
+    "stem": "Every old Pod of a Node.js service takes exactly 30 seconds to stop during rollouts. The image uses CMD node server.js in shell form. What is the likely cause?",
+    "options": [
+      {
+        "id": "probe",
+        "text": "The readiness probe keeps the Pod alive until it fails three times in a row"
+      },
+      {
+        "id": "prestop",
+        "text": "The kubelet adds a default preStop hook that sleeps for the whole grace period"
+      },
+      {
+        "id": "sigterm",
+        "text": "The shell runs as PID 1 and does not forward SIGTERM, so the app waits for SIGKILL"
+      },
+      {
+        "id": "min-ready",
+        "text": "minReadySeconds holds old Pods for 30 seconds before they are removed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sigterm",
+    "correct_feedback": "In shell form the process tree starts with a shell. If it does not pass SIGTERM on, the application never starts shutting down and is killed when terminationGracePeriodSeconds (default 30) ends. Use the exec form.",
+    "incorrect_feedback": "There is no default preStop hook, minReadySeconds concerns new Pods, and a readiness probe does not delay termination."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-4-emptydir-memory-size",
+    "stem": "A Pod has one container with a 512Mi memory limit and an emptyDir with `medium: Memory` and `sizeLimit: 64Mi`. The app tries to write a 100Mi file into the volume. What happens on a v1.37 node?",
+    "options": [
+      {
+        "id": "evict",
+        "text": "The write succeeds and the kubelet evicts the Pod at its next usage scan"
+      },
+      {
+        "id": "oom",
+        "text": "The container is OOM-killed as soon as the file passes 64Mi"
+      },
+      {
+        "id": "ignored",
+        "text": "The write succeeds, because sizeLimit applies only to the disk medium"
+      },
+      {
+        "id": "enospc",
+        "text": "The write fails with `No space left on device` after about 64Mi"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "enospc",
+    "correct_feedback": "For a memory-backed emptyDir, the kubelet mounts the tmpfs with a size equal to the smallest of sizeLimit, the Pod's memory limit and node allocatable memory, here 64Mi. The kernel rejects writes beyond that with ENOSPC.",
+    "incorrect_feedback": "Eviction after a scan is how a disk-backed emptyDir's sizeLimit is enforced. An OOM kill needs the container's total memory, files included, to pass 512Mi. sizeLimit does size memory-backed volumes; it is not ignored."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://docs.kernel.org/filesystems/tmpfs.html"
+  ]
+}

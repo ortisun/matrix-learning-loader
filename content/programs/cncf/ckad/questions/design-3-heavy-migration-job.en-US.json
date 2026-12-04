@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-heavy-migration-job",
+    "stem": "A schema migration needs 4 CPU for a few minutes at each release, and the service it belongs to runs 20 replicas at 250m each. Why is an init container a poor home for it?",
+    "options": [
+      {
+        "id": "reserve",
+        "text": "Each Pod would reserve 4 CPU for its whole life, and all 20 would migrate"
+      },
+      {
+        "id": "network",
+        "text": "Init containers cannot reach a database Service before the Pod is Ready"
+      },
+      {
+        "id": "timeout",
+        "text": "Init containers are killed after 60 seconds by the kubelet's init timeout"
+      },
+      {
+        "id": "secret",
+        "text": "Init containers are not allowed to mount the Secret holding credentials"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reserve",
+    "correct_feedback": "The effective request includes the largest init request for the Pod's lifetime, so every replica would hold 4 CPU, and each replica would run the migration. A one-off Job is the better fit.",
+    "incorrect_feedback": "Init containers have full network access to Services. There is no built-in init timeout. Init containers can mount Secrets like any container."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/resource-management/effective-pod-requests-limits/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+  ]
+}

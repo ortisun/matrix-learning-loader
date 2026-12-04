@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "deployment-1-canary-keepalive-skew",
+    "stem": "A canary has 1 Pod next to 9 stable Pods behind one Service, but the canary's metrics show about 40% of all requests. The only client is another service with a pool of 5 keep-alive connections. Why?",
+    "options": [
+      {
+        "id": "per-conn",
+        "text": "Balancing is per connection; 2 of the 5 pooled connections hit the canary"
+      },
+      {
+        "id": "weight",
+        "text": "The Service gives newer Pods a higher weight until they have warmed up"
+      },
+      {
+        "id": "readiness",
+        "text": "Readiness probes on the stable Pods remove them from rotation under load"
+      },
+      {
+        "id": "hash",
+        "text": "Services hash the client IP, so one client is always sent to the newest Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "per-conn",
+    "correct_feedback": "kube-proxy chooses an endpoint when a connection is opened. With only five long-lived connections, the share of requests depends on where those five landed, not on the 1:9 Pod ratio.",
+    "incorrect_feedback": "Services have no weights or warm-up. Readiness failures would appear in the endpoints and events, not as a stable 40%. Client IP affinity is off by default and would pin all requests to one Pod, not split them."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

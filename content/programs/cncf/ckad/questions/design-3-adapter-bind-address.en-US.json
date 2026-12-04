@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-3-adapter-bind-address",
+    "stem": "A metrics adapter listens on 127.0.0.1:9102. Curling localhost:9102 from the app container works, but Prometheus scraping the Pod IP on 9102 gets connection refused. Why?",
+    "options": [
+      {
+        "id": "containerport",
+        "text": "The adapter's containerPort 9102 is missing, so the CNI drops the packets"
+      },
+      {
+        "id": "policy",
+        "text": "A default NetworkPolicy blocks every port that is not declared on a Service"
+      },
+      {
+        "id": "netns",
+        "text": "The adapter runs in a separate network namespace from the Pod's other containers"
+      },
+      {
+        "id": "loopback",
+        "text": "A socket bound to 127.0.0.1 accepts only loopback traffic, not the Pod IP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "loopback",
+    "correct_feedback": "Binding to 127.0.0.1 limits the listener to the loopback interface. Other containers in the Pod reach it via localhost, but traffic to the Pod IP arrives on eth0. Bind to 0.0.0.0 (or the Pod IP) for external scrapers.",
+    "incorrect_feedback": "containerPort is informational and does not filter traffic. There is no default deny NetworkPolicy, and NetworkPolicies do not depend on Services. All containers share one network namespace."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/",
+    "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+  ]
+}

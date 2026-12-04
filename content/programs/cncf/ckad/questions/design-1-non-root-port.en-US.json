@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "design-1-non-root-port",
+    "stem": "You convert an nginx-based image to run as UID 101. You want it to work on any cluster and runtime regardless of sysctl defaults. Which listening port design is most portable?",
+    "options": [
+      {
+        "id": "p80",
+        "text": "Keep port 80 and add the NET_RAW capability to the container"
+      },
+      {
+        "id": "p8080",
+        "text": "Listen on 8080 and let the Service map port 80 to targetPort 8080"
+      },
+      {
+        "id": "hostport",
+        "text": "Keep port 80 and set hostPort: 80 so the node binds it instead"
+      },
+      {
+        "id": "root",
+        "text": "Keep port 80 and run only the master process as root via setuid"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "p8080",
+    "correct_feedback": "Whether an unprivileged process may bind ports below 1024 depends on the runtime's default for net.ipv4.ip_unprivileged_port_start. A high port avoids the question entirely, and the Service still exposes port 80 to clients.",
+    "incorrect_feedback": "NET_RAW allows raw sockets; the capability for low ports is NET_BIND_SERVICE, and adding capabilities fails restricted policies anyway. hostPort binds on the node but the container process still has to listen inside. A setuid root process defeats the purpose of a non-root image."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}
