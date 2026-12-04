@@ -181,7 +181,9 @@ pub fn review_card_text(
 }
 
 fn attempt_percent(score: u32, maximum: u32) -> u32 {
-    (score * 100 + maximum / 2).checked_div(maximum).unwrap_or(0)
+    (score * 100 + maximum / 2)
+        .checked_div(maximum)
+        .unwrap_or(0)
 }
 
 fn review_section(locale: Locale, route: &str, review: ExamReview) -> AnyView {
