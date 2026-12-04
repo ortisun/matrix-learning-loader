@@ -1,5 +1,6 @@
 mod blueprint;
 mod deck;
+mod essay;
 mod lesson;
 mod practice;
 mod prerequisites;
@@ -139,6 +140,25 @@ async fn main() -> Result<(), Box<dyn Error>> {
             return Err("unexpected approval arguments".into());
         }
         return deck::approve(
+            path.as_ref(),
+            rationale.to_str().ok_or("invalid rationale")?,
+        )
+        .await;
+    }
+    if first == "--essay" {
+        let path = args.next().ok_or("expected an essay file")?;
+        if args.next().is_some() {
+            return Err("expected one essay file".into());
+        }
+        return essay::import(path.as_ref()).await;
+    }
+    if first == "--approve-essay" {
+        let path = args.next().ok_or("expected a reviewed essay file")?;
+        let rationale = args.next().ok_or("expected a review rationale")?;
+        if args.next().is_some() {
+            return Err("unexpected approval arguments".into());
+        }
+        return essay::approve(
             path.as_ref(),
             rationale.to_str().ok_or("invalid rationale")?,
         )

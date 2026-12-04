@@ -9,6 +9,7 @@ mod diagrams;
 mod documents;
 mod editorial;
 mod error_notebook;
+mod essays;
 mod exam_access;
 mod examination;
 mod generated_diagrams;
@@ -194,6 +195,8 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::Tracks(_)
         | Page::QuestionPractice(_)
         | Page::QuestionNotebook(_)
+        | Page::EssayList(_)
+        | Page::Essay(_)
         | Page::Agents(_)
         | Page::Readiness(_)
         | Page::PersonalGraph(_)
@@ -383,6 +386,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(tracks::router())
         .merge(question_bank::router())
         .merge(agents::router())
+        .merge(essays::router())
         .merge(practical_exam_review::router())
         .merge(generated_flashcards::router())
         .merge(generated_lessons::router())
@@ -513,6 +517,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         router
     };
     let router = if let Some(model) = generation::GenerationModel::from_environment()? {
+        router.layer(axum::Extension(model))
+    } else {
+        router
+    };
+    let router = if let Some(model) = essays::EssayGradingModel::from_environment()? {
         router.layer(axum::Extension(model))
     } else {
         router

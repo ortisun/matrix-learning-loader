@@ -71,6 +71,8 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::QuestionPractice(_) | Page::QuestionNotebook(_) => "questions",
         #[cfg(feature = "ssr")]
+        Page::EssayList(_) | Page::Essay(_) => "essays",
+        #[cfg(feature = "ssr")]
         Page::Agents(_) => "agents",
         _ => "",
     }
@@ -151,7 +153,7 @@ const STUDY: [Item; 9] = [
     },
 ];
 
-const ASSESSMENT: [Item; 5] = [
+const ASSESSMENT: [Item; 6] = [
     Item {
         key: "questions",
         path: "/questions",
@@ -165,6 +167,13 @@ const ASSESSMENT: [Item; 5] = [
         english: "Mock exams",
         portuguese: "Simulados e exames",
         icon: "M9 4h6v3H9zM6 6H5v15h14V6h-1M9 12l2 2 4-4",
+    },
+    Item {
+        key: "essays",
+        path: "/essays",
+        english: "Essay questions",
+        portuguese: "Discursivas",
+        icon: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4M4 4h7",
     },
     Item {
         key: "mistakes",
