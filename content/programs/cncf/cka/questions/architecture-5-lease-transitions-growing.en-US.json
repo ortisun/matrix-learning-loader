@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-lease-transitions-growing",
+    "stem": "`spec.leaseTransitions` on the kube-controller-manager Lease grows by several per hour, and the controller manager logs `failed to renew lease`. What is the most likely underlying problem?",
+    "options": [
+      {
+        "id": "too-many-replicas",
+        "text": "Three controller manager replicas compete for one Lease, which is too many"
+      },
+      {
+        "id": "lease-deleted",
+        "text": "A cleanup job keeps deleting the Lease object, forcing a new election each time"
+      },
+      {
+        "id": "wrong-namespace",
+        "text": "The Lease lives in kube-system instead of the controller manager's own namespace"
+      },
+      {
+        "id": "slow-api",
+        "text": "Slow API server or etcd responses delay renewals past the deadline"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "slow-api",
+    "correct_feedback": "The leader must renew within 10 s by default. Overloaded API servers, slow etcd disks or elections inside etcd delay renewals, the leader gives up, and another instance takes over.",
+    "incorrect_feedback": "Three candidates are normal and do not cause transitions by themselves. A deleted Lease would be recreated with its counter reset to zero. kube-system is the correct namespace for this Lease."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/architecture/leases/",
+    "https://etcd.io/docs/v3.7/faq/"
+  ]
+}

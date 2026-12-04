@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-2-ip-forward-error",
+    "stem": "kubeadm init stops with [ERROR FileContent--proc-sys-net-ipv4-ip_forward]: /proc/sys/net/ipv4/ip_forward contents are not set to 1. What is the right fix?",
+    "options": [
+      {
+        "id": "persist",
+        "text": "Set it to 1 in /etc/sysctl.d/k8s.conf, then run sysctl --system"
+      },
+      {
+        "id": "echo-only",
+        "text": "Run echo 1 > /proc/sys/net/ipv4/ip_forward once, then retry init"
+      },
+      {
+        "id": "ignore",
+        "text": "Add --ignore-preflight-errors=all; the CNI plugin will set it later"
+      },
+      {
+        "id": "modprobe",
+        "text": "Run modprobe br_netfilter, which switches IPv4 forwarding on"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "persist",
+    "correct_feedback": "The check needs IPv4 forwarding on, and the change must survive reboots, which a sysctl.d drop-in applied with sysctl --system provides.",
+    "incorrect_feedback": "Writing to /proc fixes the running kernel only, so the node breaks at the next reboot. Ignoring all checks hides other problems and relies on a plugin that may not set the value. br_netfilter enables bridge filtering, not forwarding."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+    "https://man7.org/linux/man-pages/man5/sysctl.d.5.html"
+  ]
+}

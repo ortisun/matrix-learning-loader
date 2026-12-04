@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-8-conversion-webhook-down",
+    "stem": "After a node failure, kubectl get widgets.v1alpha1.example.com fails with conversion webhook for example.com/v2, Kind=Widget failed: connection refused, while kubectl get widgets.v2.example.com works. What is the cause?",
+    "options": [
+      {
+        "id": "etcd",
+        "text": "etcd compacted the revisions that held the v1alpha1 objects"
+      },
+      {
+        "id": "webhook",
+        "text": "The conversion webhook behind the CRD has no reachable Pods"
+      },
+      {
+        "id": "crd",
+        "text": "The CRD set served: false on v1alpha1 after the node failure"
+      },
+      {
+        "id": "rbac",
+        "text": "RBAC rules for widgets do not cover the v1alpha1 version"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "webhook",
+    "correct_feedback": "Objects are stored at v2 and read through v1alpha1 only via the conversion webhook. With its Pods unreachable, every request that needs conversion fails, while reads at the storage version still work.",
+    "incorrect_feedback": "Compaction removes old revisions, not current objects, and v2 reads prove the data exists. Nothing changes served by itself, and an unserved version gives not found, not a webhook error. RBAC rules do not distinguish versions of the same resource."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+  ]
+}

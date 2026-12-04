@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-five-second-delays",
+    "stem": "Users report that about one lookup in a hundred from glibc-based Pods takes just over five seconds, then succeeds. CoreDNS is healthy and lightly loaded. Which explanation and mitigation fit?",
+    "options": [
+      {
+        "id": "ttl",
+        "text": "TTLs expire every five seconds; raise the kubernetes plugin's ttl"
+      },
+      {
+        "id": "race",
+        "text": "A parallel A/AAAA query is dropped; try single-request-reopen or NodeLocal"
+      },
+      {
+        "id": "ndots",
+        "text": "Each of the five ndots candidates costs one second; set ndots to 1"
+      },
+      {
+        "id": "lameduck",
+        "text": "CoreDNS enters lame-duck mode for five seconds after each reload"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "race",
+    "correct_feedback": "glibc's default timeout is five seconds. When one of the two parallel A and AAAA queries sent from the same socket is lost, for example in a conntrack race, the resolver waits the full timeout before retrying. single-request-reopen separates the sockets, and NodeLocal DNSCache avoids conntrack for DNS.",
+    "incorrect_feedback": "TTL expiry causes a fresh fetch, which takes milliseconds, not a five-second stall. Search candidates are answered NXDOMAIN in milliseconds, and ndots:1 would break short cluster names. Lame-duck mode applies only when a CoreDNS process shuts down, not after reloads."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/",
+    "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+  ]
+}

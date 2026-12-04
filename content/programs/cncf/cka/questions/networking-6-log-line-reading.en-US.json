@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-log-line-reading",
+    "stem": "With the log plugin on, you see: [INFO] 10.244.2.8:40211 - 7310 \"A IN orders.shop.svc.cluster.local. udp 58 false 512\" NXDOMAIN qr,aa,rd 151 0.00012s. What do you conclude?",
+    "options": [
+      {
+        "id": "upstream-down",
+        "text": "The upstream resolver is down, so CoreDNS returned NXDOMAIN on its behalf"
+      },
+      {
+        "id": "no-service",
+        "text": "CoreDNS answered authoritatively: no Service orders exists in namespace shop"
+      },
+      {
+        "id": "timeout",
+        "text": "The query timed out after 0.00012 s and the client received no answer"
+      },
+      {
+        "id": "tcp-needed",
+        "text": "The answer was truncated, so the client must retry the query over TCP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-service",
+    "correct_feedback": "The query reached CoreDNS, the kubernetes plugin is authoritative (aa) for cluster.local, and the answer is NXDOMAIN: there is no Service orders in shop. A typo or a Service in a different namespace is the usual cause.",
+    "incorrect_feedback": "Cluster names are never sent upstream, and an upstream failure would show SERVFAIL. The duration is the time CoreDNS took to answer; an answer was sent. A truncated answer would carry the tc flag, which is absent here."
+  },
+  "references": [
+    "https://coredns.io/plugins/log/",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+  ]
+}

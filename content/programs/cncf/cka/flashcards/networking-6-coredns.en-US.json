@@ -1,0 +1,512 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "deck": "networking-6-coredns",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "CoreDNS: operating cluster DNS for Services and Pods",
+  "cards": [
+    {
+      "id": "coredns-service-name",
+      "front": "What is the name of the Service that fronts CoreDNS in a kubeadm cluster, and in which namespace?",
+      "back": "`kube-dns` in `kube-system`. The name is kept from the old kube-dns add-on so that clients and tooling do not depend on which DNS server runs behind it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "coredns-pod-label",
+      "front": "Which label selects the CoreDNS Pods on a kubeadm cluster?",
+      "back": "`k8s-app=kube-dns`, kept for compatibility with kube-dns. Example: `kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "coredns-object-names",
+      "front": "In kubeadm, what are the names of the CoreDNS Deployment and of the ConfigMap that holds its configuration?",
+      "back": "Both are `coredns` in `kube-system`; the ConfigMap key is `Corefile`, mounted at `/etc/coredns`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+      ]
+    },
+    {
+      "id": "kubeadm-coredns-version",
+      "front": "Which CoreDNS version does kubeadm v1.37 deploy?",
+      "back": "v1.14.6, image `registry.k8s.io/coredns/coredns:v1.14.6`, unless `dns.imageRepository` or `dns.imageTag` override it. Check with `kubectl -n kube-system get deploy coredns -o jsonpath='{.spec.template.spec.containers[0].image}'`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/constants/constants.go"
+      ]
+    },
+    {
+      "id": "dns-service-ip",
+      "front": "Which address does kubeadm give the kube-dns Service by default?",
+      "back": "The tenth address of the Service CIDR: `10.96.0.10` with the default `serviceSubnet` of `10.96.0.0/12`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/constants/constants.go",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kube-dns-ports",
+      "front": "Which ports does the kubeadm kube-dns Service expose?",
+      "back": "53/UDP (`dns`), 53/TCP (`dns-tcp`) and 9153/TCP (`metrics`, Prometheus).",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go"
+      ]
+    },
+    {
+      "id": "coredns-rbac",
+      "front": "Which permissions does the `system:coredns` ClusterRole grant?",
+      "back": "`list` and `watch` on `endpoints`, `services`, `pods` and `namespaces`, and on `endpointslices` in `discovery.k8s.io`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "coredns-dnspolicy",
+      "front": "Which dnsPolicy do the CoreDNS Pods use, and why?",
+      "back": "`Default`, so their `/etc/resolv.conf` holds the node's upstream resolvers. With `ClusterFirst`, `forward . /etc/resolv.conf` would send queries back to CoreDNS itself.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go",
+        "https://coredns.io/plugins/forward/"
+      ]
+    },
+    {
+      "id": "coredns-probes",
+      "front": "Which endpoints and ports back the CoreDNS liveness and readiness probes?",
+      "back": "Liveness: `/health` on 8080 (health plugin). Readiness: `/ready` on 8181 (ready plugin), which turns 200 only when plugins such as `kubernetes` are ready.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go",
+        "https://coredns.io/plugins/health/",
+        "https://coredns.io/plugins/ready/"
+      ]
+    },
+    {
+      "id": "no-shell",
+      "front": "Why does `kubectl exec ... -- sh` into a CoreDNS Pod fail, and what do you use instead?",
+      "back": "The image contains only the CoreDNS binary. Use a separate test Pod or `kubectl debug -it POD --image=... --target=coredns` to get tools in the same network namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "kubelet-clusterdns",
+      "front": "Which kubelet settings decide the nameserver and cluster domain written into Pods?",
+      "back": "`clusterDNS` (flag `--cluster-dns`) and `clusterDomain` (flag `--cluster-domain`) in the KubeletConfiguration, `/var/lib/kubelet/config.yaml` on kubeadm nodes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+      ]
+    },
+    {
+      "id": "kubelet-resolvconf",
+      "front": "What does the kubelet's `resolvConf` setting control?",
+      "back": "The file treated as the node's resolver configuration: used for `dnsPolicy: Default` Pods and as the source of extra search domains. Default `/etc/resolv.conf`; kubeadm uses `/run/systemd/resolve/resolv.conf` on systemd-resolved hosts.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "clusterfirst-resolvconf",
+      "front": "What does `/etc/resolv.conf` look like for a ClusterFirst Pod in namespace `shop`?",
+      "back": "`nameserver 10.96.0.10`, `search shop.svc.cluster.local svc.cluster.local cluster.local` (plus any node search domains) and `options ndots:5`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "resolvconf-when-written",
+      "front": "When does the kubelet write a Pod's `/etc/resolv.conf`, and what follows from that?",
+      "back": "At Pod sandbox creation. Changes to `clusterDNS`, `clusterDomain` or the node's resolvConf affect only Pods created afterwards; recreate Pods to pick them up.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "why-ndots-5",
+      "front": "Why does Kubernetes use `ndots:5`?",
+      "back": "So that relative in-cluster names with up to four dots, such as `_https._tcp.web.shop.svc`, are completed with the cluster search domains before being tried as absolute names. The cost is extra NXDOMAIN queries for external names.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "event-dnsconfigforming",
+      "front": "Which Pod event warns that the kubelet dropped nameservers or search domains?",
+      "back": "`DNSConfigForming`, for example when the merged configuration has more than three nameservers or exceeds the search limits.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "event-missingclusterdns",
+      "front": "What happens to a ClusterFirst Pod on a node whose kubelet has no `clusterDNS`?",
+      "back": "It starts with the node's resolver configuration (Default behaviour) and gets a `MissingClusterDNS` event; it cannot resolve Service names.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "corefile-server-block",
+      "front": "What is a server block in a Corefile?",
+      "back": "`ZONE[:PORT] { plugins }`: the plugins that serve queries for that zone on that port. Port defaults to 53; `.` is the root zone that catches every name.",
+      "references": [
+        "https://coredns.io/manual/toc/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+      ]
+    },
+    {
+      "id": "longest-zone-match",
+      "front": "How does CoreDNS choose a server block for a query?",
+      "back": "By the most specific (longest) zone that matches the query name, regardless of the order of blocks in the Corefile.",
+      "references": [
+        "https://coredns.io/manual/toc/"
+      ]
+    },
+    {
+      "id": "plugin-order",
+      "front": "Does the order of plugins in a Corefile block decide execution order?",
+      "back": "No. The chain order is fixed when CoreDNS is compiled (`plugin.cfg`). For example, `cache` runs before `kubernetes`, and `kubernetes` before `forward`, wherever you write them.",
+      "references": [
+        "https://github.com/coredns/coredns/blob/v1.14.6/plugin.cfg"
+      ]
+    },
+    {
+      "id": "kubernetes-plugin-source",
+      "front": "Where does the `kubernetes` plugin get its data, and does a lookup call the API server?",
+      "back": "From informer watches on Services, EndpointSlices, Namespaces (and Pods when needed), kept in memory. Lookups never call the API server.",
+      "references": [
+        "https://coredns.io/plugins/kubernetes/"
+      ]
+    },
+    {
+      "id": "pods-modes",
+      "front": "What are the three `pods` modes of the `kubernetes` plugin?",
+      "back": "`disabled` (default, Pod A records NXDOMAIN), `insecure` (decode the IP from the name without checking; kubeadm's choice) and `verified` (answer only if such a Pod exists in that namespace; watches all Pods).",
+      "references": [
+        "https://coredns.io/plugins/kubernetes/"
+      ]
+    },
+    {
+      "id": "kubernetes-ttl",
+      "front": "What is the default TTL of `kubernetes` plugin answers, and what does kubeadm set?",
+      "back": "Default 5 seconds (allowed 0 to 3600). kubeadm writes `ttl 30`.",
+      "references": [
+        "https://coredns.io/plugins/kubernetes/",
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go"
+      ]
+    },
+    {
+      "id": "fallthrough-reverse",
+      "front": "What does `fallthrough in-addr.arpa ip6.arpa` do in the default Corefile?",
+      "back": "Reverse lookups for addresses the cluster does not know are passed to the next plugin (`forward`) instead of being answered NXDOMAIN. Forward lookups in `cluster.local` do not fall through.",
+      "references": [
+        "https://coredns.io/plugins/kubernetes/"
+      ]
+    },
+    {
+      "id": "kubernetes-startup",
+      "front": "What does CoreDNS answer for cluster names before its Kubernetes watches have synced?",
+      "back": "SERVFAIL. It waits up to 5 s (`startup_timeout`) before serving, and the `ready` endpoint stays not-ready until the sync completes.",
+      "references": [
+        "https://coredns.io/plugins/kubernetes/"
+      ]
+    },
+    {
+      "id": "forward-default",
+      "front": "Where does `forward . /etc/resolv.conf` send queries in a kubeadm CoreDNS Pod?",
+      "back": "To the nameservers in the CoreDNS container's resolv.conf, which (with `dnsPolicy: Default`) are the node's upstream resolvers.",
+      "references": [
+        "https://coredns.io/plugins/forward/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+      ]
+    },
+    {
+      "id": "forward-policy",
+      "front": "What is the default upstream selection policy of the `forward` plugin, and how many upstreams can it have?",
+      "back": "`random`; the others are `round_robin` and `sequential`. Up to 15 upstreams.",
+      "references": [
+        "https://coredns.io/plugins/forward/"
+      ]
+    },
+    {
+      "id": "forward-max-fails",
+      "front": "When does `forward` mark an upstream as down?",
+      "back": "After `max_fails` consecutive failed health checks (default 2); health checks run every 0.5 s by default. `max_fails 0` disables marking.",
+      "references": [
+        "https://coredns.io/plugins/forward/"
+      ]
+    },
+    {
+      "id": "forward-max-concurrent",
+      "front": "What does `max_concurrent 1000` do in the `forward` block?",
+      "back": "Once 1000 queries are in flight to upstreams, new ones get REFUSED immediately, protecting CoreDNS's memory when upstreams are slow.",
+      "references": [
+        "https://coredns.io/plugins/forward/"
+      ]
+    },
+    {
+      "id": "cache-ttl-meaning",
+      "front": "What does the number in `cache 30` mean?",
+      "back": "The maximum TTL, in seconds, for cached entries: an entry lives for min(record TTL, 30). It never extends shorter TTLs.",
+      "references": [
+        "https://coredns.io/plugins/cache/"
+      ]
+    },
+    {
+      "id": "cache-defaults",
+      "front": "What are the cache plugin's default maximum TTLs and capacity?",
+      "back": "3600 s for successful answers and 1800 s for denials when no TTL is given; 9984 entries per cache (256 shards); minimum TTL 5 s.",
+      "references": [
+        "https://coredns.io/plugins/cache/"
+      ]
+    },
+    {
+      "id": "cache-disable-cluster",
+      "front": "Why does kubeadm's Corefile disable caching for `cluster.local`?",
+      "back": "`disable success` and `disable denial` for the cluster domain avoid a second cache in front of the `kubernetes` plugin, which already answers from memory, so Service changes are visible without cache delay. Added in kubeadm v1.32.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go",
+        "https://coredns.io/plugins/cache/"
+      ]
+    },
+    {
+      "id": "errors-plugin",
+      "front": "What does the `errors` plugin do?",
+      "back": "Prints errors that occur while answering queries (for example upstream `i/o timeout`) to standard output, so `kubectl logs` shows them. It can consolidate repeated messages.",
+      "references": [
+        "https://coredns.io/plugins/errors/"
+      ]
+    },
+    {
+      "id": "log-plugin",
+      "front": "What does the `log` plugin add, and why is it off by default?",
+      "back": "One line per query: client, ID, type, name, transport, response code, flags, size and duration. It is noisy and costs CPU; enable it for debugging only.",
+      "references": [
+        "https://coredns.io/plugins/log/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "health-lameduck",
+      "front": "What does `health { lameduck 5s }` do?",
+      "back": "Serves `/health` on :8080 and, on shutdown, keeps serving for 5 s while `ready` reports not-ready, so queries are not dropped during rollouts.",
+      "references": [
+        "https://coredns.io/plugins/health/"
+      ]
+    },
+    {
+      "id": "ready-plugin",
+      "front": "What does the `ready` plugin return?",
+      "back": "`/ready` on :8181 returns 200 when all readiness-reporting plugins are ready; otherwise 503 with the names of those that are not.",
+      "references": [
+        "https://coredns.io/plugins/ready/"
+      ]
+    },
+    {
+      "id": "loop-mechanism",
+      "front": "How does the `loop` plugin detect a forwarding loop?",
+      "back": "At start-up it sends a random HINFO query through its forwarders; if it sees the query come back more than twice, it stops the process with a fatal `Loop ... detected` message.",
+      "references": [
+        "https://coredns.io/plugins/loop/"
+      ]
+    },
+    {
+      "id": "loop-cause-fix",
+      "front": "What usually causes a CoreDNS loop on Ubuntu nodes, and what is the complete fix?",
+      "back": "`nameserver 127.0.0.53` from systemd-resolved in the inherited resolv.conf. Point the kubelet's `resolvConf` at `/run/systemd/resolve/resolv.conf`, restart the kubelet and recreate the CoreDNS Pods.",
+      "references": [
+        "https://coredns.io/plugins/loop/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "reload-interval",
+      "front": "How often does the `reload` plugin check the Corefile, and how does it detect change?",
+      "back": "Every 30 s by default with up to 15 s of jitter, by comparing a SHA512 checksum of the file.",
+      "references": [
+        "https://coredns.io/plugins/reload/"
+      ]
+    },
+    {
+      "id": "reload-failure",
+      "front": "What happens when a reloaded Corefile contains an error?",
+      "back": "CoreDNS logs the error and keeps running the previous configuration. A newly started CoreDNS process would fail on the same file, so fix it before anything restarts.",
+      "references": [
+        "https://coredns.io/plugins/reload/"
+      ]
+    },
+    {
+      "id": "configmap-edit-delay",
+      "front": "How long can a coredns ConfigMap edit take to become active, and how do you force it?",
+      "back": "Allow about two minutes (kubelet volume sync plus reload interval). `kubectl -n kube-system rollout restart deployment coredns` applies it at once.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/"
+      ]
+    },
+    {
+      "id": "subpath-configmap",
+      "front": "Why must a Corefile ConfigMap not be mounted with `subPath`?",
+      "back": "Files mounted with `subPath` never receive ConfigMap updates, so `reload` would never see a change.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "rewrite-plugin",
+      "front": "What does `rewrite name exact A B answer auto` do?",
+      "back": "Rewrites query name A to B before later plugins see it, and with `answer auto` rewrites names in the response back so the client sees the name it asked for.",
+      "references": [
+        "https://coredns.io/plugins/rewrite/"
+      ]
+    },
+    {
+      "id": "hosts-fallthrough",
+      "front": "Why does a `hosts` plugin in the `.:53` block need `fallthrough`?",
+      "back": "Without zones it is authoritative for the whole block; names not in its list get NXDOMAIN instead of reaching `kubernetes` or `forward`.",
+      "references": [
+        "https://coredns.io/plugins/hosts/"
+      ]
+    },
+    {
+      "id": "stub-domain",
+      "front": "How do you configure a stub domain in CoreDNS?",
+      "back": "Add a separate server block, for example `corp.example:53 { errors cache 30 forward . 10.150.0.53 }`. Longest-zone matching sends that zone there; other names keep using `.:53`. Use IP addresses for upstreams.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+      ]
+    },
+    {
+      "id": "service-a-record",
+      "front": "What does `web.shop.svc.cluster.local` return for a ClusterIP Service?",
+      "back": "Its ClusterIP (A and/or AAAA by IP family), even when the Service has no endpoints.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+        "https://github.com/kubernetes/dns/blob/master/docs/specification.md"
+      ]
+    },
+    {
+      "id": "headless-a-record",
+      "front": "What does a headless Service's name return?",
+      "back": "One A/AAAA record per ready endpoint (Pod IPs), and NXDOMAIN when no endpoint is ready, unless `publishNotReadyAddresses: true`.",
+      "references": [
+        "https://github.com/kubernetes/dns/blob/master/docs/specification.md"
+      ]
+    },
+    {
+      "id": "srv-name-format",
+      "front": "What is the name format of a Service's SRV record?",
+      "back": "`_PORTNAME._PROTOCOL.SERVICE.NAMESPACE.svc.cluster.local`, for example `_https._tcp.kubernetes.default.svc.cluster.local`. Only named ports get SRV records.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+        "https://github.com/kubernetes/dns/blob/master/docs/specification.md"
+      ]
+    },
+    {
+      "id": "srv-headless",
+      "front": "What does an SRV query for a headless Service's named port return?",
+      "back": "One answer per ready endpoint, each with the port and a target `HOSTNAME.SERVICE.NAMESPACE.svc.cluster.local`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+        "https://github.com/kubernetes/dns/blob/master/docs/specification.md"
+      ]
+    },
+    {
+      "id": "pod-a-format",
+      "front": "What is the DNS name of a Pod with IP 10.244.1.7 in namespace shop?",
+      "back": "`10-244-1-7.shop.pod.cluster.local`, answered when the `kubernetes` plugin uses `pods insecure` or `verified`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "statefulset-name",
+      "front": "Which DNS name does Pod `web-0` of a StatefulSet with `serviceName: nginx` in namespace `prod` get?",
+      "back": "`web-0.nginx.prod.svc.cluster.local`, provided `nginx` is a headless Service selecting the Pod and the Pod is ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "hostname-subdomain",
+      "front": "When does a Pod with `hostname` and `subdomain` get a DNS record?",
+      "back": "When a headless Service with the same name as the subdomain, in the same namespace, selects it: `HOSTNAME.SUBDOMAIN.NAMESPACE.svc.cluster.local`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "externalname-record",
+      "front": "Which record does an ExternalName Service produce?",
+      "back": "A CNAME from `NAME.NAMESPACE.svc.cluster.local` to the `externalName` value; no proxying and no ClusterIP.",
+      "references": [
+        "https://github.com/kubernetes/dns/blob/master/docs/specification.md",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "dnspolicy-values",
+      "front": "What are the four `dnsPolicy` values and which is the default?",
+      "back": "`ClusterFirst` (default), `Default` (node's configuration), `ClusterFirstWithHostNet` (cluster DNS for host-network Pods) and `None` (only `dnsConfig`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "hostnetwork-dns",
+      "front": "Which dnsPolicy lets a `hostNetwork: true` Pod resolve Service names?",
+      "back": "`ClusterFirstWithHostNet`. With `ClusterFirst`, a host-network Pod silently falls back to the node's configuration.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "dnsconfig-fields",
+      "front": "What are the fields of `spec.dnsConfig`?",
+      "back": "`nameservers` (up to 3 IPs), `searches` (merged, max 32 domains / 2048 chars total) and `options` (list of `name` and optional string `value`). With `dnsPolicy: None`, at least one nameserver is required.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "nodelocal-what",
+      "front": "What is NodeLocal DNSCache?",
+      "back": "A DaemonSet (`node-local-dns`) running a CoreDNS-based cache on every node, on a link-local address such as 169.254.20.10, with NOTRACK rules so Pod queries skip DNAT and conntrack.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/"
+      ]
+    },
+    {
+      "id": "nodelocal-ipvs",
+      "front": "When must the kubelet's `clusterDNS` be changed for NodeLocal DNSCache?",
+      "back": "With kube-proxy in IPVS mode, where the cache cannot bind the kube-dns ClusterIP; set `clusterDNS` to the cache's link-local address. In iptables mode it binds both addresses, so no change is needed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/"
+      ]
+    },
+    {
+      "id": "dns-troubleshoot-order",
+      "front": "In what order do you troubleshoot a Pod's DNS failure?",
+      "back": "Test from the same namespace; read `/etc/resolv.conf`; try the FQDN `kubernetes.default.svc.cluster.local`; read the error class; check kube-dns Pods and EndpointSlices; query a CoreDNS Pod IP directly; read CoreDNS logs and Corefile; check NetworkPolicy and upstreams.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "egress-dns-rule",
+      "front": "What must a default-deny egress namespace allow for DNS to work?",
+      "back": "Egress on UDP and TCP port 53 to the CoreDNS Pods (`k8s-app=kube-dns` in `kube-system`), or to the NodeLocal DNSCache address if used.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-too-many-learners",
+    "stem": "`kubeadm join --control-plane` fails at the etcd step with `etcdserver: too many learner members in cluster`. An earlier join attempt on another machine failed halfway. What is the likely fix?",
+    "options": [
+      {
+        "id": "increase-limit",
+        "text": "Raise etcd's maximum number of learners on every member, then retry the join"
+      },
+      {
+        "id": "remove-stale",
+        "text": "Remove the leftover learner with etcdctl member remove, then retry"
+      },
+      {
+        "id": "join-worker",
+        "text": "Join the node as a worker first, then promote it with kubeadm join --control-plane"
+      },
+      {
+        "id": "reset-all",
+        "text": "Run kubeadm reset on every control plane node and rebuild the cluster from the start"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "remove-stale",
+    "correct_feedback": "kubeadm adds each joining control plane node as a learner, and etcd allows one learner at a time by default. A failed join can leave its learner registered, blocking the next one until it is removed.",
+    "incorrect_feedback": "Raising the limit leaves a dead learner in the membership. kubeadm has no worker-to-control-plane promotion. Resetting every node would destroy a working cluster to fix one stale entry."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/runtime-configuration/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/"
+  ]
+}

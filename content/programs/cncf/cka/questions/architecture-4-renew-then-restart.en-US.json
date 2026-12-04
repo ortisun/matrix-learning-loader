@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-renew-then-restart",
+    "stem": "You ran kubeadm certs renew all on a control plane node. A day later the API server still presents the old certificate. What step was missing?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "Restarting the control plane static Pods"
+      },
+      {
+        "id": "cm",
+        "text": "Updating the certificate SANs in the kubeadm-config ConfigMap"
+      },
+      {
+        "id": "csr",
+        "text": "Approving the new CSRs with kubectl certificate approve"
+      },
+      {
+        "id": "ca",
+        "text": "Renewing the cluster CA first with kubeadm certs renew ca"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restart",
+    "correct_feedback": "Not every component reloads certificates dynamically, so the static Pods must be restarted. kubectl cannot restart them; move each manifest out of /etc/kubernetes/manifests, wait for the kubelet to stop the Pod, and move it back.",
+    "incorrect_feedback": "kubeadm certs renew uses the local CA and the existing certificates as the source of names, so it needs no CSR approval and no ConfigMap update. kubeadm cannot renew CAs, and the CA is valid for ten years anyway."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

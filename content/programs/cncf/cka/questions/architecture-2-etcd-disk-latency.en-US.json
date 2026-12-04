@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-2-etcd-disk-latency",
+    "stem": "A three-node control plane becomes slow during deployments. etcd logs warn that applying requests took too long, and its WAL fsync latency is high. What is the most likely infrastructure cause?",
+    "options": [
+      {
+        "id": "cpu-count",
+        "text": "Each control plane node has only the minimum of 2 CPUs"
+      },
+      {
+        "id": "swap",
+        "text": "Swap is disabled, so etcd cannot page out cold keys"
+      },
+      {
+        "id": "ports",
+        "text": "Port 2380 is reachable from workers and floods etcd"
+      },
+      {
+        "id": "slow-disk",
+        "text": "etcd's data directory is on a slow or shared disk"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "slow-disk",
+    "correct_feedback": "etcd persists every write with fsync before acknowledging it, so disk write latency directly limits cluster write latency. Dedicated SSD or NVMe storage is the standard recommendation.",
+    "incorrect_feedback": "A small CPU count does not show up as fsync latency. etcd does not want swap for performance. Workers do not speak the etcd peer protocol, so an open port creates no load by itself, though it should still be closed."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.6/op-guide/hardware/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/"
+  ]
+}

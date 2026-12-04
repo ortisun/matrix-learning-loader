@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-remove-before-add",
+    "stem": "One member of a three-member etcd cluster has a dead disk and will not return. What order of operations replaces it safely?",
+    "options": [
+      {
+        "id": "add-then-remove",
+        "text": "Add the replacement, wait for it to sync, then remove the dead member"
+      },
+      {
+        "id": "add-voter",
+        "text": "Add the replacement as a voter right away, then remove the dead member"
+      },
+      {
+        "id": "restart-all",
+        "text": "Restart all members so etcd drops the dead member from the membership"
+      },
+      {
+        "id": "remove-then-add",
+        "text": "Remove the dead member with etcdctl member remove, then add the replacement"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "remove-then-add",
+    "correct_feedback": "Removing first shrinks the cluster to two members with a quorum of two, both alive. Adding the replacement then keeps the quorum at two, and if the new member fails to start, the healthy pair can still remove it.",
+    "incorrect_feedback": "Adding first creates four members with a quorum of three while only two run, so the cluster stalls until the newcomer joins. A voter always raises the quorum. etcd never drops members on restart; membership changes are explicit."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/faq/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-reload-delay",
+    "stem": "You edit the coredns ConfigMap to add a stub domain. Thirty seconds later, queries for the zone still go to the default upstream. Nothing is wrong with the syntax. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "propagation",
+        "text": "The kubelet volume sync plus the 30 s reload check can take up to two minutes"
+      },
+      {
+        "id": "restart-required",
+        "text": "CoreDNS never rereads its Corefile, so every edit needs a Pod restart"
+      },
+      {
+        "id": "apiserver",
+        "text": "The API server caches ConfigMap updates for ten minutes before serving them"
+      },
+      {
+        "id": "kubelet-restart",
+        "text": "Each node's kubelet must restart before it remounts a changed ConfigMap"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "propagation",
+    "correct_feedback": "Two delays add up: the kubelet's periodic sync of ConfigMap volumes, then the reload plugin's checksum check every 30 seconds plus or minus 15. The Kubernetes documentation says to allow two minutes. Logs show Reloading complete when the new configuration is active.",
+    "incorrect_feedback": "With the reload plugin present, CoreDNS reloads on its own. The API server serves the new ConfigMap immediately, and the kubelet updates mounted ConfigMaps without being restarted, as long as no subPath is used."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/",
+    "https://coredns.io/plugins/reload/",
+    "https://kubernetes.io/docs/concepts/configuration/configmap/"
+  ]
+}

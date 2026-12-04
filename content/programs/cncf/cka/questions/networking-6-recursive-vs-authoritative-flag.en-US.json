@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-recursive-vs-authoritative-flag",
+    "stem": "From a Pod, dig kubernetes.default.svc.cluster.local shows flags qr aa rd, while dig kubernetes.io shows flags qr rd ra. Why does only the first answer carry aa?",
+    "options": [
+      {
+        "id": "aa-cluster",
+        "text": "CoreDNS is authoritative for cluster.local; external answers are forwarded"
+      },
+      {
+        "id": "aa-tcp",
+        "text": "The first query went over TCP, and TCP responses always carry the aa flag"
+      },
+      {
+        "id": "aa-cache",
+        "text": "aa marks answers served from CoreDNS's cache, and the cluster name was cached"
+      },
+      {
+        "id": "aa-dnssec",
+        "text": "aa marks answers whose signatures CoreDNS validated with DNSSEC"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "aa-cluster",
+    "correct_feedback": "The kubernetes plugin is authoritative for the cluster zone, so its answers set the authoritative-answer flag. External names are forwarded to upstream resolvers, and the reply CoreDNS relays is a recursive answer with ra set but not aa.",
+    "incorrect_feedback": "The transport does not change the aa flag. aa does not mean 'cached', and kubeadm's Corefile does not cache cluster.local at all. DNSSEC validation is signalled by the ad flag, not aa."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc1035",
+    "https://coredns.io/plugins/kubernetes/"
+  ]
+}

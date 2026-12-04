@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-snapshot-save-flags",
+    "stem": "On a kubeadm control plane node you must save an etcd snapshot to /opt/backup/etcd.db. Which command works?",
+    "options": [
+      {
+        "id": "noflags",
+        "text": "etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key snapshot save /opt/backup/etcd.db"
+      },
+      {
+        "id": "clusterca",
+        "text": "etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/ca.crt --cert=/etc/kubernetes/pki/apiserver.crt --key=/etc/kubernetes/pki/apiserver.key snapshot save /opt/backup/etcd.db"
+      },
+      {
+        "id": "etcdutl",
+        "text": "etcdutl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key snapshot save /opt/backup/etcd.db"
+      },
+      {
+        "id": "tls",
+        "text": "etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key snapshot save /opt/backup/etcd.db"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tls",
+    "correct_feedback": "kubeadm's etcd requires TLS client certificates signed by the etcd CA. The healthcheck-client pair is issued for this kind of tool, and the snapshot is taken from the running local member over the network.",
+    "incorrect_feedback": "Passing --key without --cert sends no client certificate, so etcd rejects the handshake. The cluster CA and the API server's serving certificate are not trusted by etcd. etcdutl works on files and has no snapshot save command, whatever flags you pass."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/",
+    "https://etcd.io/docs/v3.6/op-guide/recovery/"
+  ]
+}

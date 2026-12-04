@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-kubernetes-ttl",
+    "stem": "dig shows TTL 30 for web.shop.svc.cluster.local on a kubeadm cluster, but the CoreDNS documentation says the kubernetes plugin defaults to 5 seconds. Why?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "The cache 30 line raises the TTL of the kubernetes plugin's answers"
+      },
+      {
+        "id": "client",
+        "text": "The Pod's stub resolver rounds TTLs below 30 seconds up to 30"
+      },
+      {
+        "id": "ttl-option",
+        "text": "kubeadm's Corefile sets ttl 30 inside the kubernetes block"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet sets a 30-second minimum TTL for Service records"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ttl-option",
+    "correct_feedback": "The ttl option of the kubernetes plugin sets the TTL of its answers (0 to 3600, default 5). kubeadm writes ttl 30. The cache plugin is disabled for cluster.local in the same Corefile, so it does not shape these answers.",
+    "incorrect_feedback": "cache 30 is a maximum and cannot raise a 5-second TTL, and kubeadm excludes cluster.local from caching anyway. dig shows the TTL in the DNS message, which stub resolvers do not rewrite. The kubelet has no role in DNS answers."
+  },
+  "references": [
+    "https://coredns.io/plugins/kubernetes/",
+    "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go"
+  ]
+}

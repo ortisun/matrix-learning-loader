@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-cidr-match-plugin",
+    "stem": "You ran kubeadm init with --pod-network-cidr=192.168.0.0/16 and then applied Flannel's default manifest, which expects 10.244.0.0/16. What is the likely outcome?",
+    "options": [
+      {
+        "id": "auto",
+        "text": "Flannel reads the nodes' podCIDR values at start-up and silently switches its network to 192.168.0.0/16"
+      },
+      {
+        "id": "fine",
+        "text": "Nothing, because the Pod CIDR only feeds kube-proxy's clusterCIDR and masquerade rules"
+      },
+      {
+        "id": "mismatch",
+        "text": "Pods get addresses the plugin does not route correctly until both ranges are made to agree"
+      },
+      {
+        "id": "reject",
+        "text": "The API server rejects the Flannel DaemonSet because its network overlaps no node CIDR"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mismatch",
+    "correct_feedback": "Plugins that use node podCIDRs need their network setting to match --pod-network-cidr. Edit the plugin's configuration (Flannel's net-conf.json) to the same range, or choose the CIDR the plugin expects.",
+    "incorrect_feedback": "Flannel uses the Network in its own net-conf.json and does not adopt the cluster's range. The Pod CIDR also drives node CIDR allocation in the controller manager, not just kube-proxy. The API server knows nothing about CNI settings."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/networking/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+  ]
+}

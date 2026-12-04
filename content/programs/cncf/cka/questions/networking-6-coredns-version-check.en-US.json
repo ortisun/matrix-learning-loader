@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-coredns-version-check",
+    "stem": "You need to report which CoreDNS version a kubeadm v1.37 cluster runs. Which command answers that directly, and what value do you expect on an unmodified cluster?",
+    "options": [
+      {
+        "id": "cm",
+        "text": "Read the Corefile header in the coredns ConfigMap; expect v1.37.0"
+      },
+      {
+        "id": "deploy",
+        "text": "Read the Deployment's container image; expect coredns:v1.14.6"
+      },
+      {
+        "id": "version",
+        "text": "Run kubectl version; CoreDNS always reports the server's v1.37.x"
+      },
+      {
+        "id": "svc",
+        "text": "Describe the kube-dns Service; expect a version annotation of 1.14.6"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "deploy",
+    "correct_feedback": "The image tag in the Deployment's Pod template is the deployed version: kubectl -n kube-system get deploy coredns -o jsonpath='{.spec.template.spec.containers[0].image}'. kubeadm v1.37 pins registry.k8s.io/coredns/coredns:v1.14.6 unless dns.imageTag overrides it. The first log lines of a CoreDNS Pod also print the version.",
+    "incorrect_feedback": "The Corefile has no version header. CoreDNS is a separate project with its own release numbers and does not follow Kubernetes versions. The kube-dns Service carries Prometheus annotations, not a version."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/constants/constants.go",
+    "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go"
+  ]
+}

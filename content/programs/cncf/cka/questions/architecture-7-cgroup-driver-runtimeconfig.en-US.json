@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-cgroup-driver-runtimeconfig",
+    "stem": "A v1.37 node runs containerd 2.1 with SystemdCgroup = true, but the kubelet config still says cgroupDriver: cgroupfs. What happens?",
+    "options": [
+      {
+        "id": "fails",
+        "text": "It exits at start-up, reporting a cgroup driver mismatch with containerd"
+      },
+      {
+        "id": "cgroupfs",
+        "text": "It tells containerd over CRI to switch its runc handler to cgroupfs"
+      },
+      {
+        "id": "mixed",
+        "text": "Pods get cgroupfs cgroups while system daemons stay under systemd"
+      },
+      {
+        "id": "uses-runtime",
+        "text": "It adopts systemd, learned from the runtime's RuntimeConfig reply"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "uses-runtime",
+    "correct_feedback": "Cgroup driver lookup through RuntimeConfig is GA since v1.34. When the runtime supports it, as containerd 2.x does, the kubelet adopts the runtime's driver and ignores cgroupDriver.",
+    "incorrect_feedback": "With a runtime that answers RuntimeConfig, the kubelet's own value is only a fallback, so there is no mismatch to fail on. CRI has no call that changes the runtime's cgroup driver, and Pods are never split across two drivers."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+    "https://kubernetes.io/blog/2025/09/12/kubernetes-v1-34-cri-cgroup-driver-lookup-now-GA/"
+  ]
+}

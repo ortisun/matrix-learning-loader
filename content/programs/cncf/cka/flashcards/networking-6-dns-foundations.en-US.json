@@ -1,0 +1,256 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "deck": "networking-6-dns-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "DNS foundations and Pod resolvers",
+  "cards": [
+    {
+      "id": "label-limits",
+      "front": "What are the length limits of a DNS label and of a full name?",
+      "back": "A label is at most 63 octets; a full name at most 255 octets in wire format (about 253 characters as text). Names compare case-insensitively.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1035"
+      ]
+    },
+    {
+      "id": "fqdn-trailing-dot",
+      "front": "What does a trailing dot, as in `api.github.com.`, tell the resolver?",
+      "back": "The name is absolute: it is queried exactly as written and no search domain is ever appended.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html",
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    },
+    {
+      "id": "zone-vs-domain",
+      "front": "What is the difference between a domain and a zone?",
+      "back": "A domain is a node of the namespace tree and everything below it; a zone is the part of it one set of authoritative servers is responsible for, ending where subdomains are delegated.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    },
+    {
+      "id": "delegation",
+      "front": "How does a parent zone delegate a child zone?",
+      "back": "With NS records for the child naming its authoritative servers, plus glue A/AAAA records when those servers' names are inside the child zone.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    },
+    {
+      "id": "aa-flag",
+      "front": "What does the `aa` flag in a DNS response mean?",
+      "back": "Authoritative answer: the responding server owns the zone. CoreDNS sets it for `cluster.local` answers but not for forwarded external answers.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1035"
+      ]
+    },
+    {
+      "id": "rd-ra-flags",
+      "front": "What do the `rd` and `ra` flags mean?",
+      "back": "`rd` (recursion desired) is set by the client asking the server to resolve fully; `ra` (recursion available) is set by a server that offers recursion.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1035"
+      ]
+    },
+    {
+      "id": "stub-vs-recursive",
+      "front": "What is the difference between a stub resolver and a recursive resolver?",
+      "back": "The stub resolver (in the C library) sends one query with `rd` set and waits; the recursive resolver follows referrals from the root down, caches what it learns and returns the answer.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    },
+    {
+      "id": "nxdomain-vs-nodata",
+      "front": "How do NXDOMAIN and NODATA differ?",
+      "back": "NXDOMAIN: the name does not exist at all. NODATA: NOERROR with an empty answer, the name exists but has no record of the requested type (for example AAAA).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc2308"
+      ]
+    },
+    {
+      "id": "servfail-refused",
+      "front": "What do SERVFAIL and REFUSED usually indicate?",
+      "back": "SERVFAIL: the server could not produce an answer (upstream failure, DNSSEC, unsynced data). REFUSED: the server declines the query (policy, zone not served, limits such as `max_concurrent`).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1035",
+        "https://coredns.io/plugins/forward/"
+      ]
+    },
+    {
+      "id": "timeout-meaning",
+      "front": "What does a DNS timeout tell you that an NXDOMAIN does not?",
+      "back": "No response came back at all: the problem is the network path, a firewall or policy, or a dead server, not the data. NXDOMAIN proves a server answered.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "ttl-countdown",
+      "front": "Why does a TTL seen through a recursive resolver decrease between queries?",
+      "back": "Caches return the remaining lifetime of their copy; when it reaches zero they fetch the record again.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    },
+    {
+      "id": "negative-caching",
+      "front": "How long is a negative (NXDOMAIN) answer cached?",
+      "back": "For the smaller of the SOA record's TTL and the SOA minimum field, per RFC 2308.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc2308"
+      ]
+    },
+    {
+      "id": "udp-512-edns",
+      "front": "What is the classic UDP size limit for DNS, and what raises it?",
+      "back": "512 bytes. EDNS(0) lets the client advertise a larger buffer, commonly 1232 bytes today.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1035",
+        "https://www.rfc-editor.org/rfc/rfc6891"
+      ]
+    },
+    {
+      "id": "tc-flag",
+      "front": "What must a client do when a response has the `tc` flag?",
+      "back": "Repeat the query over TCP port 53, because the answer was truncated to fit in UDP. Firewalls and NetworkPolicies must therefore allow TCP 53 as well.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7766"
+      ]
+    },
+    {
+      "id": "srv-rdata",
+      "front": "What are the four data fields of an SRV record, in order?",
+      "back": "Priority (lower preferred), weight (load share within a priority), port, and target host name.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc2782"
+      ]
+    },
+    {
+      "id": "ptr-ipv4",
+      "front": "How is the reverse name for 10.96.0.10 formed?",
+      "back": "Octets reversed under in-addr.arpa: `10.0.96.10.in-addr.arpa.` IPv6 uses reversed hex nibbles under ip6.arpa.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1035"
+      ]
+    },
+    {
+      "id": "cname-rule",
+      "front": "Which restriction applies to a name that has a CNAME record?",
+      "back": "It may not have other data (apart from DNSSEC records), so a zone apex, which needs SOA and NS, cannot be a CNAME.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    },
+    {
+      "id": "resolv-nameserver-limit",
+      "front": "How many `nameserver` lines does glibc use from resolv.conf?",
+      "back": "At most three (`MAXNS`), tried in order; extra lines are ignored.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+      ]
+    },
+    {
+      "id": "resolv-timeout-attempts",
+      "front": "What are glibc's default `timeout` and `attempts` values?",
+      "back": "`timeout:5` seconds per server and `attempts:2` rounds over the server list.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+      ]
+    },
+    {
+      "id": "ndots-rule",
+      "front": "How does `ndots:n` decide whether the search list is used first?",
+      "back": "Names with fewer than n dots try each search domain first and the name as written last; names with at least n dots are tried as written first.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+      ]
+    },
+    {
+      "id": "ndots-cap",
+      "front": "What is glibc's default `ndots`, and what is its maximum?",
+      "back": "Default 1; values above 15 are capped to 15.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+      ]
+    },
+    {
+      "id": "parallel-a-aaaa",
+      "front": "Why does an external lookup from a ClusterFirst glibc Pod send eight queries?",
+      "back": "Two dots is below `ndots:5`, so three search candidates come before the absolute name, and glibc sends A and AAAA for each of the four candidates.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html",
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "single-request-reopen",
+      "front": "What does the resolv.conf option `single-request-reopen` change?",
+      "back": "glibc sends the A and AAAA queries from separate sockets, a workaround for middleboxes or conntrack races that drop one of two parallel replies.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+      ]
+    },
+    {
+      "id": "dig-search",
+      "front": "Does `dig` use the search list from resolv.conf?",
+      "back": "No, not by default. Use the FQDN or `dig +search NAME`. `nslookup` and the stub resolver do apply it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "getent-hosts",
+      "front": "What does `getent hosts NAME` test that `dig` does not?",
+      "back": "The full nsswitch path an application uses, including `/etc/hosts` (and `hostAliases` entries) before DNS.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html",
+        "https://kubernetes.io/docs/tasks/network/customize-hosts-file-for-pods/"
+      ]
+    },
+    {
+      "id": "musl-tcp",
+      "front": "Why can old Alpine images fail on large DNS answers?",
+      "back": "musl before 1.2.4 (Alpine before 3.18) had no TCP fallback, so truncated UDP answers could not be retried over TCP.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "stale-answer-places",
+      "front": "A record changed ten minutes ago but a client still gets the old address. Where can the old answer live?",
+      "back": "In a recursive resolver or CoreDNS cache still within its TTL, in a language runtime's own DNS cache (the JVM's, for example), or in a long-lived connection or pool that never re-resolves.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    },
+    {
+      "id": "cross-namespace-walk",
+      "front": "Which queries does a Pod in namespace `web` send for `orders.billing`, and which succeeds?",
+      "back": "One dot is below `ndots:5`, so: `orders.billing.web.svc.cluster.local` (NXDOMAIN), then `orders.billing.svc.cluster.local`, which returns the Service's ClusterIP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "hosts-file-pods",
+      "front": "What does the kubelet put into a Pod's `/etc/hosts`?",
+      "back": "Localhost entries, the Pod's own IP mapped to its hostname, and any `hostAliases` entries. Host-network Pods use the node's file instead.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/network/customize-hosts-file-for-pods/"
+      ]
+    },
+    {
+      "id": "search-limits-k8s",
+      "front": "Which limits does Kubernetes enforce on DNS search domains?",
+      "back": "At most 32 search domains and 2048 characters in total, for the node's configuration, the Pod's dnsConfig and the merged result.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    }
+  ]
+}

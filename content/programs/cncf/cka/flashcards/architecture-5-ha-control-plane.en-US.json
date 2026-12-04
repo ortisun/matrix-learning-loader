@@ -1,0 +1,421 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "deck": "architecture-5-ha-control-plane",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Running a highly available control plane",
+  "cards": [
+    {
+      "id": "ha-three-techniques",
+      "front": "Which HA technique does each control plane component use?",
+      "back": "API server: active-active behind one endpoint. Scheduler and controller manager: active-passive leader election with Leases. etcd: Raft replication that needs a quorum.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "api-vs-etcd-loss",
+      "front": "Why can a cluster survive losing two of three API servers but not two of three etcd members?",
+      "back": "API servers hold no state, so one is enough to serve. etcd needs a majority to commit and to serve consistent reads, and one of three is not a majority.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/",
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "outage-data-plane",
+      "front": "What keeps working when the control plane is down?",
+      "back": "Existing Pods keep running and kube-proxy keeps its rules. Scheduling, scaling, self-healing and every API change stop.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "zones",
+      "front": "How should three control plane nodes be placed across zones?",
+      "back": "One per zone in three zones. With two zones, the zone holding two nodes takes quorum with it when it fails.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/multiple-zones/"
+      ]
+    },
+    {
+      "id": "stacked-def",
+      "front": "What is the stacked etcd topology?",
+      "back": "kubeadm's default: each control plane node runs an etcd member as a static Pod, and its API server uses only that local member at `https://127.0.0.1:2379`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/"
+      ]
+    },
+    {
+      "id": "external-def",
+      "front": "What is the external etcd topology, and its minimum host count?",
+      "back": "etcd runs on dedicated hosts and every API server lists all members in `--etcd-servers`. At least 3 control plane hosts plus 3 etcd hosts.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/"
+      ]
+    },
+    {
+      "id": "stacked-risk",
+      "front": "What is the coupling risk of stacked etcd?",
+      "back": "Losing one host removes an API server and an etcd member at once.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/"
+      ]
+    },
+    {
+      "id": "external-config",
+      "front": "Which kubeadm fields configure external etcd?",
+      "back": "`etcd.external.endpoints`, `caFile`, `certFile` and `keyFile` in ClusterConfiguration, usually the etcd CA and the apiserver-etcd-client certificate and key.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "cpe-flag",
+      "front": "Which kubeadm flag and field set the shared API address of an HA cluster?",
+      "back": "`kubeadm init --control-plane-endpoint HOST:PORT`, or `controlPlaneEndpoint` in ClusterConfiguration.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "cpe-conversion",
+      "front": "Can kubeadm turn a cluster created without `--control-plane-endpoint` into an HA cluster?",
+      "back": "No, the kubeadm documentation says this is not supported. Set the endpoint, ideally a DNS name, at init time.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "cpe-uses",
+      "front": "Where does kubeadm use the control plane endpoint?",
+      "back": "In admin.conf, super-admin.conf and worker kubelets' kubelet.conf, in the API server certificate SANs, and as the address for `kubeadm join`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "local-kubeconfigs",
+      "front": "Which kubeconfigs point at the local API server instead of the control plane endpoint?",
+      "back": "`scheduler.conf` and `controller-manager.conf` on each control plane node, so they work even when the load balancer is down.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "certsans",
+      "front": "How do you add extra names or IPs, such as a VIP address, to the API server certificate?",
+      "back": "List them in `apiServer.certSANs` of ClusterConfiguration and regenerate each node's apiserver serving certificate.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "lb-layer4",
+      "front": "Why must the API load balancer pass TLS through instead of terminating it?",
+      "back": "Clients authenticate with client certificates during the TLS handshake with the API server; a terminating proxy would complete that handshake itself.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+        "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md"
+      ]
+    },
+    {
+      "id": "lb-healthcheck",
+      "front": "Which load balancer health check is better than TCP on 6443, and why?",
+      "back": "HTTPS GET `/readyz`: it fails when the API server cannot reach etcd or is not ready, while a TCP check passes whenever the port is open.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "lb-test",
+      "front": "How does the kubeadm HA guide test the load balancer before `kubeadm init`?",
+      "back": "`nc -zv -w 2 LB_ADDRESS PORT`: connection refused is expected before the API server runs; a timeout means the load balancer cannot reach the node.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "keepalived-haproxy",
+      "front": "What do keepalived and HAProxy each contribute to an HA endpoint?",
+      "back": "keepalived moves a virtual IP between hosts with VRRP and a health check; HAProxy forwards TCP connections from that IP to every healthy API server.",
+      "references": [
+        "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md"
+      ]
+    },
+    {
+      "id": "haproxy-port",
+      "front": "Why does HAProxy on a control plane node use a port such as 8443?",
+      "back": "The API server already binds 6443 on all addresses, including the VIP; the endpoint then becomes `VIP_NAME:8443`.",
+      "references": [
+        "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md"
+      ]
+    },
+    {
+      "id": "kube-vip",
+      "front": "What does kube-vip provide for the control plane?",
+      "back": "A static Pod per control plane node that manages the API VIP, in ARP mode with Lease-based leader election or in BGP mode.",
+      "references": [
+        "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md",
+        "https://kube-vip.io/docs/installation/static/"
+      ]
+    },
+    {
+      "id": "kube-vip-129",
+      "front": "Why must kube-vip use super-admin.conf during `kubeadm init` since v1.29?",
+      "back": "admin.conf's identity gets its permissions through a binding created only after the API server runs; super-admin.conf works during bootstrap. Switch back to admin.conf afterwards.",
+      "references": [
+        "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md"
+      ]
+    },
+    {
+      "id": "kubernetes-svc",
+      "front": "Where does the `kubernetes` Service in the default namespace send Pod traffic?",
+      "back": "To the API servers' own advertise addresses, which each API server registers and refreshes with a short-lived lease; not to the external load balancer.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "leader-elect-flags",
+      "front": "What are the default leader-election timings of the scheduler and controller manager?",
+      "back": "`--leader-elect-lease-duration=15s`, `--leader-elect-renew-deadline=10s`, `--leader-elect-retry-period=2s`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "leases-names",
+      "front": "Which Lease objects hold the scheduler and controller manager leadership?",
+      "back": "`kube-scheduler` and `kube-controller-manager` in the `kube-system` namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "holder-format",
+      "front": "How do you read the active node from a leader-election Lease?",
+      "back": "`spec.holderIdentity` is the hostname, an underscore, and a random ID, for example `cp2_0b9d3c1e-...`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/lease-v1/"
+      ]
+    },
+    {
+      "id": "lease-transitions",
+      "front": "What does a growing `spec.leaseTransitions` on a leader Lease indicate?",
+      "back": "Leadership keeps changing, usually because the leader cannot renew within the renew deadline due to slow API servers or etcd.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/lease-v1/"
+      ]
+    },
+    {
+      "id": "apiserver-identity",
+      "front": "What are the `apiserver-<hash>` Leases in kube-system?",
+      "back": "Identity Leases, one per API server, labelled `apiserver.kubernetes.io/identity=kube-apiserver`. They count API servers; they are not an election.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "cle",
+      "front": "What is the status of coordinated leader election in v1.37?",
+      "back": "Beta and disabled by default (feature gate CoordinatedLeaderElection plus the coordination.k8s.io/v1beta1 API). It picks leaders from LeaseCandidate objects, preferring the oldest version.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/coordinated-leader-election/"
+      ]
+    },
+    {
+      "id": "upload-certs",
+      "front": "What does `kubeadm init --upload-certs` store, and for how long?",
+      "back": "The shared certificates, encrypted, in the `kubeadm-certs` Secret in kube-system. The Secret and its key expire after two hours.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "cert-key-format",
+      "front": "What is the kubeadm certificate key, and how do you generate one?",
+      "back": "A hex-encoded 32-byte AES key that decrypts the kubeadm-certs Secret. `kubeadm certs certificate-key` generates one.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "reupload",
+      "front": "How do you get a new certificate key after the two-hour window?",
+      "back": "Run `sudo kubeadm init phase upload-certs --upload-certs` on an existing control plane node; it prints the new key.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init-phase/"
+      ]
+    },
+    {
+      "id": "token-ttl",
+      "front": "How long is a kubeadm bootstrap token valid by default, and how do you print a new join command?",
+      "back": "24 hours. `kubeadm token create --print-join-command`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "cp-join-print",
+      "front": "How do you print a complete control plane join command?",
+      "back": "`kubeadm token create --print-join-command --certificate-key KEY`, with KEY from `kubeadm init phase upload-certs --upload-certs`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "join-flags",
+      "front": "Which two flags turn a `kubeadm join` into a control plane join with uploaded certificates?",
+      "back": "`--control-plane` and `--certificate-key KEY`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "config-certkey",
+      "front": "How do you set the certificate key when using `kubeadm init --config`?",
+      "back": "Use the `certificateKey` field in InitConfiguration (and in JoinConfiguration under `controlPlane`); `--config` cannot be mixed with `--certificate-key`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "shared-certs",
+      "front": "Which certificates must be identical on all control plane nodes?",
+      "back": "`ca.crt`/`ca.key`, `sa.key`/`sa.pub`, `front-proxy-ca.crt`/`front-proxy-ca.key`, and for stacked etcd `etcd/ca.crt`/`etcd/ca.key`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "join-etcd",
+      "front": "How does `kubeadm join --control-plane` add the local etcd member?",
+      "back": "It adds it as a learner, writes the etcd static Pod manifest with `--initial-cluster-state=existing`, and promotes it to a voter once it is in sync.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+        "https://etcd.io/docs/v3.7/learning/design-learner/"
+      ]
+    },
+    {
+      "id": "cp-taint",
+      "front": "Which taint and label does kubeadm put on a control plane node?",
+      "back": "Taint `node-role.kubernetes.io/control-plane:NoSchedule` and label `node-role.kubernetes.io/control-plane`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/"
+      ]
+    },
+    {
+      "id": "coredns-spread",
+      "front": "How do you spread CoreDNS after joining more control plane nodes?",
+      "back": "`kubectl -n kube-system rollout restart deployment coredns`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "etcdctl-kubeadm",
+      "front": "Which TLS files does etcdctl need on a kubeadm control plane node?",
+      "back": "`--cacert /etc/kubernetes/pki/etcd/ca.crt` plus a client pair from the same directory, such as `server.crt`/`server.key` or `healthcheck-client.crt`/`healthcheck-client.key`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "etcdctl-no-api",
+      "front": "How do you run etcdctl in the etcd container when the API server is down?",
+      "back": "On the node: `sudo crictl ps --name etcd`, then `sudo crictl exec CONTAINER_ID etcdctl ...`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "etcd-probes",
+      "front": "Which endpoint do kubeadm's etcd probes use?",
+      "back": "`http://127.0.0.1:2381/livez` and `/readyz` on the metrics listener set by `--listen-metrics-urls`.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/monitoring/"
+      ]
+    },
+    {
+      "id": "readyz-etcd",
+      "front": "How do you see whether an API server can reach etcd?",
+      "back": "`kubectl get --raw='/readyz?verbose'` and look for `[+]etcd ok`; through the load balancer this tests one API server at random.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "etcd-flag-change",
+      "front": "How do you change an etcd flag on a stacked kubeadm cluster without an outage?",
+      "back": "Add it under `etcd.local.extraArgs` in the kubeadm-config ConfigMap, then edit `/etc/kubernetes/manifests/etcd.yaml` one node at a time, waiting for health between nodes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-reconfigure/"
+      ]
+    },
+    {
+      "id": "replace-dead",
+      "front": "What is the sequence to replace a destroyed stacked control plane node?",
+      "back": "`etcdctl member remove ID` on a healthy member, `kubectl delete node NAME`, rebuild the machine, generate a fresh control plane join command, join, verify the member list.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "retire-healthy",
+      "front": "How do you retire a healthy control plane node cleanly?",
+      "back": "Run `sudo kubeadm reset` on it (its remove-etcd-member phase removes the member), then `kubectl delete node NAME`; reset does not delete the Node object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/"
+      ]
+    },
+    {
+      "id": "lost-quorum-intact",
+      "front": "Two of three members went down but their disks are intact. How do you recover?",
+      "back": "Bring them back up. Once a quorum runs, the members elect a leader and the cluster resumes with every committed write.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/failures/"
+      ]
+    },
+    {
+      "id": "lost-quorum-permanent",
+      "front": "What are the options when a majority of members is lost permanently?",
+      "back": "Restore from an etcd snapshot (the cluster lifecycle objective), or start the survivor with `--force-new-cluster`, remove the flag afterwards, and rejoin rebuilt nodes one at a time.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/recovery/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "lb-down-evictions",
+      "front": "Why are Pods not evicted when the load balancer outage makes every node NotReady?",
+      "back": "When no node in the cluster is healthy, the node lifecycle controller assumes a control plane connectivity problem and performs no evictions.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "five-nodes",
+      "front": "When do five control plane nodes make sense?",
+      "back": "When the cluster must survive an unplanned failure while another node is down for maintenance: five etcd members tolerate two failures.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "kind-ha",
+      "front": "How do you build an HA control plane locally for practice?",
+      "back": "A kind config with three `role: control-plane` nodes; kind adds an `external-load-balancer` container and points the kubeconfig at it.",
+      "references": [
+        "https://kind.sigs.k8s.io/docs/user/configuration/"
+      ]
+    }
+  ]
+}

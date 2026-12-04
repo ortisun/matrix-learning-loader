@@ -1,55 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" font-family="system-ui, sans-serif">
-  <title>From image reference to running process: the container runtime stack</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 640" role="img" aria-labelledby="title desc">
+  <title id="title">From image reference to running process: the containerd and runc stack</title>
+  <desc id="desc">On the control path the kubelet calls containerd over CRI, containerd starts a shim over ttrpc, the shim runs runc with a bundle, and runc creates the container process and exits. On the image path containerd fetches the manifest, config and layer blobs from a registry, stores them by digest and unpacks them into overlayfs snapshots that become the root filesystem. containerd writes config.json from the image config and the CRI request.</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    <marker id="a7o-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
     </marker>
   </defs>
-  <g font-size="16" fill="#6b7280" font-weight="600">
-    <text x="40" y="34">Control path</text>
-    <text x="460" y="34">Image path</text>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="40" y="30" font-weight="700" fill="#6b7280">Control path</text>
+    <text x="560" y="30" font-weight="700" fill="#6b7280">Image path</text>
+
+    <!-- Control path boxes -->
+    <rect x="40" y="44" width="300" height="60" rx="10" fill="#2f6fde" fill-opacity="0.10" stroke="#2f6fde" stroke-width="2"/>
+    <text x="190" y="70" text-anchor="middle" font-weight="700" font-size="16">kubelet</text>
+    <text x="190" y="91" text-anchor="middle" font-size="13" fill="#6b7280">CRI client</text>
+
+    <rect x="40" y="164" width="300" height="60" rx="10" fill="#2f6fde" fill-opacity="0.10" stroke="#2f6fde" stroke-width="2"/>
+    <text x="190" y="190" text-anchor="middle" font-weight="700" font-size="16">containerd</text>
+    <text x="190" y="211" text-anchor="middle" font-size="13" fill="#6b7280">CRI plugin · writes config.json</text>
+
+    <rect x="40" y="284" width="300" height="60" rx="10" fill="#6b7280" fill-opacity="0.10" stroke="#6b7280" stroke-width="2"/>
+    <text x="190" y="310" text-anchor="middle" font-weight="700" font-size="16">containerd-shim-runc-v2</text>
+    <text x="190" y="331" text-anchor="middle" font-size="13" fill="#6b7280">parent and reaper of the container</text>
+
+    <rect x="40" y="404" width="300" height="60" rx="10" fill="#6b7280" fill-opacity="0.10" stroke="#6b7280" stroke-width="2"/>
+    <text x="190" y="430" text-anchor="middle" font-weight="700" font-size="16">runc</text>
+    <text x="190" y="451" text-anchor="middle" font-size="13" fill="#6b7280">OCI runtime · exits after start</text>
+
+    <rect x="40" y="524" width="300" height="60" rx="10" fill="#0f8a6a" fill-opacity="0.10" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="190" y="550" text-anchor="middle" font-weight="700" font-size="16">Container process</text>
+    <text x="190" y="571" text-anchor="middle" font-size="13" fill="#6b7280">PID 1 in its own namespaces and cgroup</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#a7o-arrow)">
+      <path d="M190 106 L190 162"/>
+      <path d="M190 226 L190 282"/>
+      <path d="M190 346 L190 402"/>
+      <path d="M190 466 L190 522"/>
+    </g>
+    <text x="202" y="130" font-size="13" fill="#6b7280">CRI: PullImage,</text>
+    <text x="202" y="148" font-size="13" fill="#6b7280">CreateContainer, StartContainer</text>
+    <text x="202" y="259" font-size="13" fill="#6b7280">ttrpc task API</text>
+    <text x="202" y="379" font-size="13" fill="#6b7280">runc create, runc start</text>
+    <text x="202" y="499" font-size="13" fill="#6b7280">clone, cgroups, exec</text>
+
+    <!-- Image path boxes -->
+    <rect x="560" y="44" width="320" height="60" rx="10" fill="#c2410c" fill-opacity="0.10" stroke="#c2410c" stroke-width="2"/>
+    <text x="720" y="70" text-anchor="middle" font-weight="700" font-size="16">Registry</text>
+    <text x="720" y="91" text-anchor="middle" font-size="13" fill="#6b7280">OCI distribution API over HTTPS</text>
+
+    <rect x="560" y="164" width="320" height="60" rx="10" fill="#c2410c" fill-opacity="0.10" stroke="#c2410c" stroke-width="2"/>
+    <text x="720" y="190" text-anchor="middle" font-weight="700" font-size="16">Index → manifest → config</text>
+    <text x="720" y="211" text-anchor="middle" font-size="13" fill="#6b7280">platform chosen, blobs listed by digest</text>
+
+    <rect x="560" y="284" width="320" height="60" rx="10" fill="#c2410c" fill-opacity="0.10" stroke="#c2410c" stroke-width="2"/>
+    <text x="720" y="310" text-anchor="middle" font-weight="700" font-size="16">Content store</text>
+    <text x="720" y="331" text-anchor="middle" font-size="13" fill="#6b7280">compressed layer tars, verified by sha256</text>
+
+    <rect x="560" y="404" width="320" height="60" rx="10" fill="#6b7280" fill-opacity="0.10" stroke="#6b7280" stroke-width="2"/>
+    <text x="720" y="430" text-anchor="middle" font-weight="700" font-size="16">overlayfs snapshotter</text>
+    <text x="720" y="451" text-anchor="middle" font-size="13" fill="#6b7280">read-only layers + writable upper</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#a7o-arrow)">
+      <path d="M720 106 L720 162"/>
+      <path d="M720 226 L720 282"/>
+      <path d="M720 346 L720 402"/>
+      <path d="M558 434 L342 434"/>
+    </g>
+    <text x="732" y="139" font-size="13" fill="#6b7280">GET manifests, blobs</text>
+    <text x="732" y="259" font-size="13" fill="#6b7280">download, verify</text>
+    <text x="732" y="379" font-size="13" fill="#6b7280">unpack layers</text>
+    <text x="450" y="424" text-anchor="middle" font-size="13" fill="#6b7280">rootfs</text>
+
+    <path d="M342 194 L450 194 L450 74 L556 74" stroke="#c2410c" stroke-width="2" fill="none" stroke-dasharray="7 5" marker-end="url(#a7o-arrow)"/>
+    <text x="460" y="130" font-size="13" fill="#c2410c">pull on</text>
+    <text x="460" y="148" font-size="13" fill="#c2410c">PullImage</text>
+
+    <text x="40" y="614" font-size="13" fill="#6b7280">Bundle for runc = config.json (image config + CRI request) + rootfs (snapshot). The shim keeps running,</text>
+    <text x="40" y="632" font-size="13" fill="#6b7280">so containerd can restart or upgrade without killing containers.</text>
   </g>
-  <g fill="none" stroke-width="2">
-    <rect x="40" y="50" width="300" height="56" rx="8" fill="#2f6fde" fill-opacity="0.12" stroke="#2f6fde"/>
-    <rect x="40" y="150" width="300" height="56" rx="8" fill="#2f6fde" fill-opacity="0.12" stroke="#2f6fde"/>
-    <rect x="40" y="250" width="300" height="56" rx="8" fill="#6b7280" fill-opacity="0.12" stroke="#6b7280"/>
-    <rect x="40" y="350" width="300" height="56" rx="8" fill="#6b7280" fill-opacity="0.12" stroke="#6b7280"/>
-    <rect x="40" y="450" width="300" height="56" rx="8" fill="#0f8a6a" fill-opacity="0.12" stroke="#0f8a6a"/>
-    <rect x="460" y="50" width="300" height="56" rx="8" fill="#c2410c" fill-opacity="0.12" stroke="#c2410c"/>
-    <rect x="460" y="150" width="300" height="56" rx="8" fill="#c2410c" fill-opacity="0.12" stroke="#c2410c"/>
-    <rect x="460" y="250" width="300" height="56" rx="8" fill="#c2410c" fill-opacity="0.12" stroke="#c2410c"/>
-    <rect x="460" y="350" width="300" height="56" rx="8" fill="#6b7280" fill-opacity="0.12" stroke="#6b7280"/>
-  </g>
-  <g fill="currentColor" font-size="16" text-anchor="middle">
-    <text x="190" y="84"><tspan font-weight="600">kubelet</tspan> (CRI client)</text>
-    <text x="190" y="184"><tspan font-weight="600">containerd</tspan> CRI plugin</text>
-    <text x="190" y="284"><tspan font-weight="600">containerd-shim-runc-v2</tspan></text>
-    <text x="190" y="384"><tspan font-weight="600">runc</tspan> (exits after start)</text>
-    <text x="190" y="484"><tspan font-weight="600">Container process</tspan></text>
-    <text x="610" y="84"><tspan font-weight="600">Registry</tspan> (OCI distribution)</text>
-    <text x="610" y="184"><tspan font-weight="600">Index / manifest</tspan> + config</text>
-    <text x="610" y="284"><tspan font-weight="600">Layers</tspan> (tar, by digest)</text>
-    <text x="610" y="378"><tspan font-weight="600">Snapshotter</tspan> (overlayfs)</text>
-    <text x="610" y="398" font-size="15">rootfs + config.json bundle</text>
-  </g>
-  <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#arr)">
-    <path d="M190 106 L190 148"/>
-    <path d="M190 206 L190 248"/>
-    <path d="M190 306 L190 348"/>
-    <path d="M190 406 L190 448"/>
-    <path d="M610 106 L610 148"/>
-    <path d="M610 206 L610 248"/>
-    <path d="M610 306 L610 348"/>
-    <path d="M460 378 L342 378"/>
-    <path d="M340 178 L430 178 L430 78 L458 78" stroke-dasharray="6 5"/>
-  </g>
-  <g fill="currentColor" font-size="15">
-    <text x="200" y="133">RunPodSandbox, CreateContainer</text>
-    <text x="200" y="233">ttrpc task API</text>
-    <text x="200" y="333">runc create / start</text>
-    <text x="200" y="433">namespaces + cgroups, PID 1</text>
-    <text x="346" y="198">PullImage</text>
-    <text x="356" y="370">bundle</text>
-  </g>
-  <text x="40" y="540" font-size="15" fill="#6b7280">The shim stays as the parent of the container so containerd can restart without killing it.</text>
 </svg>

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-serving-csr-manual",
+    "stem": "You set serverTLSBootstrap: true in the KubeletConfiguration. New kubelet-serving CSRs stay Pending. Why?",
+    "options": [
+      {
+        "id": "broken",
+        "text": "kubeadm does not support serverTLSBootstrap, so the kubelet keeps retrying the request forever"
+      },
+      {
+        "id": "manual",
+        "text": "kube-controller-manager never auto-approves kubelet-serving CSRs; approve them yourself"
+      },
+      {
+        "id": "token",
+        "text": "The bootstrap token expired, so the kubelet can no longer authenticate the serving CSRs"
+      },
+      {
+        "id": "rotate",
+        "text": "rotateCertificates must be set to false so the kubelet stops competing for the same signer"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "manual",
+    "correct_feedback": "Serving certificates assert network names that the approver cannot verify, so they wait for a person or a dedicated approver controller. kubectl certificate approve <name> approves one after you check its names.",
+    "incorrect_feedback": "kubeadm documents this setting. The kubelet authenticates these CSRs with its client certificate, not the token, and rotateCertificates concerns the client certificate and its own signer."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+  ]
+}

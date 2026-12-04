@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-1-anonymous-requests",
+    "stem": "A curl request without any credentials to https://cp:6443/livez returns 200, while the same request to /api/v1/namespaces/default/pods returns 403. What is happening?",
+    "options": [
+      {
+        "id": "tls-only",
+        "text": "The API server authenticated the request by its source IP and trusts the node network"
+      },
+      {
+        "id": "livez-unprotected",
+        "text": "Health endpoints are served on a separate port that skips authorization entirely"
+      },
+      {
+        "id": "anonymous",
+        "text": "The request runs as system:anonymous, which may only read health and version endpoints"
+      },
+      {
+        "id": "misconfigured",
+        "text": "The cluster runs with AlwaysAllow, which allows /livez but still protects Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "anonymous",
+    "correct_feedback": "With anonymous authentication enabled (the default), a request without credentials becomes system:anonymous / system:unauthenticated. system:public-info-viewer grants get on /livez, /readyz, /healthz and /version to that group; nothing grants Pods.",
+    "incorrect_feedback": "Kubernetes does not authenticate by source IP. /livez is on the same secure port and goes through authorization. AlwaysAllow would allow the Pods request too."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

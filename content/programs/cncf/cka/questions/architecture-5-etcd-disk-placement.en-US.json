@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-etcd-disk-placement",
+    "stem": "Your platform team plans to place etcd's data directory on the same network-attached volume that stores container logs and images. What is the main risk?",
+    "options": [
+      {
+        "id": "capacity",
+        "text": "The space quota would start counting the container log files on that volume"
+      },
+      {
+        "id": "latency",
+        "text": "Competing I/O raises fsync latency and triggers leader elections"
+      },
+      {
+        "id": "security",
+        "text": "etcd would be able to read the container logs stored on the same volume"
+      },
+      {
+        "id": "none",
+        "text": "None, because etcd keeps its working set in memory and rarely touches the disk"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "latency",
+    "correct_feedback": "etcd fsyncs its write-ahead log on every commit, so it is highly sensitive to disk latency. The FAQ attributes most heartbeat and apply warnings to slow or shared disks; dedicated SSD or NVMe storage avoids them.",
+    "incorrect_feedback": "The quota measures only etcd's own database. File visibility is not the operational issue. etcd memory-maps its data but fsyncs every commit to its write-ahead log, so the disk determines its stability."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/faq/",
+    "https://etcd.io/docs/v3.7/metrics/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-readindex",
+    "stem": "How does etcd serve a linearizable read without appending an entry to the Raft log?",
+    "options": [
+      {
+        "id": "any-member",
+        "text": "Any member answers from its local state, since every member applies the same log in order"
+      },
+      {
+        "id": "noop-per-read",
+        "text": "The leader appends a no-op entry for each read and answers once that entry commits"
+      },
+      {
+        "id": "leader-cache",
+        "text": "The leader answers from memory without contacting followers, since it has the newest data"
+      },
+      {
+        "id": "read-index",
+        "text": "The leader confirms its leadership with a quorum, and the read waits for its commit index"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "read-index",
+    "correct_feedback": "This ReadIndex technique guarantees that the answer includes every write committed before the read began, while avoiding the cost of a log entry per read.",
+    "incorrect_feedback": "A follower's local state can lag, which is exactly what a serializable read accepts. A no-op per read would work but is what ReadIndex avoids. A deposed leader that does not know it was replaced would serve stale data, so it must confirm leadership first."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/learning/api_guarantees/",
+    "https://raft.github.io/raft.pdf"
+  ]
+}

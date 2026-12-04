@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-kube-vip-super-admin",
+    "stem": "On Kubernetes v1.37, the kube-vip static Pod on the first control plane node logs `forbidden` errors during `kubeadm init`, and the VIP never comes up. Its manifest mounts /etc/kubernetes/admin.conf. What is the documented workaround?",
+    "options": [
+      {
+        "id": "rbac-binding",
+        "text": "Create a ClusterRoleBinding for kube-vip's identity before running kubeadm init"
+      },
+      {
+        "id": "super-admin",
+        "text": "Mount super-admin.conf during init, then switch back to admin.conf"
+      },
+      {
+        "id": "kubelet-conf",
+        "text": "Mount the kubelet's kubelet.conf, which is authorized during bootstrap"
+      },
+      {
+        "id": "no-leader",
+        "text": "Disable leader election in kube-vip so it does not need the API at all"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "super-admin",
+    "correct_feedback": "Since v1.29, admin.conf's identity receives its permissions through a binding that kubeadm creates once the API server runs, so it cannot act during bootstrap. super-admin.conf has unconditional access and bridges that window.",
+    "incorrect_feedback": "You cannot create objects before the API server exists. The kubelet's identity lacks the Lease permissions kube-vip needs. Disabling leader election in ARP mode would let several nodes claim the same VIP."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md",
+    "https://kube-vip.io/docs/installation/static/"
+  ]
+}

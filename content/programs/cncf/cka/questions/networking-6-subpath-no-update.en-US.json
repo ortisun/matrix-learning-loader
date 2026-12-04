@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-subpath-no-update",
+    "stem": "A team runs its own CoreDNS for a lab and mounts the Corefile from a ConfigMap with subPath: Corefile. Edits to the ConfigMap never take effect, even after ten minutes. Why?",
+    "options": [
+      {
+        "id": "subpath",
+        "text": "Files mounted with subPath do not receive ConfigMap updates"
+      },
+      {
+        "id": "reload-missing",
+        "text": "The reload plugin works only for CoreDNS running in kube-system"
+      },
+      {
+        "id": "immutable",
+        "text": "ConfigMaps consumed as volumes become immutable once mounted"
+      },
+      {
+        "id": "checksum",
+        "text": "reload ignores Corefile changes smaller than one kilobyte"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "subpath",
+    "correct_feedback": "The kubelet updates projected ConfigMap files through a symlink swap in the volume directory. A subPath mount binds one file directly and is never updated, so reload sees no change. Mount the whole ConfigMap as a directory, as kubeadm does at /etc/coredns.",
+    "incorrect_feedback": "reload is not tied to a namespace. A ConfigMap becomes immutable only if immutable: true is set explicitly, and mounting it does not change that. reload compares a SHA512 checksum, so a change of any size counts."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/configmap/",
+    "https://coredns.io/plugins/reload/"
+  ]
+}

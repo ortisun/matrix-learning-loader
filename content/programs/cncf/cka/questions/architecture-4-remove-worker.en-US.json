@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-remove-worker",
+    "stem": "Worker node w5 is being decommissioned. Which sequence removes it cleanly?",
+    "options": [
+      {
+        "id": "delete-first",
+        "text": "kubectl delete node w5, kubeadm reset on w5, then power it off"
+      },
+      {
+        "id": "reset-only",
+        "text": "kubeadm reset on w5; the Node object is then garbage-collected"
+      },
+      {
+        "id": "drain-reset-delete",
+        "text": "Drain w5 with kubectl, run kubeadm reset on w5, then kubectl delete node w5"
+      },
+      {
+        "id": "cordon",
+        "text": "kubectl cordon w5, power it off, and let node lifecycle clean up"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "drain-reset-delete",
+    "correct_feedback": "Draining moves the workloads away gracefully and respects budgets, kubeadm reset reverts the node's local kubeadm state, and deleting the Node removes it from the API.",
+    "incorrect_feedback": "Deleting the Node first skips graceful eviction and PodDisruptionBudgets. kubeadm reset does not delete the Node object, and nothing garbage-collects it. Cordon plus power-off leaves the Pods to fail over only after node failure timeouts, and the Node object stays."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+  ]
+}

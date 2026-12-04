@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-no-shell-in-coredns",
+    "stem": "You run kubectl -n kube-system exec -it coredns-7c65d6cfc9-x2r4k -- sh to test DNS from inside CoreDNS and it fails with 'executable file not found'. What is the right way to test from that Pod's network namespace?",
+    "options": [
+      {
+        "id": "privileged",
+        "text": "Recreate the CoreDNS Pod with privileged: true so that exec can start a shell"
+      },
+      {
+        "id": "image",
+        "text": "Temporarily swap the CoreDNS image for a busybox build that includes a shell"
+      },
+      {
+        "id": "node",
+        "text": "SSH to the node and run dig there, since it shares the Pod's network namespace"
+      },
+      {
+        "id": "debug",
+        "text": "Attach an ephemeral container with kubectl debug --target=coredns and a tools image"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "debug",
+    "correct_feedback": "The CoreDNS image contains only its binary, so there is no shell to exec. kubectl -n kube-system debug -it POD --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --target=coredns adds an ephemeral container that joins the Pod's network namespace and brings dig and nslookup.",
+    "incorrect_feedback": "Privilege does not add a shell to an image. Swapping the production image changes the thing you are trying to test. The node has its own network namespace and resolver configuration; CoreDNS does not run on the host network in kubeadm clusters."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

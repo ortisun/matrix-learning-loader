@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-tc-flag-tcp-fallback",
+    "stem": "A namespace policy allows egress to the CoreDNS Pods on UDP 53 only. Small lookups work, but resolving a headless Service with 60 ready Pods fails. What is the most likely mechanism?",
+    "options": [
+      {
+        "id": "ttl",
+        "text": "Headless answers carry TTL 0, so the client's resolver discards every record"
+      },
+      {
+        "id": "limit",
+        "text": "CoreDNS caps one answer at 32 A records and returns SERVFAIL for larger endpoint sets"
+      },
+      {
+        "id": "ndots",
+        "text": "ndots:5 sends the headless name through the search list until the lookup times out"
+      },
+      {
+        "id": "tcp",
+        "text": "The answer exceeds the UDP size, and the client's TCP retry on port 53 is blocked"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tcp",
+    "correct_feedback": "When an answer exceeds the UDP payload size (512 bytes classically, or the EDNS(0) buffer), the server returns a truncated response with the tc flag, and the client must repeat the query over TCP. Allowing only UDP 53 breaks exactly the large answers. DNS egress rules should allow both UDP and TCP 53.",
+    "incorrect_feedback": "CoreDNS applies the kubernetes plugin's TTL (30 s in kubeadm) to headless answers, not 0. It has no 32-record cap and does not answer SERVFAIL for large endpoint sets. The search candidates for an unqualified name return NXDOMAIN in milliseconds; they do not cause a timeout, and a fully qualified name skips them entirely."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc7766",
+    "https://www.rfc-editor.org/rfc/rfc6891",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

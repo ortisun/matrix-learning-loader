@@ -1,0 +1,219 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "deck": "architecture-3-bootstrap-trust",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Bootstrapping trust: tokens, pinning and CSRs",
+  "cards": [
+    {
+      "id": "token-secret",
+      "front": "How is a bootstrap token stored in the cluster?",
+      "back": "As a Secret `bootstrap-token-<token-id>` of type `bootstrap.kubernetes.io/token` in kube-system, with token-id, token-secret, expiration, usage-bootstrap-* and auth-extra-groups.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "first-contact",
+      "front": "What is the first-contact problem when a node joins a cluster?",
+      "back": "Neither side has a credential the other trusts yet: the node cannot verify the API server's certificate without the CA, and the API server cannot know the node was invited.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "handshake-proves",
+      "front": "What does a TLS handshake prove on its own?",
+      "back": "That the peer holds the private key for the certificate it presented. Whether that certificate is the right one depends on the chain check against a CA the client already trusts.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "tofu",
+      "front": "What is trust on first use (TOFU)?",
+      "back": "Accepting the key seen on first contact and remembering it, as SSH does with known_hosts. It detects later changes but cannot protect the first connection.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7469"
+      ]
+    },
+    {
+      "id": "pin",
+      "front": "What is public-key pinning?",
+      "back": "Telling a client in advance the hash of the key it must see, obtained out of band, so it rejects any other key, even on first contact.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7469"
+      ]
+    },
+    {
+      "id": "spki",
+      "front": "What exactly does kubeadm's CA hash cover?",
+      "back": "The SHA-256 of the CA certificate's DER-encoded SubjectPublicKeyInfo: the key algorithm and public key, not the whole certificate.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+        "https://www.rfc-editor.org/rfc/rfc7469"
+      ]
+    },
+    {
+      "id": "pin-public",
+      "front": "Is the discovery CA hash a secret?",
+      "back": "No. It is the fingerprint of a public key and protects the node against a fake control plane. The bootstrap token is the secret.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/"
+      ]
+    },
+    {
+      "id": "hmac",
+      "front": "What does an HMAC prove?",
+      "back": "That the sender knows the shared key and that the message was not changed. Anyone with the key can verify it; without the key nobody can forge it.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc2104"
+      ]
+    },
+    {
+      "id": "jws-detached",
+      "front": "What is a detached JWS?",
+      "back": "A JSON Web Signature whose payload is omitted (header..signature) because the verifier already has the content.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7515",
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "cluster-info-jws",
+      "front": "How is the cluster-info ConfigMap signed?",
+      "back": "For each signing token, the key jws-kubeconfig-<token-id> holds a detached HS256 (HMAC-SHA256) JWS over the kubeconfig, keyed with the token secret. The bootstrapsigner controller maintains it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "token-halves",
+      "front": "Why is a bootstrap token split into an ID and a secret?",
+      "back": "The 6-character ID is public: it names the Secret, the user system:bootstrap:<id> and the JWS key. The 16-character secret grants access and is never logged.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "token-user",
+      "front": "As whom does a bootstrap token authenticate?",
+      "back": "User system:bootstrap:<token-id>, group system:bootstrappers plus the token's auth-extra-groups (kubeadm: system:bootstrappers:kubeadm:default-node-token).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "bootstrap-controllers",
+      "front": "Which controller manager controllers support bootstrap tokens?",
+      "back": "bootstrapsigner signs cluster-info for valid tokens; tokencleaner deletes expired token Secrets. The API server needs --enable-bootstrap-token-auth. kubeadm enables all three.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "csr-idea",
+      "front": "What is a certificate signing request?",
+      "back": "A PKCS #10 message with the requested subject and the requester's public key, signed with its private key to prove possession. The CA signs a certificate without ever seeing the private key.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "kubelet-client-signer",
+      "front": "Which signer issues kubelet client certificates?",
+      "back": "kubernetes.io/kube-apiserver-client-kubelet, for CN=system:node:<name>, O=system:nodes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "kubelet-serving-signer",
+      "front": "Are kubelet serving certificate CSRs approved automatically?",
+      "back": "No. CSRs for kubernetes.io/kubelet-serving (requested when serverTLSBootstrap: true) must be approved by a person or a dedicated controller, for example `kubectl certificate approve <name>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "autoapprove-bindings",
+      "front": "Which kubeadm ClusterRoleBindings enable kubelet TLS bootstrapping?",
+      "back": "kubeadm:kubelet-bootstrap (create CSRs), kubeadm:node-autoapprove-bootstrap (auto-approve new node client CSRs) and kubeadm:node-autoapprove-certificate-rotation (auto-approve renewals by system:nodes).",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "kubelet-key-location",
+      "front": "Where does the kubelet keep its rotated client certificate and key?",
+      "back": "/var/lib/kubelet/pki/kubelet-client-current.pem, a symlink to the current combined certificate and key file.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "aes-gcm",
+      "front": "What does AES-GCM provide that plain encryption does not?",
+      "back": "Authentication: a tag over the ciphertext, so tampering makes decryption fail instead of yielding altered data. Each encryption needs a unique nonce.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+      ]
+    },
+    {
+      "id": "certificate-key",
+      "front": "What is kubeadm's certificate key?",
+      "back": "32 random bytes (an AES-256-GCM key) printed as 64 hex characters, used to encrypt the shared CA keys in the kubeadm-certs Secret. `kubeadm certs certificate-key` generates one.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-certs/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "lifetimes",
+      "front": "Default lifetimes of kubeadm bootstrap credentials?",
+      "back": "Certificate key and kubeadm-certs Secret: 2 hours. Bootstrap token: 24 hours. Leaf certificates: 1 year. CAs: 10 years.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "unsafe-skip",
+      "front": "What does --discovery-token-unsafe-skip-ca-verification trade away?",
+      "back": "CA pinning. The node accepts the CA in cluster-info if the JWS verifies, so anyone who knows the token and can intercept traffic can impersonate the control plane.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/"
+      ]
+    },
+    {
+      "id": "token-entropy",
+      "front": "Roughly how much entropy does a bootstrap token secret have?",
+      "back": "16 characters from 36 symbols: about 82 bits, ample for a credential that lives hours.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "anonymous-cluster-info",
+      "front": "Why can cluster-info be read without credentials?",
+      "back": "kubeadm grants anonymous users get on that one ConfigMap in kube-public, because a joining node has no credentials before discovery. Its contents are public anyway; integrity comes from the JWS and the CA pin.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "discovery-file",
+      "front": "What is file-based discovery in kubeadm join?",
+      "back": "`--discovery-file <path or https URL>` supplies a kubeconfig that already contains the CA and API server address; trust comes from how the file was delivered.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/"
+      ]
+    }
+  ]
+}

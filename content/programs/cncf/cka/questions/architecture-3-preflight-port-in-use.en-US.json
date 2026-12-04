@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-preflight-port-in-use",
+    "stem": "A first kubeadm init failed in wait-control-plane. You fixed the cause and ran kubeadm init again, which now fails preflight with errors for Port-6443 and FileAvailable--etc-kubernetes-manifests-kube-apiserver.yaml. What should you do?",
+    "options": [
+      {
+        "id": "reset",
+        "text": "Run kubeadm reset -f on the node, then run kubeadm init again"
+      },
+      {
+        "id": "ignore-all",
+        "text": "Rerun kubeadm init with --ignore-preflight-errors=all to proceed"
+      },
+      {
+        "id": "kill",
+        "text": "Delete only the four manifest files and rerun kubeadm init"
+      },
+      {
+        "id": "restart",
+        "text": "Restart containerd to free port 6443, then rerun kubeadm init"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reset",
+    "correct_feedback": "The first attempt left manifests, a running API server and possibly an etcd data directory. kubeadm reset returns the node to a clean state, so preflight can verify it again.",
+    "incorrect_feedback": "Ignoring all checks builds on leftovers and hides real problems. Deleting manifests leaves /var/lib/etcd and the failed run's files. Port 6443 belongs to the API server static Pod, which the kubelet restarts after containerd comes back."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/"
+  ]
+}

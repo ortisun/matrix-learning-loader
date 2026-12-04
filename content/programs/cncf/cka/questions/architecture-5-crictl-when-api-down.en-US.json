@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-crictl-when-api-down",
+    "stem": "The API server on every control plane node is failing, so `kubectl exec` into the etcd Pod is impossible. How do you run etcdctl from the etcd container on cp1?",
+    "options": [
+      {
+        "id": "docker",
+        "text": "Run docker exec etcd-cp1 etcdctl ... with the Pod name as the container"
+      },
+      {
+        "id": "kubelet-api",
+        "text": "Call the kubelet's /exec endpoint on port 10250 with curl"
+      },
+      {
+        "id": "crictl",
+        "text": "Find the container with crictl ps --name etcd, then crictl exec it"
+      },
+      {
+        "id": "static-edit",
+        "text": "Add etcdctl as a second container in the etcd static Pod manifest"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl",
+    "correct_feedback": "crictl talks to the container runtime through CRI on the node and needs no API server, so it is the standard tool for inspecting static Pods when the control plane is down.",
+    "incorrect_feedback": "kubeadm clusters run containerd or CRI-O, not Docker, and the Pod name is not a container name. The kubelet's exec endpoint needs authentication and is awkward to use by hand. Editing the manifest restarts etcd and does not give you a shell."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

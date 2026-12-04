@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-pending-coredns-scheduling",
+    "stem": "On a two-node cluster, both CoreDNS replicas run on the same worker. The worker fails and cluster DNS is unavailable until replacement Pods start elsewhere. kubeadm's Deployment already has a preferred Pod anti-affinity. Why were both replicas on one node, and what makes it stricter?",
+    "options": [
+      {
+        "id": "preferred",
+        "text": "Preferred anti-affinity only scores; add required anti-affinity or a spread constraint"
+      },
+      {
+        "id": "bug",
+        "text": "The scheduler skips anti-affinity for kube-system Pods; pin replicas with a nodeSelector"
+      },
+      {
+        "id": "taint",
+        "text": "The control-plane taint blocks CoreDNS there; add a toleration for it"
+      },
+      {
+        "id": "replicas",
+        "text": "Two replicas always share a node; scale CoreDNS to three replicas"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "preferred",
+    "correct_feedback": "preferredDuringScheduling rules add weight to scoring but never block placement. With required anti-affinity or a topologySpreadConstraint with whenUnsatisfiable: DoNotSchedule, replicas must land on different nodes. Note that kubeadm's Deployment tolerates the control-plane taint, so both nodes were eligible.",
+    "incorrect_feedback": "The scheduler applies anti-affinity in every namespace. kubeadm's CoreDNS Deployment already tolerates the control-plane taint. Replica count alone does not decide placement; three replicas could still share a node under a preference."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+  ]
+}

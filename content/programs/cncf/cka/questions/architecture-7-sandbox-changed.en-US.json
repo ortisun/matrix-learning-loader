@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-sandbox-changed",
+    "stem": "A Pod's events repeatedly show SandboxChanged: \"Pod sandbox changed, it will be killed and re-created\", and its IP changes each time. What does this tell you?",
+    "options": [
+      {
+        "id": "app-crash",
+        "text": "The application keeps crashing; check kubectl logs --previous"
+      },
+      {
+        "id": "node-level",
+        "text": "The sandbox died, so the kubelet rebuilt the whole Pod environment"
+      },
+      {
+        "id": "rollout",
+        "text": "A Deployment rollout keeps replacing the Pod with a new revision"
+      },
+      {
+        "id": "probe",
+        "text": "A failing readiness probe keeps removing the Pod from its Service"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-level",
+    "correct_feedback": "SandboxChanged means the kubelet found the sandbox missing or changed, so it kills all containers, creates a new sandbox (with a new CNI ADD and usually a new IP) and starts them again. Look at the runtime and kubelet journals.",
+    "incorrect_feedback": "An application crash restarts one container inside the same sandbox and shows CrashLoopBackOff. A rollout creates new Pods with new names. Readiness failures remove endpoints but never recreate sandboxes."
+  },
+  "references": [
+    "https://github.com/kubernetes/cri-api",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+  ]
+}

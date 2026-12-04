@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-remove-dead-cp",
+    "stem": "Control plane node cp3 of a three-member stacked etcd cluster died and will not come back. What must you do so that etcd stops counting it?",
+    "options": [
+      {
+        "id": "nothing",
+        "text": "Nothing: etcd evicts members unreachable for five minutes"
+      },
+      {
+        "id": "member",
+        "text": "Run etcdctl member remove <id> against a healthy member"
+      },
+      {
+        "id": "reset",
+        "text": "Run kubeadm reset on cp1 so it rebuilds etcd membership"
+      },
+      {
+        "id": "delete",
+        "text": "kubectl delete node cp3, which also removes its etcd member"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "member",
+    "correct_feedback": "kubeadm reset removes a stacked etcd member when it runs on that node; a dead node cannot run it, so find the ID with etcdctl member list and remove the member by hand, then delete the Node object. Otherwise etcd still counts three voting members and loses quorum with one more failure.",
+    "incorrect_feedback": "etcd never removes members automatically. Resetting a healthy node makes things worse, and deleting the Node object does not touch etcd membership."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-lb-tls-termination",
+    "stem": "The network team configures the API load balancer to terminate TLS with its own certificate and re-encrypt to the API servers. Afterwards `kubectl` with admin.conf is rejected as anonymous or unauthorized. Why?",
+    "options": [
+      {
+        "id": "sans",
+        "text": "The API server certificates do not list the load balancer's DNS name"
+      },
+      {
+        "id": "client-cert",
+        "text": "The client certificate is presented to the proxy, not the API server"
+      },
+      {
+        "id": "port",
+        "text": "The load balancer forwards to port 443 instead of the API server port 6443"
+      },
+      {
+        "id": "rbac",
+        "text": "RBAC denies requests whose source address is the load balancer's proxy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "client-cert",
+    "correct_feedback": "admin.conf authenticates with a client certificate during the TLS handshake. A terminating proxy completes that handshake itself, so the certificate never reaches the API server; a layer 4 pass-through is required.",
+    "incorrect_feedback": "Missing SANs produce certificate verification errors on the client, not authentication failures. A wrong backend port would fail to connect at all. RBAC evaluates identities, not source addresses."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+    "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md"
+  ]
+}

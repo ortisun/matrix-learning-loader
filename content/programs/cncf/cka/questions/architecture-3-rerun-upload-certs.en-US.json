@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-rerun-upload-certs",
+    "stem": "Three hours after kubeadm init --upload-certs, you need to join another control plane node. What do you run on an existing control plane node first?",
+    "options": [
+      {
+        "id": "token",
+        "text": "kubeadm token create --ttl 24h, then reuse the certificate key printed at init"
+      },
+      {
+        "id": "reinit",
+        "text": "kubeadm reset -f on cp1 and kubeadm init --upload-certs to publish them again"
+      },
+      {
+        "id": "upload",
+        "text": "kubeadm init phase upload-certs --upload-certs, then use the newly printed key"
+      },
+      {
+        "id": "certs-renew",
+        "text": "kubeadm certs renew all, which re-creates the kubeadm-certs Secret"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "upload",
+    "correct_feedback": "The kubeadm-certs Secret is deleted two hours after upload. Rerunning the upload-certs phase encrypts the shared CA keys again into a new Secret and prints a new key.",
+    "incorrect_feedback": "A new token does not bring back the deleted Secret, and the old key would not match a new upload anyway. Resetting the control plane destroys the cluster. certs renew renews leaf certificates on disk and never touches kubeadm-certs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init-phase/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+  ]
+}

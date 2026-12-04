@@ -1,0 +1,325 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "deck": "architecture-7-oci-and-diagnostics",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "OCI images, runtimes, in-tree migration and layer diagnostics",
+  "cards": [
+    {
+      "id": "csi-migration",
+      "front": "What does CSI migration do for a PV with an in-tree source like `awsElasticBlockStore`?",
+      "back": "Kubernetes translates its operations to the matching CSI driver (`ebs.csi.aws.com`) without rewriting the PV. The CSI driver must be installed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "removed-no-redirect",
+      "front": "Which in-tree volume types stopped working without a CSI redirect?",
+      "back": "`glusterfs` (removed v1.26), `cephfs` and `rbd` (removed v1.31).",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "ebs-gce-removal",
+      "front": "When was in-tree code removed for awsElasticBlockStore and gcePersistentDisk?",
+      "back": "awsElasticBlockStore in v1.27 (redirected to ebs.csi.aws.com) and gcePersistentDisk in v1.28 (redirected to pd.csi.storage.gke.io).",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "cloud-providers",
+      "front": "When were the in-tree cloud providers removed?",
+      "back": "v1.31. Cloud integration now runs in an external cloud-controller-manager.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cloud-controller/"
+      ]
+    },
+    {
+      "id": "csi-ga",
+      "front": "When did CSI become GA in Kubernetes, and when did CSI migration go GA?",
+      "back": "CSI: v1.13. CSI migration (core): v1.25.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md",
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "mount-before-sandbox",
+      "front": "Are a Pod's volumes mounted before or after RunPodSandbox?",
+      "back": "Before. A Pod stuck on FailedMount has no sandbox yet, so CNI and images are not involved.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "event-sandbox",
+      "front": "Which Pod event reports CNI failures?",
+      "back": "`FailedCreatePodSandBox`, typically with \"failed to setup network for sandbox\" and the plugin type.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "disabled-cri",
+      "front": "What causes \"unknown service runtime.v1.RuntimeService\" with a running containerd?",
+      "back": "The CRI plugin is disabled (`disabled_plugins = [\"cri\"]`, common in Docker's packages). Enable it and restart containerd.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "socket-risk",
+      "front": "Why is mounting the runtime socket into a Pod dangerous?",
+      "back": "Whoever can write to it can start privileged containers with host mounts, which is root on the node.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "container-def",
+      "front": "In kernel terms, what is a container?",
+      "back": "A process (tree) started with namespaces, a cgroup, restricted capabilities and security filters, and a root filesystem assembled from image layers.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html",
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "namespaces-list",
+      "front": "Which namespace types can isolate a container?",
+      "back": "mnt, pid, net, ipc, uts, user, cgroup and time.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "oci-specs",
+      "front": "Which three specifications does the OCI publish?",
+      "back": "Runtime spec (bundle and lifecycle), image spec (index, manifest, config, layers) and distribution spec (registry HTTP API).",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/spec.md",
+        "https://github.com/opencontainers/image-spec/blob/main/spec.md",
+        "https://github.com/opencontainers/distribution-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "bundle",
+      "front": "What is an OCI runtime bundle?",
+      "back": "A directory with `config.json` and the root filesystem it references.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/bundle.md"
+      ]
+    },
+    {
+      "id": "config-json-author",
+      "front": "Who writes config.json for a Kubernetes container?",
+      "back": "containerd or CRI-O, from the image config, the CRI CreateContainer request (from the Pod spec) and its own defaults.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/spec.md",
+        "https://github.com/kubernetes/cri-api"
+      ]
+    },
+    {
+      "id": "oci-lifecycle",
+      "front": "Which operations does the OCI runtime spec define?",
+      "back": "state, create, start, kill and delete. States: creating, created, running, stopped.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/runtime.md"
+      ]
+    },
+    {
+      "id": "runc-exits",
+      "front": "Does runc stay running while a container runs?",
+      "back": "No. runc create and start set up and exec the process, then runc exits; the shim (or conmon in CRI-O) stays as parent.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/runtime.md",
+        "https://github.com/opencontainers/runc"
+      ]
+    },
+    {
+      "id": "shim",
+      "front": "Why does containerd use containerd-shim-runc-v2?",
+      "back": "The shim is the container's parent and subreaper, keeps stdio open and records exit codes, so containerd can restart without killing containers.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "runc-state",
+      "front": "Where does runc keep state for containerd's Kubernetes containers?",
+      "back": "`/run/containerd/runc/k8s.io`; list them with `runc --root /run/containerd/runc/k8s.io list`.",
+      "references": [
+        "https://github.com/opencontainers/runc"
+      ]
+    },
+    {
+      "id": "bundle-path",
+      "front": "Where is a containerd container's OCI bundle?",
+      "back": "`/run/containerd/io.containerd.runtime.v2.task/k8s.io/<container-id>/`, with `config.json` and `rootfs`.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "image-ref-defaults",
+      "front": "What does the reference `nginx` expand to?",
+      "back": "`docker.io/library/nginx:latest`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "tag-vs-digest",
+      "front": "Tag or digest: which is immutable?",
+      "back": "The digest (`sha256:` of the manifest bytes). Tags are mutable pointers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://github.com/opencontainers/image-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "pull-policy-defaults",
+      "front": "What is the default imagePullPolicy for `app:1.4`, `app:latest`, `app` and `app@sha256:...`?",
+      "back": "IfNotPresent, Always, Always, IfNotPresent.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "imageid",
+      "front": "Where does Kubernetes record the digest that actually ran?",
+      "back": "`status.containerStatuses[].imageID`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "index",
+      "front": "What is an OCI image index?",
+      "back": "A JSON document listing one manifest per platform (e.g. linux/amd64, linux/arm64); the runtime picks the node's platform.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "manifest",
+      "front": "What does an OCI image manifest list?",
+      "back": "One config blob and an ordered list of layer blobs, each with media type, digest and size.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/manifest.md"
+      ]
+    },
+    {
+      "id": "diff-ids",
+      "front": "What is the difference between layer digests in the manifest and diff_ids in the config?",
+      "back": "Manifest digests hash the compressed blobs; diff_ids hash the uncompressed tar content and survive recompression.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/config.md"
+      ]
+    },
+    {
+      "id": "whiteout",
+      "front": "How does a layer record a deleted file?",
+      "back": "With a whiteout file `.wh.<name>`; an opaque whiteout `.wh..wh..opq` hides a whole directory's lower contents.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "overlay-dirs",
+      "front": "Name the overlayfs directories in a container's root mount.",
+      "back": "`lowerdir` (read-only image layers), `upperdir` (writable container layer), `workdir` (scratch) and the merged mount point.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "copy-up",
+      "front": "What happens when a container first writes to a file from a lower layer?",
+      "back": "overlayfs copies the whole file into upperdir (copy-up), then modifies the copy.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "writable-layer-lifetime",
+      "front": "What happens to files in a container's writable layer when it restarts?",
+      "back": "They are lost: the restarted container gets a new, empty upperdir. Use an emptyDir or a persistent volume.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html",
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "cmd-args-only",
+      "front": "Pod sets only `args`. What runs?",
+      "back": "The image's ENTRYPOINT with your args; the image CMD is replaced.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "cmd-command-only",
+      "front": "Pod sets only `command`. What runs?",
+      "back": "Your command alone; both the image ENTRYPOINT and CMD are ignored.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "content-store",
+      "front": "Where does containerd keep compressed image blobs and unpacked layers?",
+      "back": "Blobs: `/var/lib/containerd/io.containerd.content.v1.content/`. Unpacked: `/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/`.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "image-gc",
+      "front": "Default kubelet image GC thresholds?",
+      "back": "Start at `imageGCHighThresholdPercent` 85, delete least recently used unused images until below `imageGCLowThresholdPercent` 80.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/garbage-collection/"
+      ]
+    },
+    {
+      "id": "serialize-pulls",
+      "front": "Default value of serializeImagePulls?",
+      "back": "`true`: one pull at a time per node. Set false (with `maxParallelImagePulls`) for parallel pulls.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "dist-api",
+      "front": "Which registry endpoints fetch a manifest and a blob?",
+      "back": "`GET /v2/<name>/manifests/<tag-or-digest>` and `GET /v2/<name>/blobs/<digest>`.",
+      "references": [
+        "https://github.com/opencontainers/distribution-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "exec-format",
+      "front": "What does `exec format error` at container start mean?",
+      "back": "The binary was built for another CPU architecture than the node's; the image lacks a variant for this platform.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "gvisor-kata",
+      "front": "How do gVisor and Kata Containers isolate differently from runc?",
+      "back": "gVisor runs a user-space kernel that intercepts syscalls; Kata runs each Pod in a lightweight VM. Both are OCI runtimes selected by RuntimeClass.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    }
+  ]
+}

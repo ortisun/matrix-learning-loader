@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-pod-ip-works-clusterip-fails",
+    "stem": "From a debug Pod, dig @10.244.1.4 kubernetes.default.svc.cluster.local (a CoreDNS Pod IP) succeeds, but dig @10.96.0.10 for the same name times out. Where is the fault?",
+    "options": [
+      {
+        "id": "corefile",
+        "text": "The Corefile's kubernetes block, which answers only Pod IP queries"
+      },
+      {
+        "id": "upstream",
+        "text": "The node's upstream resolvers, which the ClusterIP path relies on"
+      },
+      {
+        "id": "service-path",
+        "text": "The Service path: kube-dns endpoints or kube-proxy rules on that node"
+      },
+      {
+        "id": "rbac",
+        "text": "CoreDNS's RBAC, which applies only to queries that arrive via the Service"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "service-path",
+    "correct_feedback": "CoreDNS answers correctly when reached directly, so its configuration, data and permissions are fine. Only the ClusterIP path fails, which leaves the Service, its EndpointSlices and the kube-proxy (or CNI) translation on that node.",
+    "incorrect_feedback": "CoreDNS answers the same way whichever address the query arrives on, and the direct query proves its Corefile and data are fine. Cluster names are never sent upstream. RBAC governs CoreDNS's access to the API server, not how clients reach it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

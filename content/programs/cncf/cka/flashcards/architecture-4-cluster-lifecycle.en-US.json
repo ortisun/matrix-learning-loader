@@ -1,0 +1,500 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "deck": "architecture-4-cluster-lifecycle",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Cluster lifecycle: upgrades, etcd backups and node maintenance",
+  "cards": [
+    {
+      "id": "skew-kubelet",
+      "front": "How far may a kubelet's minor version differ from kube-apiserver's?",
+      "back": "It must not be newer, and may be up to three minors older. With kube-apiserver 1.37, kubelets may run 1.37, 1.36, 1.35 or 1.34.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "skew-kube-proxy",
+      "front": "What is the version skew rule for kube-proxy?",
+      "back": "Not newer than kube-apiserver, up to three minors older than it, and within three minors (older or newer) of the kubelet on the same node.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "skew-cm-scheduler",
+      "front": "How far may kube-controller-manager and kube-scheduler lag behind kube-apiserver?",
+      "back": "At most one minor, and never ahead of it. With kube-apiserver 1.37 they may run 1.37 or 1.36.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "skew-kubectl",
+      "front": "Which kubectl versions are supported against a 1.37 API server?",
+      "back": "1.36, 1.37 and 1.38: kubectl is supported within one minor older or newer than kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "skew-ha-apiservers",
+      "front": "How far apart may the kube-apiserver instances of an HA control plane be?",
+      "back": "Within one minor version of each other, for example 1.37 and 1.36 during an upgrade. The oldest instance then sets the limits for every other component.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "upgrade-order",
+      "front": "In what order are components upgraded from one minor to the next?",
+      "back": "kube-apiserver first; then kube-controller-manager, kube-scheduler and cloud-controller-manager; then kubelet and kube-proxy.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "no-skip-minor",
+      "front": "Can kubeadm upgrade a cluster from 1.35 directly to 1.37?",
+      "back": "No. Skipping minor versions is unsupported, and kubeadm rejects a released target more than one minor above the cluster. Upgrade to 1.36 first.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "old-kubelet-blocks",
+      "front": "Why can a 1.34 kubelet block a control plane upgrade from 1.37 to 1.38?",
+      "back": "A kubelet may be at most three minors older than kube-apiserver. 1.34 against 1.38 would be four, so those nodes must be upgraded first.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "drain-minor-kubelet",
+      "front": "What must happen before a kubelet is upgraded to a new minor version?",
+      "back": "The node must be drained. In-place minor version kubelet upgrades are not supported.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "pkgs-per-minor",
+      "front": "How are the pkgs.k8s.io repositories organized?",
+      "back": "One repository per Kubernetes minor version, for example https://pkgs.k8s.io/core:/stable:/v1.37/deb/. A node only sees packages of the minor its repository line names.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/"
+      ]
+    },
+    {
+      "id": "apt-repo-file",
+      "front": "Which file defines the Kubernetes apt repository in the documented setup?",
+      "back": "`/etc/apt/sources.list.d/kubernetes.list`, with a line such as `deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/"
+      ]
+    },
+    {
+      "id": "dnf-repo-file",
+      "front": "On RHEL-family systems, which file and fields change when you switch to the next minor?",
+      "back": "`/etc/yum.repos.d/kubernetes.repo`: the minor version in both `baseurl` and `gpgkey`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/"
+      ]
+    },
+    {
+      "id": "repo-patch",
+      "front": "Do you change the pkgs.k8s.io repository for a patch upgrade from 1.37.1 to 1.37.3?",
+      "back": "No. Patches of a minor are published in that minor's repository; only a minor upgrade needs the repository line changed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/"
+      ]
+    },
+    {
+      "id": "madison",
+      "front": "Which command lists every kubeadm version the configured apt repositories offer?",
+      "back": "`apt-cache madison kubeadm`. Versions carry a packaging suffix, for example `1.37.3-1.1`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "apt-upgrade-kubeadm",
+      "front": "What is the documented Debian command pattern to upgrade kubeadm to 1.37.3?",
+      "back": "`sudo apt-mark unhold kubeadm && sudo apt-get update && sudo apt-get install -y kubeadm='1.37.3-*' && sudo apt-mark hold kubeadm`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "dnf-disableexcludes",
+      "front": "Why do dnf install commands for Kubernetes packages include --disableexcludes=kubernetes?",
+      "back": "The repository file excludes kubelet, kubeadm, kubectl, cri-tools and kubernetes-cni so routine updates never touch them; the flag lifts that for one command. DNF5 uses `--setopt=disable_excludes=kubernetes`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/"
+      ]
+    },
+    {
+      "id": "upgrade-plan",
+      "front": "What does `kubeadm upgrade plan` change?",
+      "back": "Nothing. It checks that the cluster can be upgraded, lists available target versions, the kubelets to upgrade manually and the state of component config API versions.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "upgrade-apply-where",
+      "front": "Where do you run `kubeadm upgrade apply v1.37.x`?",
+      "back": "Once, on the first control plane node. Other control plane nodes and the workers run `kubeadm upgrade node`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "upgrade-node-cp",
+      "front": "What does `kubeadm upgrade node` do on an additional control plane node?",
+      "back": "Fetches the ClusterConfiguration, upgrades the local etcd and control plane static Pod manifests, renews this node's kubeadm certificates and upgrades the node's kubelet configuration.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "upgrade-node-worker",
+      "front": "What does `kubeadm upgrade node` do on a worker?",
+      "back": "Fetches the ClusterConfiguration and upgrades the node's kubelet configuration. It does not install packages or restart the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/"
+      ]
+    },
+    {
+      "id": "apply-checks",
+      "front": "Which health checks does `kubeadm upgrade apply` run before upgrading?",
+      "back": "API server reachable, a test Job can be created (`CreateJob`), all control plane nodes are Ready (`ControlPlaneNodesReady`) and the static Pod manifests exist (`StaticPodManifest`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "apply-auto-rollback",
+      "front": "What does `kubeadm upgrade apply` do if an upgraded control plane component does not come up?",
+      "back": "It rolls that node back to the previously backed-up manifests and reports the failure.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "addons-timing",
+      "front": "When does kubeadm upgrade CoreDNS and kube-proxy in a multi-node control plane?",
+      "back": "Since v1.28, only after every control plane instance runs the new version, which means after the last control plane node is upgraded.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "cni-manual",
+      "front": "Does kubeadm upgrade the CNI network plugin?",
+      "back": "No. Upgrade it according to the plugin's own instructions; if it runs as a DaemonSet, once per cluster.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "cert-renewal-flag",
+      "front": "Which flag stops `kubeadm upgrade apply` or `kubeadm upgrade node` from renewing certificates?",
+      "back": "`--certificate-renewal=false`. Renewal is on by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-upgrade/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "etcd-upgrade-flag",
+      "front": "Which flag makes `kubeadm upgrade apply` leave the local etcd untouched?",
+      "back": "`--etcd-upgrade=false` (default `true`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "apply-dry-run",
+      "front": "How do you preview what `kubeadm upgrade apply` would change?",
+      "back": "Add `--dry-run`; it prints the actions without changing state. `kubeadm upgrade diff` previews static Pod manifest changes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "backup-dir-manifests",
+      "front": "Where does kubeadm back up static Pod manifests during an upgrade?",
+      "back": "`/etc/kubernetes/tmp/kubeadm-backup-manifests-<date>-<time>`. Local etcd data goes to `kubeadm-backup-etcd-<date>-<time>`. kubeadm never deletes them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "recover-rerun",
+      "front": "How do you recover from an interrupted `kubeadm upgrade apply`?",
+      "back": "Run it again: it is idempotent. `kubeadm upgrade apply --force` re-applies the current version to repair a broken state.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "kubelet-restart",
+      "front": "Which two commands follow the kubelet package install on an upgraded node?",
+      "back": "`sudo systemctl daemon-reload` and `sudo systemctl restart kubelet`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "nodes-version-column",
+      "front": "What does the VERSION column of `kubectl get nodes` show?",
+      "back": "Each node's kubelet version (`status.nodeInfo.kubeletVersion`), not the control plane version.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "worker-order",
+      "front": "In the documented worker upgrade, in what order do the steps run?",
+      "back": "Upgrade kubeadm and kubectl, `kubeadm upgrade node`, drain, upgrade the kubelet, daemon-reload and restart it, uncordon.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/"
+      ]
+    },
+    {
+      "id": "upgrade-not-reconfigure",
+      "front": "Can you change API server flags as part of `kubeadm upgrade`?",
+      "back": "You should not: kubeadm upgrade does not reconfigure clusters. Use the separate procedure for reconfiguring a kubeadm cluster.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "cgroupv1-137",
+      "front": "What changed for cgroup v1 nodes with the 1.37 kubelet?",
+      "back": "The kubelet's `failCgroupV1` option defaults to `true`, so the kubelet refuses to run on a cgroup v1 host unless reconfigured.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/",
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "drain-ignore-ds",
+      "front": "Why does almost every real `kubectl drain` need `--ignore-daemonsets`?",
+      "back": "DaemonSet Pods would be recreated immediately on the same node, so drain refuses unless told to skip them; they keep running.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+      ]
+    },
+    {
+      "id": "drain-grace-default",
+      "front": "What is the default of `kubectl drain --grace-period`?",
+      "back": "`-1`: each Pod's own `terminationGracePeriodSeconds` is used.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+      ]
+    },
+    {
+      "id": "drain-timeout-default",
+      "front": "What is the default `kubectl drain --timeout`, and what does it mean?",
+      "back": "`0s`, meaning drain waits indefinitely. Set a value in automation so drain fails instead of hanging.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+      ]
+    },
+    {
+      "id": "drain-disable-eviction",
+      "front": "What does `kubectl drain --disable-eviction` do?",
+      "back": "Deletes Pods instead of evicting them, bypassing PodDisruptionBudgets. A last resort.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+      ]
+    },
+    {
+      "id": "drain-skip-wait",
+      "front": "When is `kubectl drain --skip-wait-for-delete-timeout=N` useful?",
+      "back": "When Pods have been terminating for a long time, for example on an unreachable node: drain stops waiting for Pods whose deletion started more than N seconds ago.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+      ]
+    },
+    {
+      "id": "drain-pdb-429",
+      "front": "How does the API respond when an eviction would violate a PodDisruptionBudget?",
+      "back": "With `429 Too Many Requests`. `kubectl drain` reports it cannot evict the Pod because of the disruption budget and retries after 5 seconds.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+      ]
+    },
+    {
+      "id": "pdb-always-allow",
+      "front": "Which PDB setting stops not-Ready Pods from blocking a drain?",
+      "back": "`spec.unhealthyPodEvictionPolicy: AlwaysAllow`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/configure-pdb/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+      ]
+    },
+    {
+      "id": "cordon-taint",
+      "front": "What does `kubectl cordon` change on a node?",
+      "back": "It sets `spec.unschedulable: true`, seen as the `node.kubernetes.io/unschedulable:NoSchedule` taint. Running Pods stay.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cordon/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+      ]
+    },
+    {
+      "id": "token-ttl",
+      "front": "How long is a kubeadm bootstrap token valid by default?",
+      "back": "24 hours. Create a new one with `kubeadm token create --print-join-command`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "cert-key-two-hours",
+      "front": "How long does the `kubeadm-certs` Secret uploaded for control plane joins exist?",
+      "back": "Two hours. Re-upload with `kubeadm init phase upload-certs --upload-certs`, which prints a new certificate key.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "join-cp-flags",
+      "front": "Which flags turn `kubeadm join` into a control plane join?",
+      "back": "`--control-plane` and `--certificate-key <key>`, plus the usual token and `--discovery-token-ca-cert-hash`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "reset-not-cleaned",
+      "front": "What does `kubeadm reset` not clean up?",
+      "back": "`/etc/cni/net.d`, iptables, nftables or IPVS rules, and `$HOME/.kube`. It also does not delete the Node object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/"
+      ]
+    },
+    {
+      "id": "reset-etcd-member",
+      "front": "What does `kubeadm reset` do to a control plane node's stacked etcd member?",
+      "back": "It removes the local etcd member from the etcd cluster.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/"
+      ]
+    },
+    {
+      "id": "etcdctl-vs-etcdutl",
+      "front": "Since etcd 3.6, which tool saves snapshots and which restores them?",
+      "back": "`etcdctl snapshot save` (network, running member) saves; `etcdutl snapshot restore` (offline, files) restores. `etcdutl snapshot status` inspects.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/recovery/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "kubeadm-etcd-version",
+      "front": "Which etcd version does kubeadm 1.37 deploy?",
+      "back": "The etcd 3.7 series: `registry.k8s.io/etcd:3.7.0-0`. kubeadm 1.36 used 3.6.8, so a 1.36 to 1.37 upgrade also upgrades etcd.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+      ]
+    },
+    {
+      "id": "etcd-tls-flags",
+      "front": "Which four etcdctl flags connect to kubeadm's local etcd?",
+      "back": "`--endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "snapshot-one-endpoint",
+      "front": "How many endpoints may `etcdctl snapshot save` target?",
+      "back": "Exactly one: a snapshot is one member's database.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/recovery/"
+      ]
+    },
+    {
+      "id": "snapshot-status-columns",
+      "front": "What does `etcdutl --write-out=table snapshot status FILE` print?",
+      "back": "The snapshot's hash, revision, total keys, total size and storage version.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "restore-dir-must-be-empty",
+      "front": "What happens if `etcdutl snapshot restore --data-dir` names an existing, non-empty directory?",
+      "back": "It fails with a data-dir not empty error, to prevent overwriting data.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/recovery/"
+      ]
+    },
+    {
+      "id": "restore-hostpath",
+      "front": "After restoring into /var/lib/etcd-restore, which etcd.yaml field changes?",
+      "back": "The `hostPath.path` of the `etcd-data` volume. `--data-dir=/var/lib/etcd` and the `mountPath` inside the container stay.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "restore-kubeadm-config",
+      "front": "Which kubeadm-config field must follow a restore into a new directory?",
+      "back": "`etcd.local.dataDir`; otherwise the next kubeadm upgrade writes a manifest pointing at the old directory.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "restore-sequence",
+      "front": "What is the documented order for restoring etcd behind running API servers?",
+      "back": "Stop all API servers, restore all etcd members, restart the API servers; then restart kube-scheduler, kube-controller-manager and kubelets.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "restore-skip-hash",
+      "front": "When do you need `etcdutl snapshot restore --skip-hash-check`?",
+      "back": "When restoring a `db` file copied from a data directory, which has no snapshot integrity hash.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/recovery/"
+      ]
+    },
+    {
+      "id": "bump-revision",
+      "front": "Why use `--bump-revision` with `--mark-compacted` on restore?",
+      "back": "A restore moves the revision backwards; bumping it keeps revisions increasing and marking compaction invalidates watches so clients such as informers relist. `--mark-compacted` is required when the bump is above zero.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/recovery/"
+      ]
+    },
+    {
+      "id": "certs-validity",
+      "front": "How long are kubeadm's leaf and CA certificates valid by default?",
+      "back": "Leaf certificates 1 year (`certificateValidityPeriod: 8760h`), CAs 10 years (`caCertificateValidityPeriod: 87600h`), both settable in v1beta4 ClusterConfiguration.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "renew-restart",
+      "front": "What must follow `kubeadm certs renew all`?",
+      "back": "Restart the control plane static Pods (move each manifest out of `/etc/kubernetes/manifests` and back after about 20 s) and refresh copies of `admin.conf`. Repeat on every control plane node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    }
+  ]
+}

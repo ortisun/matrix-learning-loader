@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-servfail-after-start",
+    "stem": "Right after a control-plane outage, freshly started CoreDNS Pods return SERVFAIL for cluster names for a while, and are not Ready. What is happening?",
+    "options": [
+      {
+        "id": "upstream",
+        "text": "The upstream resolvers are overloaded after the control-plane outage"
+      },
+      {
+        "id": "cache",
+        "text": "The cache is warming up and refuses queries until it holds entries"
+      },
+      {
+        "id": "loop",
+        "text": "The loop plugin is still probing and blocks other queries meanwhile"
+      },
+      {
+        "id": "sync",
+        "text": "The kubernetes plugin has not synced its API watches yet"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sync",
+    "correct_feedback": "At start-up the kubernetes plugin waits up to five seconds (startup_timeout) for its informers, then starts serving but answers SERVFAIL for Kubernetes records that are not yet synchronised. The ready endpoint keeps these Pods out of the Service until they catch up.",
+    "incorrect_feedback": "Cluster names do not depend on upstreams. The cache never refuses queries; a miss simply passes through. loop's start-up probe does not cause SERVFAIL answers."
+  },
+  "references": [
+    "https://coredns.io/plugins/kubernetes/",
+    "https://coredns.io/plugins/ready/"
+  ]
+}

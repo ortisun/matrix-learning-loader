@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-alpine-tcp-fallback",
+    "stem": "A service built on an old Alpine 3.16 image fails to resolve a headless Service with 80 ready Pods, while a Debian-based Pod resolves it fine. What is the likely reason?",
+    "options": [
+      {
+        "id": "musl",
+        "text": "Old musl cannot retry truncated UDP answers over TCP"
+      },
+      {
+        "id": "ndots",
+        "text": "Alpine ignores ndots and never applies the search list"
+      },
+      {
+        "id": "ipv6",
+        "text": "Alpine queries only AAAA records, and the Pods are IPv4"
+      },
+      {
+        "id": "hosts",
+        "text": "Alpine's musl reads /etc/hosts and never asks DNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "musl",
+    "correct_feedback": "An answer with 80 A records exceeds the UDP size, so CoreDNS sets the truncation flag. glibc retries over TCP; musl before 1.2.4 (Alpine before 3.18) could not. The Kubernetes DNS debugging guide recommends upgrading such images.",
+    "incorrect_feedback": "musl supports ndots and search domains, queries both A and AAAA, and falls back to DNS after /etc/hosts. None of these would explain a failure that depends on the size of the answer."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

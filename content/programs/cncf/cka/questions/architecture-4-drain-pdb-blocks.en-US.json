@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-drain-pdb-blocks",
+    "stem": "kubectl drain worker3 --ignore-daemonsets keeps printing that it cannot evict a Pod of payments because it would violate the Pod's disruption budget, retrying every few seconds. kubectl get pdb -n payments shows ALLOWED DISRUPTIONS 0. What is the safest way forward?",
+    "options": [
+      {
+        "id": "disable",
+        "text": "Rerun the drain with --disable-eviction so Pods are deleted"
+      },
+      {
+        "id": "force",
+        "text": "Rerun the drain with --force to override the budget check"
+      },
+      {
+        "id": "owner",
+        "text": "Agree with the owner to add replicas or relax the budget"
+      },
+      {
+        "id": "delete-node",
+        "text": "Delete the Node object so the scheduler moves its Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "owner",
+    "correct_feedback": "The eviction is refused (HTTP 429) because the budget allows no disruption. Creating headroom with the application owner, more replicas or a budget that allows one disruption, lets the drain continue without breaking the availability promise.",
+    "incorrect_feedback": "--disable-eviction and deleting the Node both bypass the budget and can take the application down. --force concerns Pods without a controller and does not override a PodDisruptionBudget."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/run-application/configure-pdb/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+  ]
+}

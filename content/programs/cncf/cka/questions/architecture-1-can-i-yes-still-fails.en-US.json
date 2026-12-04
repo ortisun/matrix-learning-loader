@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-1-can-i-yes-still-fails",
+    "stem": "kubectl auth can-i create pods -n batch --as=system:serviceaccount:batch:runner prints yes, but the runner's Pods are rejected with \"exceeded quota\". What does this show?",
+    "options": [
+      {
+        "id": "authz-only",
+        "text": "can-i only checks authorization; admission rejected the Pods"
+      },
+      {
+        "id": "cache",
+        "text": "The quota cache and the RBAC cache are out of sync with etcd"
+      },
+      {
+        "id": "needs-quota-verb",
+        "text": "The runner also needs create on resourcequotas in namespace batch"
+      },
+      {
+        "id": "wrong-sa",
+        "text": "can-i silently checked the namespace's default ServiceAccount"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "authz-only",
+    "correct_feedback": "Authorization and admission are separate stages. The quota admission plugin rejected the object after RBAC allowed the request.",
+    "incorrect_feedback": "The identity in the message is the same. There is no cache mismatch to fix. Pods consume quota; creating them never needs permission on ResourceQuota objects."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}

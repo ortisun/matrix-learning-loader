@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-nodelocal-force-tcp",
+    "stem": "In the node-local-dns Corefile, the cluster.local block forwards to the CoreDNS upstream Service with force_tcp. Why TCP?",
+    "options": [
+      {
+        "id": "encryption",
+        "text": "TCP lets the cache encrypt DNS traffic that crosses node boundaries"
+      },
+      {
+        "id": "size",
+        "text": "Cluster answers always exceed 512 bytes and would be truncated on UDP"
+      },
+      {
+        "id": "required",
+        "text": "CoreDNS refuses UDP queries that come from other DNS servers"
+      },
+      {
+        "id": "reliability",
+        "text": "TCP entries leave conntrack on close, and lost packets retransmit quickly"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reliability",
+    "correct_feedback": "The NodeLocal DNSCache design upgrades node-to-CoreDNS traffic to TCP: entries leave the conntrack table on close, and dropped segments are retransmitted in milliseconds rather than after a multi-second client timeout. Pods still talk UDP to the local cache.",
+    "incorrect_feedback": "Plain TCP DNS is not encrypted. Most cluster answers are small. CoreDNS accepts UDP from any client, including other DNS servers; the choice is about reliability under load."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/"
+  ]
+}

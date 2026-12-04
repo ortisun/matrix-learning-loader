@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-2-duplicate-hostname",
+    "stem": "Two workers were cloned from one VM template, including its hostname. After both join, kubectl get nodes shows a single worker whose InternalIP keeps changing. What is the cause and fix?",
+    "options": [
+      {
+        "id": "same-name",
+        "text": "Both use one Node name; set unique hostnames, then reset and rejoin one"
+      },
+      {
+        "id": "cni-bug",
+        "text": "The CNI plugin gave both the same Pod CIDR; restart the CNI DaemonSet on both"
+      },
+      {
+        "id": "lease",
+        "text": "Both renew one Lease in kube-node-lease; delete it so each creates its own"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS cached the first node's address; restart CoreDNS to refresh records"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "same-name",
+    "correct_feedback": "The node name defaults to the hostname, so two machines with the same hostname update one Node object in turn. Each machine needs a unique hostname (hostnamectl set-hostname) and a fresh join.",
+    "incorrect_feedback": "The Pod CIDR and the Lease follow from the Node name, so they are symptoms, not causes, and Node InternalIPs do not come from DNS. Restarting add-ons or deleting a Lease cannot separate two kubelets that claim the same Node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/",
+    "https://kubernetes.io/docs/concepts/architecture/nodes/"
+  ]
+}

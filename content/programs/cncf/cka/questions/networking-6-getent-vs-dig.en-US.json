@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-getent-vs-dig",
+    "stem": "On a Pod, dig +short db.internal.example returns 10.20.0.5, but the application, and getent hosts db.internal.example, return 10.20.0.99. Where do you look first?",
+    "options": [
+      {
+        "id": "coredns-cache",
+        "text": "The CoreDNS cache, which returns different answers to different client tools"
+      },
+      {
+        "id": "hosts-file",
+        "text": "/etc/hosts via nsswitch, for example a hostAliases entry overriding DNS"
+      },
+      {
+        "id": "upstream",
+        "text": "The upstream resolver, which answers UDP and TCP queries differently"
+      },
+      {
+        "id": "ndots",
+        "text": "The ndots option, which makes getent resolve a different candidate name"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hosts-file",
+    "correct_feedback": "getent and applications resolve through nsswitch, which usually consults /etc/hosts before DNS; dig talks DNS only. A differing answer means a non-DNS source won, typically a hostAliases entry in the Pod spec that the kubelet writes into /etc/hosts.",
+    "incorrect_feedback": "CoreDNS does not tailor answers per client tool. A transport difference is unlikely to change an address. The search list cannot explain it either: dig asks for the name as written, and getent tries the cluster search candidates, which do not exist, before reaching the same name."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/network/customize-hosts-file-for-pods/",
+    "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+  ]
+}

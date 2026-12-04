@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-upgrade-check-intree",
+    "stem": "Before upgrading, you want to list PVs that still use in-tree volume sources and would depend on CSI migration. Which approach works?",
+    "options": [
+      {
+        "id": "jq",
+        "text": "Find PVs that have no spec.csi and inspect each one's volume source"
+      },
+      {
+        "id": "sc",
+        "text": "Find StorageClasses whose provisioner starts with kubernetes.io/"
+      },
+      {
+        "id": "csinode",
+        "text": "Compare each node's CSINode drivers with the installed CSIDrivers"
+      },
+      {
+        "id": "va",
+        "text": "List VolumeAttachments whose attacher is an in-tree plugin name"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jq",
+    "correct_feedback": "Migrated in-tree PVs keep their original source field, such as awsElasticBlockStore, and spec.csi stays empty. For example: kubectl get pv -o json | jq -r '.items[] | select(.spec.csi == null) | .metadata.name'. Inspecting those PVs shows which CSI drivers must be installed.",
+    "incorrect_feedback": "StorageClasses describe how new volumes are provisioned, not the source of existing PVs. CSINode lists registered drivers, not which PVs need them. VolumeAttachments exist only for attached volumes, and migrated ones already name the CSI driver."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

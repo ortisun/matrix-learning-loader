@@ -1,0 +1,295 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-8",
+  "deck": "architecture-8-operators-and-api-machinery",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Operators, aggregation and API machinery",
+  "cards": [
+    {
+      "id": "operator-def",
+      "front": "What is an operator?",
+      "back": "A controller, usually running as a Deployment, that watches custom resources and encodes the operational knowledge of a human operator: install, upgrade, backup, recovery.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/operator/"
+      ]
+    },
+    {
+      "id": "reconcile",
+      "front": "What does a reconcile function receive and do?",
+      "back": "A key (`namespace/name`). It reads the current object, computes what should exist, compares it with what does exist, and acts to close the difference.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "level-triggered",
+      "front": "Why are Kubernetes controllers called level-triggered?",
+      "back": "They act on the current state, not on individual change events, so missed or merged events and restarts are harmless.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "idempotent",
+      "front": "Why must reconcile be idempotent?",
+      "back": "It runs many times for the same state (resyncs, retries, merged events); each run must converge on the same result, for example by using fixed child names.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "workqueue",
+      "front": "What does a controller's work queue do with repeated events for one object?",
+      "back": "It stores one key per object, so several events collapse into one reconcile, and it requeues failed keys with exponential backoff.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "informer",
+      "front": "What does an informer provide to a controller?",
+      "back": "A list followed by a watch that keeps a local indexed cache current and calls event handlers, so reconciles read from memory instead of the API server.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "owner-refs-operator",
+      "front": "Why does an operator set ownerReferences on the objects it creates?",
+      "back": "So the garbage collector deletes them when the custom resource is deleted, and so changes to them can be mapped back to the owner for reconciliation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "finalizer-operator",
+      "front": "When does an operator need a finalizer?",
+      "back": "When deletion must trigger cleanup outside the cluster's garbage collection, such as deleting a cloud resource or taking a final backup.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "leader-election",
+      "front": "How do operator replicas avoid reconciling at the same time?",
+      "back": "Leader election with a Lease in `coordination.k8s.io`: only the holder reconciles; its RBAC must allow get, create and update on `leases`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "observed-generation",
+      "front": "What does `status.observedGeneration` tell you?",
+      "back": "The `metadata.generation` the controller last acted on. If it is lower than `generation`, the status describes an older spec.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "wait-generation",
+      "front": "Why can `kubectl wait --for=condition=Ready` time out although the object shows Ready=True?",
+      "back": "kubectl wait ignores conditions while `status.observedGeneration` is lower than `metadata.generation`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "install-order",
+      "front": "In what order do you install an operator from manifests?",
+      "back": "CRDs, wait for `Established`, Namespace and RBAC, the operator Deployment, and only then custom resources.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/operator/",
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "no-matches",
+      "front": "What does `no matches for kind \"X\" in version \"G/V\"` with `ensure CRDs are installed first` mean?",
+      "back": "kubectl could not map the kind through discovery: the CRD is missing, not yet Established, or does not serve that version.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "ssa-crds",
+      "front": "Why install large CRDs with `kubectl apply --server-side`?",
+      "back": "Client-side apply stores the whole object in `last-applied-configuration`, and annotations are limited to 256 KiB, so large CRDs fail with `Too long`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/server-side-apply/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/"
+      ]
+    },
+    {
+      "id": "operator-rbac-subresources",
+      "front": "Which extra resources does an operator's ClusterRole usually include besides its custom resources?",
+      "back": "`<plural>/status` for status writes, `<plural>/finalizers` (needed with `OwnerReferencesPermissionEnforcement` to set `blockOwnerDeletion`), `leases`, `events` and the child types it manages.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "aggregated-roles",
+      "front": "How do you give users of the built-in edit role access to new custom resources?",
+      "back": "Create a ClusterRole labelled `rbac.authorization.k8s.io/aggregate-to-edit: \"true\"`; its rules are merged into `edit`. Use `aggregate-to-admin` and `aggregate-to-view` likewise.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "helm-crds-dir",
+      "front": "How does Helm treat CRDs in a chart's `crds/` directory?",
+      "back": "Installs them on first install, before templates; never templates, upgrades or deletes them. `--skip-crds` skips them.",
+      "references": [
+        "https://helm.sh/docs/chart_best_practices/custom_resource_definitions/"
+      ]
+    },
+    {
+      "id": "uninstall-order",
+      "front": "In what order do you uninstall an operator?",
+      "back": "Delete its custom resources while the operator still runs, then the operator, then the CRDs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/operator/"
+      ]
+    },
+    {
+      "id": "olm-objects",
+      "front": "What are the main OLM v0 objects?",
+      "back": "`CatalogSource` (catalog), `Subscription` (package and channel), `InstallPlan` (what will be created), `ClusterServiceVersion` (one operator version) and `OperatorGroup` (target namespaces).",
+      "references": [
+        "https://olm.operatorframework.io/docs/concepts/crds/subscription/"
+      ]
+    },
+    {
+      "id": "capability-levels",
+      "front": "What are the five Operator Framework capability levels?",
+      "back": "Basic Install, Seamless Upgrades, Full Lifecycle, Deep Insights, Auto Pilot.",
+      "references": [
+        "https://sdk.operatorframework.io/docs/overview/operator-capabilities/"
+      ]
+    },
+    {
+      "id": "apiservice",
+      "front": "What does an APIService object do?",
+      "back": "It registers a group and version with the kube-apiserver's aggregation layer, which then proxies requests for that path to the named Service.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/"
+      ]
+    },
+    {
+      "id": "apiservice-local",
+      "front": "What does `SERVICE: Local` mean in `kubectl get apiservices`?",
+      "back": "The group version is served by the kube-apiserver itself (built-in or CRD), not proxied.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-aggregation-layer/"
+      ]
+    },
+    {
+      "id": "aggregation-vs-crd",
+      "front": "When is an aggregated API a better choice than a CRD?",
+      "back": "When responses are computed on request, storage is not etcd, or behaviour goes beyond standard REST; metrics-server is the classic example.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/"
+      ]
+    },
+    {
+      "id": "front-proxy-flags",
+      "front": "Which kube-apiserver flags let the aggregator authenticate to extension servers?",
+      "back": "`--proxy-client-cert-file` and `--proxy-client-key-file`, with `--requestheader-client-ca-file`, `--requestheader-allowed-names` and the `--requestheader-*-headers` flags.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-aggregation-layer/"
+      ]
+    },
+    {
+      "id": "aggregator-routing",
+      "front": "When do you set `--enable-aggregator-routing=true`?",
+      "back": "When kube-proxy does not run on the control plane host, so the aggregator must route to endpoint IPs directly.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-aggregation-layer/"
+      ]
+    },
+    {
+      "id": "apiservice-ns-stuck",
+      "front": "How does an unavailable APIService affect namespace deletion?",
+      "back": "The namespace stays Terminating with `NamespaceDeletionDiscoveryFailure=True`, because the namespace controller cannot list that group. Fix or delete the APIService.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/namespaces/"
+      ]
+    },
+    {
+      "id": "crd-terminating",
+      "front": "What does `Terminating=True` with reason `InstanceDeletionInProgress` on a CRD mean?",
+      "back": "The CRD is being deleted and is still removing instances; ones held by finalizers keep it there. Creates are refused meanwhile.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "finalizer-no-add",
+      "front": "Can you add a finalizer to an object that already has a `deletionTimestamp`?",
+      "back": "No: `no new finalizers can be added if the object is being deleted`. Finalizers can only be removed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "remove-finalizer",
+      "front": "How do you remove all finalizers from a stuck custom resource, and what is the risk?",
+      "back": "`kubectl patch TYPE NAME --type=merge -p '{\"metadata\":{\"finalizers\":null}}'`. The cleanup the finalizer guarded is skipped.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "find-leftovers",
+      "front": "How do you list every remaining namespaced object in a stuck namespace?",
+      "back": "`kubectl api-resources --verbs=list --namespaced -o name | xargs -n 1 kubectl get -n NS --ignore-not-found --show-kind`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/namespaces/"
+      ]
+    },
+    {
+      "id": "resourceversion",
+      "front": "What is `metadata.resourceVersion` used for?",
+      "back": "Optimistic concurrency and watches: an update based on a stale value gets 409 Conflict, and watches resume from it. Treat it as opaque.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "watch-410",
+      "front": "What does a watch answer of `410 Gone` mean, and what does the client do?",
+      "back": "The requested resourceVersion is older than the retained history. The client lists again and watches from the new resourceVersion.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "bookmark",
+      "front": "What does a BOOKMARK watch event carry?",
+      "back": "Only a recent resourceVersion, so an idle watch can resume cheaply after a reconnect.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "gvk-gvr",
+      "front": "What is the difference between a GVK and a GVR?",
+      "back": "Group-version-kind names a type in manifests (`apps/v1, Kind=Deployment`); group-version-resource names its URL (`apps/v1, deployments`). Discovery maps one to the other.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "cel-properties",
+      "front": "Which CEL properties make it safe to run inside the API server?",
+      "back": "Not Turing-complete, type-checked ahead of time, cost-bounded and side-effect free.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/cel/"
+      ]
+    }
+  ]
+}

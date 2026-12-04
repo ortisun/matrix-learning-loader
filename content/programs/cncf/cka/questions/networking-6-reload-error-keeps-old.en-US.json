@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-reload-error-keeps-old",
+    "stem": "After a Corefile edit, CoreDNS logs a parse error during reload, yet DNS keeps working. A week later, a node drain recreates one CoreDNS Pod and it enters CrashLoopBackOff. Why did the problem appear only then?",
+    "options": [
+      {
+        "id": "drain",
+        "text": "Draining a node corrupts the ConfigMap volumes of the Pods it evicts"
+      },
+      {
+        "id": "old-config",
+        "text": "reload kept the old config, but a new process must parse the broken file"
+      },
+      {
+        "id": "image",
+        "text": "The drain pulled a newer CoreDNS image that rejects the old Corefile syntax"
+      },
+      {
+        "id": "rbac",
+        "text": "The recreated Pod lost its RBAC binding and cannot watch the API server"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "old-config",
+    "correct_feedback": "A failed reload is logged and the old configuration stays active, which hides the error. Any fresh CoreDNS process has no old configuration to fall back on, so it exits on the parse error. Check reload logs on every replica after each edit.",
+    "incorrect_feedback": "Draining does not modify ConfigMaps, and imagePullPolicy IfNotPresent with a pinned tag does not change the image. RBAC is bound to the ServiceAccount, which does not change when a Pod is recreated."
+  },
+  "references": [
+    "https://coredns.io/plugins/reload/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+  ]
+}

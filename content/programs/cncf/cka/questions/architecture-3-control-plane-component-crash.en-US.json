@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-control-plane-component-crash",
+    "stem": "kubeadm init fails in wait-control-plane: the kubelet is healthy but kube-apiserver never answers /livez. Which commands find the reason?",
+    "options": [
+      {
+        "id": "kubectl",
+        "text": "kubectl -n kube-system logs kube-apiserver-cp1 --previous to see the last crash"
+      },
+      {
+        "id": "token",
+        "text": "journalctl -u kube-apiserver, since kubeadm runs the API server as a systemd unit"
+      },
+      {
+        "id": "crictl",
+        "text": "crictl ps -a | grep kube-apiserver, then crictl logs <container-id>"
+      },
+      {
+        "id": "csr",
+        "text": "kubectl get events -n kube-system --field-selector involvedObject.name=kube-apiserver-cp1"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl",
+    "correct_feedback": "With the API server down, the container runtime is the only place to see the crashing container and its logs. kubeadm prints these commands itself.",
+    "incorrect_feedback": "kubectl logs and kubectl get events need a working API server. kubeadm runs the API server as a static Pod, not as a systemd unit, so there is no kube-apiserver journal."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

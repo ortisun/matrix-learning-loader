@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-clusterdns-change-new-pods",
+    "stem": "You corrected clusterDNS in a node's kubelet configuration and restarted the kubelet. Existing Pods on that node still have the old nameserver. Why?",
+    "options": [
+      {
+        "id": "restart-needed",
+        "text": "The kubelet writes resolv.conf only when it creates a Pod's sandbox"
+      },
+      {
+        "id": "cache",
+        "text": "The container runtime caches each Pod's resolv.conf for 24 hours"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS must restart before the kubelet can push the new nameserver"
+      },
+      {
+        "id": "immutable",
+        "text": "resolv.conf is baked into the container image at build time"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restart-needed",
+    "correct_feedback": "resolv.conf is generated at sandbox creation and mounted into the containers. Running Pods keep the file they were started with, so delete or roll the affected workloads to get the new nameserver.",
+    "incorrect_feedback": "There is no 24-hour runtime cache; the file simply is not rewritten for running Pods. Restarting CoreDNS does not touch client configuration. The file is mounted by the kubelet, not baked into the image, which is why new Pods do get the new value."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+  ]
+}

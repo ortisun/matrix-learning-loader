@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-add-first-stuck",
+    "stem": "A colleague added a new member to a three-member etcd cluster that already had one dead member. The new machine has a typo in its peer URL and never starts. What state is the cluster in?",
+    "options": [
+      {
+        "id": "stuck",
+        "text": "Four members, quorum three, two running: writes stop and cannot be undone by vote"
+      },
+      {
+        "id": "fine",
+        "text": "Four members with three of them running, so the quorum of three is met and writes go on"
+      },
+      {
+        "id": "auto-removed",
+        "text": "Three members again, because etcd drops a member that never starts after the join timeout"
+      },
+      {
+        "id": "learner",
+        "text": "Three voters and one learner, so the quorum stays at two and writes continue"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stuck",
+    "correct_feedback": "Only the dead member and the misconfigured one are absent, leaving two of four running, below the quorum of three. Membership changes need a quorum too, so the cluster cannot undo the addition without disaster recovery.",
+    "incorrect_feedback": "Only two members run: the dead one and the misconfigured one are both absent. etcd never removes members on its own. A plain member add creates a voter; only member add --learner creates a non-voting member that would have left the quorum at two."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/faq/",
+    "https://etcd.io/docs/v3.7/learning/design-learner/"
+  ]
+}

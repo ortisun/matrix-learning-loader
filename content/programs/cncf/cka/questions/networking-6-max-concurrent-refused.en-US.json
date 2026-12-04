@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-max-concurrent-refused",
+    "stem": "During an upstream outage, some Pods receive REFUSED for external names, while others time out. The Corefile has forward . /etc/resolv.conf { max_concurrent 1000 }. What produces the REFUSED answers?",
+    "options": [
+      {
+        "id": "acl",
+        "text": "An acl plugin that blocks clients exceeding a per-Pod query rate"
+      },
+      {
+        "id": "max-concurrent",
+        "text": "forward rejects new queries once 1000 are in flight to the upstreams"
+      },
+      {
+        "id": "loop",
+        "text": "The loop plugin refusing names it has already seen twice in a row"
+      },
+      {
+        "id": "ready",
+        "text": "The ready plugin refusing queries while CoreDNS reports not ready"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "max-concurrent",
+    "correct_feedback": "max_concurrent limits outstanding upstream queries; anything above the limit is answered REFUSED immediately. It is a back-pressure valve: when upstreams stall, CoreDNS stops accumulating goroutines and memory.",
+    "incorrect_feedback": "No acl plugin is configured in the default Corefile, and acl does not rate-limit. loop runs only at start-up and never answers client queries. ready serves an HTTP endpoint for the readiness probe; it does not answer DNS queries."
+  },
+  "references": [
+    "https://coredns.io/plugins/forward/"
+  ]
+}
