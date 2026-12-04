@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-terminating-replicas",
+    "stem": "During a rollout of a Deployment with 4 replicas and maxSurge: 1, you count 7 Pods on the nodes, some of them Terminating. What explains it?",
+    "options": [
+      {
+        "id": "bug",
+        "text": "The controller ignored maxSurge, which indicates a bug"
+      },
+      {
+        "id": "hpa",
+        "text": "An autoscaler must have raised the replica count"
+      },
+      {
+        "id": "orphans",
+        "text": "The old ReplicaSet was orphaned"
+      },
+      {
+        "id": "terminating",
+        "text": "Terminating Pods are not counted against the limits, so they can exist in addition to replicas plus maxSurge until they exit"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "terminating",
+    "correct_feedback": "The controller counts available, non-terminating Pods when applying the limits. Pods still shutting down use resources until their grace period ends. The status.terminatingReplicas field (beta, on by default since v1.35) shows how many there are.",
+    "incorrect_feedback": "This is documented behaviour, not a bug, and it needs neither an autoscaler nor an orphaned ReplicaSet. Long grace periods make the effect larger, which matters for capacity planning."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/apps/deployment-v1/"
+  ]
+}

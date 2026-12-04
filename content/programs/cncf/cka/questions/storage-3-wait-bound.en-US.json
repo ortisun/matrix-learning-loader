@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-wait-bound",
+    "stem": "In a script you need to block until claim data in namespace app is Bound, failing after 60 seconds. Which command does that?",
+    "options": [
+      {
+        "id": "rollout",
+        "text": "kubectl -n app rollout status pvc/data --timeout=60s"
+      },
+      {
+        "id": "get-watch",
+        "text": "kubectl -n app get pvc data --watch --timeout=60s"
+      },
+      {
+        "id": "wait-jsonpath",
+        "text": "kubectl -n app wait --for=jsonpath='{.status.phase}'=Bound pvc/data --timeout=60s"
+      },
+      {
+        "id": "wait-ready",
+        "text": "kubectl -n app wait --for=condition=Ready pvc/data --timeout=60s"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "wait-jsonpath",
+    "correct_feedback": "kubectl wait supports JSONPath conditions, and a claim's binding is recorded in status.phase. The command returns when the phase is Bound or fails on timeout.",
+    "incorrect_feedback": "Claims have no Ready condition. rollout status only works for Deployments, DaemonSets and StatefulSets. get --watch prints changes but does not exit when the claim binds."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/"
+  ]
+}

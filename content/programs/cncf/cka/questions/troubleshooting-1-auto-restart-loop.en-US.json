@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-auto-restart-loop",
+    "stem": "systemctl status kubelet shows 'Active: activating (auto-restart) (Result: exit-code)' and 'status=1/FAILURE'. What is happening and what is the next step?",
+    "options": [
+      {
+        "id": "crash-read-journal",
+        "text": "The kubelet exits shortly after start and systemd restarts it every 10 seconds; read journalctl -u kubelet to find the error"
+      },
+      {
+        "id": "binary-missing",
+        "text": "The kubelet binary is missing; reinstall the package"
+      },
+      {
+        "id": "masked",
+        "text": "The unit is masked; run systemctl unmask kubelet"
+      },
+      {
+        "id": "starting",
+        "text": "The kubelet is starting normally and will become active once the node registers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crash-read-journal",
+    "correct_feedback": "activating (auto-restart) means the process exited and systemd is waiting RestartSec before starting it again. status=1 is the program's own exit code, so the cause is in its log.",
+    "incorrect_feedback": "A masked unit cannot be started at all and reports that it is masked. A missing binary gives status=203/EXEC, not 1/FAILURE. A normally starting kubelet shows active (running)."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+  ]
+}

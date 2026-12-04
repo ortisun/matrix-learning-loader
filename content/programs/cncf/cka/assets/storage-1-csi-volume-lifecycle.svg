@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 520" role="img" aria-labelledby="title desc">
+  <title id="title">The life of a CSI volume from creation to the container</title>
+  <desc id="desc">Five stages. The external-provisioner calls CreateVolume and the backend creates the volume. The external-attacher, driven by a VolumeAttachment object, calls ControllerPublishVolume to attach it to the node. The kubelet calls NodeStageVolume to format if needed and mount it once per node, then NodePublishVolume to bind mount it into the Pod's volume directory. The container runtime then mounts that directory at the container's mountPath. Teardown runs the same steps in reverse.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="30" y="30" font-weight="700" fill="#6b7280">Who calls</text>
+    <text x="260" y="30" font-weight="700" fill="#6b7280">CSI call</text>
+    <text x="500" y="30" font-weight="700" fill="#6b7280">Effect</text>
+
+    <g fill="none" stroke-width="2">
+      <rect x="20" y="44" width="860" height="64" rx="8" stroke="#2f6fde"/>
+      <rect x="20" y="128" width="860" height="64" rx="8" stroke="#2f6fde"/>
+      <rect x="20" y="212" width="860" height="64" rx="8" stroke="#0f8a6a"/>
+      <rect x="20" y="296" width="860" height="64" rx="8" stroke="#0f8a6a"/>
+      <rect x="20" y="380" width="860" height="64" rx="8" stroke="#6b7280"/>
+    </g>
+    <g stroke="#6b7280" stroke-width="1" stroke-dasharray="4 5">
+      <path d="M240 44 V444"/>
+      <path d="M480 44 V444"/>
+    </g>
+
+    <text x="36" y="72" font-weight="700">external-provisioner</text>
+    <text x="36" y="93" font-size="13" fill="#6b7280">controller Pod</text>
+    <text x="256" y="81">CreateVolume</text>
+    <text x="496" y="72">backend creates the disk or share</text>
+    <text x="496" y="93" font-size="13" fill="#6b7280">a PersistentVolume object appears</text>
+
+    <text x="36" y="156" font-weight="700">external-attacher</text>
+    <text x="36" y="177" font-size="13" fill="#6b7280">watches VolumeAttachment</text>
+    <text x="256" y="165">ControllerPublishVolume</text>
+    <text x="496" y="156">disk attached to the chosen node</text>
+    <text x="496" y="177" font-size="13" fill="#6b7280">a block device such as /dev/nvme1n1</text>
+
+    <text x="36" y="240" font-weight="700">kubelet</text>
+    <text x="36" y="261" font-size="13" fill="#6b7280">node plugin, DaemonSet</text>
+    <text x="256" y="249">NodeStageVolume</text>
+    <text x="496" y="240">format if blank, mount once per node</text>
+    <text x="496" y="261" font-size="13" fill="#6b7280">global staging path under /var/lib/kubelet/plugins</text>
+
+    <text x="36" y="324" font-weight="700">kubelet</text>
+    <text x="36" y="345" font-size="13" fill="#6b7280">node plugin, DaemonSet</text>
+    <text x="256" y="333">NodePublishVolume</text>
+    <text x="496" y="324">bind mount into the Pod's volume directory</text>
+    <text x="496" y="345" font-size="13" fill="#6b7280">/var/lib/kubelet/pods/&lt;pod-uid&gt;/volumes/…</text>
+
+    <text x="36" y="408" font-weight="700">container runtime</text>
+    <text x="36" y="429" font-size="13" fill="#6b7280">CRI, OCI runtime</text>
+    <text x="256" y="417">(no CSI call)</text>
+    <text x="496" y="408">mounted into the container's mount namespace</text>
+    <text x="496" y="429" font-size="13" fill="#6b7280">visible at volumeMounts[].mountPath, e.g. /data</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M900 56 V428" marker-end="url(#arrow)"/>
+    </g>
+    <text x="20" y="478" font-size="13" fill="#6b7280">Blue: control plane side, once per volume or attachment. Green: node side, run by the kubelet on the Pod's node.</text>
+    <text x="20" y="502" font-size="13" fill="#6b7280">Teardown reverses the order: NodeUnpublish, NodeUnstage, ControllerUnpublish, then DeleteVolume only for reclaimPolicy Delete.</text>
+  </g>
+</svg>

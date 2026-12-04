@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-immediate-zone-conflict",
+    "stem": "A class for zonal cloud disks uses Immediate binding. A Pod that needs a GPU node in zone c stays Pending with node(s) had volume node affinity conflict. The PV is in zone a. What is the root cause and the lasting fix?",
+    "options": [
+      {
+        "id": "taint",
+        "text": "The GPU node has a taint; add a toleration to the Pod"
+      },
+      {
+        "id": "access-mode",
+        "text": "The claim uses ReadWriteOnce; switch to ReadWriteMany so any zone can attach it"
+      },
+      {
+        "id": "wffc",
+        "text": "The disk was created before the scheduler chose a node; use a class with WaitForFirstConsumer"
+      },
+      {
+        "id": "reclaim",
+        "text": "The reclaim policy is Delete; switch the class to Retain"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "wffc",
+    "correct_feedback": "With Immediate binding the provisioner picks a zone without knowing the Pod's needs. WaitForFirstConsumer lets the scheduler choose a node first and the volume is created in that node's zone.",
+    "incorrect_feedback": "The reclaim policy only matters when the claim is deleted. Changing access modes does not make a zonal disk reachable from other zones. A taint would produce a different scheduler message; the message here names volume node affinity."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

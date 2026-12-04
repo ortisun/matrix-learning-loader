@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-force-delete-risk",
+    "stem": "A colleague wants to run `kubectl delete pod kafka-2 --grace-period=0 --force` because kafka-2 is stuck Terminating on a NotReady node. Nobody knows whether the node is down or only partitioned. What is the risk?",
+    "options": [
+      {
+        "id": "split-brain",
+        "text": "If the node is only partitioned, the old kafka-2 may keep running while a new kafka-2 starts, giving two members with one identity"
+      },
+      {
+        "id": "cluster",
+        "text": "The API server refuses to schedule any Pods for five minutes"
+      },
+      {
+        "id": "data-wipe",
+        "text": "The PersistentVolume is deleted together with the Pod"
+      },
+      {
+        "id": "none",
+        "text": "No risk; force deletion waits for the kubelet to confirm the stop"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "split-brain",
+    "correct_feedback": "Force deletion removes the API object without confirmation from the kubelet. On a partitioned node the process may continue, which violates the StatefulSet's at-most-one guarantee and can corrupt data in quorum systems. Confirm the node is down first.",
+    "incorrect_feedback": "Force deleting a Pod does not delete its PersistentVolumeClaim or volume, and it explicitly does not wait for kubelet confirmation. There is no cluster-wide scheduling pause."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/"
+  ]
+}

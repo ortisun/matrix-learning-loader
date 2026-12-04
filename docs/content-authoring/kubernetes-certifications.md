@@ -22,7 +22,22 @@ Write for learning and for a career, not only for the exam. Each objective teach
 | Kubernetes lab | `labs/<lab-id>.json` | `id` + `version` |
 | Figure | `assets/<objective>-<name>.svg` | File name |
 
-IDs are lowercase kebab-case, unique within the program, at most 64 characters. Use `revision: 1` for new material. In `cks`, an existing lesson gets a new file with the next revision number.
+IDs are lowercase kebab-case, unique within the program, at most 64 characters. Use `revision: 1` for new material. Once a lesson, question or deck is merged it is immutable: a change goes in a new file named `<id>-r<n>` with the next revision number (for example `rolling-updates-r2.en-US.json` with `revision: 2`), and the earlier file stays.
+
+## Volume per objective
+
+The owner's target (2026-12-04) is thousands of practice questions and thousands of flashcards across CKA and CKAD, all tied to the exam and useful in a career. Every objective therefore gets:
+
+- **At least 60 practice questions.** Spread them across:
+  - every subskill the competency names;
+  - the commands and API fields the exam task uses;
+  - scenario and troubleshooting items ("what do you observe", "what is the cause", "which command fixes it");
+  - the foundations behind the subskill;
+  - a few production and career items.
+
+  Each question has 4 options (at most 6) with plausible distractors. One answer is correct. The feedback explains why the answer is right *and* why the tempting distractors are wrong. Each question cites 1–3 official references. Question IDs start with the objective ID, for example `storage-1-default-class-binding`, and the file name equals the ID.
+- **At least 60 flashcards**, in one deck of up to 60 cards. Use a second deck when an objective has more to remember. Cards are atomic: one fact, command, field or cause per card. Prefer cards a learner can check against a terminal, such as exact flags, field paths and default values.
+- **A complete core lesson** with at least one figure, plus foundation lessons where they belong.
 
 ## Lessons
 
@@ -40,7 +55,7 @@ IDs are lowercase kebab-case, unique within the program, at most 64 characters. 
 }
 ```
 
-Each objective has one **core lesson** for the competency and, where useful, **foundation lessons** (for example `tls-and-x509-foundations` under the certificate objective). Aim for 3,000–7,000 words in a core lesson and 2,000–5,000 in a foundation lesson. `sources` lists 2–12 authoritative HTTPS references: kubernetes.io, the Kubernetes GitHub organization, CNCF projects, RFCs, the Linux man pages, OCI specifications, vendor-neutral standards bodies. The first source of a core lesson is the pinned curriculum PDF.
+Each objective has one **core lesson** for the competency and, where useful, **foundation lessons** (for example `tls-and-x509-foundations` under the certificate objective). There is no word limit: a lesson is as long as it needs to be didactic and complete, so that the learner is ready for the exam task and for the same work in a real job. `sources` lists 2–12 authoritative HTTPS references: kubernetes.io, the Kubernetes GitHub organization, CNCF projects, RFCs, the Linux man pages, OCI specifications, vendor-neutral standards bodies. The first source of a core lesson is the pinned curriculum PDF.
 
 ### Lesson structure
 
@@ -89,7 +104,7 @@ Figures are hand-authored SVG files in `assets/`, referenced by `asset:` name.
 
 ## Practice questions
 
-Use the existing single-choice format (see `content/programs/cncf/cks/questions/role-scope.en-US.json`). Write 4–6 questions per objective. Each is a realistic scenario with 3–5 plausible options, exactly one correct; feedback explains why the answer is right and why the distractors fail. Include questions on foundations, not only Kubernetes syntax. `references` lists 1–3 HTTPS sources.
+Use the existing single-choice format (see `content/programs/cncf/cks/questions/role-scope.en-US.json`). Write at least 60 questions per objective (see *Volume per objective*). Each is a realistic scenario with 4 plausible options (at most 6), exactly one correct; feedback explains why the answer is right and why the distractors fail. Include questions on foundations, not only Kubernetes syntax. `references` lists 1–3 HTTPS sources.
 
 ## Flashcard decks
 
@@ -108,7 +123,7 @@ Use the existing single-choice format (see `content/programs/cncf/cks/questions/
 }
 ```
 
-One deck per objective with 15–30 cards. Each card tests one idea: definitions, commands, field names, defaults, cause-and-effect and foundations. `front` ≤ 300 characters, `back` ≤ 800 characters, plain text with inline `` `code` `` allowed. Card IDs are unique within the deck.
+At least 60 cards per objective, in decks of up to 60 cards. Each card tests one idea: definitions, commands, field names, defaults, cause-and-effect and foundations. `front` ≤ 300 characters, `back` ≤ 800 characters, plain text with inline `` `code` `` allowed. Card IDs are unique within the deck.
 
 ## Kubernetes labs
 
@@ -166,7 +181,7 @@ The command creates a disposable kind cluster, applies the setup, requires a sco
 
 ## Reference package
 
-`workloads-1` in `cka` is the reference objective: the lesson `rolling-updates-and-rollbacks`, five questions, the `rolling-updates` deck and the `cka-rollout-recovery` lab. Match its depth, structure and tone.
+`workloads-1` in `cka` is the reference objective: the lesson `rolling-updates-and-rollbacks`, its questions, the `rolling-updates` deck and the `cka-rollout-recovery` lab. Match its depth, structure and tone, and the volumes in *Volume per objective*.
 
 ## Quality checklist
 

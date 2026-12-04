@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-scale-precondition",
+    "stem": "Two engineers may resize the Deployment api in namespace shop at the same time. You want to go from 4 to 6 replicas, but only if nobody has changed the count since you looked. Which command does that?",
+    "options": [
+      {
+        "id": "scale-plain",
+        "text": "kubectl -n shop scale deployment/api --replicas=6"
+      },
+      {
+        "id": "scale-current",
+        "text": "kubectl -n shop scale deployment/api --current-replicas=4 --replicas=6"
+      },
+      {
+        "id": "patch-replicas",
+        "text": "kubectl -n shop patch deployment api -p '{\"spec\":{\"replicas\":6}}'"
+      },
+      {
+        "id": "autoscale-min",
+        "text": "kubectl -n shop autoscale deployment api --min=6 --max=6"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "scale-current",
+    "correct_feedback": "The --current-replicas flag is a precondition: kubectl scale only sends the change if the current size is exactly 4, so a concurrent change makes the command fail instead of being silently overwritten.",
+    "incorrect_feedback": "A plain kubectl scale or a patch sets 6 whatever the current value is, so a concurrent change is lost. Creating an HPA with min and max 6 does pin the size, but it adds a permanent controller and has no precondition at all."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/"
+  ]
+}

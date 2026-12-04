@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-foundation-namespace-stuck",
+    "stem": "Namespace analytics has been Terminating for an hour. A claim in it is Terminating with kubernetes.io/pvc-protection, and Used By names a Pod on a node that lost power. What is the right way to finish the deletion?",
+    "options": [
+      {
+        "id": "wait-gc",
+        "text": "Wait for the garbage collector's next daily run"
+      },
+      {
+        "id": "node",
+        "text": "Confirm the node is powered off and add the node.kubernetes.io/out-of-service taint so the Pod is force-deleted; the claim and namespace then finish"
+      },
+      {
+        "id": "ns-finalizer",
+        "text": "Remove the kubernetes finalizer from the namespace"
+      },
+      {
+        "id": "recreate",
+        "text": "Recreate the namespace under the same name"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node",
+    "correct_feedback": "The chain is namespace, then claim, then Pod: the namespace waits for the claim, the claim waits for the Pod, and the Pod cannot terminate on a dead node. Fixing the Pod lets every finalizer complete normally.",
+    "incorrect_feedback": "Removing the namespace finalizer skips the cleanup and can leave orphaned objects and volumes. A Terminating namespace cannot be recreated until it is gone. There is no daily garbage collection run; nothing changes until the Pod is dealt with."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/",
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+  ]
+}

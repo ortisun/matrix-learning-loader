@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-drain-pdb",
+    "stem": "kubectl drain worker-3 keeps retrying with messages that evicting a Pod would violate its disruption budget. The PodDisruptionBudget has minAvailable: 2 and the Deployment has 2 replicas. What is the correct way forward?",
+    "options": [
+      {
+        "id": "disable-eviction",
+        "text": "Rerun drain with --disable-eviction, which is the standard way to drain"
+      },
+      {
+        "id": "delete-pdb",
+        "text": "Delete the PDB permanently, since PDBs are incompatible with drain"
+      },
+      {
+        "id": "force",
+        "text": "Add --force, which overrides PodDisruptionBudgets"
+      },
+      {
+        "id": "scale-up",
+        "text": "Scale the Deployment to 3 replicas (or relax the budget) so one Pod can be evicted while two stay available, then let drain continue"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "scale-up",
+    "correct_feedback": "Drain uses the Eviction API, which honors PodDisruptionBudgets. With minAvailable equal to the replica count, no voluntary disruption is ever allowed; adding capacity or loosening the budget makes the eviction possible without breaking the guarantee.",
+    "incorrect_feedback": "--disable-eviction deletes Pods directly and bypasses PDBs, a last resort that defeats the budget. PDBs work with drain by design. --force concerns unmanaged Pods, not budgets."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/"
+  ]
+}

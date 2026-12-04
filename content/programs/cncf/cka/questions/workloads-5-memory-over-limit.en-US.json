@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-memory-over-limit",
+    "stem": "A container's memory usage grows past its `limits.memory` of 256Mi and the kernel cannot reclaim enough. What does `kubectl describe pod` show afterwards?",
+    "options": [
+      {
+        "id": "evicted",
+        "text": "Status Failed, reason Evicted"
+      },
+      {
+        "id": "oomkilled",
+        "text": "Last State Terminated, reason OOMKilled, exit code 137, and a growing restart count"
+      },
+      {
+        "id": "throttled",
+        "text": "Ready False with reason MemoryThrottled"
+      },
+      {
+        "id": "pending",
+        "text": "The Pod returns to Pending to be rescheduled with more memory"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "oomkilled",
+    "correct_feedback": "Memory is not compressible. At memory.max the kernel OOM killer sends SIGKILL; the container exits with 128 + 9 = 137, the kubelet records OOMKilled and restarts it per restartPolicy.",
+    "incorrect_feedback": "A container over its memory limit is OOM-killed by the kernel and restarted in place: OOMKilled, exit code 137. Eviction is the kubelet's node-pressure action and fails the whole Pod, there is no MemoryThrottled reason, and Pods are never rescheduled by going back to Pending."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+  ]
+}

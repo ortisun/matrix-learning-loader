@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-local-path-capacity",
+    "stem": "In a kind cluster a Pod mounts a 1Gi claim from the local-path class, and df -h on the mount shows tens of gigabytes. Why?",
+    "options": [
+      {
+        "id": "df-wrong",
+        "text": "df inside containers always reports the node's root filesystem for any volume"
+      },
+      {
+        "id": "thin",
+        "text": "The volume is thin provisioned and will be resized to 1Gi on first write"
+      },
+      {
+        "id": "not-enforced",
+        "text": "The local-path-provisioner creates a directory on the node and does not enforce the requested capacity"
+      },
+      {
+        "id": "bug",
+        "text": "The claim bound to the wrong PV"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-enforced",
+    "correct_feedback": "local-path volumes are directories on the node's filesystem, so df reports that filesystem. The project documents that capacity limits are ignored. A block-based CSI driver would show a device of the requested size.",
+    "incorrect_feedback": "Thin provisioning does not change what df reports in this way, the claim is bound correctly, and df reports the real filesystem of each mount, which for block CSI volumes is the dedicated device."
+  },
+  "references": [
+    "https://github.com/rancher/local-path-provisioner",
+    "https://kubernetes.io/docs/concepts/storage/volumes/"
+  ]
+}

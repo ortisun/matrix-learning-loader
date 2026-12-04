@@ -1,0 +1,501 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "deck": "troubleshooting-1-nodes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Diagnose and repair clusters and nodes",
+  "cards": [
+    {
+      "id": "lease-namespace",
+      "front": "In which namespace are node heartbeat Leases stored, and how are they named?",
+      "back": "In `kube-node-lease`. Each node has one Lease with the same name as the Node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "lease-renew-field",
+      "front": "Which field of a node Lease does the kubelet update on every heartbeat?",
+      "back": "`spec.renewTime`. The control plane uses its time stamp to judge the node's availability.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "lease-interval",
+      "front": "How often does the kubelet renew its node Lease by default?",
+      "back": "Every 10 seconds. On failure it retries with exponential backoff from 200 ms, capped at 7 seconds.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "lease-duration",
+      "front": "What is the default nodeLeaseDurationSeconds of the kubelet?",
+      "back": "40 seconds. It is the duration written on the Lease; renewal still happens every 10 seconds.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "status-update-frequency",
+      "front": "What does nodeStatusUpdateFrequency (default 10s) control?",
+      "back": "How often the kubelet computes node status and checks whether it must post an update to the API server.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "status-report-frequency",
+      "front": "When does the kubelet post Node status if nothing changed?",
+      "back": "After `nodeStatusReportFrequency`, 5 minutes by default. Any change is posted immediately.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "monitor-grace",
+      "front": "What is the default --node-monitor-grace-period of kube-controller-manager?",
+      "back": "50 seconds. After that long without a heartbeat, the node's conditions become `Unknown`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "monitor-period",
+      "front": "How often does the node lifecycle controller check node health by default?",
+      "back": "Every 5 seconds (`--node-monitor-period`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "startup-grace",
+      "front": "Which flag gives a newly started node extra time before it is marked unhealthy, and what is its default?",
+      "back": "`--node-startup-grace-period` on kube-controller-manager, default 1 minute.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "unknown-reason",
+      "front": "What reason and message do conditions show when the kubelet stops reporting?",
+      "back": "Status `Unknown`, reason `NodeStatusUnknown`, message \"Kubelet stopped posting node status.\"",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+      ]
+    },
+    {
+      "id": "ready-false-vs-unknown",
+      "front": "What is the difference between Ready=False and Ready=Unknown?",
+      "back": "`False` is reported by a live kubelet that knows it is unhealthy, with a message saying why. `Unknown` is set by the controller because the kubelet is silent.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "unreachable-taint",
+      "front": "Which taint does a node get when Ready is Unknown?",
+      "back": "`node.kubernetes.io/unreachable`, with both `NoSchedule` and `NoExecute` effects.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "not-ready-taint",
+      "front": "Which taint does a node get when Ready is False?",
+      "back": "`node.kubernetes.io/not-ready`, with `NoSchedule` and `NoExecute` effects.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "default-toleration",
+      "front": "Which admission plugin gives Pods 300-second tolerations for not-ready and unreachable?",
+      "back": "`DefaultTolerationSeconds`. It adds `NoExecute` tolerations with `tolerationSeconds: 300` unless the Pod sets its own.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "ds-tolerations",
+      "front": "Why are DaemonSet Pods not evicted from a NotReady node?",
+      "back": "They get `NoExecute` tolerations for `not-ready` and `unreachable` without `tolerationSeconds`, so they tolerate those taints forever.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "taint-eviction-controller",
+      "front": "Which component evicts Pods because of NoExecute taints since v1.29?",
+      "back": "The taint-eviction-controller in kube-controller-manager, split out of the node lifecycle controller.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "eviction-rate",
+      "front": "What is the default --node-eviction-rate, and what does it mean?",
+      "back": "0.1 per second: Pods are evicted from at most one node every 10 seconds.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "all-unhealthy",
+      "front": "What does the node lifecycle controller do when every node in every zone is unhealthy?",
+      "back": "Nothing: it assumes a control plane connectivity problem and performs no evictions.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "scheduler-taints",
+      "front": "Does kube-scheduler read node conditions such as DiskPressure?",
+      "back": "No. It reads taints. The control plane adds a `NoSchedule` taint for each active condition.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "pressure-taints",
+      "front": "Which taints correspond to MemoryPressure, DiskPressure and PIDPressure?",
+      "back": "`node.kubernetes.io/memory-pressure`, `disk-pressure` and `pid-pressure`, all with `NoSchedule`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "memory-pressure-toleration",
+      "front": "Which Pods are still scheduled onto a node with MemoryPressure?",
+      "back": "Guaranteed and Burstable Pods, which automatically tolerate the `memory-pressure` taint. New BestEffort Pods are kept off.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "cordon-field",
+      "front": "What does kubectl cordon change on the Node?",
+      "back": "It sets `spec.unschedulable: true`, which adds the `node.kubernetes.io/unschedulable:NoSchedule` taint.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cordon/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "scheduling-disabled",
+      "front": "Is SchedulingDisabled a node condition?",
+      "back": "No. kubectl prints it for nodes with `spec.unschedulable: true`; the API has no such condition.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "network-unavailable",
+      "front": "Who sets the NetworkUnavailable condition?",
+      "back": "Network-related components such as some CNI plugins or the cloud route controller, not the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "describe-lease",
+      "front": "Where in kubectl describe node do you see the last heartbeat time?",
+      "back": "Under `Lease:`, field `RenewTime`, next to `HolderIdentity`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+      ]
+    },
+    {
+      "id": "node-conditions-list",
+      "front": "Name the five standard node conditions.",
+      "back": "`Ready`, `MemoryPressure`, `DiskPressure`, `PIDPressure` and `NetworkUnavailable`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "drop-in-path",
+      "front": "Where do the official packages install the kubeadm drop-in for the kubelet?",
+      "back": "`/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf`. Local overrides go under `/etc/systemd/system/kubelet.service.d/`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "kubelet-config-path",
+      "front": "Where is the KubeletConfiguration file on a kubeadm node?",
+      "back": "`/var/lib/kubelet/config.yaml`, passed with `--config`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "kubelet-kubeconfig",
+      "front": "Which file holds the kubelet's identity and API server address on a kubeadm node?",
+      "back": "`/etc/kubernetes/kubelet.conf`, passed with `--kubeconfig`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "bootstrap-kubeconfig",
+      "front": "When is /etc/kubernetes/bootstrap-kubelet.conf used?",
+      "back": "Only during TLS bootstrap at join time, when `/etc/kubernetes/kubelet.conf` does not exist yet. kubeadm deletes it afterwards.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "kubeadm-flags-env",
+      "front": "What does /var/lib/kubelet/kubeadm-flags.env contain?",
+      "back": "The variable `KUBELET_KUBEADM_ARGS` with node-specific flags kubeadm generated at `init` or `join`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "extra-args-file",
+      "front": "Where do you put KUBELET_EXTRA_ARGS, and how strong are they?",
+      "back": "`/etc/default/kubelet` (DEB) or `/etc/sysconfig/kubelet` (RPM). They come last on the command line and win conflicts.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "merge-order",
+      "front": "In what order does the kubelet merge its configuration sources?",
+      "back": "Feature gates on the command line, then the config file, then drop-in config files in sort order, then other command-line flags, which win.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/"
+      ]
+    },
+    {
+      "id": "restart-sec",
+      "front": "How long does systemd wait before restarting the kubelet after it exits?",
+      "back": "10 seconds (`Restart=always`, `RestartSec=10` in the packaged unit).",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "healthz-default",
+      "front": "Where does the kubelet's local health endpoint listen by default?",
+      "back": "`http://127.0.0.1:10248/healthz` (`healthzBindAddress` and `healthzPort`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-port",
+      "front": "What is the kubelet's default serving port for the authenticated API?",
+      "back": "10250, used by the API server for `logs`, `exec` and `port-forward`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "configz",
+      "front": "How do you read a kubelet's effective configuration through the API?",
+      "back": "`kubectl get --raw /api/v1/nodes/NODE/proxy/configz`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/"
+      ]
+    },
+    {
+      "id": "log-query",
+      "front": "How do you read a node's kubelet service log through the API?",
+      "back": "`kubectl get --raw \"/api/v1/nodes/NODE/proxy/logs/?query=kubelet\"`, if the node has `enableSystemLogHandler: true`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/"
+      ]
+    },
+    {
+      "id": "crictl-config",
+      "front": "Where does crictl read its runtime endpoint from?",
+      "back": "Flags, the `CONTAINER_RUNTIME_ENDPOINT` variable, or `/etc/crictl.yaml` (`runtime-endpoint`, `image-endpoint`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "containerd-socket",
+      "front": "What is containerd's default CRI socket on Linux?",
+      "back": "`unix:///run/containerd/containerd.sock`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "crictl-ps-a",
+      "front": "Which crictl command lists exited containers as well as running ones?",
+      "back": "`crictl ps -a`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-pods",
+      "front": "Which crictl command lists Pod sandboxes on the node?",
+      "back": "`crictl pods`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-info",
+      "front": "Which crictl command shows whether the runtime and its network are ready?",
+      "back": "`crictl info`: its status lists the `RuntimeReady` and `NetworkReady` conditions.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-prune",
+      "front": "How do you remove all images not used by any container with crictl?",
+      "back": "`crictl rmi --prune`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "cri-disabled-plugin",
+      "front": "What breaks if /etc/containerd/config.toml lists cri in disabled_plugins?",
+      "back": "containerd runs but answers no CRI calls, so the kubelet cannot create Pods. Remove `cri` and restart containerd.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "systemdcgroup-v2",
+      "front": "Where is SystemdCgroup set for runc in containerd 2.x?",
+      "back": "Under `[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]` in `/etc/containerd/config.toml`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "cgroup-driver-cri",
+      "front": "Since v1.34, where does the kubelet take its cgroup driver from?",
+      "back": "From the runtime through the CRI `RuntimeConfig` call, if supported; then `cgroupDriver` in its own config is ignored.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "cni-paths",
+      "front": "Where are CNI configuration and binaries on a typical node?",
+      "back": "Configuration in `/etc/cni/net.d`, plugin binaries in `/opt/cni/bin`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "cni-not-ready-symptom",
+      "front": "What does a node with no CNI configuration look like?",
+      "back": "`NotReady` with `Ready=False` and a message that the runtime network is not ready (CNI plugin not initialized). Pods stay `ContainerCreating`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "ip-forward",
+      "front": "Which sysctl must be 1 for a node to route Pod traffic, and how do you persist it?",
+      "back": "`net.ipv4.ip_forward`. Persist it in a file under `/etc/sysctl.d/` and apply with `sysctl --system`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "fail-swap-on",
+      "front": "What is the default of failSwapOn, and what does it do?",
+      "back": "`true`: the kubelet refuses to start on a Linux node with swap enabled.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/"
+      ]
+    },
+    {
+      "id": "fail-cgroup-v1",
+      "front": "What does failCgroupV1 do, and what is its default since v1.35?",
+      "back": "It stops the kubelet from starting on cgroup v1 hosts. Default `true`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "check-cgroup-version",
+      "front": "Which command shows whether a host uses cgroup v1 or v2?",
+      "back": "`stat -fc %T /sys/fs/cgroup/`: `cgroup2fs` is v2, `tmpfs` is v1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "client-cert-path",
+      "front": "Which file is the kubelet's rotated client certificate on a kubeadm node?",
+      "back": "`/var/lib/kubelet/pki/kubelet-client-current.pem`, a symlink referenced from `kubelet.conf`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/"
+      ]
+    },
+    {
+      "id": "node-identity",
+      "front": "Which user and group identify a kubelet to the API server?",
+      "back": "User `system:node:<nodeName>` in group `system:nodes`, from its client certificate.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "node-restriction",
+      "front": "What do the Node authorizer and NodeRestriction admission plugin enforce?",
+      "back": "A kubelet may modify only its own Node object and the Pods bound to it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "kubelet-skew",
+      "front": "What is the version skew rule for kubelets?",
+      "back": "A kubelet must not be newer than kube-apiserver and may be up to three minor versions older.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "drain-what",
+      "front": "What does kubectl drain do, step by step?",
+      "back": "It cordons the node, then evicts its Pods through the Eviction API, respecting PodDisruptionBudgets and grace periods.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+      ]
+    },
+    {
+      "id": "drain-flags",
+      "front": "Which drain flags handle DaemonSet Pods, emptyDir and unmanaged Pods?",
+      "back": "`--ignore-daemonsets`, `--delete-emptydir-data` and `--force`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+      ]
+    },
+    {
+      "id": "out-of-service",
+      "front": "Which taint marks a powered-off node so its Pods are force-deleted and volumes detached?",
+      "back": "`node.kubernetes.io/out-of-service` with `NoExecute` or `NoSchedule`, for example `=nodeshutdown:NoExecute`. Remove it manually afterwards.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/"
+      ]
+    }
+  ]
+}

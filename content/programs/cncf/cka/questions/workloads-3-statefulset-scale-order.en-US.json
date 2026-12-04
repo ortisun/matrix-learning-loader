@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-statefulset-scale-order",
+    "stem": "A StatefulSet db has 5 Pods (db-0 to db-4) and the default Pod management policy. You scale it to 3. What happens?",
+    "options": [
+      {
+        "id": "lowest-first",
+        "text": "db-0 and db-1 are removed so that the newest Pods remain"
+      },
+      {
+        "id": "parallel-delete-pvc",
+        "text": "db-3 and db-4 are removed in parallel together with their PersistentVolumeClaims"
+      },
+      {
+        "id": "rejected",
+        "text": "The API rejects the change because StatefulSets cannot be scaled down"
+      },
+      {
+        "id": "highest-first",
+        "text": "db-4 is terminated first, then db-3, one at a time, and their PersistentVolumeClaims are kept by default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "highest-first",
+    "correct_feedback": "With OrderedReady, a StatefulSet removes Pods from the highest ordinal down, waiting for each to terminate. The default persistentVolumeClaimRetentionPolicy keeps the claims when scaling, so a later scale-up reattaches the same volumes.",
+    "incorrect_feedback": "StatefulSets never remove the lowest ordinals first, and parallel removal needs podManagementPolicy: Parallel. PVCs are deleted on scale-down only when whenScaled is set to Delete. Scaling down is fully supported."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+    "https://kubernetes.io/docs/tasks/run-application/scale-stateful-set/"
+  ]
+}

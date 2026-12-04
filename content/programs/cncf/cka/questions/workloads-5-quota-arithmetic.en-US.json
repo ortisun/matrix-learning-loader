@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-quota-arithmetic",
+    "stem": "A quota sets `requests.cpu: \"2\"`; `kubectl describe quota` shows used 1800m. You create a Pod whose two containers request 150m CPU each. What happens?",
+    "options": [
+      {
+        "id": "accepted",
+        "text": "Accepted: each container is under the remaining 200m"
+      },
+      {
+        "id": "pending",
+        "text": "Accepted but Pending until other Pods finish"
+      },
+      {
+        "id": "partial",
+        "text": "One container starts and the other is rejected"
+      },
+      {
+        "id": "rejected",
+        "text": "Rejected: the Pod's total of 300m would bring usage to 2100m, above 2"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rejected",
+    "correct_feedback": "Quota is checked per Pod against the namespace total: 1800m + 300m = 2100m > 2000m, so admission returns 403 exceeded quota.",
+    "incorrect_feedback": "Quota adds the whole Pod's requests (300m) to current usage, giving 2100m, more than the 2-core hard limit, so the Pod is rejected. Containers are never admitted separately, and an over-quota Pod is never stored to wait."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-quota-rollout-surge",
+    "stem": "A Deployment with 4 replicas, maxSurge 1 and maxUnavailable 0 uses exactly all of its namespace's `requests.cpu` quota. You change its image. What happens?",
+    "options": [
+      {
+        "id": "stalls",
+        "text": "The surge Pod is rejected by the quota, so the new ReplicaSet cannot grow and the rollout stalls"
+      },
+      {
+        "id": "completes",
+        "text": "The rollout completes normally because old Pods are deleted first"
+      },
+      {
+        "id": "bypass",
+        "text": "Rollouts bypass quota for surge Pods"
+      },
+      {
+        "id": "recreate",
+        "text": "The Deployment switches to Recreate automatically"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stalls",
+    "correct_feedback": "With maxUnavailable 0 the controller must create a new Pod before deleting an old one, but the surge Pod would exceed the quota and is rejected (FailedCreate). Leave headroom, or use maxSurge 0 with maxUnavailable at least 1.",
+    "incorrect_feedback": "No old Pod may leave before a new one is available, and the new Pod cannot be admitted over the quota, so the rollout stalls with FailedCreate events. Quota has no rollout exemption and the strategy never changes on its own."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

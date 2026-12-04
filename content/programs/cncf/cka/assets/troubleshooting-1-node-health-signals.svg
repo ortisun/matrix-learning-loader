@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+  <title id="title">How a silent kubelet becomes a NotReady node and evicted Pods</title>
+  <desc id="desc">The kubelet renews its Lease every 10 seconds and posts node status. The node lifecycle controller checks every 5 seconds; after 50 seconds without a heartbeat it sets Ready to Unknown and adds unreachable taints. The scheduler avoids the node, and the taint eviction controller evicts Pods after their 300 second tolerations expire.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c2410c"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="24" y="24" width="220" height="290" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="40" y="50" font-weight="700">Worker node (host)</text>
+    <rect x="40" y="68" width="188" height="64" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="134" y="94" text-anchor="middle" font-weight="700">kubelet</text>
+    <text x="134" y="116" text-anchor="middle" font-size="13" fill="#6b7280">systemd service</text>
+    <rect x="40" y="148" width="188" height="64" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="134" y="174" text-anchor="middle" font-weight="700">containerd</text>
+    <text x="134" y="196" text-anchor="middle" font-size="13" fill="#6b7280">CRI socket</text>
+    <rect x="40" y="228" width="188" height="64" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="134" y="254" text-anchor="middle" font-weight="700">CNI plugin</text>
+    <text x="134" y="276" text-anchor="middle" font-size="13" fill="#6b7280">/etc/cni/net.d</text>
+    <path d="M134 132 L134 146" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M134 212 L134 226" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <path d="M228 86 L358 78" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+    <text x="252" y="68" font-size="13" fill="#2f6fde">Lease every 10s</text>
+    <path d="M228 114 L358 136" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+    <text x="252" y="156" font-size="13" fill="#2f6fde">status on change</text>
+    <text x="252" y="174" font-size="13" fill="#2f6fde">or every 5m</text>
+
+    <rect x="360" y="24" width="240" height="150" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="480" y="50" text-anchor="middle" font-weight="700">kube-apiserver + etcd</text>
+    <text x="376" y="80" font-size="13">Lease kube-node-lease/NODE</text>
+    <text x="376" y="100" font-size="13" fill="#6b7280">spec.renewTime</text>
+    <text x="376" y="130" font-size="13">Node NODE</text>
+    <text x="376" y="150" font-size="13" fill="#6b7280">status.conditions, spec.taints</text>
+
+    <rect x="640" y="24" width="236" height="150" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="758" y="50" text-anchor="middle" font-weight="700">Node lifecycle controller</text>
+    <text x="656" y="78" font-size="13" fill="#6b7280">in kube-controller-manager</text>
+    <text x="656" y="104" font-size="13">checks every 5s</text>
+    <text x="656" y="126" font-size="13">no renewal for 50s:</text>
+    <text x="656" y="148" font-size="13" fill="#c2410c">Ready = Unknown</text>
+    <path d="M640 100 L602 100" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <path d="M758 174 L758 214" stroke="#c2410c" stroke-width="2" fill="none" marker-end="url(#arrow-warn)"/>
+    <rect x="596" y="218" width="280" height="96" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="736" y="244" text-anchor="middle" font-weight="700">Taints on the Node</text>
+    <text x="612" y="270" font-size="13">node.kubernetes.io/unreachable</text>
+    <text x="612" y="292" font-size="13" fill="#6b7280">effects NoSchedule and NoExecute</text>
+
+    <path d="M596 300 L500 360" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M736 314 L736 360" stroke="#c2410c" stroke-width="2" fill="none" marker-end="url(#arrow-warn)"/>
+
+    <rect x="300" y="364" width="250" height="110" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="425" y="390" text-anchor="middle" font-weight="700">kube-scheduler</text>
+    <text x="316" y="418" font-size="13">NoSchedule: no new Pods</text>
+    <text x="316" y="440" font-size="13" fill="#6b7280">DaemonSet Pods tolerate it</text>
+
+    <rect x="596" y="364" width="280" height="110" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="736" y="390" text-anchor="middle" font-weight="700">Taint eviction controller</text>
+    <text x="612" y="418" font-size="13">NoExecute: evict Pods after</text>
+    <text x="612" y="440" font-size="13">tolerationSeconds (default 300s)</text>
+    <text x="612" y="462" font-size="13" fill="#6b7280">controllers recreate them elsewhere</text>
+
+    <text x="24" y="356" font-size="13" fill="#6b7280">Ready = False (kubelet alive</text>
+    <text x="24" y="376" font-size="13" fill="#6b7280">but unhealthy) adds the</text>
+    <text x="24" y="396" font-size="13" fill="#6b7280">not-ready taints instead,</text>
+    <text x="24" y="416" font-size="13" fill="#6b7280">with the same scheduling</text>
+    <text x="24" y="436" font-size="13" fill="#6b7280">and eviction effects.</text>
+  </g>
+</svg>

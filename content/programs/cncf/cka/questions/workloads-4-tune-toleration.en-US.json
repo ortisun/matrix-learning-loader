@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-tune-toleration",
+    "stem": "A latency-sensitive stateless API runs 6 replicas with spare capacity. After a node failure you want its Pods replaced elsewhere after about one minute instead of five. What is the most targeted change?",
+    "options": [
+      {
+        "id": "pdb",
+        "text": "Create a PodDisruptionBudget with maxUnavailable: 1"
+      },
+      {
+        "id": "grace",
+        "text": "Lower --node-monitor-grace-period to 5s on the controller manager"
+      },
+      {
+        "id": "liveness",
+        "text": "Add an aggressive liveness probe"
+      },
+      {
+        "id": "pod-toleration",
+        "text": "Add tolerations for node.kubernetes.io/unreachable and not-ready with effect NoExecute and tolerationSeconds: 30 to the Pod template"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-toleration",
+    "correct_feedback": "tolerationSeconds is per Pod, so this workload can leave a failed node after about 50 + 30 seconds while other workloads keep the safer default.",
+    "incorrect_feedback": "Shrinking the cluster-wide grace period increases false positives for every workload, PDBs do not affect taint-based eviction, and liveness probes are run by the kubelet on the dead node, so they cannot help."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+  ]
+}

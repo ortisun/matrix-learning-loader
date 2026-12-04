@@ -1,0 +1,258 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "deck": "troubleshooting-1-node-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Node maintenance, resources, systemd and journald",
+  "cards": [
+    {
+      "id": "join-command",
+      "front": "How do you print a fresh join command for a worker on a kubeadm cluster?",
+      "back": "On a control plane node: `kubeadm token create --print-join-command`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "token-ttl",
+      "front": "How long is a kubeadm bootstrap token valid by default?",
+      "back": "24 hours.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "reset-leftovers",
+      "front": "What does kubeadm reset leave behind?",
+      "back": "CNI configuration, iptables or IPVS rules, and kubeconfig files; clean them up yourself if needed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/"
+      ]
+    },
+    {
+      "id": "graceful-shutdown-default",
+      "front": "What are the defaults of shutdownGracePeriod and shutdownGracePeriodCriticalPods?",
+      "back": "Both `0s`, which disables graceful node shutdown.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/"
+      ]
+    },
+    {
+      "id": "debug-node-host",
+      "front": "Where does kubectl debug node mount the host's root filesystem?",
+      "back": "At `/host` in the debug container.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "debug-node-profile",
+      "front": "Why does chroot /host fail in a default kubectl debug node session?",
+      "back": "The default `general` profile is not privileged. Use `--profile=sysadmin`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "eviction-defaults",
+      "front": "What are the default hard eviction thresholds on a Linux node?",
+      "back": "`memory.available<100Mi`, `nodefs.available<10%`, `imagefs.available<15%`, `nodefs.inodesFree<5%`, `imagefs.inodesFree<5%`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "eviction-merge",
+      "front": "What happens to unspecified eviction thresholds when you set one in evictionHard?",
+      "back": "They become zero, unless you set `mergeDefaultEvictionSettings: true`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "pressure-transition",
+      "front": "How long does the kubelet wait before clearing a pressure condition, by default?",
+      "back": "5 minutes (`evictionPressureTransitionPeriod`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "housekeeping",
+      "front": "How often does the kubelet evaluate eviction thresholds?",
+      "back": "Every 10 seconds, its `housekeeping-interval`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "image-gc",
+      "front": "What are the default image garbage collection thresholds?",
+      "back": "Start above 85% disk usage (`imageGCHighThresholdPercent`), free down to 80% (`imageGCLowThresholdPercent`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "evicted-pdb",
+      "front": "Do kubelet node-pressure evictions respect PodDisruptionBudgets?",
+      "back": "No. They also ignore `terminationGracePeriodSeconds` for hard thresholds. API-initiated evictions, such as drain, do respect PDBs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/"
+      ]
+    },
+    {
+      "id": "pod-pids-limit",
+      "front": "Which kubelet setting limits process IDs per Pod, and what is its default?",
+      "back": "`podPidsLimit`, default `-1` (no limit).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/policy/pid-limiting/"
+      ]
+    },
+    {
+      "id": "inode-def",
+      "front": "What is an inode?",
+      "back": "A filesystem record of one file's metadata. Every file uses one, so a filesystem can run out of inodes while it still has free space.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/df.1.html"
+      ]
+    },
+    {
+      "id": "df-i",
+      "front": "Which command shows inode usage per filesystem?",
+      "back": "`df -i`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/df.1.html"
+      ]
+    },
+    {
+      "id": "oomkilled-137",
+      "front": "What does exit code 137 with reason OOMKilled mean?",
+      "back": "The kernel killed the container (128 + SIGKILL 9) because it exceeded its cgroup memory limit.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "pid-max",
+      "front": "Where is the kernel-wide maximum process ID set?",
+      "back": "`/proc/sys/kernel/pid_max` (sysctl `kernel.pid_max`). Threads consume IDs too.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/sysctl/kernel.html"
+      ]
+    },
+    {
+      "id": "sd-unit-dirs",
+      "front": "Which systemd unit directory has the highest priority?",
+      "back": "`/etc/systemd/system/`, above `/run/systemd/system/` and `/usr/lib/systemd/system/`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html"
+      ]
+    },
+    {
+      "id": "sd-daemon-reload",
+      "front": "When do you need systemctl daemon-reload?",
+      "back": "After changing a unit file or drop-in. Not after changing a file the program reads, such as `config.yaml`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "sd-enable-now",
+      "front": "What does systemctl enable --now do?",
+      "back": "Enables the unit at boot and starts it immediately.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "sd-203",
+      "front": "What does status=203/EXEC mean in systemctl status?",
+      "back": "systemd could not execute the `ExecStart` command, usually a wrong or missing binary path.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "sd-auto-restart",
+      "front": "What does Active: activating (auto-restart) mean?",
+      "back": "The process exited and systemd is waiting `RestartSec` to start it again: a crash loop.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html",
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"
+      ]
+    },
+    {
+      "id": "sd-empty-execstart",
+      "front": "Why does a drop-in set ExecStart= with no value before a new ExecStart?",
+      "back": "The empty assignment clears the inherited command; a simple service may only have one.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"
+      ]
+    },
+    {
+      "id": "sd-env-dash",
+      "front": "What does the - in EnvironmentFile=-/path mean?",
+      "back": "The file is optional; systemd ignores it if it does not exist.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "sd-cat",
+      "front": "Which command shows a unit with all its drop-ins and their paths?",
+      "back": "`systemctl cat UNIT`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "jc-since",
+      "front": "How do you show kubelet logs from the last 10 minutes without a pager?",
+      "back": "`journalctl -u kubelet --since \"10 min ago\" --no-pager`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+      ]
+    },
+    {
+      "id": "jc-previous-boot",
+      "front": "How do you show logs from the previous boot, and what does it need?",
+      "back": "`journalctl -b -1`. It needs persistent journal storage, for example an existing `/var/log/journal`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html",
+        "https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html"
+      ]
+    },
+    {
+      "id": "jc-kernel",
+      "front": "How do you show kernel messages, such as OOM kills, with journalctl?",
+      "back": "`journalctl -k`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+      ]
+    },
+    {
+      "id": "jc-vacuum",
+      "front": "How do you shrink the journal to free disk space?",
+      "back": "`journalctl --vacuum-size=500M` (or `--vacuum-time=`).",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+      ]
+    },
+    {
+      "id": "sd-masked",
+      "front": "What does it mean if systemctl start reports a unit is masked?",
+      "back": "The unit is linked to `/dev/null` and cannot start until `systemctl unmask UNIT`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    }
+  ]
+}

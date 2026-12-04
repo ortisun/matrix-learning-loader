@@ -1,0 +1,403 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "deck": "storage-3-volume-operations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Persistent volumes in operation: expansion, troubleshooting and foundations",
+  "cards": [
+    {
+      "id": "expand-requirement",
+      "front": "What must a StorageClass set before its claims can be expanded?",
+      "back": "`allowVolumeExpansion: true`. Otherwise the API answers `only dynamically provisioned pvc can be resized and the storageclass that provisions the pvc must support resize`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "expand-how",
+      "front": "How do you expand a volume?",
+      "back": "Increase `spec.resources.requests.storage` on the bound claim (`kubectl edit pvc` or `kubectl patch pvc`). Never create a new PV for it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "expand-pv-trap",
+      "front": "Why must you not edit a PV's capacity to grow it?",
+      "back": "If PV and claim already agree, the control plane assumes the resize happened and does nothing to the real volume.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "expand-fs-types",
+      "front": "Which filesystems does Kubernetes resize during expansion?",
+      "back": "XFS, ext3 and ext4.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "fs-resize-pending",
+      "front": "What does the claim condition `FileSystemResizePending` mean?",
+      "back": "The backend volume is resized, and the filesystem will be grown by the kubelet once a Pod mounts the claim.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "online-expansion",
+      "front": "Must you restart a Pod after expanding its claim?",
+      "back": "No, if the driver supports online expansion: the filesystem grows in place and the Pod sees the new size.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "no-shrink",
+      "front": "Can a claim be shrunk?",
+      "back": "No. A request below `status.capacity` is rejected: `field can not be less than status.capacity`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/"
+      ]
+    },
+    {
+      "id": "expand-recover",
+      "front": "How do you recover from an expansion the backend cannot satisfy?",
+      "back": "Lower the request to a size the backend can provide that is still above `status.capacity` (supported since v1.34).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "allocated-statuses",
+      "front": "Which claim status field shows resize progress such as `NodeResizePending`?",
+      "back": "`status.allocatedResourceStatuses`, with values like `ControllerResizeInProgress`, `ControllerResizeFailed`, `NodeResizePending`, `NodeResizeInProgress`, `NodeResizeFailed`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/"
+      ]
+    },
+    {
+      "id": "wffc-event",
+      "front": "A claim is Pending with `waiting for first consumer to be created before binding`. Is that a problem?",
+      "back": "No. Its class uses `volumeBindingMode: WaitForFirstConsumer`; binding waits until a Pod using the claim is scheduled.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "wffc-nodename",
+      "front": "Why should a Pod using a WaitForFirstConsumer claim not set `nodeName`?",
+      "back": "`nodeName` bypasses the scheduler, so delayed binding never happens and the claim stays Pending. Use a nodeSelector on `kubernetes.io/hostname`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "no-class-event",
+      "front": "What does `no persistent volumes available for this claim and no storage class is set` mean?",
+      "back": "The claim has no class, so only static PVs can satisfy it, and none matches.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "unbound-immediate",
+      "front": "What does a Pod event `pod has unbound immediate PersistentVolumeClaims` tell you?",
+      "back": "The Pod cannot be scheduled because its claim is not bound yet. Investigate the claim's events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "node-affinity-conflict",
+      "front": "What does `node(s) had volume node affinity conflict` mean?",
+      "back": "The bound PV's node affinity (a local disk, a zonal volume) excludes every node the Pod could run on.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "multi-attach",
+      "front": "A second Pod using an RWO block volume on another node reports `FailedAttachVolume`. Why?",
+      "back": "The volume is already attached to a different node and can attach to only one node at a time.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/storage/volume-attachment-v1/"
+      ]
+    },
+    {
+      "id": "out-of-service",
+      "front": "Which taint lets volumes detach from a node that is powered off?",
+      "back": "`node.kubernetes.io/out-of-service` (NoExecute or NoSchedule). Add it only after confirming the node is off, and remove it after the Pods have moved.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/"
+      ]
+    },
+    {
+      "id": "fsgroup",
+      "front": "How do you make a new volume writable for a non-root container?",
+      "back": "Set `securityContext.fsGroup`; the kubelet makes supporting volumes group-owned by that GID. `fsGroupChangePolicy: OnRootMismatch` speeds this up on large volumes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sts-claim-names",
+      "front": "How are StatefulSet claims named?",
+      "back": "`<template>-<statefulset>-<ordinal>`, for example `data-db-0` for template `data` of StatefulSet `db`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-retention-default",
+      "front": "What is the default StatefulSet `persistentVolumeClaimRetentionPolicy`?",
+      "back": "`whenDeleted: Retain` and `whenScaled: Retain`: claims survive both deletion and scale-down. Stable since v1.32.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-template-immutable",
+      "front": "Can you change `volumeClaimTemplates` on an existing StatefulSet?",
+      "back": "No, the field is immutable. Expand the existing claims directly instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "ephemeral-naming",
+      "front": "What claim does a generic ephemeral volume create?",
+      "back": "A claim named `<pod>-<volume>`, owned by the Pod and deleted with it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/"
+      ]
+    },
+    {
+      "id": "clone-rules",
+      "front": "What are the rules for cloning a claim with `dataSource`?",
+      "back": "CSI drivers that support cloning only, same namespace, same volumeMode, and a request at least the source's size.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volume-pvc-datasource/"
+      ]
+    },
+    {
+      "id": "snapshot-source",
+      "front": "What `dataSource` restores a claim from a snapshot?",
+      "back": "`kind: VolumeSnapshot`, `apiGroup: snapshot.storage.k8s.io`, and the snapshot's `name`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/volume-snapshots/"
+      ]
+    },
+    {
+      "id": "snapshot-crds",
+      "front": "Are VolumeSnapshots part of the core API?",
+      "back": "No. VolumeSnapshot, VolumeSnapshotContent and VolumeSnapshotClass are CRDs, with a snapshot controller the cluster must install. CSI drivers only.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volume-snapshots/"
+      ]
+    },
+    {
+      "id": "unused-condition",
+      "front": "What is the claim `Unused` condition in v1.37?",
+      "back": "A beta condition set by the PVC protection controller: True (reason `NoPodsUsingPVC`) when no non-terminal Pod references the claim, False (`PodUsingPVC`) otherwise. Its `lastTransitionTime` shows since when.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "quota-storage",
+      "front": "Which ResourceQuota keys limit claim storage?",
+      "back": "`requests.storage`, `persistentvolumeclaims`, and per class `<class>.storageclass.storage.k8s.io/requests.storage` and `.../persistentvolumeclaims`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "limitrange-pvc",
+      "front": "How do you limit the size of each claim in a namespace?",
+      "back": "A LimitRange with an item of `type: PersistentVolumeClaim` and `min`/`max` storage.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "wait-bound",
+      "front": "Command to wait until claim `data` is Bound, for at most 60 seconds?",
+      "back": "`kubectl wait --for=jsonpath='{.status.phase}'=Bound pvc/data --timeout=60s`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "rwo-why",
+      "front": "Why can't an ext4 block volume be mounted read-write by two nodes?",
+      "back": "Each kernel caches metadata and allocations independently; two writers overwrite each other's changes and corrupt the filesystem.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "bind-mount",
+      "front": "What is a bind mount?",
+      "back": "A mount that makes an existing directory or file visible at a second path, reaching the same inodes. Runtimes use it to place volumes into containers.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "nfs-helper",
+      "front": "What does a node need to mount an in-tree `nfs` volume?",
+      "back": "The NFS client utilities that provide the `mount.nfs` helper.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "portable-config",
+      "front": "Should an application bundle include PVs?",
+      "back": "No. Ship claims, accept an optional class name, and leave `storageClassName` unset when none is given so the default class provisions storage.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "uid-vs-name",
+      "front": "What is the difference between an object's name and its UID?",
+      "back": "A name is unique for one kind in one namespace at a time and can be reused after deletion. A UID is unique across the whole lifetime of the cluster and never reused.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/names/"
+      ]
+    },
+    {
+      "id": "claimref-uid",
+      "front": "Why does a PV's `claimRef` record the claim's UID?",
+      "back": "So the binding refers to one specific claim object. A new claim that reuses the name has a different UID and does not inherit the old volume or its data.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/names/"
+      ]
+    },
+    {
+      "id": "resource-version",
+      "front": "What does a 409 Conflict on an update mean?",
+      "back": "The object changed after you read it, so your `resourceVersion` is stale. Reread the object and apply the change again.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/names/"
+      ]
+    },
+    {
+      "id": "delete-with-finalizers",
+      "front": "What does the API server do with a delete request for an object that has finalizers?",
+      "back": "It sets `metadata.deletionTimestamp`, returns 202 Accepted and keeps the object (shown as Terminating) until the finalizers list is empty.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "finalizer-definition",
+      "front": "What is a finalizer?",
+      "back": "A string in `metadata.finalizers` that tells the API server to keep a deleted object until the controller responsible for that key has done its cleanup and removed the key.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "no-add-finalizer",
+      "front": "Can you add a finalizer to an object that is already Terminating?",
+      "back": "No. Once `deletionTimestamp` is set, finalizers can only be removed: `no new finalizers can be added if the object is being deleted`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "no-undelete",
+      "front": "Can you cancel a deletion once `deletionTimestamp` is set?",
+      "back": "No. The timestamp cannot be changed; the object will be removed when its finalizers are gone. Create a new object if you need it back.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "owner-reference",
+      "front": "Which fields does an owner reference contain?",
+      "back": "The owner's `apiVersion`, `kind`, `name` and `uid`, plus the flags `controller` and `blockOwnerDeletion`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "owner-scope-rule",
+      "front": "Can a cluster-scoped object such as a PV be owned by a namespaced claim?",
+      "back": "No. Cluster-scoped dependents can only have cluster-scoped owners, so a PV's fate after its claim is deleted is decided by the reclaim policy, not by garbage collection.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "cascade-policies",
+      "front": "What are the three propagation policies of a delete?",
+      "back": "Background (default: owner deleted first, dependents cleaned up afterwards), Foreground (owner waits with a `foregroundDeletion` finalizer until blocking dependents are gone) and Orphan (dependents kept).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/garbage-collection/"
+      ]
+    },
+    {
+      "id": "cascade-orphan-flag",
+      "front": "Which kubectl flag deletes an owner but keeps its dependents?",
+      "back": "`kubectl delete KIND NAME --cascade=orphan`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/use-cascading-deletion/"
+      ]
+    },
+    {
+      "id": "gc-uses-ownerrefs",
+      "front": "Does the garbage collector use labels to find dependents?",
+      "back": "No. It uses `metadata.ownerReferences`. Labels and selectors are how controllers find the objects they manage.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "sts-delete-ownerref",
+      "front": "How does `whenDeleted: Delete` remove a StatefulSet's claims?",
+      "back": "The StatefulSet controller adds an owner reference to the StatefulSet on each template claim; the garbage collector deletes the claims after the Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "namespace-terminating",
+      "front": "Why can a namespace stay Terminating for a long time?",
+      "back": "The namespace controller deletes everything inside and waits for each object's finalizers, for example a claim held by `pvc-protection` because a Pod on a dead node cannot terminate.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/",
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "finalizer-removal-risk",
+      "front": "What is the risk of removing `kubernetes.io/pvc-protection` by hand?",
+      "back": "The claim disappears while a Pod may still write to the volume, and with policy Delete the disk can be deleted under a running application.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    },
+    {
+      "id": "delete-output",
+      "front": "`kubectl delete pvc data --wait=false` printed `deleted`. Is the claim gone?",
+      "back": "Not necessarily. The API accepted the request; a claim with finalizers stays Terminating until they are removed. Check with `kubectl get pvc`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-qos-eviction-order",
+    "stem": "A node hits its memory eviction threshold. Pod A is Guaranteed with 1Gi and uses 1Gi. Pod B is Burstable, requests 256Mi and uses 768Mi. Pod C is BestEffort and uses 600Mi. All have priority 0. In which order does the kubelet evict them?",
+    "options": [
+      {
+        "id": "bca",
+        "text": "B, then C, then A, because B uses the most memory"
+      },
+      {
+        "id": "cba",
+        "text": "C, then B, then A"
+      },
+      {
+        "id": "abc",
+        "text": "A, then B, then C, because Guaranteed Pods reserve the most"
+      },
+      {
+        "id": "random",
+        "text": "In random order, because they share the same priority"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cba",
+    "correct_feedback": "The kubelet first considers Pods whose usage exceeds their requests (B and C; a BestEffort Pod requests 0, so any usage exceeds it), ranked by priority and then by how much usage exceeds the request: C by 600Mi, B by 512Mi. Pod A, within its request, is evicted last.",
+    "incorrect_feedback": "Eviction ranks first by whether usage exceeds requests, then by priority, then by how much usage exceeds the request. B and C both exceed; C exceeds by 600Mi and B by 512Mi, so C goes first. A stays within its request and goes last. Raw usage alone does not decide, the order is not random, and Guaranteed Pods are protected, not targeted."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+  ]
+}

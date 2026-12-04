@@ -1,0 +1,498 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "deck": "storage-3-persistent-volumes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Persistent volumes and claims: binding, phases and reclaiming",
+  "cards": [
+    {
+      "id": "pv-definition",
+      "front": "What is a PersistentVolume?",
+      "back": "A cluster-scoped API object describing a piece of storage (its source, capacity, access modes, class and reclaim policy), created by an administrator or by a provisioner. Its lifecycle is independent of any Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "pvc-definition",
+      "front": "What is a PersistentVolumeClaim?",
+      "back": "A namespaced request for storage: a size, access modes, a class and optionally a selector or a specific volume. Pods reference claims, never PVs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "pv-scope",
+      "front": "Is a PersistentVolume namespaced?",
+      "back": "No. PVs are cluster-scoped like Nodes, so `kubectl get pv` ignores `-n`. Claims are namespaced.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "claim-same-namespace",
+      "front": "Can a Pod use a claim from another namespace?",
+      "back": "No. The claim must be in the Pod's namespace; otherwise the Pod stays Pending with `persistentvolumeclaim \"NAME\" not found`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "pod-claim-field",
+      "front": "Which Pod field references a claim?",
+      "back": "`spec.volumes[].persistentVolumeClaim.claimName`, then `volumeMounts[].name` mounts that volume at a `mountPath`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/"
+      ]
+    },
+    {
+      "id": "no-generator",
+      "front": "Can `kubectl create` generate a PV or a PVC?",
+      "back": "No. There is no generator for either; write YAML, ideally starting from the documentation's PV tutorial.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/"
+      ]
+    },
+    {
+      "id": "binding-controller",
+      "front": "Which component binds claims to volumes?",
+      "back": "The PersistentVolume controller in kube-controller-manager, a control loop that watches claims and volumes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "binding-criteria",
+      "front": "Which criteria must a PV meet to bind to a claim?",
+      "back": "Same storage class, every requested access mode offered, capacity at least the request, same volumeMode, labels matching the claim's selector, same volumeAttributesClassName, and the PV Available and not reserved for another claim.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "smallest-fit",
+      "front": "Several PVs satisfy a claim. Which one is chosen?",
+      "back": "The smallest PV that satisfies all criteria.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "one-to-one",
+      "front": "Can two claims share one PV?",
+      "back": "No. Binding is a one-to-one, exclusive mapping. A small claim bound to a large PV owns the whole PV.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "capacity-column",
+      "front": "What does the CAPACITY column of `kubectl get pvc` show?",
+      "back": "`status.capacity`: the size of the bound volume, which can be larger than the request.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/"
+      ]
+    },
+    {
+      "id": "binding-record",
+      "front": "Where is a binding recorded in the API?",
+      "back": "In the PV's `spec.claimRef` (claim namespace, name and UID) and in the claim's `spec.volumeName`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/"
+      ]
+    },
+    {
+      "id": "pending-indefinite",
+      "front": "What happens to a claim that matches no volume?",
+      "back": "It stays Pending indefinitely and binds as soon as a matching PV appears or is provisioned. Pending is not a failure.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "access-modes-list",
+      "front": "Name the four access modes and their short forms.",
+      "back": "ReadWriteOnce (RWO), ReadOnlyMany (ROX), ReadWriteMany (RWX), ReadWriteOncePod (RWOP).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "rwo-node",
+      "front": "Does ReadWriteOnce limit a volume to one Pod?",
+      "back": "No, to one node. Several Pods on that node can mount it read-write. Use ReadWriteOncePod for a single Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "rwop",
+      "front": "What does ReadWriteOncePod guarantee, and where is it supported?",
+      "back": "Only one Pod in the whole cluster can use the volume. Stable since v1.29, CSI volumes only.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "modes-not-protection",
+      "front": "Do access modes write-protect a mounted volume?",
+      "back": "No. They are used for matching and to constrain attachment. For a read-only mount, set `readOnly: true` in the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "access-mode-match",
+      "front": "A claim requests [ReadWriteOnce, ReadOnlyMany]. Which PVs qualify?",
+      "back": "Only PVs whose `accessModes` include both modes; every requested mode must be offered.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "volume-mode-default",
+      "front": "What is the default volumeMode?",
+      "back": "`Filesystem`. A claim that omits it never binds to a PV with `volumeMode: Block`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "block-consume",
+      "front": "How does a container consume a Block-mode claim?",
+      "back": "With `volumeDevices` and a `devicePath`, instead of `volumeMounts` and a `mountPath`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "class-match",
+      "front": "Can a PV of class `fast` bind to a claim of class `slow`?",
+      "back": "No. A PV with a class binds only to claims requesting the same class.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "class-empty-string",
+      "front": "What does `storageClassName: \"\"` mean on a claim?",
+      "back": "No class: it binds only to PVs without a class, and dynamic provisioning is disabled for it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "class-omitted",
+      "front": "What happens when a claim omits `storageClassName`?",
+      "back": "With the DefaultStorageClass admission plugin and a default class, the default class is written into the claim at creation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "default-annotation",
+      "front": "Which annotation marks a StorageClass as the default?",
+      "back": "`storageclass.kubernetes.io/is-default-class: \"true\"`. `kubectl get sc` shows `(default)` after its name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "retroactive-default",
+      "front": "A claim was created with no class while no default existed. What happens when a default appears?",
+      "back": "The control plane sets the claim's `storageClassName` to the new default (retroactive assignment, stable since v1.28). Claims with an explicit `\"\"` are left alone.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "static-class-trap",
+      "front": "Why does a class-less static PV often fail to bind a class-less claim on real clusters?",
+      "back": "The claim silently received the default class at creation. Set `storageClassName: \"\"` in the claim to match a PV without a class.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "selector-and",
+      "front": "How are `matchLabels` and `matchExpressions` in a claim selector combined?",
+      "back": "They are ANDed: the PV must satisfy all of them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "selector-operators",
+      "front": "Which operators can a claim's `matchExpressions` use?",
+      "back": "`In`, `NotIn`, `Exists` and `DoesNotExist`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "selector-dynamic",
+      "front": "Can a claim with a selector be dynamically provisioned?",
+      "back": "No. A claim with a non-empty selector can only bind to existing PVs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "volumename",
+      "front": "What does `spec.volumeName` on a claim do?",
+      "back": "Asks for one specific PV by name. If that PV is bound to another claim, the claim stays Pending.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "claimref-reserve",
+      "front": "How do you reserve a PV for one claim?",
+      "back": "Set the PV's `spec.claimRef` with the claim's namespace and name. Other claims can then not bind it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "prebind-checks",
+      "front": "When a claim names a PV with volumeName, which checks still apply?",
+      "back": "Storage class, access modes and requested size. Node affinity and some other criteria are skipped.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "pv-phases",
+      "front": "List the PersistentVolume phases.",
+      "back": "Pending (briefly, when new), Available, Bound, Released, Failed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/"
+      ]
+    },
+    {
+      "id": "pvc-phases",
+      "front": "List the PersistentVolumeClaim phases.",
+      "back": "Pending, Bound, Lost.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/"
+      ]
+    },
+    {
+      "id": "released-meaning",
+      "front": "What does the Released phase mean?",
+      "back": "The claim was deleted, but the volume has not been reclaimed. The data and the old `claimRef` remain, so the PV is not available to new claims.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "lost-meaning",
+      "front": "What does a claim in phase Lost mean?",
+      "back": "It was bound, but its PV no longer exists. The data on that volume is lost.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/"
+      ]
+    },
+    {
+      "id": "failed-meaning",
+      "front": "What does a PV in phase Failed mean?",
+      "back": "Its automatic reclamation (recycle or delete) failed. `kubectl describe pv` shows why.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "last-phase-time",
+      "front": "Which field records when a PV last changed phase?",
+      "back": "`status.lastPhaseTransitionTime`, stable since v1.31.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "reclaim-policies",
+      "front": "What are the three reclaim policies?",
+      "back": "`Retain` (manual reclamation), `Delete` (delete the PV and the backing storage) and `Recycle` (deprecated basic scrub).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "default-static-reclaim",
+      "front": "Default reclaim policy of a PV you create by hand?",
+      "back": "`Retain`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/"
+      ]
+    },
+    {
+      "id": "default-dynamic-reclaim",
+      "front": "Default reclaim policy of a dynamically provisioned PV?",
+      "back": "It inherits the StorageClass `reclaimPolicy`, which defaults to `Delete`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/"
+      ]
+    },
+    {
+      "id": "recycle-support",
+      "front": "Which volume types support Recycle in v1.37?",
+      "back": "Only `nfs` and `hostPath`, and the policy is deprecated in favor of dynamic provisioning.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "patch-reclaim",
+      "front": "Command to switch a PV to Retain?",
+      "back": "`kubectl patch pv NAME -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}'`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/change-pv-reclaim-policy/"
+      ]
+    },
+    {
+      "id": "retain-delete-pv",
+      "front": "Does deleting a Retain PV object delete the disk?",
+      "back": "No. The storage asset stays; an administrator must clean it up or delete it in the storage system.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "reuse-released",
+      "front": "How do you make a Released PV Available again?",
+      "back": "Deal with the data, then remove `spec.claimRef`: `kubectl patch pv NAME --type json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "same-name-no-bind",
+      "front": "Why does a recreated claim with the same name not bind to its old Released PV?",
+      "back": "The PV's `claimRef` holds the old claim's UID, and the new claim is a different object with a new UID.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/"
+      ]
+    },
+    {
+      "id": "pvc-protection",
+      "front": "What does the `kubernetes.io/pvc-protection` finalizer do?",
+      "back": "It keeps a deleted claim in Terminating until no Pod object uses it, so data in use is not reclaimed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "pv-protection",
+      "front": "What does the `kubernetes.io/pv-protection` finalizer do?",
+      "back": "It keeps a deleted PV in Terminating until it is no longer bound to a claim.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "used-by",
+      "front": "How do you find what holds a Terminating claim?",
+      "back": "`kubectl describe pvc NAME` and read `Used By`, which lists the Pods using it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "deletion-finalizer",
+      "front": "Which finalizer keeps a CSI PV with policy Delete until the backend volume is deleted?",
+      "back": "`external-provisioner.volume.kubernetes.io/finalizer` (PV deletion protection, stable since v1.33). Dynamically provisioned in-tree volumes use `kubernetes.io/pv-controller`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "hostpath-pv",
+      "front": "When is a hostPath PV appropriate?",
+      "back": "Only for single-node testing. On a multi-node cluster a Pod may land on a node without the data; use a `local` PV instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "local-affinity",
+      "front": "What must a `local` PV always define?",
+      "back": "`spec.nodeAffinity`, so Pods using it are scheduled on the node that has the disk. The API rejects a local PV without it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "mount-options",
+      "front": "Where do NFS mount options such as `nfsvers=4.1` go, and are they validated?",
+      "back": "In the PV's `spec.mountOptions`. They are not validated; an invalid option makes the mount fail.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "pv-source-immutable",
+      "front": "Can you change a PV's volume source (for example the NFS server) after creation?",
+      "back": "No. `spec.persistentvolumesource is immutable after creation`. Create a new PV.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/"
+      ]
+    },
+    {
+      "id": "pvc-immutable",
+      "front": "Which claim spec fields can change after creation?",
+      "back": "On a bound claim, only `resources.requests` (to expand) and `volumeAttributesClassName`. Everything else is immutable.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/"
+      ]
+    },
+    {
+      "id": "pv-types",
+      "front": "Which PV types does v1.37 still support in-tree?",
+      "back": "`csi`, `fc`, `hostPath`, `iscsi`, `local` and `nfs`, plus the deprecated `flexVolume`. Cloud disk types were removed and redirect to CSI drivers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "portworx-removed",
+      "front": "Which in-tree PV type was removed in v1.36?",
+      "back": "`portworxVolume`. Its operations are redirected to the Portworx CSI driver.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "namespace-many-modes",
+      "front": "Can RWX claims in different namespaces share one PV?",
+      "back": "No. A PV binds to exactly one claim, and a claim is namespaced, so Many modes only share a volume among Pods of one namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "bound-vs-mounted",
+      "front": "A claim is Bound but its Pod is in ContainerCreating. Where are the clues?",
+      "back": "In the Pod's events: binding is done, so look for `FailedAttachVolume` or `FailedMount` with `kubectl describe pod`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "readonly-claim",
+      "front": "How do you mount a whole claim read-only in a Pod?",
+      "back": "Set `persistentVolumeClaim.readOnly: true` in the Pod's volume, or `readOnly: true` on each volumeMount.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    }
+  ]
+}

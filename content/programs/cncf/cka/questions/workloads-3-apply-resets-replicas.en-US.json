@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-apply-resets-replicas",
+    "stem": "A Deployment managed by an HPA runs 12 replicas under load. Every time CI runs kubectl apply -f deploy.yaml, the count briefly drops to 3, and the HPA scales back up. What is the cause?",
+    "options": [
+      {
+        "id": "rollout",
+        "text": "Every apply triggers a rolling update that temporarily removes Pods"
+      },
+      {
+        "id": "min",
+        "text": "The HPA minReplicas is 3 and the HPA resets after each apply"
+      },
+      {
+        "id": "pdb",
+        "text": "A PodDisruptionBudget limits the Deployment to 3 Pods during changes"
+      },
+      {
+        "id": "replicas-in-manifest",
+        "text": "The manifest still sets spec.replicas: 3, so every apply resets the count that the HPA owns"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "replicas-in-manifest",
+    "correct_feedback": "kubectl apply writes the replicas value from the file, overriding the HPA until its next sync. Remove replicas from the manifest once an HPA manages the workload.",
+    "incorrect_feedback": "A rollout keeps capacity within maxSurge and maxUnavailable and would not cut 12 to 3. The HPA does not react to applies by dropping to its minimum. PodDisruptionBudgets do not set replica counts."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+  ]
+}

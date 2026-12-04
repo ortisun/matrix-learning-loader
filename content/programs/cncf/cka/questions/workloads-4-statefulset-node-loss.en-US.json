@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-statefulset-node-loss",
+    "stem": "A StatefulSet member db-1 is on a node that lost power 20 minutes ago. db-1 shows Terminating and no new db-1 has been created. The infrastructure team confirms the machine is powered off. What is the safest way to let the controller recreate db-1?",
+    "options": [
+      {
+        "id": "scale",
+        "text": "Scale the StatefulSet to 4 so a new member starts"
+      },
+      {
+        "id": "delete-node",
+        "text": "Delete the Node object or add the node.kubernetes.io/out-of-service taint, so the old Pod is removed and its volumes detached"
+      },
+      {
+        "id": "restart",
+        "text": "Run kubectl rollout restart statefulset db"
+      },
+      {
+        "id": "wait-pdb",
+        "text": "Delete the PodDisruptionBudget of the StatefulSet"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "delete-node",
+    "correct_feedback": "A StatefulSet waits until the old Pod is gone to preserve at-most-one semantics. Once the node is confirmed down, deleting the Node or applying the out-of-service taint lets Kubernetes remove the Pod and detach its storage so db-1 can start elsewhere.",
+    "incorrect_feedback": "Scaling up creates db-3, not db-1, a rollout restart cannot replace a Pod whose old instance is still terminating, and PDBs have nothing to do with this; they only constrain evictions."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/",
+    "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/"
+  ]
+}

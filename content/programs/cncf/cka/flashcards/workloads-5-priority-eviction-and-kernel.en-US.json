@@ -1,0 +1,217 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "deck": "workloads-5-priority-eviction-and-kernel",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Priority, eviction and kernel enforcement of limits",
+  "cards": [
+    {
+      "id": "system-classes",
+      "front": "Values of the built-in PriorityClasses?",
+      "back": "`system-cluster-critical` = 2,000,000,000 and `system-node-critical` = 2,000,001,000. User classes may go up to 1,000,000,000.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "global-default",
+      "front": "What does `globalDefault: true` on a PriorityClass do?",
+      "back": "Its value is used for Pods created later without a priorityClassName. Only one class may be global default; existing Pods are unchanged.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "nominated-node",
+      "front": "What is `status.nominatedNodeName`?",
+      "back": "The node where the scheduler preempted lower-priority Pods for this Pod; the Pod may still be bound elsewhere if room appears first.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "pdb-preemption",
+      "front": "Does preemption respect PodDisruptionBudgets?",
+      "back": "Best effort only: it prefers victims whose PDB is not violated, but preempts anyway if necessary.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "pc-create",
+      "front": "Imperative command for a PriorityClass `high` with value 1000?",
+      "back": "`kubectl create priorityclass high --value=1000 --description=\"...\"`; add `--preemption-policy=Never` or `--global-default=true` as needed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_priorityclass/"
+      ]
+    },
+    {
+      "id": "scheduling-gates",
+      "front": "What does `spec.schedulingGates` do?",
+      "back": "While any gate remains, the scheduler ignores the Pod (status SchedulingGated). Gates are set at creation and can only be removed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-scheduling-readiness/"
+      ]
+    },
+    {
+      "id": "scheduler-name",
+      "front": "Pod Pending with no events at all: first thing to check?",
+      "back": "`spec.schedulerName` (a scheduler that does not run) and `spec.schedulingGates`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-scheduling-readiness/"
+      ]
+    },
+    {
+      "id": "cordon",
+      "front": "What does `kubectl cordon` change?",
+      "back": "Sets `spec.unschedulable`, reflected as the `node.kubernetes.io/unschedulable:NoSchedule` taint. Running Pods stay.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cordon/"
+      ]
+    },
+    {
+      "id": "memory-pressure-taint",
+      "front": "Which Pods does the memory-pressure taint keep away?",
+      "back": "New BestEffort Pods. Guaranteed and Burstable Pods get a matching toleration automatically.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "ds-tolerations",
+      "front": "Which tolerations do DaemonSet Pods get automatically?",
+      "back": "NoExecute for not-ready and unreachable without time limit, and NoSchedule for memory, disk and PID pressure and unschedulable (network-unavailable for host-network Pods).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "eviction-defaults",
+      "front": "Default hard eviction thresholds on Linux?",
+      "back": "`memory.available<100Mi`, `nodefs.available<10%`, `imagefs.available<15%`, `nodefs.inodesFree<5%` (and `imagefs.inodesFree<5%`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "eviction-ranking",
+      "front": "How does the kubelet rank Pods for eviction?",
+      "back": "1) usage above requests, 2) Pod priority, 3) how much usage exceeds requests.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "evicted-status",
+      "front": "How does an evicted Pod look?",
+      "back": "Phase Failed, reason Evicted, with a message naming the resource. Its controller creates a replacement.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "oom-exit-code",
+      "front": "Exit code and reason of a container killed for exceeding its memory limit?",
+      "back": "137 (128 + SIGKILL 9), reason OOMKilled in `lastState.terminated`; it restarts per restartPolicy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "oom-score-adj",
+      "front": "`oom_score_adj` per QoS class?",
+      "back": "Guaranteed −997, BestEffort 1000, Burstable 2–999 based on memory request relative to node capacity.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "cpu-max",
+      "front": "cgroup v2 `cpu.max` for `limits.cpu: 500m` with the default period?",
+      "back": "`50000 100000`: 50 ms of CPU time per 100 ms period.",
+      "references": [
+        "https://docs.kernel.org/scheduler/sched-bwc.html",
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "throttle-counters",
+      "front": "Which counters reveal CPU throttling?",
+      "back": "`nr_periods`, `nr_throttled`, `throttled_usec` in `cpu.stat`; as metrics `container_cpu_cfs_periods_total` and `container_cpu_cfs_throttled_periods_total`.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+        "https://docs.kernel.org/scheduler/sched-bwc.html"
+      ]
+    },
+    {
+      "id": "quota-threads",
+      "front": "Is a CPU quota per thread or per container?",
+      "back": "Per cgroup (container): all threads share it, so parallel threads exhaust it early in each period.",
+      "references": [
+        "https://docs.kernel.org/scheduler/sched-bwc.html"
+      ]
+    },
+    {
+      "id": "cpu-weight",
+      "front": "What does the CPU request become in the kernel?",
+      "back": "A relative `cpu.weight` (1–10000) that shares CPU proportionally only when CPUs are contended.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "memory-events",
+      "front": "Which file counts OOM kills in a container cgroup?",
+      "back": "`memory.events` (`oom_kill`); `memory.current` is usage and `memory.max` the limit.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "oom-group",
+      "front": "On cgroup v2, does an OOM kill hit one process or the whole container?",
+      "back": "The whole container by default: the kubelet sets `memory.oom.group`. `singleProcessOOMKill: true` restores per-process kills.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "cgroup-v1",
+      "front": "Does the v1.37 kubelet run on a cgroup v1 node?",
+      "back": "Not by default: cgroup v1 is deprecated since v1.35 and the kubelet fails to start unless `failCgroupV1: false`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "pod-overhead",
+      "front": "How does a RuntimeClass overhead affect scheduling and quota?",
+      "back": "`spec.overhead` is added to the Pod's requests for scheduling and counted by ResourceQuota.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-overhead/"
+      ]
+    },
+    {
+      "id": "dedicated-nodes",
+      "front": "Recipe for nodes dedicated to one workload?",
+      "back": "Taint and label the nodes; give the workload a matching toleration and required node affinity (or nodeSelector) for the label.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "failedscheduling-read",
+      "front": "How do you read `0/5 nodes are available: 2 Insufficient cpu, 3 node(s) had untolerated taint {...}`?",
+      "back": "Every node is listed under exactly one reason. Fix the reason that covers the nodes you want the Pod on.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-spread-vs-antiaffinity",
+    "stem": "You need 9 replicas spread as evenly as possible over 3 zones, several per node allowed, and rollouts must not stall. Which is the best fit?",
+    "options": [
+      {
+        "id": "anti-zone",
+        "text": "Required Pod anti-affinity with topologyKey topology.kubernetes.io/zone"
+      },
+      {
+        "id": "anti-host",
+        "text": "Required Pod anti-affinity with topologyKey kubernetes.io/hostname"
+      },
+      {
+        "id": "spread",
+        "text": "A topology spread constraint on topology.kubernetes.io/zone with maxSkew 1 and matchLabelKeys [pod-template-hash]"
+      },
+      {
+        "id": "node-affinity",
+        "text": "Required node affinity listing the three zones"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "spread",
+    "correct_feedback": "Spread constraints express 'evenly' with a tolerance; matchLabelKeys keeps old and new revisions apart during rollouts. Zone anti-affinity would allow only 3 Pods, hostname anti-affinity forbids sharing nodes, and node affinity does not balance at all.",
+    "incorrect_feedback": "Anti-affinity can only say 'not together': on zones it caps the Deployment at 3 Pods, on hostnames at one per node. Node affinity restricts where Pods may go but does not balance them. A zone spread constraint with maxSkew 1 does exactly what is asked."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+  ]
+}

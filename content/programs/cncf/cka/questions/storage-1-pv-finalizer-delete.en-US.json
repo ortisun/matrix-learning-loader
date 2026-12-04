@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-pv-finalizer-delete",
+    "stem": "After a claim with reclaimPolicy Delete is removed, its PV stays in Terminating with the finalizer external-provisioner.volume.kubernetes.io/finalizer. What is happening?",
+    "options": [
+      {
+        "id": "pod-using",
+        "text": "A Pod still uses the PV; delete the Pod"
+      },
+      {
+        "id": "backend-delete",
+        "text": "The PV is kept until the external provisioner confirms the backend volume is deleted; check the provisioner and the backend"
+      },
+      {
+        "id": "retain",
+        "text": "The PV is being retained; delete it by hand"
+      },
+      {
+        "id": "bug",
+        "text": "The finalizer is left over from an old version; remove it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "backend-delete",
+    "correct_feedback": "Since v1.33 Kubernetes guarantees that a Delete PV is removed only after its storage is deleted. The finalizer is released when DeleteVolume succeeds, so the provisioner or backend is failing or slow.",
+    "incorrect_feedback": "Pod usage is guarded on the claim by kubernetes.io/pvc-protection, and a bound PV by kubernetes.io/pv-protection. Retain policies do not add this finalizer. Removing it by hand risks orphaning a disk you still pay for."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

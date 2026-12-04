@@ -1,0 +1,211 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "deck": "workloads-1-update-strategies",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Rollout safety, termination and other controllers",
+  "cards": [
+    {
+      "id": "pdb-rollouts",
+      "front": "Does a PodDisruptionBudget limit a Deployment's rolling update?",
+      "back": "No. PDBs limit evictions such as drains. The controller deletes Pods directly within maxUnavailable.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/"
+      ]
+    },
+    {
+      "id": "prestop-sleep",
+      "front": "Why add a short preStop sleep to Pods behind a Service?",
+      "back": "Endpoint removal and termination start together, and proxies update later; the delay keeps the Pod serving until traffic has moved away.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "grace-default",
+      "front": "What is the default terminationGracePeriodSeconds, and what happens when it ends?",
+      "back": "30 seconds. Containers still running are sent SIGKILL. preStop time counts against it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "pid1-signals",
+      "front": "Why may a container started with sh -c ignore SIGTERM?",
+      "back": "SIGTERM goes to PID 1, and PID 1 ignores signals it has no handler for; a plain shell does not forward it to the child.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "sts-update-order",
+      "front": "In what order does a StatefulSet RollingUpdate replace Pods?",
+      "back": "One at a time from the highest ordinal to the lowest, waiting for each updated Pod to be Running and Ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-partition",
+      "front": "What does updateStrategy.rollingUpdate.partition: 3 do on a StatefulSet?",
+      "back": "Only Pods with ordinal >= 3 are updated; lower ordinals keep the old revision even if recreated.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "ondelete",
+      "front": "What does the OnDelete update strategy do?",
+      "back": "Records the new template but replaces a Pod only when you delete it. Available for StatefulSets and DaemonSets.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+        "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/"
+      ]
+    },
+    {
+      "id": "ds-defaults",
+      "front": "What are a DaemonSet's rolling update defaults?",
+      "back": "maxUnavailable 1 and maxSurge 0.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/"
+      ]
+    },
+    {
+      "id": "controllerrevision",
+      "front": "Where do StatefulSets and DaemonSets keep revision history?",
+      "back": "In ControllerRevision objects: `kubectl get controllerrevisions`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/apps/controller-revision-v1/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-forced-rollback",
+      "front": "A StatefulSet Pod is stuck on a broken template. Why is reverting the template not enough?",
+      "back": "With OrderedReady the controller waits for the broken Pod to become Ready. Delete it so it is recreated from the reverted template.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "canary-native",
+      "front": "How do you run a simple canary with plain Deployments?",
+      "back": "A second Deployment with the new version and a few replicas, sharing the label the Service selects; traffic share follows the share of ready Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/management/"
+      ]
+    },
+    {
+      "id": "blue-green",
+      "front": "How does a blue-green switch work with Services?",
+      "back": "Two full Deployments differ by a label such as version. Changing the Service selector moves all traffic at once; changing it back rolls back.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "ds-max-surge-purpose",
+      "front": "Why set maxSurge on a DaemonSet rolling update?",
+      "back": "The new Pod starts on a node before the old one is removed, so a node agent is never absent. maxSurge and maxUnavailable cannot both be 0.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/"
+      ]
+    },
+    {
+      "id": "sts-max-unavailable",
+      "front": "What is the status of StatefulSet rollingUpdate.maxUnavailable in v1.37?",
+      "back": "Beta and enabled by default (feature gate MaxUnavailableStatefulSet). Default 1; it lets more than one Pod be updated at a time.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "sts-recreate-alpha",
+      "front": "Does a StatefulSet support the Recreate update strategy in v1.37?",
+      "back": "Only as an alpha feature behind the StatefulSetRecreateStrategy feature gate, which is off by default. The generally available strategies are RollingUpdate and OnDelete.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "liveness-not-gate",
+      "front": "Does a liveness probe gate a Deployment rollout?",
+      "back": "No. Liveness restarts unhealthy containers; only readiness (the Ready condition) decides availability.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "startup-probe-role",
+      "front": "What does a startup probe do for a slow-starting container?",
+      "back": "It holds off liveness and readiness checks until it succeeds, so a slow start is not killed; readiness still decides when the Pod is available.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "service-mixed-versions",
+      "front": "Which Pods does a Service send traffic to during a rolling update?",
+      "back": "Ready Pods of both the old and the new ReplicaSet, because both carry the label it selects.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "available-false",
+      "front": "What does Available=False with reason MinimumReplicasUnavailable mean?",
+      "back": "Fewer Pods are available than replicas minus maxUnavailable.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "replica-failure",
+      "front": "What does the condition ReplicaFailure=True, reason FailedCreate, indicate?",
+      "back": "The ReplicaSet could not create Pods, for example because a ResourceQuota or an admission webhook refused them. Check `kubectl describe rs` events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "progressing-reasons",
+      "front": "Which reasons accompany Progressing=True while a rollout is running?",
+      "back": "NewReplicaSetCreated, FoundNewReplicaSet or ReplicaSetUpdated.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "owner-references",
+      "front": "How does deleting a Deployment remove its Pods?",
+      "back": "ReplicaSets have an ownerReference to the Deployment and Pods to their ReplicaSet; the garbage collector deletes dependents in cascade.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/garbage-collection/"
+      ]
+    },
+    {
+      "id": "rs-scale-reverted",
+      "front": "What happens if you scale a ReplicaSet owned by a Deployment directly?",
+      "back": "The Deployment controller sets its replicas back on the next sync. Scale the Deployment instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "up-to-date-column",
+      "front": "What does the UP-TO-DATE column of kubectl get deployment count?",
+      "back": "Pods that run the current Pod template (status.updatedReplicas).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/apps/deployment-v1/"
+      ]
+    }
+  ]
+}

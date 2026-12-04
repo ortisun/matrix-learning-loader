@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-hostname-changed",
+    "stem": "A VM was renamed from worker-5 to app-node-5. After reboot, the kubelet logs errors saying node worker-5 is not allowed to modify node app-node-5. What is happening?",
+    "options": [
+      {
+        "id": "lease",
+        "text": "The Lease for worker-5 must be deleted before the node can heartbeat"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS still resolves worker-5 to the old IP"
+      },
+      {
+        "id": "identity-mismatch",
+        "text": "The kubelet now registers as app-node-5 but its certificate identifies it as worker-5, so NodeRestriction denies the request"
+      },
+      {
+        "id": "rbac",
+        "text": "A ClusterRoleBinding for app-node-5 is missing"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "identity-mismatch",
+    "correct_feedback": "The kubelet uses the hostname as node name unless overridden. Its credential says system:node:worker-5, and the Node authorizer and NodeRestriction only allow a kubelet to modify its own Node. Restore the hostname or rejoin under the new name.",
+    "incorrect_feedback": "Kubelets are authorized by the Node authorizer, not by per-node ClusterRoleBindings. DNS and the old Lease are not the cause of an authorization error that names two different nodes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/node/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}

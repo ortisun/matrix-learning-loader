@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-foundation-throttle-threads",
+    "stem": "A service has `limits.cpu: 1` and runs 10 busy threads on a 16-core node during a burst. About how long into each 100 ms period is it throttled?",
+    "options": [
+      {
+        "id": "10ms",
+        "text": "After about 10 ms; the 100 ms quota is shared by all threads, which burn it in parallel"
+      },
+      {
+        "id": "100ms",
+        "text": "Never; one core's worth is 100 ms per period for each thread"
+      },
+      {
+        "id": "50ms",
+        "text": "After 50 ms, half of the period"
+      },
+      {
+        "id": "random",
+        "text": "It depends only on the node's load average"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "10ms",
+    "correct_feedback": "The quota is per cgroup, not per thread: 10 threads running in parallel use 100 ms of CPU time in about 10 ms of wall-clock time, then all wait for the next period. This is how low average usage coexists with heavy throttling.",
+    "incorrect_feedback": "CFS bandwidth control gives the whole container 100 ms of CPU time per period. Spread across 10 parallel threads it lasts about 10 ms, after which the threads are throttled for the remaining 90 ms."
+  },
+  "references": [
+    "https://docs.kernel.org/scheduler/sched-bwc.html"
+  ]
+}

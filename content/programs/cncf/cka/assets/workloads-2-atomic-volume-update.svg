@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">The kubelet swaps a symlink to update a ConfigMap volume atomically</title>
+  <desc id="desc">Each key in the mount directory is a symlink into the ..data symlink. To update, the kubelet writes a new timestamped directory, points a temporary symlink at it and renames that symlink over ..data in one atomic step, then removes the old directory. A subPath mount bound the old file at container start and keeps seeing it.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrow-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0f8a6a"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="30" y="34" font-weight="700">mountPath /etc/app (what the container sees)</text>
+
+    <rect x="30" y="52" width="220" height="40" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="140" y="77" text-anchor="middle" font-size="13">app.conf → ..data/app.conf</text>
+    <rect x="30" y="104" width="220" height="40" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="140" y="129" text-anchor="middle" font-size="13">log.level → ..data/log.level</text>
+
+    <path d="M250 98 L338 98" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="340" y="76" width="160" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="420" y="103" text-anchor="middle" font-weight="700">..data</text>
+
+    <path d="M500 88 L598 60" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <path d="M500 110 L598 150" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow-new)"/>
+    <text x="548" y="124" text-anchor="middle" font-size="13" fill="#0f8a6a">after rename</text>
+
+    <rect x="600" y="36" width="270" height="52" rx="6" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="735" y="58" text-anchor="middle" font-size="13">..2026_12_04_10_15_00.4183</text>
+    <text x="735" y="77" text-anchor="middle" font-size="13" fill="#6b7280">old files, deleted after the swap</text>
+
+    <rect x="600" y="126" width="270" height="52" rx="6" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="735" y="148" text-anchor="middle" font-size="13">..2026_12_04_10_16_30.9921</text>
+    <text x="735" y="167" text-anchor="middle" font-size="13" fill="#0f8a6a">new files, written completely first</text>
+
+    <text x="30" y="226" font-weight="700">The update sequence</text>
+    <rect x="30" y="242" width="200" height="84" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="130" y="268" text-anchor="middle" font-weight="700">1. write</text>
+    <text x="130" y="290" text-anchor="middle" font-size="13">new timestamped</text>
+    <text x="130" y="308" text-anchor="middle" font-size="13">directory</text>
+    <path d="M230 284 L246 284" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="248" y="242" width="200" height="84" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="348" y="268" text-anchor="middle" font-weight="700">2. link</text>
+    <text x="348" y="290" text-anchor="middle" font-size="13">..data_tmp points</text>
+    <text x="348" y="308" text-anchor="middle" font-size="13">at the new directory</text>
+    <path d="M448 284 L464 284" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="466" y="242" width="200" height="84" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="566" y="268" text-anchor="middle" font-weight="700">3. rename</text>
+    <text x="566" y="290" text-anchor="middle" font-size="13">..data_tmp over ..data:</text>
+    <text x="566" y="308" text-anchor="middle" font-size="13">one atomic step</text>
+    <path d="M666 284 L682 284" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="684" y="242" width="186" height="84" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="777" y="268" text-anchor="middle" font-weight="700">4. clean up</text>
+    <text x="777" y="290" text-anchor="middle" font-size="13">remove the old</text>
+    <text x="777" y="308" text-anchor="middle" font-size="13">directory</text>
+
+    <text x="30" y="360" font-size="13">A reader opens either the complete old set of files or the complete new set, never a mix.</text>
+
+    <rect x="30" y="382" width="840" height="70" rx="10" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="50" y="408" font-weight="700" fill="#c2410c">subPath: app.conf</text>
+    <text x="50" y="430" font-size="13">The runtime bind-mounts the file that app.conf resolved to when the container started. After the swap,</text>
+    <text x="50" y="447" font-size="13">that path still shows the old content, so a subPath mount never sees ConfigMap or Secret updates.</text>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-1-recreate-existing-pvs",
+    "stem": "You recreate the class fast with reclaimPolicy: Retain instead of Delete, using the same name. What happens to the 40 PVs it provisioned before?",
+    "options": [
+      {
+        "id": "switch-retain",
+        "text": "They switch to Retain, because PVs follow the class with the same name"
+      },
+      {
+        "id": "orphaned",
+        "text": "They become unusable until they are re-bound to the new class"
+      },
+      {
+        "id": "keep-delete",
+        "text": "They keep Delete, because each PV copied the policy at creation; patch them individually to change it"
+      },
+      {
+        "id": "deleted",
+        "text": "They are deleted, because deleting a class deletes its volumes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "keep-delete",
+    "correct_feedback": "A PV holds its own persistentVolumeReclaimPolicy, copied when it was provisioned. Recreating the class affects only new volumes. Use kubectl patch pv NAME -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}' for existing ones.",
+    "incorrect_feedback": "PVs do not track later changes to their class. Deleting a StorageClass neither deletes nor detaches existing volumes; they keep working with the settings they copied, including the old Delete policy."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-liveness-dependency-cascade",
+    "stem": "During a five-minute database outage, every replica of a web API is restarted repeatedly and the API stays down for twenty minutes after the database returns. The liveness endpoint runs a SELECT 1 against the database. What is the best change?",
+    "options": [
+      {
+        "id": "no-readiness",
+        "text": "Remove the readiness probe so traffic keeps flowing"
+      },
+      {
+        "id": "shallow-liveness",
+        "text": "Make liveness check only the process itself and move the database check to the readiness probe"
+      },
+      {
+        "id": "faster-liveness",
+        "text": "Lower periodSeconds so restarted Pods recover faster"
+      },
+      {
+        "id": "more-replicas",
+        "text": "Double the replica count so some Pods survive"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shallow-liveness",
+    "correct_feedback": "A liveness probe that depends on a shared dependency fails on every replica at once and turns a dependency outage into restart storms and cold starts. Keep liveness local and let readiness express whether the Pod can serve.",
+    "incorrect_feedback": "More replicas would all fail the same dependency check, faster probes restart them even more often, and removing readiness only sends traffic to Pods that cannot serve it. The root cause is a liveness check that tests something outside the container."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

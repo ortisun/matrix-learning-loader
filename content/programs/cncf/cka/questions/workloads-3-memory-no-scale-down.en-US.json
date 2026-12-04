@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-memory-no-scale-down",
+    "stem": "An HPA with only a memory utilization metric scaled a JVM service up during a peak and never scales down, although traffic is back to normal. What is the most likely reason?",
+    "options": [
+      {
+        "id": "bug",
+        "text": "Memory-based HPAs cannot scale down by design"
+      },
+      {
+        "id": "window",
+        "text": "The default scale-down window is 24 hours for memory"
+      },
+      {
+        "id": "metrics-server",
+        "text": "metrics-server caches the peak value"
+      },
+      {
+        "id": "memory-sticky",
+        "text": "The JVM keeps its heap after the peak, so per-Pod memory stays above target"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "memory-sticky",
+    "correct_feedback": "Many runtimes and caches do not release memory when load drops. The HPA formula assumes per-Pod usage falls as Pods are added, which memory often violates. CPU or a request-rate metric usually tracks demand better.",
+    "incorrect_feedback": "Memory metrics can scale down when usage falls. The scale-down window is 300 seconds by default for every metric, and metrics-server serves the latest samples, not peaks."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+  ]
+}

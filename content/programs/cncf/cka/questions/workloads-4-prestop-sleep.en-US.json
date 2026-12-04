@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-prestop-sleep",
+    "stem": "Users see a few connection errors whenever a Pod is replaced, because the application exits on SIGTERM before every load balancer has removed its endpoint. Which change in v1.37 addresses this without adding binaries to the image?",
+    "options": [
+      {
+        "id": "sleep-action",
+        "text": "Add lifecycle.preStop.sleep.seconds: 10 and make sure terminationGracePeriodSeconds covers it plus the drain time"
+      },
+      {
+        "id": "readiness-fast",
+        "text": "Lower the readiness probe periodSeconds to 1"
+      },
+      {
+        "id": "exec-sleep",
+        "text": "Add an exec preStop hook running `sleep 10` in a distroless image"
+      },
+      {
+        "id": "grace-zero",
+        "text": "Set terminationGracePeriodSeconds: 0"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sleep-action",
+    "correct_feedback": "The built-in sleep action (stable since v1.34) pauses before SIGTERM, giving EndpointSlice updates time to reach kube-proxy and external load balancers. The pause counts against the grace period.",
+    "incorrect_feedback": "A zero grace period makes shutdown more abrupt, a faster readiness probe does not matter because endpoints are already marked terminating on deletion, and an exec hook needs a sleep binary that a distroless image does not contain."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+  ]
+}

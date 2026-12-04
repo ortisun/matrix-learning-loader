@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-ip-forward",
+    "stem": "After a reboot, worker-2 is Ready and its Pods run, but they cannot reach Pods on other nodes. Other nodes are fine. sysctl net.ipv4.ip_forward prints 0. What is the durable fix?",
+    "options": [
+      {
+        "id": "persist-sysctl",
+        "text": "Set net.ipv4.ip_forward = 1 in a file under /etc/sysctl.d/ and apply it with sysctl --system"
+      },
+      {
+        "id": "runtime-only",
+        "text": "Run sysctl -w net.ipv4.ip_forward=1"
+      },
+      {
+        "id": "uncordon",
+        "text": "Cordon and uncordon worker-2"
+      },
+      {
+        "id": "restart-cni",
+        "text": "Delete the CNI Pod on worker-2 so it restarts"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "persist-sysctl",
+    "correct_feedback": "The setting was applied at runtime once and never persisted, so the reboot reset it. Writing it to /etc/sysctl.d/ and applying it fixes it now and after future reboots.",
+    "incorrect_feedback": "sysctl -w fixes it only until the next reboot, which is how the problem started. Restarting the CNI Pod might set it temporarily for some plugins but does not address persistence. Cordoning affects scheduling, not routing."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/",
+    "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+  ]
+}
