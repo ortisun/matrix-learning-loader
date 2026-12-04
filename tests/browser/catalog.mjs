@@ -177,6 +177,7 @@ try {
   await (await import("./memory.mjs")).verifyMemory(author,reader,noteUrl.slice(0,-5));
   await (await import("./tracks.mjs")).verifyTracks(author, reader);
   await (await import("./questions.mjs")).verifyQuestions(author, reader);
+  await (await import("./agents.mjs")).verifyAgents(author);
   await (await import("./assessments.mjs")).verifyAssessments(author, reader, lessonByLocale.get("pt-BR"), lessonByLocale.get("en-US"));
   await (await import("./mistakes.mjs")).verifyMistakes(first, reader.context(), page, base, lessonByLocale.get("pt-BR"));
   if (process.env.VERIFY_LABS === "1") {

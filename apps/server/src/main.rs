@@ -1,4 +1,5 @@
 mod agent_memory;
+mod agents;
 mod assessment;
 mod authoring;
 mod blueprint_studio;
@@ -192,6 +193,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::Tracks(_)
         | Page::QuestionPractice(_)
         | Page::QuestionNotebook(_)
+        | Page::Agents(_)
         | Page::Readiness(_)
         | Page::PersonalGraph(_)
         | Page::Library(_)
@@ -379,6 +381,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(generated_diagrams::router())
         .merge(tracks::router())
         .merge(question_bank::router())
+        .merge(agents::router())
         .merge(generated_flashcards::router())
         .merge(generated_lessons::router())
         .route(

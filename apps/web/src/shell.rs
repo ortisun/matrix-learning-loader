@@ -70,6 +70,8 @@ pub fn section_of(page: &Page) -> &'static str {
         Page::Tracks(_) => "tracks",
         #[cfg(feature = "ssr")]
         Page::QuestionPractice(_) | Page::QuestionNotebook(_) => "questions",
+        #[cfg(feature = "ssr")]
+        Page::Agents(_) => "agents",
         _ => "",
     }
 }
@@ -83,7 +85,7 @@ struct Item {
     icon: &'static str,
 }
 
-const STUDY: [Item; 8] = [
+const STUDY: [Item; 9] = [
     Item {
         key: "home",
         path: "",
@@ -97,6 +99,13 @@ const STUDY: [Item; 8] = [
         english: "Tracks",
         portuguese: "Trilhas",
         icon: "M4 19c4 0 4-6 8-6s4 6 8 6M4 5h6M14 5h6M12 3v6",
+    },
+    Item {
+        key: "agents",
+        path: "/agents",
+        english: "AI agents",
+        portuguese: "Agentes de IA",
+        icon: "M8 8h8v8H8zM12 3v5M12 16v5M3 12h5M16 12h5",
     },
     Item {
         key: "plan",
