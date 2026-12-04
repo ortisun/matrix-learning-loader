@@ -253,7 +253,8 @@ server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_
     MATRIX_DEV_LOGIN=1 LAB_TERMINAL_TICKETS_ENABLED=true LAB_TERMINAL_BROWSER_ENABLED=true
     LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false)
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
-    server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter ESSAY_GRADING_MODEL=essay-grader)
+    server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter ESSAY_GRADING_MODEL=essay-grader
+        SPEECH_TRANSCRIPTION_ENABLED=true)
 fi
 start server env "${server_env[@]}" target/debug/learning-server
 start lab-worker env DATABASE_URL="$app_url" LAB_TERMINAL_REGISTRATION_ENABLED=true LAB_HOST_ID="$host_id" \
@@ -271,6 +272,7 @@ start exam-worker env DATABASE_URL="$app_url" target/debug/examination-worker
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     start laboratory-drafts env DATABASE_URL="$app_url" target/debug/laboratory-draft-worker
     start essay-grading env DATABASE_URL="$app_url" target/debug/essay-grading-worker
+    start speech-transcription env DATABASE_URL="$app_url" target/debug/speech-transcription-worker
 fi
 start proxy node infrastructure/dev/proxy.mjs "$public_port" "$app_port" "$gateway_port"
 

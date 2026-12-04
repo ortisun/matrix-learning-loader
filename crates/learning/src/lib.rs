@@ -22,4 +22,5 @@ pub mod recall;
 pub mod recall_calibration;
 pub mod retrieval;
 pub mod simulation;
+pub mod speech;
 pub mod statistics;

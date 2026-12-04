@@ -43,6 +43,7 @@ mod retrieval_evidence;
 mod review_techniques;
 mod scenario_studio;
 mod search;
+mod speaking;
 mod study_plan;
 mod study_time;
 mod terminal;
@@ -185,6 +186,8 @@ fn render(locale: Locale, page: Page) -> Response {
         Page::ExamSession(session) if session.state == "active" => {
             r#"<script type="module" src="/bootstrap.js"></script>"#.to_owned()
         }
+        Page::Speaking(_) => r#"<script type="module" src="/speaking.js"></script>"#.to_owned(),
+        Page::SpeakingRecording(_) => String::new(),
         Page::ExamIndex(_)
         | Page::ExamSession(_)
         | Page::ExamAccess { .. }
@@ -386,6 +389,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(tracks::router())
         .merge(question_bank::router())
         .merge(agents::router())
+        .merge(speaking::router())
         .merge(essays::router())
         .merge(practical_exam_review::router())
         .merge(generated_flashcards::router())
@@ -521,6 +525,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         router
     };
+    let router = router.layer(axum::Extension(
+        speaking::SpeechTranscription::from_environment()?,
+    ));
     let router = if let Some(model) = essays::EssayGradingModel::from_environment()? {
         router.layer(axum::Extension(model))
     } else {
@@ -553,6 +560,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 Router::new()
             },
+        )
+        .route(
+            "/speaking.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../../web/speaking.js"),
+                )
+            }),
         )
         .route(
             "/style.css",

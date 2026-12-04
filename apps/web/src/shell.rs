@@ -74,6 +74,8 @@ pub fn section_of(page: &Page) -> &'static str {
         Page::EssayList(_) | Page::Essay(_) => "essays",
         #[cfg(feature = "ssr")]
         Page::Agents(_) => "agents",
+        #[cfg(feature = "ssr")]
+        Page::Speaking(_) | Page::SpeakingRecording(_) => "speaking",
         _ => "",
     }
 }
@@ -87,7 +89,7 @@ struct Item {
     icon: &'static str,
 }
 
-const STUDY: [Item; 9] = [
+const STUDY: [Item; 10] = [
     Item {
         key: "home",
         path: "",
@@ -129,6 +131,13 @@ const STUDY: [Item; 9] = [
         english: "Knowledge map",
         portuguese: "Mapa de conhecimento",
         icon: "M6 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 6h8M7 8l4 8M17 8l-4 8",
+    },
+    Item {
+        key: "speaking",
+        path: "/speaking",
+        english: "Speaking and diction",
+        portuguese: "Oratória e dicção",
+        icon: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
     },
     Item {
         key: "notebook",
