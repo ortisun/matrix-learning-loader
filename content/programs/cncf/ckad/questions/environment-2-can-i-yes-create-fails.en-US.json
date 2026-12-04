@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-2-can-i-yes-create-fails",
+    "stem": "`kubectl auth can-i create pods -n shop` prints `yes`, yet `kubectl apply -f pod.yaml -n shop` fails with `violates PodSecurity \"restricted:latest\"`. What explains both results?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "can-i reads an authorization cache that lags behind recent RoleBinding changes"
+      },
+      {
+        "id": "authz-only",
+        "text": "can-i asks the authorizers only, and Pod Security runs later in admission"
+      },
+      {
+        "id": "context",
+        "text": "can-i always checks the default namespace unless you also pass --as"
+      },
+      {
+        "id": "verb",
+        "text": "apply needs the patch verb, and the PodSecurity text hides that missing verb"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "authz-only",
+    "correct_feedback": "can-i sends a SelfSubjectAccessReview, which answers the authorization question. Admission comes after it and judges the object itself, so a permitted request can still be rejected.",
+    "incorrect_feedback": "can-i is evaluated live by the API server. It uses -n when given, regardless of --as. A missing verb would produce a `User ... cannot patch` authorization message, not a Pod Security violation."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+  ]
+}

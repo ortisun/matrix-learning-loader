@@ -1,0 +1,493 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-1",
+  "deck": "observability-1-api-versions-and-deprecation",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "API versions, the deprecation policy and warnings",
+  "cards": [
+    {
+      "id": "apiversion-anatomy",
+      "front": "What two parts make up a manifest's apiVersion, for example networking.k8s.io/v1?",
+      "back": "An API group (networking.k8s.io) and a version of that group (v1), joined by a slash.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/"
+      ]
+    },
+    {
+      "id": "core-group-name",
+      "front": "Why is a ConfigMap's apiVersion just v1 instead of core/v1?",
+      "back": "ConfigMaps belong to the core (legacy) group, whose name is the empty string, so only the version is written.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/"
+      ]
+    },
+    {
+      "id": "core-url",
+      "front": "Under which URL prefix does the API server serve the core group?",
+      "back": "`/api/v1`. Named groups are served under `/apis/GROUP/VERSION`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/",
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "named-group-url",
+      "front": "Which URL path serves Deployments in namespace shop?",
+      "back": "`/apis/apps/v1/namespaces/shop/deployments`: group apps, version v1, then the lowercase plural resource.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "kind-vs-resource",
+      "front": "What is the difference between a kind and a resource?",
+      "back": "A kind is the type name in object bodies (Deployment). A resource is the lowercase plural used in URLs and RBAC rules (deployments).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "gvk-gvr",
+      "front": "What do GVK and GVR stand for?",
+      "back": "Group, Version, Kind (identifies a type) and Group, Version, Resource (identifies a URL collection).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "version-is-per-request",
+      "front": "Is an object's API version a property of the stored object or of the request?",
+      "back": "Of the request. The same object can be read and written through any served version; the API server converts on the fly.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/storage-version/"
+      ]
+    },
+    {
+      "id": "alpha-name",
+      "front": "How do you recognize an alpha API version, and is it enabled by default?",
+      "back": "Its name contains alpha (for example v1alpha1). Built-in alpha versions are disabled by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/"
+      ]
+    },
+    {
+      "id": "beta-default",
+      "front": "Are new built-in beta API versions enabled by default?",
+      "back": "No. Built-in beta versions are disabled by default; only beta versions of older APIs were enabled by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/"
+      ]
+    },
+    {
+      "id": "ga-name",
+      "front": "What does a stable (GA) API version name look like?",
+      "back": "vX with an integer X, such as v1 or v2.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/"
+      ]
+    },
+    {
+      "id": "runtime-config",
+      "front": "Which kube-apiserver flag enables or disables API versions?",
+      "back": "`--runtime-config`, for example `--runtime-config=batch/v1=false` or `--runtime-config=storage.k8s.io/v1beta1/csistoragecapacities`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/"
+      ]
+    },
+    {
+      "id": "ga-lifetime",
+      "front": "How long is a deprecated GA API version served?",
+      "back": "It must not be removed within the major version, so for all of Kubernetes 1.x.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "beta-lifetime",
+      "front": "How long is a deprecated beta API version served?",
+      "back": "It is no longer served 9 months or 3 minor releases after deprecation, whichever is longer; typically removed three releases later.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "beta-deprecation-deadline",
+      "front": "How soon after introduction must a beta API version be deprecated?",
+      "back": "No more than 9 months or 3 minor releases after introduction, whichever is longer.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "alpha-lifetime",
+      "front": "Does an alpha API version need a deprecation period before removal?",
+      "back": "No. Alpha versions may be removed in any release without prior notice.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "rule-version-bump",
+      "front": "How can a field be removed from a Kubernetes API?",
+      "back": "Only by publishing a new version of the API group; a field in v1 must exist and work as long as v1 is served.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "rule-roundtrip",
+      "front": "What does the round-trip rule require?",
+      "back": "Objects must convert between all versions of a release and back without losing information.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "rule-less-stable",
+      "front": "Can a GA API version be deprecated in favor of a beta version?",
+      "back": "No. A version may only be deprecated in favor of an equally or more stable version.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "rule-storage",
+      "front": "When may the storage version of a group advance to a new version?",
+      "back": "Only after a release that supports both the new and the previous version has shipped, so a cluster can upgrade and roll back.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "release-cadence",
+      "front": "How often does Kubernetes ship a minor release?",
+      "back": "Roughly every four months, about three releases per year.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/",
+        "https://kubernetes.io/releases/release/"
+      ]
+    },
+    {
+      "id": "deprecated-vs-removed",
+      "front": "What is the difference between a deprecated and a removed API version?",
+      "back": "A deprecated version still works and returns a warning. A removed version is no longer served, so requests to it fail.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/",
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "endpoints-deprecated",
+      "front": "Since which release is core v1 Endpoints deprecated, and what replaces it?",
+      "back": "Since v1.33; use discovery.k8s.io/v1 EndpointSlice. As a GA API it stays served in 1.x.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "cli-flag-ga",
+      "front": "How long must a deprecated GA kubectl flag keep working?",
+      "back": "12 months or 2 releases, whichever is longer, and it must print a warning when used.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "api-versions-cmd",
+      "front": "Which command lists every group/version the cluster serves?",
+      "back": "`kubectl api-versions`, one group/version per line; the core group appears as `v1`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-versions/"
+      ]
+    },
+    {
+      "id": "api-versions-check",
+      "front": "How do you test in one line whether batch/v1beta1 is served?",
+      "back": "`kubectl api-versions | grep -x batch/v1beta1` prints it and exits 0 only if it is served.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-versions/"
+      ]
+    },
+    {
+      "id": "api-resources-column",
+      "front": "What does the APIVERSION column of kubectl api-resources show?",
+      "back": "The group's preferred version, the one kubectl uses by default. It is not a list of every served version.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-resources-group",
+      "front": "How do you list only the resources of one API group?",
+      "back": "`kubectl api-resources --api-group=GROUP`; use `--api-group=''` for the core group.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-resources-scope",
+      "front": "How do you list only cluster-scoped resources?",
+      "back": "`kubectl api-resources --namespaced=false`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-resources-wide",
+      "front": "What does kubectl api-resources -o wide add?",
+      "back": "The VERBS and CATEGORIES columns.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "explain-version",
+      "front": "How do you show a field's schema for a non-preferred version?",
+      "back": "`kubectl explain KIND.field --api-version=GROUP/VERSION`, for example `kubectl explain hpa.spec --api-version=autoscaling/v1`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "explain-recursive",
+      "front": "Which kubectl explain flag prints the fields of fields?",
+      "back": "`--recursive` (`-R`); `--max-depth` limits how deep it goes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "explain-default",
+      "front": "Which version does kubectl explain use when you omit --api-version?",
+      "back": "The preferred version of the group, from discovery.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "discovery-raw",
+      "front": "Which request shows every served version of autoscaling and the preferred one?",
+      "back": "`kubectl get --raw /apis/autoscaling`; read `.versions[].groupVersion` and `.preferredVersion`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/kubernetes-api/"
+      ]
+    },
+    {
+      "id": "fq-resource",
+      "front": "How do you read an HPA through autoscaling/v1 when v2 is preferred?",
+      "back": "Use the fully qualified name: `kubectl get horizontalpodautoscalers.v1.autoscaling NAME -o yaml`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "dry-run-server",
+      "front": "Which command lets the cluster judge a manifest without storing it?",
+      "back": "`kubectl apply --dry-run=server -f FILE`: discovery, conversion, defaulting, validation and admission run, then the result is discarded.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_apply/"
+      ]
+    },
+    {
+      "id": "warning-header",
+      "front": "How does the API server deliver a deprecation warning?",
+      "back": "In a standard HTTP Warning response header with code 299; the status and body are unchanged.",
+      "references": [
+        "https://kubernetes.io/blog/2020/09/03/warnings/",
+        "https://www.rfc-editor.org/rfc/rfc7234#section-5.5"
+      ]
+    },
+    {
+      "id": "warning-stderr",
+      "front": "Where does kubectl print server warnings?",
+      "back": "To stderr, prefixed with `Warning:`.",
+      "references": [
+        "https://kubernetes.io/blog/2020/09/03/warnings/"
+      ]
+    },
+    {
+      "id": "warnings-as-errors",
+      "front": "Which kubectl flag makes any server warning produce a non-zero exit code?",
+      "back": "`--warnings-as-errors` (a global flag).",
+      "references": [
+        "https://kubernetes.io/blog/2020/09/03/warnings/",
+        "https://kubernetes.io/docs/reference/kubectl/kubectl/"
+      ]
+    },
+    {
+      "id": "warning-pattern",
+      "front": "What is the pattern of a built-in deprecation warning?",
+      "back": "`GROUP/VERSION Kind is deprecated in v1.X+`, then `, unavailable in v1.Y+` if a removal is set, then `; use REPLACEMENT Kind`.",
+      "references": [
+        "https://kubernetes.io/blog/2020/09/03/warnings/"
+      ]
+    },
+    {
+      "id": "warning-no-unavailable",
+      "front": "Why does the v1 Endpoints warning have no unavailable in part?",
+      "back": "It is a GA API: deprecated but not scheduled for removal.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "field-warnings",
+      "front": "Can the API server warn about deprecated fields, not only versions?",
+      "back": "Yes, for example `spec.volumes[0].gitRepo: deprecated in v1.11, and disabled by default in v1.33+`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "webhook-warnings",
+      "front": "Can admission webhooks send warnings to the client?",
+      "back": "Yes. A webhook response may include `warnings`, with allowed or denied results; the API server forwards them in the Warning header.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/"
+      ]
+    },
+    {
+      "id": "crd-deprecated-field",
+      "front": "Which CRD version fields mark a custom resource version deprecated and customize the message?",
+      "back": "`deprecated: true` and `deprecationWarning` on the entry in `spec.versions`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    },
+    {
+      "id": "crd-served-false",
+      "front": "What happens to requests for a CRD version with served: false?",
+      "back": "They get a not-found error. Switch it back to true if forgotten clients break.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    },
+    {
+      "id": "crd-storage-flag",
+      "front": "How many versions of a CRD can have storage: true?",
+      "back": "Exactly one.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    },
+    {
+      "id": "crd-stored-versions",
+      "front": "What does a CRD's status.storedVersions list?",
+      "back": "Every version that has ever been the storage version, because objects may still be encoded in any of them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    },
+    {
+      "id": "crd-remove-version",
+      "front": "What must be true before you remove an old version from a CRD's spec.versions?",
+      "back": "Stored objects are migrated and the version no longer appears in `status.storedVersions`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+      ]
+    },
+    {
+      "id": "served-vs-storage",
+      "front": "What is the difference between served versions and the storage version?",
+      "back": "Served versions are what clients may request. The storage version is the single encoding written to etcd for that resource.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/storage-version/"
+      ]
+    },
+    {
+      "id": "rewrite-on-write",
+      "front": "When is an existing object re-encoded in a new storage version?",
+      "back": "Only when it is written. Untouched objects keep their old encoding until migrated.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/storage-version/"
+      ]
+    },
+    {
+      "id": "svm-api",
+      "front": "Which API rewrites all objects of a resource in the current storage version in v1.37?",
+      "back": "StorageVersionMigration, `storagemigration.k8s.io/v1`, GA and enabled by default in v1.37.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/storage-version-migration/"
+      ]
+    },
+    {
+      "id": "objects-survive",
+      "front": "Does removing a served API version delete objects created through it?",
+      "back": "No. Objects stay in storage and are readable through the remaining versions; only clients that request the removed version fail.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/storage-version/",
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "no-matches",
+      "front": "What does no matches for kind X in version G/V mean for a built-in kind?",
+      "back": "The cluster does not serve that version; kubectl found nothing in discovery and sent nothing. The CRD hint is generic.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "strict-unknown-field",
+      "front": "Why does changing only apiVersion often produce strict decoding error: unknown field?",
+      "back": "The new version renamed or restructured fields, and strict validation rejects fields that do not exist in it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "convert-plugin",
+      "front": "How is kubectl convert installed today?",
+      "back": "As a separate plugin binary, `kubectl-convert`, placed on PATH; kubectl runs it as `kubectl convert`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/#install-kubectl-convert-plugin",
+        "https://kubernetes.io/docs/tasks/extend-kubectl/kubectl-plugins/"
+      ]
+    },
+    {
+      "id": "convert-cmd",
+      "front": "Which command converts a manifest to networking.k8s.io/v1?",
+      "back": "`kubectl convert -f old.yaml --output-version networking.k8s.io/v1`; YAML goes to stdout.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "convert-local",
+      "front": "Does kubectl convert need a cluster?",
+      "back": "No. `--local` defaults to true; it uses the scheme compiled into the plugin.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "convert-limits",
+      "front": "Name two limits of kubectl convert.",
+      "back": "It only knows versions compiled into it (current builds cannot read autoscaling/v2beta2) and it prints defaulted fields, losing comments and order.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "metric-name",
+      "front": "Which metric shows that a deprecated API version was requested?",
+      "back": "`apiserver_requested_deprecated_apis`, a kube-apiserver gauge set to 1 per requested deprecated API.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/",
+        "https://kubernetes.io/blog/2020/09/03/warnings/"
+      ]
+    },
+    {
+      "id": "metric-labels",
+      "front": "Which labels does apiserver_requested_deprecated_apis carry?",
+      "back": "`group`, `version`, `resource`, `subresource` and `removed_release`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,460 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-3",
+  "deck": "environment-3-limitranges-and-blocked-workloads",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "LimitRange and workloads blocked by quota",
+  "cards": [
+    {
+      "id": "lr-purpose",
+      "front": "What does a LimitRange do?",
+      "back": "It constrains each container, Pod or PersistentVolumeClaim in a namespace (min, max, ratio) and injects default requests and limits into containers that set none.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-plugin",
+      "front": "Which admission plug-in enforces LimitRanges, and in which phases?",
+      "back": "`LimitRanger`, enabled by default. It mutates (injects defaults) and validates (checks bounds).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "lr-types",
+      "front": "Which `type` values can a LimitRange item have?",
+      "back": "`Container`, `Pod` and `PersistentVolumeClaim`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-default",
+      "front": "In a Container item, what does `default` set?",
+      "back": "The default limit, for containers that declare no limit for that resource.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-default-request",
+      "front": "In a Container item, what does `defaultRequest` set?",
+      "back": "The default request, for containers that declare no request for that resource.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-min",
+      "front": "What does `min` enforce in a Container item?",
+      "back": "Each container's request (and limit, if set) must be at least this value; otherwise the Pod is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/cpu-constraint-namespace/"
+      ]
+    },
+    {
+      "id": "lr-max",
+      "front": "What does `max` enforce in a Container item?",
+      "back": "Each container's limit (and request) must be at most this value. Because default falls back to max, every container ends up with a limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-constraint-namespace/"
+      ]
+    },
+    {
+      "id": "lr-ratio",
+      "front": "What does `maxLimitRequestRatio: {cpu: \"4\"}` enforce?",
+      "back": "A container's CPU limit divided by its CPU request may be at most 4.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-ratio-min",
+      "front": "What is the smallest allowed value for maxLimitRequestRatio?",
+      "back": "1. A ratio below 1 fails validation, because a limit can never be below its request.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-pod-type",
+      "front": "Which fields may a `type: Pod` item use?",
+      "back": "`min`, `max` and `maxLimitRequestRatio`, applied to the sum over the Pod's containers. `default` and `defaultRequest` are forbidden.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-pvc-type",
+      "front": "What can a `type: PersistentVolumeClaim` item do?",
+      "back": "Enforce `min` and/or `max` on each claim's storage request. At least one is required; there are no defaults.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/limit-storage-consumption/"
+      ]
+    },
+    {
+      "id": "lr-pvc-message",
+      "front": "What does `maximum storage usage per PersistentVolumeClaim is 20Gi, but request is 50Gi` mean?",
+      "back": "A LimitRange PersistentVolumeClaim item has max storage 20Gi and the claim requests 50Gi; lower the request.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/limit-storage-consumption/"
+      ]
+    },
+    {
+      "id": "lr-no-create",
+      "front": "Is there a `kubectl create limitrange` command?",
+      "back": "No. Write the YAML (or copy the docs example) and apply it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-short-name",
+      "front": "What is the short name of LimitRange in kubectl?",
+      "back": "`limits`, as in `kubectl get limits -n dev`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-one-per-type",
+      "front": "Can one LimitRange contain two items of type Container?",
+      "back": "No. Each type may appear only once per LimitRange; validation rejects duplicates.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-multiple",
+      "front": "What happens with two LimitRanges in one namespace?",
+      "back": "Which default is applied is not deterministic. Bounds from all are enforced. Keep one per namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-when",
+      "front": "When are LimitRange defaults and checks applied?",
+      "back": "At admission, when a Pod or claim is created (and on updates that change resources, such as resize). Running objects are never changed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-existing",
+      "front": "How do existing Deployment Pods pick up a changed LimitRange default?",
+      "back": "Recreate them, for example with `kubectl rollout restart deployment/<name>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "lr-template",
+      "front": "Does a LimitRange add defaults to a Deployment's Pod template?",
+      "back": "No. The template stays as written; defaults appear only on the Pods created from it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-neither",
+      "front": "A container declares no CPU values. What does LimitRanger give it?",
+      "back": "request = `defaultRequest`, limit = `default`, per resource.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/cpu-default-namespace/"
+      ]
+    },
+    {
+      "id": "lr-request-only",
+      "front": "A container declares only a CPU request. What does LimitRanger add?",
+      "back": "The `default` limit. The container's own request is kept.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/cpu-default-namespace/"
+      ]
+    },
+    {
+      "id": "lr-limit-only",
+      "front": "A container declares only a memory limit. Is `defaultRequest` used?",
+      "back": "No. API defaulting copies the limit into the request first, so request = limit.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/"
+      ]
+    },
+    {
+      "id": "lr-inconsistent",
+      "front": "Request cpu 700m, no limit, LimitRange default cpu 500m. What happens?",
+      "back": "The injected 500m limit is below the request, so the Pod is invalid: `must be less than or equal to cpu limit`. LimitRanger does not check consistency.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-default-from-max",
+      "front": "A Container item sets max but no default. What does the stored LimitRange contain?",
+      "back": "`default` equal to `max`, and, if missing, `defaultRequest` equal to that default.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-constraint-namespace/"
+      ]
+    },
+    {
+      "id": "lr-request-from-default",
+      "front": "A Container item sets default but no defaultRequest. What is stored?",
+      "back": "`defaultRequest` equal to `default`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-request-from-min",
+      "front": "A Container item sets only min. What is stored as defaultRequest?",
+      "back": "The min value. No default limit is created because there is no max or default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-order-rule",
+      "front": "Which ordering must a LimitRange's values respect for each resource?",
+      "back": "min ≤ defaultRequest ≤ default ≤ max; a LimitRange that breaks it is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/limit-range-v1/"
+      ]
+    },
+    {
+      "id": "lr-annotation",
+      "front": "How can you tell that LimitRanger changed a Pod?",
+      "back": "The annotation `kubernetes.io/limit-ranger`, for example `LimitRanger plugin set: cpu, memory request for container app; cpu, memory limit for container app`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-max-msg",
+      "front": "What does `maximum memory usage per Container is 512Mi, but limit is 1Gi` tell you?",
+      "back": "A LimitRange Container max for memory is 512Mi and your container's limit is 1Gi. Lower the limit or change the LimitRange.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-constraint-namespace/"
+      ]
+    },
+    {
+      "id": "lr-min-msg",
+      "front": "What does `minimum memory usage per Container is 500Mi, but request is 100Mi` tell you?",
+      "back": "The container's memory request is below the LimitRange min; raise it to at least 500Mi.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-constraint-namespace/"
+      ]
+    },
+    {
+      "id": "lr-describe",
+      "front": "Which columns does `kubectl describe limitrange` show?",
+      "back": "Type, Resource, Min, Max, Default Request, Default Limit and Max Limit/Request Ratio.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "pair",
+      "front": "Why pair a compute quota with a LimitRange?",
+      "back": "The quota rejects containers without CPU or memory values; the LimitRange injects defaults during mutating admission, before the quota checks, so such Pods become countable.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/"
+      ]
+    },
+    {
+      "id": "lr-vs-rq",
+      "front": "One sentence: LimitRange versus ResourceQuota.",
+      "back": "LimitRange bounds and defaults each container, Pod or claim; ResourceQuota caps the namespace's total.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "order",
+      "front": "In which order do LimitRanger and ResourceQuota act on a new Pod?",
+      "back": "LimitRanger mutation (defaults), object validation, then validating admission: LimitRanger bounds and ResourceQuota checks.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "wl-created",
+      "front": "Is a Deployment rejected when none of its Pods fits the quota?",
+      "back": "No. The Deployment and its ReplicaSet are created; only the Pods are rejected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "wl-event",
+      "front": "Where is the admission error for a Deployment's missing Pods recorded?",
+      "back": "As `FailedCreate` Warning events on the ReplicaSet: `Error creating: pods \"...\" is forbidden: exceeded quota: ...`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "wl-condition",
+      "front": "Which Deployment condition reflects Pods rejected by quota?",
+      "back": "`ReplicaFailure`, status True, reason FailedCreate, copied from the ReplicaSet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "wl-retry",
+      "front": "After you fix a quota problem, do you need to touch the Deployment?",
+      "back": "No. The ReplicaSet controller retries with backoff and creates the missing Pods once admission allows them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "wl-events-cmd",
+      "front": "List every FailedCreate event in namespace shop.",
+      "back": "`kubectl get events -n shop --field-selector reason=FailedCreate`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/quick-reference/"
+      ]
+    },
+    {
+      "id": "wl-describe-rs",
+      "front": "Show the admission error for Deployment web's Pods quickly.",
+      "back": "`kubectl describe rs -l app=web` (assuming the default `app=web` label) and read the Events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "wl-surge",
+      "front": "Why can a rollout stall in a namespace whose pods quota is exactly full?",
+      "back": "The surge Pod is rejected. With `maxUnavailable: 0` no old Pod may be removed first, so the rollout stalls until `progressDeadlineSeconds`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "wl-surge-fix",
+      "front": "Two ways to let a rollout finish when the pods quota is exactly full?",
+      "back": "Raise the quota by at least maxSurge Pods, or roll with `maxSurge: 0` and `maxUnavailable` of at least 1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "wl-rs-history",
+      "front": "Why can `count/replicasets.apps` block a Deployment rollout?",
+      "back": "Old ReplicaSets kept for rollback (revisionHistoryLimit, default 10) count. When full, the new ReplicaSet cannot be created: `ReplicaSetCreateError`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "wl-job",
+      "front": "Where does a Job blocked by quota record the error?",
+      "back": "As `FailedCreate` events on the Job itself; `kubectl describe job <name>` shows them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "wl-sts",
+      "front": "A StatefulSet's Pod db-2 is rejected by quota. Are db-3 and db-4 created?",
+      "back": "Not with the default OrderedReady policy: later ordinals wait until db-2 exists and is Ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "wl-hpa",
+      "front": "An HPA sets replicas to 10 but 6 Pods exist and nodes are idle. What do you check?",
+      "back": "Admission: `kubectl describe rs` for FailedCreate and `kubectl describe quota` for the exhausted resource.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "wl-finished-pods",
+      "front": "count/pods is full of completed Job Pods. What is the lasting fix?",
+      "back": "Set `ttlSecondsAfterFinished` on the Jobs (or lower CronJob history limits) so finished Jobs and their Pods are deleted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/ttlafterfinished/"
+      ]
+    },
+    {
+      "id": "wl-set-resources",
+      "front": "Which command adds requests and limits to a Deployment's containers and starts a rollout?",
+      "back": "`kubectl set resources deployment/web --requests=cpu=100m,memory=128Mi --limits=cpu=200m,memory=256Mi`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_resources/"
+      ]
+    },
+    {
+      "id": "wl-kubectl-run",
+      "front": "Can `kubectl run` set requests and limits with flags?",
+      "back": "No; those flags were removed. Generate YAML with `--dry-run=client -o yaml`, add a `resources` block, and apply.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_resources/"
+      ]
+    },
+    {
+      "id": "wl-pending-vs-rejected",
+      "front": "A Pod is Pending with `Insufficient cpu`. Is a quota to blame?",
+      "back": "No. A quota rejection prevents the Pod from existing. Pending with Insufficient cpu means no node has enough allocatable CPU left.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "q-units",
+      "front": "How many bytes are 128Mi and 128M?",
+      "back": "128Mi = 134,217,728 bytes (binary); 128M = 128,000,000 bytes (decimal).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/quantity/"
+      ]
+    },
+    {
+      "id": "q-cpu",
+      "front": "What is 0.25 CPU in millicores?",
+      "back": "250m. One CPU is 1000m.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "prod-monitor",
+      "front": "Which metric lets you alert on quota usage?",
+      "back": "`kube_resourcequota` from kube-state-metrics, with `type=\"used\"` and `type=\"hard\"` per resource.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "prod-headroom",
+      "front": "How should you size a pods quota for a Deployment of 10 replicas with maxSurge 25%?",
+      "back": "At least 13 Pods: maxSurge rounds up, so 25% of 10 allows 3 extra Pods during a rollout.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "prod-pod-level",
+      "front": "How do Pod-level resources (spec.resources, beta in v1.37) interact with the quota's must specify rule?",
+      "back": "CPU or memory set at Pod level satisfy the requirement for that resource for the whole Pod, and the quota counts the Pod-level values.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-pod-level-resources/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-exec-shell",
+    "stem": "A liveness probe uses exec with command: [\"pgrep worker | grep -q .\"]. It fails with 'executable file not found'. What is wrong?",
+    "options": [
+      {
+        "id": "path",
+        "text": "pgrep is not on the kubelet's PATH on the node"
+      },
+      {
+        "id": "shell",
+        "text": "No shell runs it, so the whole string is taken as one program name"
+      },
+      {
+        "id": "quote",
+        "text": "exec probes need the command as one string, not an array"
+      },
+      {
+        "id": "root",
+        "text": "exec probes run as an unprivileged user that cannot list processes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shell",
+    "correct_feedback": "exec runs its argument list directly, without a shell. The single string is treated as the name of a binary, which does not exist. Use [\"sh\", \"-c\", \"pgrep worker | grep -q .\"] if the image has sh.",
+    "incorrect_feedback": "The command runs inside the container, not on the node. command is always an array. The probe runs as the container's user, and the error here is about the executable, not permissions."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+  ]
+}

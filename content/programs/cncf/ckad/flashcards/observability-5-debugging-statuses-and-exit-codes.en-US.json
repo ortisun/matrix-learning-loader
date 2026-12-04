@@ -1,0 +1,481 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "deck": "observability-5-debugging-statuses-and-exit-codes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Debugging: statuses, events, logs and exit codes",
+  "cards": [
+    {
+      "id": "debug-order",
+      "front": "In what order should you read the evidence when an application on Kubernetes fails?",
+      "back": "Pod status, then events, then logs, then the inside of the container (exec or debug), then the network. Each step tells you which stage of the Pod's life failed, so you never read logs of a container that never started.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/"
+      ]
+    },
+    {
+      "id": "status-wide",
+      "front": "Which command shows a Pod's STATUS reason, READY count, RESTARTS, IP and node in one line?",
+      "back": "`kubectl get pod NAME -o wide`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "node-none",
+      "front": "What does `NODE <none>` on a Pending Pod tell you?",
+      "back": "The scheduler has not placed the Pod. Read its `FailedScheduling` event for the reason.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "phases",
+      "front": "What are the five Pod phases?",
+      "back": "`Pending`, `Running`, `Succeeded`, `Failed` and `Unknown`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "container-states",
+      "front": "What are the three container states and which fields do they carry?",
+      "back": "`waiting` (reason, message), `running` (startedAt) and `terminated` (reason, exitCode, signal, message, startedAt, finishedAt).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "last-state",
+      "front": "Where does Kubernetes keep the termination details of a container's previous instance?",
+      "back": "In `status.containerStatuses[].lastState.terminated`, shown as `Last State` in `kubectl describe pod`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "status-column",
+      "front": "Why can a Pod in phase Running show STATUS CrashLoopBackOff?",
+      "back": "The STATUS column shows the most specific reason kubectl finds, here a container's waiting reason, not the Pod's phase.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "restarts-column",
+      "front": "What does `RESTARTS 5 (40s ago)` mean in `kubectl get pods`?",
+      "back": "The container has been restarted five times, most recently 40 seconds ago.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "insufficient",
+      "front": "What does `Insufficient memory` in a FailedScheduling event compare?",
+      "back": "The Pod's memory requests against each node's allocatable memory minus requests already placed there. Live usage does not matter.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "no-events-pending",
+      "front": "A Pod is Pending with no events at all. What is a likely cause?",
+      "back": "No scheduler is handling it, for example because `spec.schedulerName` names a scheduler that is not running.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "unbound-pvc",
+      "front": "Which scheduling message means a claim used by the Pod is not bound yet?",
+      "back": "`pod has unbound immediate PersistentVolumeClaims`. Check the claim with `kubectl describe pvc`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "quota-failedcreate",
+      "front": "Where does a ResourceQuota rejection of a Deployment's Pod appear?",
+      "back": "As a `FailedCreate` event on the ReplicaSet. The Pod is never created, so there is no Pending Pod to describe.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "failedmount-configmap",
+      "front": "What symptom does a missing ConfigMap used as a volume produce?",
+      "back": "The Pod stays in `ContainerCreating` with a `FailedMount` event: `configmap \"NAME\" not found`. It starts once the ConfigMap exists.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "env-configmap",
+      "front": "What symptom does a missing ConfigMap or Secret referenced in env or envFrom produce?",
+      "back": "`CreateContainerConfigError`, with a message such as `configmap \"NAME\" not found`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "missing-key",
+      "front": "Which message means a ConfigMap exists but lacks the key a container references?",
+      "back": "`couldn't find key KEY in ConfigMap NAMESPACE/NAME`. Keys are case-sensitive.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "optional-ref",
+      "front": "What does `optional: true` change on a configMapKeyRef or secretKeyRef?",
+      "back": "If the object or key is missing, the container starts anyway without that variable instead of failing with CreateContainerConfigError.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "runasnonroot-root",
+      "front": "Which status and message appear when runAsNonRoot is true and the image runs as root?",
+      "back": "`CreateContainerConfigError` with `container has runAsNonRoot and image will run as root`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "non-numeric-user",
+      "front": "How do you fix `image has non-numeric user (NAME), cannot verify user is non-root`?",
+      "back": "Set `securityContext.runAsUser` to the user's numeric UID, or build the image with a numeric `USER`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "errimagepull",
+      "front": "What is the difference between ErrImagePull and ImagePullBackOff?",
+      "back": "ErrImagePull reports a failed pull attempt; ImagePullBackOff means the kubelet is waiting, up to five minutes, before trying again.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pull-not-found",
+      "front": "An image pull event says `not found` or `manifest unknown`. What is the usual cause?",
+      "back": "A wrong repository or tag, or a tag that was never pushed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pull-denied",
+      "front": "An image pull event says `pull access denied` or `unauthorized`. What is the usual fix?",
+      "back": "Provide registry credentials with `imagePullSecrets` (directly or via the ServiceAccount), or correct a misspelled repository name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "invalid-image-name",
+      "front": "What causes InvalidImageName?",
+      "back": "An image reference that cannot be parsed, such as one with uppercase letters in the repository or a stray space. No pull is attempted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "never-pull",
+      "front": "What does ErrImageNeverPull mean?",
+      "back": "`imagePullPolicy: Never` is set and the image is not present on the node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "crashloop",
+      "front": "What does CrashLoopBackOff mean?",
+      "back": "The container keeps exiting and the kubelet is waiting before restarting it again. It is a symptom; the cause is in the last state and logs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "backoff-timing",
+      "front": "With default kubelet settings, how does the crash restart delay grow and reset?",
+      "back": "It doubles from 10 s to a cap of 300 s, and resets after the container runs 10 minutes without problems. Newer kubelet settings can lower the cap per node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "logs-previous",
+      "front": "Which flag reads the log of a container's crashed previous instance?",
+      "back": "`kubectl logs POD --previous` (or `-p`), with `-c NAME` in multi-container Pods.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "exit0-loop",
+      "front": "Why does a Deployment Pod whose command exits with 0 end up in CrashLoopBackOff?",
+      "back": "Deployment Pods use `restartPolicy: Always`, so even a successful exit is restarted, and repeated exits trigger the back-off.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "liveness-event",
+      "front": "Which event shows that a liveness probe is restarting a container?",
+      "back": "`Container NAME failed liveness probe, will be restarted`, after `Liveness probe failed` warnings.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "startup-probe",
+      "front": "What fixes a slow-starting app that its liveness probe kills during warm-up?",
+      "back": "A startup probe: liveness and readiness checks wait until it succeeds.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "oomkilled",
+      "front": "What do reason OOMKilled and exit code 137 mean together?",
+      "back": "The container's processes exceeded its memory limit and the kernel's OOM killer ended them with SIGKILL.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/"
+      ]
+    },
+    {
+      "id": "evicted",
+      "front": "How does a Pod with STATUS Evicted differ from an OOMKilled container?",
+      "back": "Eviction is the kubelet removing whole Pods because the node is short of a resource; OOMKilled is a container exceeding its own memory limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "not-ready",
+      "front": "A Pod is Running with READY 0/1 and no restarts. What fails?",
+      "back": "Its readiness probe. The Pod gets no Service traffic; the `Readiness probe failed` event says why.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "init-status",
+      "front": "What does STATUS `Init:1/2` mean?",
+      "back": "One of the Pod's two init containers has completed; the app containers have not started yet.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/"
+      ]
+    },
+    {
+      "id": "init-logs",
+      "front": "How do you read why an init container named migrate fails?",
+      "back": "`kubectl logs POD -c migrate`, adding `--previous` if it has restarted.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/"
+      ]
+    },
+    {
+      "id": "start-error",
+      "front": "A container's command names a binary missing from the image. What do you see with containerd?",
+      "back": "Last state reason `StartError`, exit code 128 and `executable file not found in $PATH`; the Pod then crash-loops. No process ran, so there are no logs.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "termination-message-policy",
+      "front": "What does `terminationMessagePolicy: FallbackToLogsOnError` do?",
+      "back": "If the container fails without writing a termination message, the kubelet uses the end of its log (at most 2048 bytes or 80 lines) as the message.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "events-ttl",
+      "front": "How long are events kept by default?",
+      "back": "About one hour (the API server's `--event-ttl` default), so old failures may show no events.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "events-for",
+      "front": "Which command lists the events of one Pod in time order?",
+      "back": "`kubectl events --for pod/NAME`, optionally with `--types=Warning`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "events-sort",
+      "front": "How do you sort `kubectl get events` by time?",
+      "back": "`kubectl get events --sort-by=.lastTimestamp`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "events-field-selector",
+      "front": "How do you filter `kubectl get events` to warnings only?",
+      "back": "`kubectl get events --field-selector type=Warning`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "logs-selector-tail",
+      "front": "How many lines does `kubectl logs -l app=api` show per container by default?",
+      "back": "The last 10, because `--tail` defaults to 10 with a selector (and to all lines without one).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "logs-waiting",
+      "front": "What does kubectl logs print for a container that has never started?",
+      "back": "An error that the container is waiting to start, with the waiting reason. Use events instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "exit-128n",
+      "front": "How do container runtimes report a process killed by signal n?",
+      "back": "As exit code 128 + n.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "exit-0",
+      "front": "What does exit code 0 mean?",
+      "back": "Success. The container's reason is `Completed`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/exit.3.html"
+      ]
+    },
+    {
+      "id": "exit-1",
+      "front": "What does exit code 1 usually mean?",
+      "back": "A general application error, such as bad configuration or an unhandled exception at start.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/exit.3.html"
+      ]
+    },
+    {
+      "id": "exit-126",
+      "front": "What does exit code 126 mean?",
+      "back": "A shell found the command but could not execute it, for example a file without execute permission.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "exit-127",
+      "front": "What does exit code 127 mean?",
+      "back": "A shell could not find the command: a typo, wrong PATH or missing binary.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "exit-137",
+      "front": "What does exit code 137 mean, and what decides between its two usual stories?",
+      "back": "128 + 9, SIGKILL. Reason `OOMKilled` means the memory limit; otherwise usually the grace period ended after SIGTERM was ignored.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/"
+      ]
+    },
+    {
+      "id": "exit-143",
+      "front": "What does exit code 143 mean?",
+      "back": "128 + 15: the process was ended by SIGTERM because it had no handler for it.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "exit-139",
+      "front": "What does exit code 139 mean?",
+      "back": "128 + 11, SIGSEGV: an invalid memory access, typically a native crash.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "exit-status-range",
+      "front": "What range can a process's own exit status take?",
+      "back": "0 to 255; only the low 8 bits are kept, so `exit(256)` reads as 0.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/exit.3.html",
+        "https://man7.org/linux/man-pages/man2/wait.2.html"
+      ]
+    },
+    {
+      "id": "sigterm-vs-sigkill",
+      "front": "What is the difference between SIGTERM and SIGKILL?",
+      "back": "SIGTERM is a request a process can handle to shut down cleanly; SIGKILL cannot be caught and ends the process immediately.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "pid1-signals",
+      "front": "Why does PID 1 in a container ignore SIGTERM when it has no handler?",
+      "back": "The kernel applies no default action to signals sent to a PID namespace's init process unless it installed a handler.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "pid1-exit",
+      "front": "What happens to other processes in a container when PID 1 exits?",
+      "back": "The kernel kills every other process in the PID namespace, so the container stops.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "termination-sequence",
+      "front": "In what order does Kubernetes stop a container?",
+      "back": "preStop hook (if any), then SIGTERM to PID 1, then a wait up to terminationGracePeriodSeconds (default 30), then SIGKILL.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "exec-form",
+      "front": "Why does the exec form of ENTRYPOINT help graceful shutdown?",
+      "back": "The program itself becomes PID 1 and receives SIGTERM directly, instead of a shell that may not forward it.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "fix-owner",
+      "front": "A Deployment's Pods are broken. Do you fix the Pods or the Deployment?",
+      "back": "The Deployment. Its ReplicaSet recreates Pods from the template, so changes made to Pods are lost.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "hidden-faults",
+      "front": "Why does fixing one Pod failure often reveal another?",
+      "back": "A Pod stops at the first failing stage (scheduling, image, configuration, start, readiness), so later faults are not evaluated until earlier ones are fixed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/"
+      ]
+    }
+  ]
+}

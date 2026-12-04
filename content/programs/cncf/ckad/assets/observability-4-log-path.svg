@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">How container output becomes kubectl logs output</title>
+  <desc id="desc">Inside a node, the application process writes to its stdout and stderr pipes. The container runtime reads both pipes and appends CRI-format lines to a log file under /var/log/pods. The kubelet rotates that file and serves it. kubectl logs asks the API server for the pods/log subresource, and the API server proxies the request to the kubelet on port 10250. A node logging agent tails the same files and ships them to a logging backend that keeps them after the Pod is gone.</desc>
+  <defs>
+    <marker id="lp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="16" y="16" width="868" height="292" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <text x="32" y="40" font-weight="700" fill="#6b7280">Node</text>
+
+    <rect x="36" y="60" width="210" height="104" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="141" y="84" text-anchor="middle" font-weight="700">Container app</text>
+    <text x="141" y="104" text-anchor="middle" font-size="13" fill="#6b7280">your process, PID 1</text>
+    <text x="141" y="130" text-anchor="middle" font-size="13">fd 1 stdout → pipe</text>
+    <text x="141" y="150" text-anchor="middle" font-size="13">fd 2 stderr → pipe</text>
+
+    <path d="M246 112 L300 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+
+    <rect x="304" y="60" width="220" height="104" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="414" y="84" text-anchor="middle" font-weight="700">Container runtime</text>
+    <text x="414" y="104" text-anchor="middle" font-size="13" fill="#6b7280">containerd or CRI-O</text>
+    <text x="414" y="130" text-anchor="middle" font-size="13">reads both pipes, adds</text>
+    <text x="414" y="150" text-anchor="middle" font-size="13">time, stream and tag</text>
+
+    <path d="M524 112 L578 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+
+    <rect x="582" y="60" width="282" height="104" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="723" y="84" text-anchor="middle" font-weight="700">Log file on the node</text>
+    <text x="723" y="104" text-anchor="middle" font-size="13" fill="#6b7280">/var/log/pods/NS_POD_UID/app/0.log</text>
+    <text x="598" y="130" font-size="13">…Z stdout F listening :8080</text>
+    <text x="598" y="150" font-size="13">…Z stderr F panic: nil map</text>
+
+    <rect x="582" y="196" width="282" height="92" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="723" y="220" text-anchor="middle" font-weight="700">kubelet</text>
+    <text x="723" y="242" text-anchor="middle" font-size="13">rotates at 10Mi, keeps 5 files</text>
+    <text x="723" y="262" text-anchor="middle" font-size="13">serves the current file</text>
+    <text x="723" y="280" text-anchor="middle" font-size="13" fill="#6b7280">port 10250</text>
+    <path d="M723 164 L723 192" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+
+    <rect x="304" y="196" width="220" height="92" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="414" y="220" text-anchor="middle" font-weight="700">Node log agent</text>
+    <text x="414" y="242" text-anchor="middle" font-size="13">DaemonSet tails every file</text>
+    <text x="414" y="262" text-anchor="middle" font-size="13">adds Pod and label metadata</text>
+    <path d="M640 164 L500 194" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#lp-arrow)"/>
+
+    <rect x="36" y="196" width="210" height="92" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="141" y="220" text-anchor="middle" font-weight="700" fill="#6b7280">Files in the container</text>
+    <text x="141" y="242" text-anchor="middle" font-size="13" fill="#6b7280">/var/log/app/app.log</text>
+    <text x="141" y="262" text-anchor="middle" font-size="13" fill="#c2410c">never reach this path</text>
+
+    <rect x="36" y="350" width="210" height="84" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="141" y="378" text-anchor="middle" font-weight="700">Logging backend</text>
+    <text x="141" y="400" text-anchor="middle" font-size="13">Loki, OpenSearch, a cloud</text>
+    <text x="141" y="420" text-anchor="middle" font-size="13" fill="#6b7280">outlives the Pod</text>
+
+    <rect x="304" y="350" width="220" height="84" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="414" y="378" text-anchor="middle" font-weight="700">kubectl logs</text>
+    <text x="414" y="400" text-anchor="middle" font-size="13">-c, -p, -f, --tail, --since</text>
+    <text x="414" y="420" text-anchor="middle" font-size="13" fill="#6b7280">prints content only</text>
+
+    <rect x="582" y="350" width="282" height="84" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="723" y="378" text-anchor="middle" font-weight="700">API server</text>
+    <text x="723" y="400" text-anchor="middle" font-size="13">checks get on pods/log</text>
+    <text x="723" y="420" text-anchor="middle" font-size="13">proxies to the kubelet</text>
+
+    <path d="M524 392 L578 392" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+    <text x="551" y="380" text-anchor="middle" font-size="13" fill="#6b7280">GET</text>
+    <path d="M723 350 L723 292" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+    <path d="M330 288 L220 346" stroke="#c2410c" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#lp-arrow)"/>
+    <text x="458" y="460" text-anchor="middle" font-size="13" fill="#6b7280">Solid arrows: the kubectl logs path. Dashed arrows: the shipping path.</text>
+  </g>
+</svg>

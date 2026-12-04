@@ -1,0 +1,400 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "deck": "observability-5-debugging-tools",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Debugging tools: exec, debug, port-forward, cp and network tests",
+  "cards": [
+    {
+      "id": "exec-syntax",
+      "front": "What is the syntax to run a command in a specific container with kubectl exec?",
+      "back": "`kubectl exec POD -c CONTAINER -- COMMAND ARGS`. Everything after `--` belongs to the command.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/"
+      ]
+    },
+    {
+      "id": "exec-it",
+      "front": "What do `-i` and `-t` do in `kubectl exec -it POD -- sh`?",
+      "back": "`-i` keeps stdin open and `-t` allocates a terminal, giving an interactive shell.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/"
+      ]
+    },
+    {
+      "id": "exec-workload",
+      "front": "Can kubectl exec target a Deployment instead of a Pod?",
+      "back": "Yes: `kubectl exec deploy/NAME -- CMD` picks one of its Pods.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/"
+      ]
+    },
+    {
+      "id": "exec-exit-code",
+      "front": "What does kubectl exec do with the exit code of the remote command?",
+      "back": "It exits with the same code and prints `command terminated with exit code N` for non-zero codes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/"
+      ]
+    },
+    {
+      "id": "exec-limits",
+      "front": "When can kubectl exec not help?",
+      "back": "When the container is not running (crash loop, never started) or the image lacks the command, such as a shell in a distroless image.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "proc-net-tcp",
+      "front": "How can you see listening ports in a container without netstat or ss?",
+      "back": "Read `/proc/net/tcp`: ports are hexadecimal (8080 is 1F90) and state `0A` means LISTEN.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "ephemeral-what",
+      "front": "What is an ephemeral container?",
+      "back": "A container added to a running Pod through the `pods/ephemeralcontainers` subresource, for interactive troubleshooting. Stable since v1.25.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "ephemeral-limits",
+      "front": "Which container features do ephemeral containers not support?",
+      "back": "Ports, probes, resources and lifecycle hooks. They are never restarted and cannot be removed or changed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "ephemeral-static",
+      "front": "Can you add an ephemeral container to a static Pod?",
+      "back": "No, static Pods do not support ephemeral containers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "ephemeral-rbac",
+      "front": "Which RBAC permission lets a user add ephemeral containers?",
+      "back": "`patch` (and usually `update`) on the `pods/ephemeralcontainers` subresource. Patching pods is not enough.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "debug-ephemeral-cmd",
+      "front": "Which command adds a busybox debugger that sees the processes of container app in Pod api-0?",
+      "back": "`kubectl debug -it api-0 --image=busybox:1.36 --target=app -- sh`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "target-flag",
+      "front": "What does --target do in kubectl debug?",
+      "back": "It puts the ephemeral container in the named container's process namespace, so it sees its processes. The runtime must support it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "proc-root",
+      "front": "How can an ephemeral container with --target read the app container's files?",
+      "back": "Through `/proc/PID/root/` of the app's process, for example `/proc/1/root/etc/app/`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debugger-name",
+      "front": "How do you reattach to, or read output from, an ephemeral container named debugger-7xk2q?",
+      "back": "`kubectl attach -it POD -c debugger-7xk2q` to reattach; `kubectl logs POD -c debugger-7xk2q` for its output.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_attach/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "copy-to",
+      "front": "What does `kubectl debug POD --copy-to=NAME` create?",
+      "back": "A new, unowned Pod that copies the original's spec with your changes; the original is left untouched.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "copy-command",
+      "front": "How do you make a copy in which container app runs sh instead of its command?",
+      "back": "`kubectl debug POD -it --copy-to=NAME --container=app -- sh`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "copy-new-container",
+      "front": "What happens with `--copy-to` and `--image` but no `--container`?",
+      "back": "kubectl adds a new debug container to the copy instead of changing an existing one.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "set-image",
+      "front": "How do you change the image of container app in a Pod copy?",
+      "back": "`--set-image=app=IMAGE` with `--copy-to`; `--set-image='*=IMAGE'` changes all containers.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "share-processes",
+      "front": "What is the default of --share-processes with --copy-to?",
+      "back": "true: the copy's containers share one process namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "same-node",
+      "front": "What does --same-node do with --copy-to?",
+      "back": "Schedules the copy on the same node as the original Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "replace",
+      "front": "What does --replace do with --copy-to?",
+      "back": "Deletes the original Pod after creating the copy. A ReplicaSet will create a new replacement.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "copy-general-strips",
+      "front": "What does the general profile remove from a Pod copy?",
+      "back": "Labels, annotations and probes, so Services do not route to it and probes do not kill your session. Init containers are kept by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "keep-flags",
+      "front": "Which flags put labels or probes back on a debug copy?",
+      "back": "`--keep-labels`, `--keep-annotations`, `--keep-liveness`, `--keep-readiness` and `--keep-startup`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "profile-default",
+      "front": "What is kubectl debug's default profile in v1.37?",
+      "back": "`general` (default since kubectl v1.36). `legacy`, the earlier default, is deprecated.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "profile-general",
+      "front": "What does the general profile add to an ephemeral container?",
+      "back": "The SYS_PTRACE capability.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "profile-restricted",
+      "front": "Which profile fits a namespace enforcing the restricted Pod Security Standard?",
+      "back": "`--profile=restricted`: non-root, all capabilities dropped, no privilege escalation, RuntimeDefault seccomp.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "profile-netadmin",
+      "front": "Which profile adds NET_ADMIN and NET_RAW for packet capture?",
+      "back": "`--profile=netadmin`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "profile-sysadmin",
+      "front": "What does the sysadmin profile do?",
+      "back": "Makes the debug container privileged.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "custom-profile",
+      "front": "What can a --custom profile file not set?",
+      "back": "`name`, `image`, `command`, `lifecycle` and `volumeDevices`. It is a partial container spec in YAML or JSON, stable since v1.32.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "node-debug",
+      "front": "What does `kubectl debug node/NAME -it --image=busybox:1.36` give you?",
+      "back": "A Pod in the node's network, PID and IPC namespaces with the node's root filesystem at `/host`. Delete it when done.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "port-forward",
+      "front": "What does `kubectl port-forward pod/api-0 8080:80` do?",
+      "back": "Listens on local port 8080 and tunnels each connection through the API server and kubelet to port 80 in the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    },
+    {
+      "id": "port-forward-svc",
+      "front": "What happens with `kubectl port-forward svc/api 8080:80`?",
+      "back": "kubectl picks one Pod behind the Service and forwards to its targetPort. No load balancing.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/",
+        "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+      ]
+    },
+    {
+      "id": "port-forward-bypass",
+      "front": "Which parts of the network path does port-forward skip?",
+      "back": "DNS, the ClusterIP, kube-proxy and NetworkPolicy. It also reaches apps that listen only on 127.0.0.1.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+      ]
+    },
+    {
+      "id": "port-forward-address",
+      "front": "On which local address does port-forward listen by default?",
+      "back": "localhost only; use `--address` to listen elsewhere. It forwards TCP only.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    },
+    {
+      "id": "cp-syntax",
+      "front": "How do you copy /tmp/dump from container app of Pod api-0 in namespace shop?",
+      "back": "`kubectl cp shop/api-0:/tmp/dump ./dump -c app`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/"
+      ]
+    },
+    {
+      "id": "cp-tar",
+      "front": "What must the container image contain for kubectl cp to work?",
+      "back": "A `tar` binary; kubectl cp streams a tar archive through exec.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/"
+      ]
+    },
+    {
+      "id": "run-throwaway",
+      "front": "Which command starts a temporary busybox shell that is deleted on exit?",
+      "back": "`kubectl run tmp --rm -it --restart=Never --image=busybox:1.36 -- sh`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "run-rm",
+      "front": "Why does `kubectl run --rm` need -i or --attach?",
+      "back": "--rm deletes the Pod when the attached session ends, so kubectl must stay attached.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "run-one-shot",
+      "front": "How do you run a single HTTP check against Service api from a throwaway Pod?",
+      "back": "`kubectl run tmp --rm -i --restart=Never --image=busybox:1.36 -- wget -qO- -T 3 http://api`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "svc-dns",
+      "front": "What is the full DNS name of Service api in namespace shop with the default cluster domain?",
+      "back": "`api.shop.svc.cluster.local`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "short-name",
+      "front": "From which namespaces does the short name api resolve to Service api in shop?",
+      "back": "Only from Pods in shop; elsewhere use `api.shop` or the full name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "resolv-search",
+      "front": "What does the search line in a Pod's /etc/resolv.conf contain?",
+      "back": "`NAMESPACE.svc.cluster.local svc.cluster.local cluster.local`, so short names are tried in the Pod's namespace first.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "dns-sanity",
+      "front": "Which lookup tells you whether cluster DNS works at all?",
+      "back": "`nslookup kubernetes.default`. If it fails, suspect cluster DNS or a policy blocking port 53.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "endpointslices",
+      "front": "How do you list the endpoints of Service api?",
+      "back": "`kubectl get endpointslices -l kubernetes.io/service-name=api`. The Endpoints API is deprecated since v1.33.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "empty-endpoints",
+      "front": "What usually causes a Service with no endpoints?",
+      "back": "A selector that matches no Pod labels, or Pods that are not ready.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "targetport",
+      "front": "Which Service field must match the port the container process listens on?",
+      "back": "`targetPort`. `port` is what clients call; `containerPort` is informational.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "refused-timeout",
+      "front": "Connection refused versus timeout when calling a Service: what does each suggest?",
+      "back": "Refused: no ready endpoints or nothing listening on targetPort. Timeout: packets dropped, typically by a NetworkPolicy.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ping-clusterip",
+      "front": "Why is ping useless for testing a ClusterIP?",
+      "back": "The ClusterIP is a virtual address handled by rules for the Service's ports; in iptables mode nothing answers ICMP. Test with TCP.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    }
+  ]
+}

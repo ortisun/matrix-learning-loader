@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-5-non-numeric-user",
+    "stem": "A Pod with runAsNonRoot: true fails with: image has non-numeric user (nginx), cannot verify user is non-root. The image really runs as an unprivileged user called nginx. What is the simplest fix?",
+    "options": [
+      {
+        "id": "rename",
+        "text": "Rename the user in the image to something not containing nginx"
+      },
+      {
+        "id": "fsgroup",
+        "text": "Set fsGroup to the nginx group's ID in the Pod-level securityContext"
+      },
+      {
+        "id": "numeric",
+        "text": "Set runAsUser to that user's numeric UID in the securityContext"
+      },
+      {
+        "id": "nonroot",
+        "text": "Set runAsNonRoot: false and runAsGroup to a numeric GID"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "numeric",
+    "correct_feedback": "The kubelet cannot map a user name to a UID from outside the image, so it cannot prove the user is non-root. Supplying a numeric runAsUser removes the ambiguity.",
+    "incorrect_feedback": "The user's name is not the problem; its lack of a number is. fsGroup affects volume ownership, not the process user. Turning off runAsNonRoot defeats the check instead of satisfying it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

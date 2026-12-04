@@ -1,0 +1,501 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-3",
+  "deck": "environment-3-quotas-and-namespaces",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "ResourceQuota and namespaces",
+  "cards": [
+    {
+      "id": "ns-create",
+      "front": "Which command creates the namespace shop imperatively?",
+      "back": "`kubectl create namespace shop` (or `kubectl create ns shop`). Add `--dry-run=client -o yaml` to get a manifest instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_namespace/"
+      ]
+    },
+    {
+      "id": "ns-default-context",
+      "front": "How do you make shop the default namespace for your current kubectl context?",
+      "back": "`kubectl config set-context --current --namespace=shop`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "id": "ns-label",
+      "front": "Which label does the control plane add to every namespace automatically?",
+      "back": "`kubernetes.io/metadata.name`, set to the namespace's name. It is immutable and handy in namespace selectors.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "id": "ns-namespaced-list",
+      "front": "Which command lists the resource kinds that live inside a namespace?",
+      "back": "`kubectl api-resources --namespaced=true`. Use `--namespaced=false` for cluster-scoped kinds such as Nodes, PersistentVolumes and StorageClasses.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "id": "ns-describe",
+      "front": "Which single command shows a namespace's quotas (used and hard) and its LimitRange items?",
+      "back": "`kubectl describe namespace <ns>`: it prints a Resource Quotas section and a Resource Limits section.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "ns-delete",
+      "front": "What does `kubectl delete namespace shop` delete?",
+      "back": "The namespace and every namespaced object in it, including workloads, claims, Secrets, quotas and limit ranges. The namespace passes through the Terminating phase while this happens.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "id": "ns-policy-unit",
+      "front": "Name three kinds of policy that attach to a namespace.",
+      "back": "ResourceQuota (totals), LimitRange (per-object bounds and defaults), Role and RoleBinding (RBAC), NetworkPolicy (traffic), and Pod Security Admission labels.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/",
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "ns-not-nodes",
+      "front": "Does a namespace quota keep a team's Pods on particular nodes?",
+      "back": "No. A quota divides capacity on paper only; Pods from many namespaces still share nodes. Dedicated nodes need taints, tolerations and node affinity.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-purpose",
+      "front": "What does a ResourceQuota limit?",
+      "back": "The aggregate consumption of one namespace: totals of CPU and memory requests and limits, storage, extended resources, and counts of API objects.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-enforced-when",
+      "front": "When is a ResourceQuota enforced in a namespace?",
+      "back": "When at least one ResourceQuota object exists in that namespace and the `ResourceQuota` admission plug-in is enabled (it is by default).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-spec-status",
+      "front": "Where do a quota's limits and its current usage live in the object?",
+      "back": "Limits in `spec.hard` (copied to `status.hard`); current usage in `status.used`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/resource-quota-v1/"
+      ]
+    },
+    {
+      "id": "rq-http-status",
+      "front": "Which HTTP status does the API server return when a create violates a quota?",
+      "back": "403 Forbidden, with a message such as `exceeded quota: <name>, requested: ..., used: ..., limited: ...`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-not-retroactive",
+      "front": "What happens to running Pods when you lower a quota below current usage?",
+      "back": "Nothing. Quotas only act at admission. Used stays above Hard, and new requests for that resource are rejected until usage drops.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-requests-cpu",
+      "front": "What does `requests.cpu: \"4\"` in a quota cap?",
+      "back": "The sum of CPU requests of all non-terminal Pods in the namespace, at four cores.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-cpu-alias",
+      "front": "What do the quota names `cpu` and `memory` mean?",
+      "back": "They are aliases of `requests.cpu` and `requests.memory`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-limits",
+      "front": "Which quota names cap the sum of limits?",
+      "back": "`limits.cpu` and `limits.memory` (and `limits.ephemeral-storage`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-extended",
+      "front": "How do you quota an extended resource such as nvidia.com/gpu?",
+      "back": "Only with the `requests.` prefix, for example `requests.nvidia.com/gpu: 4`. Extended resources cannot be overcommitted, so limits entries are not allowed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-ephemeral",
+      "front": "Which quota names cover local ephemeral storage?",
+      "back": "`requests.ephemeral-storage` (alias `ephemeral-storage`) and `limits.ephemeral-storage`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-must-specify",
+      "front": "Which quota entries force every container to declare a value?",
+      "back": "CPU and memory ones: `requests.cpu`/`cpu` and `requests.memory`/`memory` require requests; `limits.cpu` and `limits.memory` require limits.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace/"
+      ]
+    },
+    {
+      "id": "rq-must-specify-msg",
+      "front": "What does `failed quota: q: must specify limits.cpu for: app` mean?",
+      "back": "Quota q tracks limits.cpu, and the container named app (it may be an init container) declares no CPU limit, so the quota cannot count the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-limit-satisfies-request",
+      "front": "A quota tracks requests.cpu. Does a container with only a CPU limit pass?",
+      "back": "Yes. API defaulting copies the limit into the request, so the container declares both.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-not-forced",
+      "front": "Does a quota on requests.ephemeral-storage force containers to declare ephemeral storage?",
+      "back": "No. The must specify rule applies only to CPU and memory; for other resources the quota ignores Pods that do not declare them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-init-containers",
+      "front": "Do init containers need resources in a namespace whose quota tracks requests.memory?",
+      "back": "Yes. The must specify rule checks every container, including init and sidecar containers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-exceeded-read",
+      "front": "In `requested: requests.cpu=300m, used: requests.cpu=3800m, limited: requests.cpu=4`, what do the three values mean?",
+      "back": "requested: what this object would add; used: the namespace's current total; limited: the hard value. Requested plus used exceeds limited.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace/"
+      ]
+    },
+    {
+      "id": "rq-terminal",
+      "front": "Which Pods count toward `pods` and the compute quotas?",
+      "back": "Pods not in a terminal phase. Pods in Succeeded or Failed stop counting; Pods being deleted count until their grace period has passed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-count-pods",
+      "front": "How does `count/pods` differ from `pods`?",
+      "back": "`count/pods` counts every Pod object in storage, completed ones included; `pods` counts only non-terminal Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-count-syntax",
+      "front": "What is the generic syntax for an object-count quota?",
+      "back": "`count/<resource>.<group>`, or `count/<resource>` for the core group, for example `count/deployments.apps` or `count/secrets`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-count-crd",
+      "front": "Can a quota count custom resources?",
+      "back": "Yes, those backed by a CustomResourceDefinition: `count/widgets.example.com`. Aggregated APIs served by their own API server are not enforced by core quota.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-lb",
+      "front": "Which quota entry forbids Services of type LoadBalancer?",
+      "back": "`services.loadbalancers: \"0\"`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/quota-api-object/"
+      ]
+    },
+    {
+      "id": "rq-nodeports",
+      "front": "What does `services.nodeports` count?",
+      "back": "The node ports allocated to Services of type NodePort or LoadBalancer in the namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-cron-protect",
+      "front": "Which quota contains a CronJob that creates Jobs faster than they finish?",
+      "back": "`count/jobs.batch`, which caps the number of Job objects in the namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-storage",
+      "front": "Which quota entries limit total claimed storage and the number of claims?",
+      "back": "`requests.storage` and `persistentvolumeclaims`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/limit-storage-consumption/"
+      ]
+    },
+    {
+      "id": "rq-storage-class",
+      "front": "How do you cap storage requested from the StorageClass gold?",
+      "back": "`gold.storageclass.storage.k8s.io/requests.storage: 500Gi` (and `.../persistentvolumeclaims` for the count). A value of 0 forbids the class.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-create-cmd",
+      "front": "Create quota q in dev with 10 Pods and 2 CPU of requests, imperatively.",
+      "back": "`kubectl create quota q -n dev --hard=pods=10,requests.cpu=2`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_quota/"
+      ]
+    },
+    {
+      "id": "rq-create-scopes",
+      "front": "Which flag of `kubectl create quota` sets scopes?",
+      "back": "`--scopes`, a comma-separated list such as `--scopes=BestEffort` or `--scopes=NotTerminating,NotBestEffort`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_quota/"
+      ]
+    },
+    {
+      "id": "rq-create-alias",
+      "front": "What alias does `kubectl create quota` have?",
+      "back": "`kubectl create resourcequota`. The short name for get and describe is `quota`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_quota/"
+      ]
+    },
+    {
+      "id": "rq-change",
+      "front": "kubectl create quota fails with AlreadyExists. How do you change the existing quota?",
+      "back": "`kubectl edit quota <name>` or `kubectl patch quota <name> --type=merge -p '{\"spec\":{\"hard\":{...}}}'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/"
+      ]
+    },
+    {
+      "id": "rq-get-columns",
+      "front": "Which columns does `kubectl get quota` print?",
+      "back": "NAME, REQUEST, LIMIT and AGE. `limits.*` entries appear under LIMIT as used/hard; everything else, object counts included, under REQUEST.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-describe",
+      "front": "What does `kubectl describe quota` show?",
+      "back": "One row per resource, sorted by name, with Used and Hard columns, plus any scopes with a one-line explanation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-jsonpath",
+      "front": "Print only the used CPU requests of quota q with JSONPath.",
+      "back": "`kubectl get quota q -o jsonpath='{.status.used.requests\\.cpu}'`. The dot in the key must be escaped.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/resource-quota-v1/"
+      ]
+    },
+    {
+      "id": "rq-multiple",
+      "front": "Two quotas in one namespace both track pods. Which one applies?",
+      "back": "Both. A request must satisfy every quota that tracks a resource it uses, so the stricter one decides.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-capacity",
+      "front": "Does adding nodes raise a namespace's quota?",
+      "back": "No. Hard values are absolute and independent of cluster capacity.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-contention",
+      "front": "Quotas add up to more than the cluster's capacity. How is contention resolved?",
+      "back": "First come, first served: whoever creates schedulable Pods first gets the capacity.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-admission-usage",
+      "front": "Why can two concurrent creates not both take the last quota slot?",
+      "back": "The admission plug-in updates status.used as part of admitting each object, with conflict checks, so the second request sees the new usage and is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-list",
+      "front": "Name the ResourceQuota scopes.",
+      "back": "BestEffort, NotBestEffort, Terminating, NotTerminating, PriorityClass, CrossNamespacePodAffinity and VolumeAttributesClass.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-intersection",
+      "front": "A quota lists two scopes. Which objects does it measure?",
+      "back": "Only those that match all listed scopes (the intersection).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-besteffort",
+      "front": "Which resources may a BestEffort-scoped quota track?",
+      "back": "Only the Pod count (`pods`). Anything else fails with `unsupported scope applied to resource`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-terminating",
+      "front": "Which Pods match the Terminating scope?",
+      "back": "Pods whose `spec.activeDeadlineSeconds` is set. NotTerminating matches Pods without it. It has nothing to do with deletion.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-job-deadline",
+      "front": "Do a Job's Pods inherit `Job.spec.activeDeadlineSeconds`?",
+      "back": "No. To make them match the Terminating scope, set `activeDeadlineSeconds` in the Pod template's spec.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-conflict",
+      "front": "Which scope pairs are rejected as conflicting?",
+      "back": "BestEffort with NotBestEffort, and Terminating with NotTerminating.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/resource-quota-v1/"
+      ]
+    },
+    {
+      "id": "scope-selector-ops",
+      "front": "Which operators does `scopeSelector.matchExpressions` support?",
+      "back": "In, NotIn, Exists and DoesNotExist. In and NotIn need values; Exists and DoesNotExist must not have them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-selector-qos",
+      "front": "Which operator must a scopeSelector use for BestEffort, NotBestEffort, Terminating and NotTerminating?",
+      "back": "Exists, with no values.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-priority",
+      "front": "Write the scopeSelector for a quota that counts only Pods with priorityClassName high.",
+      "back": "`scopeSelector: {matchExpressions: [{scopeName: PriorityClass, operator: In, values: [high]}]}`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "scope-priority-why",
+      "front": "Why budget high-priority Pods with a scoped quota?",
+      "back": "High-priority Pods can preempt lower-priority ones; the quota caps how much of that power a namespace can use.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "scope-limited",
+      "front": "What does a PriorityClass entry under `limitedResources` in the ResourceQuota admission configuration do?",
+      "back": "It makes the class usable only in namespaces that have a quota covering it; elsewhere Pods are rejected with `insufficient quota to match these scopes`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-cross-ns",
+      "front": "What does a CrossNamespacePodAffinity-scoped quota with `pods: \"0\"` forbid?",
+      "back": "Pods whose Pod affinity or anti-affinity terms set `namespaces` or `namespaceSelector`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-vac",
+      "front": "What does the VolumeAttributesClass scope match, and what can it track?",
+      "back": "PersistentVolumeClaims that reference the selected VolumeAttributesClass; it can track `persistentvolumeclaims` and `requests.storage`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "scope-no-flag",
+      "front": "Can `kubectl create quota` set a scopeSelector?",
+      "back": "No. Only `--scopes` with bare names. Generate YAML with `--dry-run=client -o yaml` and add `scopeSelector` by hand.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_quota/"
+      ]
+    },
+    {
+      "id": "rq-resize",
+      "front": "Is an in-place Pod resize checked against quota?",
+      "back": "Yes. Updates through the `resize` subresource pass ResourceQuota and LimitRange admission and are rejected if they would exceed them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/",
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-protect",
+      "front": "How do you stop developers from editing their own namespace's quota?",
+      "back": "With RBAC: grant only get, list and watch on resourcequotas and limitranges. A ValidatingAdmissionPolicy can add further protection.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    }
+  ]
+}

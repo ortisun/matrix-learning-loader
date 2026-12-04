@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-1-metric-per-instance",
+    "stem": "You check apiserver_requested_deprecated_apis with kubectl get --raw /metrics on Monday and see nothing, though a weekly job uses an old API. What explains it?",
+    "options": [
+      {
+        "id": "ttl",
+        "text": "The gauge expires after 60 seconds, so only requests made in the last minute appear"
+      },
+      {
+        "id": "instance",
+        "text": "The gauge is per API server process; you hit one instance or it restarted"
+      },
+      {
+        "id": "ns",
+        "text": "kubectl get --raw /metrics shows only your current namespace's requests"
+      },
+      {
+        "id": "crd",
+        "text": "The gauge only records requests made with client-go, not kubectl"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "instance",
+    "correct_feedback": "Each kube-apiserver keeps its own gauge in memory, starting empty after a restart. Query every instance through Prometheus over a window long enough to cover weekly and monthly jobs.",
+    "incorrect_feedback": "The gauge does not expire on a timer. /metrics is cluster-wide for that process, not filtered by namespace. Every client's requests are counted, whatever library it uses."
+  },
+  "references": [
+    "https://kubernetes.io/blog/2020/09/03/warnings/",
+    "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+  ]
+}

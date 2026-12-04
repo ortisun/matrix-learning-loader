@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-no-readiness-probe",
+    "stem": "A developer removed the readinessProbe from a Deployment to 'simplify it'. The application needs 20 seconds after start to load its routes. What do clients of its Service see during each rollout?",
+    "options": [
+      {
+        "id": "errors",
+        "text": "Errors, because each new container counts as Ready as soon as it starts"
+      },
+      {
+        "id": "nothing",
+        "text": "No errors, because the kubelet waits for the container's port to listen"
+      },
+      {
+        "id": "delay",
+        "text": "No errors, because Services wait minReadySeconds before using a Pod"
+      },
+      {
+        "id": "blocked",
+        "text": "No traffic at all, because a Pod without a readiness probe is never Ready"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "errors",
+    "correct_feedback": "Without a readiness probe the kubelet treats readiness as always successful, so the Pod becomes Ready and joins the endpoints the moment its container starts, before it can answer requests; the rollout also proceeds on that false signal.",
+    "incorrect_feedback": "The kubelet does not watch ports unless a probe tells it to. minReadySeconds only affects when the Deployment counts a Pod as available, not when the Service routes to it. A missing probe counts as success, not as failure."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-4-oom-missing-last-lines",
+    "stem": "A batch container is OOMKilled. Its logs stop roughly 30 seconds before the kill, although the code prints progress every second. What most likely happened to the missing lines?",
+    "options": [
+      {
+        "id": "rotated",
+        "text": "The kubelet rotated them into a compressed file that kubectl cannot read"
+      },
+      {
+        "id": "lost",
+        "text": "They were still in the process's stdio buffer when SIGKILL ended it"
+      },
+      {
+        "id": "dropped",
+        "text": "The runtime discards lines written while memory is above the limit"
+      },
+      {
+        "id": "previous",
+        "text": "They are stored with the next instance and need --previous to read"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lost",
+    "correct_feedback": "SIGKILL ends the process immediately; nothing in user space runs, so a block-buffered stdout is never flushed. Unbuffered or line-buffered output, or flushing per record, keeps the last lines.",
+    "incorrect_feedback": "Rotation keeps lines in older files but does not explain a gap right before an OOM kill. The runtime does not drop output based on memory. --previous reads the instance that was killed, which is the one with the gap."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man3/setvbuf.3.html",
+    "https://man7.org/linux/man-pages/man7/signal.7.html",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+  ]
+}

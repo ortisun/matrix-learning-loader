@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-2-limitrange-before-quota",
+    "stem": "Namespace `shop` has a LimitRange with a default memory limit of 256Mi and a ResourceQuota on `limits.memory`. A Pod is created with no resources at all. What happens?",
+    "options": [
+      {
+        "id": "rejected-quota",
+        "text": "Rejected: the quota requires every Pod to declare limits.memory itself"
+      },
+      {
+        "id": "uncounted",
+        "text": "Admitted, but the Pod is not counted against the memory quota at all"
+      },
+      {
+        "id": "rejected-lr",
+        "text": "Rejected: LimitRanger refuses containers that state no limit of their own"
+      },
+      {
+        "id": "admitted",
+        "text": "Admitted: LimitRanger fills in the limit before ResourceQuota checks it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "admitted",
+    "correct_feedback": "Admission runs mutating controllers before validating ones. LimitRanger's mutating part writes the 256Mi default into the container, and ResourceQuota then sees a Pod that declares limits.memory and counts it.",
+    "incorrect_feedback": "The 'must specify' rejection only happens when nothing supplies the value. A Pod is never exempt from a quota that covers the resource it uses. LimitRanger rejects values outside min and max; it fills in missing values rather than refusing them."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/limit-range/",
+    "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}

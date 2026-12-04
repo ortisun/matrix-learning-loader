@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-5-pending-insufficient-memory",
+    "stem": "A new Pod stays Pending with NODE <none>. Its event reads: 0/3 nodes are available: 3 Insufficient memory. The nodes have 16 GiB each and are mostly idle. What is the most likely cause?",
+    "options": [
+      {
+        "id": "limit",
+        "text": "The container's memory limit is lower than its memory request"
+      },
+      {
+        "id": "usage",
+        "text": "The nodes' actual memory usage is above the eviction threshold"
+      },
+      {
+        "id": "request",
+        "text": "The memory request is far too large, e.g. 64Gi for 64Mi"
+      },
+      {
+        "id": "quota",
+        "text": "A ResourceQuota in the namespace caps the total memory requests"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "request",
+    "correct_feedback": "The scheduler compares requests, not actual usage, with each node's allocatable capacity minus the requests already placed there. A request that no node can fit, often a unit typo, produces Insufficient memory on every node.",
+    "incorrect_feedback": "A limit lower than the request is rejected by validation, so the Pod would never exist. The scheduler ignores live usage. A ResourceQuota rejects the Pod at admission, so there would be no Pending Pod and no FailedScheduling event at all."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

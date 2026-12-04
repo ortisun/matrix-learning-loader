@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-probe-level-tgps",
+    "stem": "A queue worker has terminationGracePeriodSeconds: 900 so it can finish long jobs during rollouts. When it deadlocks, its liveness kill also waits 15 minutes. What fixes that without shortening normal shutdowns?",
+    "options": [
+      {
+        "id": "pod",
+        "text": "Lower the Pod's terminationGracePeriodSeconds to 30"
+      },
+      {
+        "id": "probe",
+        "text": "Set terminationGracePeriodSeconds: 20 in the livenessProbe"
+      },
+      {
+        "id": "prestop",
+        "text": "Add a preStop hook that calls kill -9 on PID 1 after 20 seconds"
+      },
+      {
+        "id": "failure",
+        "text": "Set failureThreshold: 1 on the liveness probe"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe",
+    "correct_feedback": "The probe-level field, stable since v1.28, overrides the Pod's grace period only when that probe triggers the kill, so deadlocked workers die quickly while normal deletions keep 900 seconds.",
+    "incorrect_feedback": "Lowering the Pod value would cut every normal shutdown short. A preStop hook cannot shorten the grace period the kubelet waits for SIGTERM handling. failureThreshold changes detection time, not the kill's grace period."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

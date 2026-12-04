@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-pid1-shell",
+    "stem": "Every deletion of a Pod takes exactly 30 seconds, and the container's last state is exit code 137. The image uses CMD python app.py (shell form). Why?",
+    "options": [
+      {
+        "id": "shell",
+        "text": "A shell is PID 1 and ignores SIGTERM, so only SIGKILL stops it"
+      },
+      {
+        "id": "oom",
+        "text": "The container is OOM-killed as memory is freed during shutdown"
+      },
+      {
+        "id": "prestop",
+        "text": "A default preStop hook sleeps for the whole grace period"
+      },
+      {
+        "id": "python",
+        "text": "Python always waits for all threads, which takes 30 seconds"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shell",
+    "correct_feedback": "With the shell form, /bin/sh is PID 1 and typically neither handles nor forwards SIGTERM. Nothing happens until the grace period ends and SIGKILL arrives: exit code 137 = 128 + 9. Use the exec form or exec in a script.",
+    "incorrect_feedback": "An OOM kill shows reason OOMKilled and is not tied to the grace period. There is no default preStop hook. Python's thread behavior would not produce exactly the grace period with SIGKILL every time."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+    "https://man7.org/linux/man-pages/man7/signal.7.html"
+  ]
+}

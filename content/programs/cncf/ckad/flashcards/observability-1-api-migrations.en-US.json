@@ -1,0 +1,206 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-1",
+  "deck": "observability-1-api-migrations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Finding and migrating deprecated APIs",
+  "cards": [
+    {
+      "id": "metric-scope",
+      "front": "Why can apiserver_requested_deprecated_apis miss a weekly job's request?",
+      "back": "It is kept per kube-apiserver process and starts empty after a restart; query every instance over a long enough window.",
+      "references": [
+        "https://kubernetes.io/blog/2020/09/03/warnings/"
+      ]
+    },
+    {
+      "id": "metric-join",
+      "front": "How do you get verbs and request counts for deprecated APIs in Prometheus?",
+      "back": "Join with apiserver_request_total: `apiserver_requested_deprecated_apis{removed_release=\"1.Y\"} * on(group,version,resource,subresource) group_right() apiserver_request_total`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-policy/"
+      ]
+    },
+    {
+      "id": "audit-deprecated",
+      "front": "Which audit annotation marks a request to a deprecated API version?",
+      "back": "`k8s.io/deprecated: \"true\"`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "audit-removed",
+      "front": "Which audit annotation gives the removal release of the version used?",
+      "back": "`k8s.io/removed-release`, for example `\"1.22\"`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "audit-who",
+      "front": "Why use audit events rather than the metric to chase deprecated API use?",
+      "back": "Audit events record the user, user agent and object; the metric only says which API was used.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "managed-fields-version",
+      "front": "Which field of a live object records the API version each manager last used?",
+      "back": "`metadata.managedFields[].apiVersion`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/server-side-apply/"
+      ]
+    },
+    {
+      "id": "guide-1-16",
+      "front": "What did v1.16 stop serving for workloads?",
+      "back": "extensions/v1beta1, apps/v1beta1 and apps/v1beta2 for Deployment, DaemonSet, StatefulSet and ReplicaSet; use apps/v1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "guide-1-22",
+      "front": "Which Ingress versions stopped being served in v1.22?",
+      "back": "extensions/v1beta1 and networking.k8s.io/v1beta1; use networking.k8s.io/v1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "guide-1-25",
+      "front": "Name three API versions removed in v1.25.",
+      "back": "batch/v1beta1 CronJob, policy/v1beta1 PodDisruptionBudget and PodSecurityPolicy, autoscaling/v2beta1 HPA (also discovery, events and node v1beta1).",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "guide-1-26",
+      "front": "Which HPA version stopped being served in v1.26?",
+      "back": "autoscaling/v2beta2; use autoscaling/v2.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "guide-latest",
+      "front": "What is the newest removal in the migration guide as of v1.37?",
+      "back": "v1.32: flowcontrol.apiserver.k8s.io/v1beta3, replaced by flowcontrol.apiserver.k8s.io/v1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "ingress-v1-backend",
+      "front": "How is an Ingress backend written in networking.k8s.io/v1?",
+      "back": "`backend.service.name` plus `backend.service.port.number` (or `.port.name`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "ingress-v1-pathtype",
+      "front": "Which Ingress field is required in v1 and what are its values?",
+      "back": "`pathType`: `Prefix`, `Exact` or `ImplementationSpecific`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "ingress-class-field",
+      "front": "What replaces the kubernetes.io/ingress.class annotation?",
+      "back": "`spec.ingressClassName`, naming an IngressClass.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "pdb-empty-selector",
+      "front": "How does selector: {} behave in policy/v1 PodDisruptionBudget?",
+      "back": "It selects every Pod in the namespace (in policy/v1beta1 it selected none).",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/",
+        "https://kubernetes.io/docs/tasks/run-application/configure-pdb/"
+      ]
+    },
+    {
+      "id": "apps-v1-selector",
+      "front": "Which Deployment field became required in apps/v1?",
+      "back": "`spec.selector`, which must match the template labels and is immutable after creation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "cronjob-migration",
+      "front": "What changes when moving a CronJob from batch/v1beta1 to batch/v1?",
+      "back": "Only the apiVersion; the guide lists no notable changes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "helm-release-record",
+      "front": "Why can helm upgrade fail after a cluster upgrade even with a fixed chart?",
+      "back": "Helm diffs against the stored release manifest; if it contains removed versions, the client cannot map them.",
+      "references": [
+        "https://helm.sh/docs/topics/kubernetes_apis/"
+      ]
+    },
+    {
+      "id": "helm-release-secret",
+      "front": "Where does Helm store each revision's rendered manifest?",
+      "back": "In a Secret named `sh.helm.release.v1.RELEASE.vREVISION` in the release namespace.",
+      "references": [
+        "https://helm.sh/docs/topics/kubernetes_apis/"
+      ]
+    },
+    {
+      "id": "helm-before",
+      "front": "What should you do with Helm releases before a cluster upgrade that removes an API they use?",
+      "back": "Upgrade them to a chart that renders supported versions while both are served, and do not roll back past that revision.",
+      "references": [
+        "https://helm.sh/docs/topics/kubernetes_apis/"
+      ]
+    },
+    {
+      "id": "helm-mapkubeapis",
+      "front": "Which plugin rewrites removed API versions in an existing Helm release record?",
+      "back": "helm-mapkubeapis: `helm mapkubeapis RELEASE --namespace NS`, first with `--dry-run`.",
+      "references": [
+        "https://helm.sh/docs/topics/kubernetes_apis/"
+      ]
+    },
+    {
+      "id": "helm-capabilities",
+      "front": "Which template check tells a chart whether the cluster serves policy/v1 PDBs?",
+      "back": "`.Capabilities.APIVersions.Has \"policy/v1/PodDisruptionBudget\"`.",
+      "references": [
+        "https://helm.sh/docs/chart_template_guide/builtin_objects/"
+      ]
+    },
+    {
+      "id": "helm-template-sim",
+      "front": "How do you simulate a target cluster with helm template?",
+      "back": "Pass `--kube-version` and `--api-versions`, because helm template does not contact a cluster by default.",
+      "references": [
+        "https://helm.sh/docs/helm/helm_template/"
+      ]
+    },
+    {
+      "id": "upgrade-order",
+      "front": "In which order do you migrate clients and upgrade the cluster?",
+      "back": "Migrate manifests, charts and clients first, while both versions are served; then upgrade the control plane.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/",
+        "https://helm.sh/docs/topics/kubernetes_apis/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,443 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-3",
+  "deck": "observability-3-status-events-metrics",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Pod status, events and resource metrics",
+  "cards": [
+    {
+      "id": "four-sources",
+      "front": "Which four sources answer built-in monitoring questions, and which command reads each?",
+      "back": "Object status (`get`, `describe`, `wait`), Event objects (`kubectl events`, `get events`), the Metrics API (`kubectl top`) and container logs (`kubectl logs`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "phases",
+      "front": "What are the five Pod phases?",
+      "back": "`Pending`, `Running`, `Succeeded`, `Failed` and `Unknown`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "phase-pending",
+      "front": "Which phase does a Pod have while its image is being pulled or cannot be pulled?",
+      "back": "`Pending`: it covers scheduling and image download time; no container has been created yet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "phase-crashloop",
+      "front": "What is the phase of a Pod whose container is in CrashLoopBackOff under `restartPolicy: Always`?",
+      "back": "`Running`. The phase stays Running while the kubelet restarts the container; CrashLoopBackOff is a container waiting reason.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "phase-unknown",
+      "front": "When is a Pod's phase `Unknown`?",
+      "back": "When its state cannot be obtained, typically because the node hosting it stopped communicating with the control plane.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "terminating",
+      "front": "Is `Terminating` a Pod phase?",
+      "back": "No. kubectl shows it when `metadata.deletionTimestamp` is set and the Pod has not reached a terminal phase; the phase itself is unchanged.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "conditions-list",
+      "front": "Which conditions does the kubelet maintain on every Pod?",
+      "back": "`PodScheduled`, `PodReadyToStartContainers`, `Initialized`, `ContainersReady` and `Ready`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "condition-fields",
+      "front": "Which fields does a Pod condition carry?",
+      "back": "`type`, `status` (True, False or Unknown), and optionally `reason`, `message`, `lastProbeTime` and `lastTransitionTime`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "ready-to-start",
+      "front": "When does `PodReadyToStartContainers` become True?",
+      "back": "After the sandbox is created, networking is configured, volumes are mounted and any dynamic resources are allocated. Stable in v1.37; earlier named `PodHasNetwork`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "ready-condition",
+      "front": "What does a Pod's `Ready` condition decide?",
+      "back": "Whether the Pod can serve requests and should be added to the endpoints of matching Services.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "container-states",
+      "front": "Which states can `containerStatuses[].state` hold?",
+      "back": "Exactly one of `waiting`, `running` or `terminated`; waiting and terminated carry a `reason`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "laststate",
+      "front": "What does `containerStatuses[].lastState.terminated` record?",
+      "back": "How the previous instance ended: `reason`, `exitCode`, `startedAt` and `finishedAt`. It is empty if the container never restarted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "crashloop-evidence",
+      "front": "A container is in CrashLoopBackOff. Which field holds the real failure reason?",
+      "back": "`lastState.terminated` (reason and exit code). `state.waiting.reason` only says the kubelet is backing off. Then read `kubectl logs POD --previous`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "exit-137",
+      "front": "What does exit code 137 mean?",
+      "back": "Killed by SIGKILL (128 + 9). With reason `OOMKilled` it hit its memory limit; otherwise it often ignored SIGTERM until the grace period ended.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "exit-143",
+      "front": "What does exit code 143 mean?",
+      "back": "Terminated by SIGTERM (128 + 15), for example when the kubelet stops a container during a rollout or deletion.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "waiting-reasons-image",
+      "front": "Which waiting reasons point to an image problem?",
+      "back": "`ErrImagePull` and `ImagePullBackOff`: a wrong name or tag, or missing registry credentials. The Pod's `Failed` event shows the registry's error.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "create-config-error",
+      "front": "What usually causes `CreateContainerConfigError`?",
+      "back": "A missing ConfigMap, Secret or key referenced by `env` or `envFrom`. The Pod's events name the missing object.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "backoff-defaults",
+      "front": "What is the default container restart back-off?",
+      "back": "10 seconds, doubling each time (20, 40, ...), capped at 300 seconds. It resets after the container runs 10 minutes without problems.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "backoff-version",
+      "front": "Which features can change the default restart back-off?",
+      "back": "`KubeletCrashLoopBackOffMax` (beta since v1.35, on by default) lets admins lower the cap per node; the alpha `ReduceDefaultCrashLoopBackOffDecay` shortens the defaults.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "status-column",
+      "front": "How does kubectl compute the STATUS column of a Pod?",
+      "back": "It starts from the phase or `status.reason`, then init container progress (`Init:N/M`), then a container waiting or termination reason, and shows `Terminating` during deletion.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "ready-column",
+      "front": "What does the READY column `1/2` count?",
+      "back": "Ready containers over total containers, where the total includes native sidecars (restartable init containers) but not ordinary init containers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "restarts-column",
+      "front": "What does `4 (30s ago)` in the RESTARTS column mean?",
+      "back": "The containers have restarted four times in total, and the most recent restart happened 30 seconds ago.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "evicted",
+      "front": "Where does `Evicted` in the STATUS column come from?",
+      "back": "From `status.reason`. An evicted Pod has phase `Failed` and reason `Evicted`; the printer shows the reason instead of the phase.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "deployment-conditions",
+      "front": "Which conditions does a Deployment report?",
+      "back": "`Available`, `Progressing` (with reasons such as `NewReplicaSetAvailable` or `ProgressDeadlineExceeded`) and, when Pods cannot be created, `ReplicaFailure`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "node-conditions",
+      "front": "Which conditions does a Node report?",
+      "back": "`Ready`, `MemoryPressure`, `DiskPressure`, `PIDPressure` and `NetworkUnavailable`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "event-ttl",
+      "front": "How long are events kept by default?",
+      "back": "One hour: the kube-apiserver flag `--event-ttl` defaults to `1h0m0s`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "event-fields",
+      "front": "Which Event fields identify what the event is about?",
+      "back": "`involvedObject` (`kind`, `name`, `namespace`, `uid`, `fieldPath`), plus `type`, `reason`, `message` and the reporting component.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/"
+      ]
+    },
+    {
+      "id": "event-types",
+      "front": "Which values can an Event's `type` have?",
+      "back": "`Normal` or `Warning`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "event-dedup",
+      "front": "What does `(x9 over 2m)` mean in an event's LAST SEEN column?",
+      "back": "The same event repeated nine times over two minutes; repeats update one Event's count or series instead of creating new objects.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/"
+      ]
+    },
+    {
+      "id": "kubectl-events-sort",
+      "front": "How does `kubectl events` order its output?",
+      "back": "By time, oldest first and newest last, using the series time, the last timestamp or the event time, whichever is set.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "kubectl-events-for",
+      "front": "What does `kubectl events --for deployment/web` include?",
+      "back": "Only events whose involved object is that Deployment (kind, API version and name). Events of its ReplicaSets and Pods are not included.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "kubectl-events-types",
+      "front": "Which values does `kubectl events --types` accept?",
+      "back": "`Normal` and `Warning`, comma-separated, for example `--types=Warning`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "get-events-order",
+      "front": "Why does `kubectl get events` look out of order?",
+      "back": "It prints events in the order the API lists them, which follows event names. Add `--sort-by=.metadata.creationTimestamp` or use `kubectl events`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/"
+      ]
+    },
+    {
+      "id": "get-events-field-selector",
+      "front": "Which field selectors do Events support?",
+      "back": "`involvedObject.kind`, `.name`, `.namespace`, `.uid`, `.apiVersion`, `.resourceVersion`, `.fieldPath`, plus `reason`, `reportingComponent`, `source` and `type`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "failedcreate",
+      "front": "A Deployment is short of Pods and no extra Pod exists. Where is the reason?",
+      "back": "In `FailedCreate` events on its ReplicaSet (for example a quota or admission denial) and a `ReplicaFailure` condition on the Deployment.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "unhealthy",
+      "front": "What does a `Warning Unhealthy` event on a Pod report?",
+      "back": "A failed liveness, readiness or startup probe, with the probe's output in the message.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "metrics-pipeline",
+      "front": "Which path do `kubectl top` numbers travel?",
+      "back": "Kernel cgroups, then the kubelet's `/metrics/resource`, then metrics-server, then the `metrics.k8s.io` API via an APIService, then `kubectl top`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "metrics-interval",
+      "front": "How often does metrics-server collect usage in its standard manifest?",
+      "back": "Every 15 seconds (`--metric-resolution=15s`). It keeps only the latest sample in memory.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "metrics-no-history",
+      "front": "Can `kubectl top` tell you the memory use of a Pod an hour ago?",
+      "back": "No. metrics-server keeps no history; a monitoring system such as Prometheus stores time series.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "cpu-rate",
+      "front": "How is the CPU number in `kubectl top` computed?",
+      "back": "As a rate: the change in the container's cumulative CPU time between two samples divided by the time between them, in cores or millicores.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "working-set",
+      "front": "Which memory number does `kubectl top` report?",
+      "back": "The working set: memory in use that cannot be freed under pressure, which excludes inactive file cache.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "metrics-api-missing",
+      "front": "What does `error: Metrics API not available` mean?",
+      "back": "No `metrics.k8s.io` API is served, usually because metrics-server is not installed (kubeadm and kind do not install it).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "metrics-not-yet",
+      "front": "What should you do when `kubectl top` says `metrics not available yet`?",
+      "back": "Wait 30 to 60 seconds and retry: the pipeline works but has no sample yet for new Pods.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "top-sort",
+      "front": "Which values does `kubectl top pod --sort-by` accept, and in which order does it sort?",
+      "back": "`cpu` or `memory`, highest first, so the top consumer is the first line after `--no-headers`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "top-containers",
+      "front": "How do you see per-container usage of a Pod?",
+      "back": "`kubectl top pod NAME --containers` prints one row per container with a `POD` column in front.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "top-sum",
+      "front": "Which flag prints a total under `kubectl top pod` output?",
+      "back": "`--sum`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "top-node-percent",
+      "front": "What do `CPU(%)` and `MEMORY(%)` in `kubectl top node` divide by?",
+      "back": "The node's allocatable amount. `--show-capacity` divides by capacity instead; percentages can exceed 100% because system daemons use resources outside allocatable.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_node/"
+      ]
+    },
+    {
+      "id": "top-not-running",
+      "front": "Why is a Completed or Pending Pod missing from `kubectl top pod`?",
+      "back": "Only running containers are measured; a Pod without running containers has no sample.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "kind-tls",
+      "front": "Why does metrics-server stay unready on kind, and what is the lab-only fix?",
+      "back": "The kubelets serve self-signed certificates, so scrapes fail with x509 errors. Add `--kubelet-insecure-tls` in a disposable lab only.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "metrics-rbac",
+      "front": "Which permission does `kubectl top pod` need?",
+      "back": "`get`/`list` on `pods` in the `metrics.k8s.io` API group. The metrics-server manifest aggregates it into the view, edit and admin roles.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "raw-metrics",
+      "front": "How do you read a Pod's metrics as JSON without `kubectl top`?",
+      "back": "`kubectl get --raw /apis/metrics.k8s.io/v1beta1/namespaces/NS/pods/NAME`, which returns a PodMetrics object with `timestamp`, `window` and per-container `usage`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "requests-vs-usage",
+      "front": "Does a FailedScheduling `Insufficient memory` event compare usage or requests?",
+      "back": "Requests: a node fits when the requests of its Pods plus the new Pod's request fit in allocatable, regardless of measured usage.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "ksm",
+      "front": "Which exporter turns object status such as restart counts into Prometheus time series?",
+      "back": "kube-state-metrics, for example `kube_pod_container_status_restarts_total` and `kube_pod_container_status_last_terminated_reason`.",
+      "references": [
+        "https://github.com/kubernetes/kube-state-metrics"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,453 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-3",
+  "deck": "observability-3-kubectl-output-and-wait",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "kubectl get, describe and wait for monitoring",
+  "cards": [
+    {
+      "id": "wide-pod-columns",
+      "front": "Which columns does `kubectl get pods -o wide` add to the default table?",
+      "back": "`IP`, `NODE`, `NOMINATED NODE` and `READINESS GATES`, after the default `NAME`, `READY`, `STATUS`, `RESTARTS` and `AGE`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "label-columns-flag",
+      "front": "Which flag adds the value of the label `version` as its own column in `kubectl get`?",
+      "back": "`-L version` (long form `--label-columns`). Several keys can be comma-separated or the flag repeated; the header is uppercase.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "show-labels",
+      "front": "What does `--show-labels` add to `kubectl get` output?",
+      "back": "A `LABELS` column, last in the row, listing every label of each object as `key=value` pairs.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "output-name",
+      "front": "What does `kubectl get pods -o name` print, and why is it handy in pipelines?",
+      "back": "One `TYPE/NAME` per line, such as `pod/web-7c5ddbdf54-4kq2x`, with no header, ready to pass to another kubectl command or `wc -l`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "all-namespaces-column",
+      "front": "Where does the Pod name sit in `kubectl get pods -A` or `kubectl top pod -A` output?",
+      "back": "In the second column: listing across namespaces adds a `NAMESPACE` column first, so `awk` needs `$2` instead of `$1`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "no-headers",
+      "front": "Which flag removes the header line from the default and custom-columns output of `kubectl get`?",
+      "back": "`--no-headers`. Use it before `head`, `tail` or `wc -l` so the header is not counted or picked as an answer.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "get-all-scope",
+      "front": "Does `kubectl get all` list ConfigMaps and Secrets?",
+      "back": "No. `all` is a category of common workload and Service types (Pods, Services, Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs, CronJobs, HPAs and a few more). Name other types explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "server-print",
+      "front": "Where do the default columns of `kubectl get` come from?",
+      "back": "From the API server: with `--server-print` (default true) it returns a Table with columns defined per type, or by `additionalPrinterColumns` for a custom resource.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/",
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "jsonpath-items",
+      "front": "In `-o jsonpath`, when must a path start with `.items[*]`?",
+      "back": "When the command returns a List, such as `kubectl get pods`. A single object (`kubectl get pod web`) starts at `.metadata`, `.spec` or `.status`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jsonpath-range",
+      "front": "Write a JSONPath template that prints each Pod's name on its own line.",
+      "back": "`'{range .items[*]}{.metadata.name}{\"\\n\"}{end}'`. `range` repeats the inner template per item; `{\"\\n\"}` prints a newline.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jsonpath-star-output",
+      "front": "How does `{.items[*].metadata.name}` format several results?",
+      "back": "On one line, separated by spaces. Use `range ... end` when you need one item per line.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jsonpath-filter",
+      "front": "Which JSONPath prints the status of a Pod's Ready condition?",
+      "back": "`{.status.conditions[?(@.type==\"Ready\")].status}`: a filter selects the list element whose `type` is `Ready`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "jsonpath-regex",
+      "front": "Does kubectl JSONPath support regular expressions in filters?",
+      "back": "No. The documentation says regular expressions are not supported; use `-o json | jq` or filter plain output with `grep`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jsonpath-escape",
+      "front": "How do you address the label key `app.kubernetes.io/name` in kubectl JSONPath?",
+      "back": "Escape the dots: `{.metadata.labels.app\\.kubernetes\\.io/name}`. Unescaped dots would split the key into path segments.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jsonpath-dollar",
+      "front": "Is the leading `$` required in a kubectl JSONPath template?",
+      "back": "No. Expressions always start from the root object, so `{.status.phase}` and `{$.status.phase}` are equivalent.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jsonpath-recursive",
+      "front": "What does `{..image}` match in a Pod?",
+      "back": "Every field named `image` at any depth (recursive descent), for example in `spec.containers` and `status.containerStatuses`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "custom-columns-syntax",
+      "front": "What is the syntax of `-o custom-columns`?",
+      "back": "`-o custom-columns=HEADER:PATH,HEADER:PATH`, where each PATH is JSONPath evaluated against each item, without `.items` and with optional braces.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/"
+      ]
+    },
+    {
+      "id": "custom-columns-none",
+      "front": "What do custom columns print when the path finds no value?",
+      "back": "`<none>`. For counters such as `readyReplicas`, which controllers omit when zero, `<none>` means 0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "custom-columns-star",
+      "front": "What does a custom column with `.status.containerStatuses[*].restartCount` show for a two-container Pod?",
+      "back": "Both values separated by a comma, such as `0,6`, in container status order.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/"
+      ]
+    },
+    {
+      "id": "custom-columns-file",
+      "front": "How do you reuse a custom-columns layout without retyping it?",
+      "back": "Put the headers on one line and the paths on the next in a file, then pass `-o custom-columns-file=FILE`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/"
+      ]
+    },
+    {
+      "id": "sort-by-order",
+      "front": "In which order does `kubectl get --sort-by` sort?",
+      "back": "Ascending, so the highest value is the last line. The expression must resolve to a string or a number.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "sort-by-newest",
+      "front": "Which flag lists Pods with the newest one last?",
+      "back": "`--sort-by=.metadata.creationTimestamp`: RFC 3339 timestamps sort chronologically in ascending order.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "sort-by-restarts",
+      "front": "How do you list Pods by the restart count of their first container?",
+      "back": "`kubectl get pods --sort-by='.status.containerStatuses[0].restartCount'`; the most restarts are last. It ignores sidecars and other containers.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "label-or",
+      "front": "How do you select Pods whose `env` label is `prod` or `staging`?",
+      "back": "With a set-based selector: `-l 'env in (prod,staging)'`. A comma between terms means AND.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "label-absent",
+      "front": "Which label selector matches objects that do not have a `version` label at all?",
+      "back": "`-l '!version'` (quoted so the shell leaves the `!` alone). `-l version` matches objects that have the key.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
+      ]
+    },
+    {
+      "id": "field-selector-operators",
+      "front": "Which operators do field selectors support?",
+      "back": "Only `=`, `==` and `!=`, chained with commas as AND. There is no `in`, `notin` or wildcard.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "field-selector-pod-fields",
+      "front": "Name the Pod fields you can use in `--field-selector`.",
+      "back": "`metadata.name`, `metadata.namespace`, `spec.nodeName`, `spec.restartPolicy`, `spec.schedulerName`, `spec.serviceAccountName`, `spec.hostNetwork`, `status.phase`, `status.podIP`, `status.podIPs` and `status.nominatedNodeName`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "field-selector-unknown",
+      "front": "What happens if you use an unsupported field in `--field-selector`?",
+      "back": "The API server rejects the request with a BadRequest error saying the field is not a known field selector.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "field-selector-server",
+      "front": "Where are label and field selectors evaluated?",
+      "back": "On the API server, which returns only matching objects. `grep` filters on your machine after the full list was transferred.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "watch-flag",
+      "front": "What does `kubectl get pods -w` print after the initial list?",
+      "back": "A new row each time a listed object is added, modified or deleted. It appends rows rather than redrawing the table.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "watch-only",
+      "front": "What is the difference between `--watch` and `--watch-only`?",
+      "back": "`--watch` lists current objects first and then streams changes; `--watch-only` streams changes without the initial list.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "output-watch-events",
+      "front": "Which flag labels watch output with ADDED, MODIFIED or DELETED?",
+      "back": "`--output-watch-events`, used with `--watch` or `--watch-only`. Existing objects appear as initial ADDED events.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "verbose",
+      "front": "How do you see the API URLs that `kubectl get` calls?",
+      "back": "Add `-v=6`: kubectl logs every HTTP request with its method, URL and response code.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "How do you look up the meaning of `pod.status.containerStatuses.lastState` from the cluster itself?",
+      "back": "`kubectl explain pod.status.containerStatuses.lastState` prints the field's documentation from the API schema.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "describe-status-line",
+      "front": "What does the `Status:` line of `kubectl describe pod` show?",
+      "back": "The Pod's phase (or `Terminating` during deletion). It can say `Running` while `kubectl get` shows `CrashLoopBackOff`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_describe/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "describe-show-events",
+      "front": "When does `kubectl describe` include the Events section by default?",
+      "back": "For a single object. `--show-events` defaults to false when several objects match or a name prefix is used (v1.37 reference).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_describe/"
+      ]
+    },
+    {
+      "id": "describe-prefix",
+      "front": "What does `kubectl describe pods web` do if no Pod is named exactly `web`?",
+      "back": "It describes every Pod whose name starts with `web`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_describe/"
+      ]
+    },
+    {
+      "id": "describe-scripts",
+      "front": "Why should scripts not parse `kubectl describe` output?",
+      "back": "Its layout is meant for people and can change between releases. API fields read with JSONPath or `-o json` are the stable contract.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_describe/",
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "wait-default-timeout",
+      "front": "What is the default `--timeout` of `kubectl wait`?",
+      "back": "30 seconds. Zero means check once without waiting; a negative value means wait for a week.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "wait-condition-value",
+      "front": "How do you wait for a condition to become False with `kubectl wait`?",
+      "back": "Add the value after a second `=`: `--for=condition=Ready=false`. Values are compared case-insensitively; the default value is true.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "wait-jsonpath",
+      "front": "How do you wait until a Pod's phase is Running with `kubectl wait`?",
+      "back": "`kubectl wait --for=jsonpath='{.status.phase}'=Running pod/NAME`, because the phase is a field, not a condition.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "wait-jsonpath-novalue",
+      "front": "What does `kubectl wait --for=jsonpath='{.status.loadBalancer.ingress}' service/front` wait for?",
+      "back": "Until the JSONPath finds a value, here until the load balancer reports an ingress address. The value part of a jsonpath wait is optional.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "wait-create-delete",
+      "front": "Which `--for` values wait for an object to appear or disappear?",
+      "back": "`--for=create` and `--for=delete`. With several `--for` flags they are ANDed, and `create` is always waited for first.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "wait-selector",
+      "front": "How do you wait for every Pod labelled `app=web` to be Ready?",
+      "back": "`kubectl wait --for=condition=Ready pod -l app=web --timeout=120s`. `--all` selects every object of the type in the namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "wait-no-match",
+      "front": "Why can `kubectl wait pod -l app=api` fail right after `kubectl apply` of a Deployment?",
+      "back": "If no matching Pod exists yet it fails with `no matching resources found`. Wait on the Deployment or use `kubectl rollout status`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_status/"
+      ]
+    },
+    {
+      "id": "wait-vs-rollout",
+      "front": "Why is `kubectl wait --for=condition=Available deployment/web` not a rollout check?",
+      "back": "`Available` stays True while old Pods serve during a rollout. `kubectl rollout status` follows the new revision until it is fully rolled out.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_status/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "wait-job",
+      "front": "Which conditions mark a finished Job, and why does that matter for `kubectl wait`?",
+      "back": "`Complete` or `Failed`. Waiting for `Complete` on a failed Job runs until the timeout, so check `Failed` too when you must tell them apart.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "wait-exit",
+      "front": "How does `kubectl wait` report success and timeout to a script?",
+      "back": "Exit code 0 with `condition met` per object on success; a non-zero exit code and a timed-out error otherwise.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/"
+      ]
+    },
+    {
+      "id": "oneliner-not-ready",
+      "front": "Write a one-liner listing Pods whose Ready condition is not True.",
+      "back": "`kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.status.conditions[?(@.type==\"Ready\")].status}{\"\\n\"}{end}' | awk '$2!=\"True\"'`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "oneliner-not-running",
+      "front": "Which command lists Pods in every namespace that are neither Running nor Succeeded?",
+      "back": "`kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`. Crash loops still hide under Running.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "oneliner-images",
+      "front": "How do you count the images used by the Pods of a namespace?",
+      "back": "`kubectl get pods -o jsonpath='{.items[*].spec.containers[*].image}' | tr ' ' '\\n' | sort | uniq -c`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "oneliner-count",
+      "front": "How do you count matching Pods without counting a header line?",
+      "back": "`kubectl get pods -l app=web -o name | wc -l` (or `--no-headers`), because `-o name` prints no header.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/"
+      ]
+    },
+    {
+      "id": "deploy-columns",
+      "front": "What do the default `kubectl get deploy` columns READY, UP-TO-DATE and AVAILABLE mean?",
+      "back": "READY is ready replicas over desired; UP-TO-DATE counts replicas running the latest template; AVAILABLE counts replicas ready for at least `minReadySeconds`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "observed-generation",
+      "front": "What does `status.observedGeneration` lower than `metadata.generation` tell you?",
+      "back": "The controller has not processed the latest spec yet, so the other status fields still describe the previous spec.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    }
+  ]
+}

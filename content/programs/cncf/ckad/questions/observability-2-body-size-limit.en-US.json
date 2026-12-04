@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-body-size-limit",
+    "stem": "A team points its httpGet readiness probe at /api/catalog, which returns 2 MB of JSON. The probe passes, but the logs fill with 'connection reset by peer'. Why?",
+    "options": [
+      {
+        "id": "timeout",
+        "text": "The kubelet times out after 1 s and resets every connection"
+      },
+      {
+        "id": "gzip",
+        "text": "The kubelet rejects gzip-compressed bodies and resets the TCP stream mid-read"
+      },
+      {
+        "id": "body",
+        "text": "The kubelet reads at most 10 KiB of the body, then closes the connection"
+      },
+      {
+        "id": "keepalive",
+        "text": "The kubelet reuses one keep-alive connection for all probes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "body",
+    "correct_feedback": "The kubelet decides on the status code and stops reading after 10 KiB, closing the connection; the server then sees resets or broken pipes. Use a small dedicated health endpoint.",
+    "incorrect_feedback": "A timeout would make the probe fail, not pass. The kubelet does not reject compressed responses. Connection reuse is not the cause of resets after large bodies."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

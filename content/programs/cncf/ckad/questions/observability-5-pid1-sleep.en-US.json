@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-5-pid1-sleep",
+    "stem": "A Pod runs busybox with command [\"sleep\", \"3600\"]. kubectl delete pod takes 30 seconds every time. Why?",
+    "options": [
+      {
+        "id": "busy",
+        "text": "sleep is blocked in a system call that cannot be interrupted"
+      },
+      {
+        "id": "pid1",
+        "text": "As PID 1 with no SIGTERM handler, sleep ignores it"
+      },
+      {
+        "id": "finalizer",
+        "text": "Pods with sleep get a finalizer that waits 30 seconds"
+      },
+      {
+        "id": "volume",
+        "text": "The kubelet waits 30 seconds to unmount the container's volumes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pid1",
+    "correct_feedback": "The kernel does not apply a default action to signals sent to a PID namespace's init process. sleep installs no handler, so SIGTERM does nothing, and the runtime sends SIGKILL when the 30-second grace period ends.",
+    "incorrect_feedback": "sleep can be interrupted by signals that have an effect. No finalizer is added for this, and volume teardown does not take a fixed 30 seconds."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

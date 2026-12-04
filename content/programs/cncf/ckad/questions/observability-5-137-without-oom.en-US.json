@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-5-137-without-oom",
+    "stem": "Every time a Deployment rolls out, the old Pods take exactly 30 seconds to disappear and their containers end with exit code 137 and reason Error. What is the most likely cause?",
+    "options": [
+      {
+        "id": "oom",
+        "text": "The containers exceed their memory limit during shutdown"
+      },
+      {
+        "id": "prestop",
+        "text": "A preStop hook fails, so the kubelet kills the container at once"
+      },
+      {
+        "id": "sigterm",
+        "text": "The main process ignores SIGTERM, so SIGKILL ends it at the deadline"
+      },
+      {
+        "id": "probe",
+        "text": "Readiness probes fail during shutdown and the kubelet kills the container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sigterm",
+    "correct_feedback": "30 seconds is the default terminationGracePeriodSeconds. A process that does not react to SIGTERM, often a PID 1 without a handler, runs until the runtime sends SIGKILL, giving 137 without OOMKilled.",
+    "incorrect_feedback": "A memory kill would carry reason OOMKilled and not wait for the deadline. A failing preStop hook is logged as an event and the stop continues with SIGTERM. Readiness failures remove a Pod from endpoints; they never kill containers."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+  ]
+}

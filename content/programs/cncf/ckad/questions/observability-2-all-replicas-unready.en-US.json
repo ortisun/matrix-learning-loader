@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-all-replicas-unready",
+    "stem": "Every replica's readiness probe checks a payment provider that is down for ten minutes. What do clients of the Service experience?",
+    "options": [
+      {
+        "id": "503",
+        "text": "A clear HTTP 503 from Kubernetes explaining the outage"
+      },
+      {
+        "id": "old",
+        "text": "Normal service, because Kubernetes keeps the last ready Pod in rotation"
+      },
+      {
+        "id": "queue",
+        "text": "Queued requests, because kube-proxy buffers them until a Pod is ready"
+      },
+      {
+        "id": "none",
+        "text": "Connection failures, because the Service has no ready endpoints"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "none",
+    "correct_feedback": "With every Pod unready the EndpointSlices hold no ready endpoints, so connections are refused or time out. Serving a degraded response from ready Pods is often better than removing all of them.",
+    "incorrect_feedback": "Kubernetes itself returns no HTTP 503 for a Service with no endpoints; kube-proxy is not an HTTP proxy and does not queue requests. Proxies may use serving-but-terminating endpoints during shutdown, but there is no rule that keeps an unready Pod in rotation."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+  ]
+}

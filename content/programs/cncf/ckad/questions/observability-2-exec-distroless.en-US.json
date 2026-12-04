@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-exec-distroless",
+    "stem": "A Go service is moved to a distroless image. Its readiness probe, exec [\"curl\", \"-f\", \"localhost:8080/readyz\"], now fails everywhere. What is the best fix?",
+    "options": [
+      {
+        "id": "install",
+        "text": "Install curl with a postStart hook when the container starts"
+      },
+      {
+        "id": "shell",
+        "text": "Wrap the command in sh -c so that the shell searches the PATH for curl"
+      },
+      {
+        "id": "httpget",
+        "text": "Replace it with an httpGet probe on path /readyz and port 8080"
+      },
+      {
+        "id": "timeout",
+        "text": "Raise timeoutSeconds so curl has time to start"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "httpget",
+    "correct_feedback": "Distroless images ship no curl or shell, so the exec probe cannot run. An httpGet probe is executed by the kubelet, needs nothing in the image and is cheaper than forking a process every period.",
+    "incorrect_feedback": "Installing tools at runtime is fragile and distroless has no package manager. There is no sh to wrap with. A timeout does not create a missing binary."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

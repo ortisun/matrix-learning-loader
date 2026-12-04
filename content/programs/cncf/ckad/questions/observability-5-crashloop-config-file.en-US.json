@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-5-crashloop-config-file",
+    "stem": "A worker in CrashLoopBackOff logs only config error and exits 1. Its image has a shell. You want to inspect the mounted /etc/worker directory with the same volumes and environment. What is the most direct approach?",
+    "options": [
+      {
+        "id": "copy",
+        "text": "kubectl debug POD -it --copy-to=worker-dbg --container=worker -- sh"
+      },
+      {
+        "id": "exec",
+        "text": "kubectl exec -it into the running container and inspect /etc/worker"
+      },
+      {
+        "id": "run",
+        "text": "kubectl run dbg --rm -it --image=busybox:1.36 -- ls /etc/worker"
+      },
+      {
+        "id": "node",
+        "text": "kubectl debug node/NODE and look under /host/etc/worker"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "copy",
+    "correct_feedback": "The copy keeps the Pod's volumes, environment and security context, but the worker container runs sh instead of the crashing command, so you can inspect the files at leisure.",
+    "incorrect_feedback": "The container is gone most of the time, so exec fails or drops you after seconds. A new busybox Pod does not have the worker's volumes. The node's /etc is not the container's filesystem, and node access needs rights you rarely have."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+  ]
+}

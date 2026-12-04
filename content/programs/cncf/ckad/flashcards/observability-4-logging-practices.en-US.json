@@ -1,0 +1,403 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-4",
+  "deck": "observability-4-logging-practices",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Streams, structured logging and crash diagnosis",
+  "cards": [
+    {
+      "id": "fd-numbers",
+      "front": "Which file descriptor numbers are stdin, stdout and stderr?",
+      "back": "0, 1 and 2.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/stdin.3.html"
+      ]
+    },
+    {
+      "id": "container-pipes",
+      "front": "What do fd 1 and fd 2 point to in a container without tty?",
+      "back": "Pipes created by the container runtime, which reads everything written to them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "children-inherit",
+      "front": "Does a server started by an entrypoint script log to the container log?",
+      "back": "Yes. Child processes inherit the script's fd 1 and fd 2, also after `exec`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/stdin.3.html"
+      ]
+    },
+    {
+      "id": "exec-session",
+      "front": "Does output of a command run with kubectl exec appear in kubectl logs?",
+      "back": "No. The exec'd process has its own streams connected to your terminal.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "proc-fd",
+      "front": "How can you check where a container's PID 1 writes its stdout?",
+      "back": "`kubectl exec POD -- ls -l /proc/1/fd/` and look at descriptors 1 and 2 (pipe or file).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "buffer-modes",
+      "front": "What are the three stdio buffering modes?",
+      "back": "Unbuffered, line buffered and fully (block) buffered.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "pipe-buffering",
+      "front": "How does C stdio buffer stdout when it is a pipe?",
+      "back": "Fully (block) buffered: data is written when the buffer fills or is flushed.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "stderr-buffering",
+      "front": "How is stderr buffered by default in C stdio?",
+      "back": "Unbuffered.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "python-u",
+      "front": "Two ways to make Python write print() output immediately in a Pod?",
+      "back": "Set `PYTHONUNBUFFERED=1` or run `python -u`; or call `print(..., flush=True)`.",
+      "references": [
+        "https://docs.python.org/3/using/cmdline.html#cmdoption-u"
+      ]
+    },
+    {
+      "id": "sigkill-buffer",
+      "front": "What happens to buffered output when a process gets SIGKILL?",
+      "back": "It is lost: the process cannot run code to flush its buffers.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html",
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "stdbuf",
+      "front": "What does stdbuf -oL do, and when does it fail?",
+      "back": "Sets line-buffered stdout for C stdio programs. It has no effect on programs that set their own buffering or do not use stdio.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/stdbuf.1.html"
+      ]
+    },
+    {
+      "id": "go-stdout",
+      "front": "Is os.Stdout buffered in Go?",
+      "back": "No. Each Write is a system call unless you wrap it in a `bufio.Writer`.",
+      "references": [
+        "https://pkg.go.dev/os#pkg-variables"
+      ]
+    },
+    {
+      "id": "stream-meaning",
+      "front": "Does Kubernetes treat stderr lines as errors?",
+      "back": "No. The stream has no meaning to Kubernetes; put severity in the log record.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "json-lines",
+      "front": "Recommended format for application logs in Kubernetes?",
+      "back": "One structured event per line, usually a JSON object, written to stdout.",
+      "references": [
+        "https://12factor.net/logs",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "stack-trace",
+      "front": "How do you keep a stack trace as one log record?",
+      "back": "Put it in a single JSON field with escaped newlines, or configure the agent's multiline handling.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "constant-msg",
+      "front": "Why keep the message text constant and put values in fields?",
+      "back": "So one event can be counted and filtered across all occurrences without regular expressions.",
+      "references": [
+        "https://12factor.net/logs"
+      ]
+    },
+    {
+      "id": "rfc3339-utc",
+      "front": "Which timestamp format should application logs use?",
+      "back": "RFC 3339 in UTC or with an explicit offset, for example `2026-12-04T10:15:02.113Z`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5424"
+      ]
+    },
+    {
+      "id": "syslog-levels",
+      "front": "How many severity levels does syslog (RFC 5424) define?",
+      "back": "Eight, from Emergency (0) to Debug (7). Application loggers usually use debug, info, warn, error and fatal.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5424"
+      ]
+    },
+    {
+      "id": "warn-vs-error",
+      "front": "When is warn the right level instead of error?",
+      "back": "When something unexpected happened but the application handled it, such as a retry that succeeded.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5424"
+      ]
+    },
+    {
+      "id": "log-level-runtime",
+      "front": "How do you change an app's log level without a new image?",
+      "back": "Read it from configuration, such as a `LOG_LEVEL` environment variable from a ConfigMap; changing env in the template starts a rollout.",
+      "references": [
+        "https://12factor.net/logs"
+      ]
+    },
+    {
+      "id": "traceparent",
+      "front": "Which header does W3C Trace Context define to propagate a trace ID?",
+      "back": "`traceparent`, carrying the trace ID and parent span ID.",
+      "references": [
+        "https://www.w3.org/TR/trace-context/"
+      ]
+    },
+    {
+      "id": "trace-id-log",
+      "front": "Why log a trace ID in every record?",
+      "back": "One search then finds every record of a request across all services.",
+      "references": [
+        "https://www.w3.org/TR/trace-context/"
+      ]
+    },
+    {
+      "id": "downward-pod-name",
+      "front": "How can an app log its own Pod name without calling the API?",
+      "back": "Inject it with the Downward API: `env` with `valueFrom.fieldRef.fieldPath: metadata.name`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/downward-api/"
+      ]
+    },
+    {
+      "id": "no-secrets",
+      "front": "Why must credentials never be logged?",
+      "back": "Output is copied to the node, agents and backend, and anyone with `pods/log` can read it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "nginx-links",
+      "front": "How does the official nginx image send its log files to kubectl logs?",
+      "back": "`access.log` is a symbolic link to `/dev/stdout` and `error.log` to `/dev/stderr`.",
+      "references": [
+        "https://github.com/nginx/docker-nginx/blob/master/mainline/debian/Dockerfile"
+      ]
+    },
+    {
+      "id": "symlink-limit",
+      "front": "When does linking a log file to /dev/stdout fail?",
+      "back": "When the application rotates, renames or recreates the file itself; new writes then go to a regular file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "streaming-sidecar",
+      "front": "What does a streaming sidecar do?",
+      "back": "Follows a file in a shared volume and prints it to its own stdout, so it appears under `kubectl logs POD -c SIDECAR`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "tail-capital-f",
+      "front": "Why does a streaming sidecar use tail -F instead of tail -f?",
+      "back": "`-F` follows the file by name and reopens it after rotation or recreation; `-f` follows the old descriptor.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/tail.1.html"
+      ]
+    },
+    {
+      "id": "emptydir-limit",
+      "front": "Why set sizeLimit on an emptyDir holding a log file?",
+      "back": "The kubelet does not rotate that file; exceeding the limit evicts the Pod instead of filling the node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "agent-sidecar",
+      "front": "Does output read by an agent sidecar appear in kubectl logs?",
+      "back": "No. The agent ships the files directly to the backend, bypassing the container log.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "exit-signal",
+      "front": "How do you decode an exit code above 128?",
+      "back": "Subtract 128 to get the signal number: 137 is SIGKILL (9), 143 is SIGTERM (15).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "oomkilled",
+      "front": "What do Reason OOMKilled and exit code 137 mean?",
+      "back": "The kernel's OOM killer sent SIGKILL because the container exceeded its memory limit.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "exit-127",
+      "front": "What does exit code 127 usually mean?",
+      "back": "The shell could not find the command: a wrong path or a file missing from the image.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "exit-126",
+      "front": "What does exit code 126 usually mean?",
+      "back": "The command was found but could not be executed, for example missing execute permission.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "exit-zero-restart",
+      "front": "Why does a Deployment Pod that exits 0 enter CrashLoopBackOff?",
+      "back": "Deployments use `restartPolicy: Always`, so even successful exits are restarted with back-off. Use a Job for run-to-completion work.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "termination-path",
+      "front": "Default value of terminationMessagePath?",
+      "back": "`/dev/termination-log`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "termination-policy",
+      "front": "What does terminationMessagePolicy: FallbackToLogsOnError do?",
+      "back": "If the termination file is empty and the container failed, the kubelet uses the last 80 lines or 2048 bytes of output, whichever is smaller.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "termination-default-policy",
+      "front": "Default terminationMessagePolicy?",
+      "back": "`File`: only the termination message file is used.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "termination-limits",
+      "front": "Size limits of termination messages?",
+      "back": "4096 bytes per message; 12 KiB in total for all containers of a Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "termination-field",
+      "front": "Where is the termination message of a restarted container?",
+      "back": "`status.containerStatuses[].lastState.terminated.message`; for a currently terminated container, `state.terminated.message`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "termination-rbac",
+      "front": "Why do termination messages help people without pods/log?",
+      "back": "They live in Pod status, readable with `get` on Pods, and survive the removal of old instances' logs.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "started-finished",
+      "front": "What do Started and Finished one second apart suggest?",
+      "back": "A start-up failure: read the first lines of the previous instance's output.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+      ]
+    },
+    {
+      "id": "liveness-137",
+      "front": "Exit 137 with reason Error and 'Liveness probe failed' events means?",
+      "back": "The kubelet killed the container after failed liveness probes; SIGKILL followed the grace period.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "events-for",
+      "front": "How do you list events for one Pod sorted by time?",
+      "back": "`kubectl events --for pod/NAME -n NS`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+      ]
+    },
+    {
+      "id": "events-ttl",
+      "front": "How long are Events kept by default?",
+      "back": "About one hour (the API server's `--event-ttl` default is `1h`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "triage",
+      "front": "Three-command triage for a restarting container?",
+      "back": "`kubectl get pod`, `kubectl describe pod`, then `kubectl logs POD -c C --previous --tail=50`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "component-json",
+      "front": "How do Kubernetes components switch to JSON logs?",
+      "back": "With `--logging-format=json` on components that support it; `-v` sets verbosity.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/"
+      ]
+    },
+    {
+      "id": "twelve-factor",
+      "front": "What does the twelve-factor methodology say about logs?",
+      "back": "Treat logs as event streams: the app writes to stdout and never manages log files; the environment routes them.",
+      "references": [
+        "https://12factor.net/logs"
+      ]
+    }
+  ]
+}

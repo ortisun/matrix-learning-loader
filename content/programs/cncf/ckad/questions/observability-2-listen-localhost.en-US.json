@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-listen-localhost",
+    "stem": "An admin server listens on 127.0.0.1:9901 inside the container. An httpGet probe on port 9901 fails with 'connection refused'. Why?",
+    "options": [
+      {
+        "id": "node",
+        "text": "The kubelet probes the node's own 127.0.0.1 address"
+      },
+      {
+        "id": "firewall",
+        "text": "Port 9901 is blocked by the container runtime's firewall"
+      },
+      {
+        "id": "privileged",
+        "text": "Ports above 9000 need a privileged container"
+      },
+      {
+        "id": "podip",
+        "text": "The probe arrives on the Pod IP, where nothing listens"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "podip",
+    "correct_feedback": "httpGet probes connect to the Pod IP from the node. A server bound only to loopback does not accept connections on the Pod IP. Bind to all interfaces or use an exec probe.",
+    "incorrect_feedback": "The kubelet does not connect to the node's loopback by default. There is no runtime firewall blocking high ports, and privilege matters only for ports below 1024 in some setups."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-3-observed-generation",
+    "stem": "Right after kubectl apply, a script reads a Deployment's status and sees metadata.generation 7 but status.observedGeneration 6. How should it treat the other status fields?",
+    "options": [
+      {
+        "id": "valid",
+        "text": "As current, because status is updated in the same request as the spec"
+      },
+      {
+        "id": "failed",
+        "text": "As failed, because the controller rejected generation 7 of the spec"
+      },
+      {
+        "id": "stale",
+        "text": "As describing spec 6, since the controller has not seen the change yet"
+      },
+      {
+        "id": "paused",
+        "text": "As frozen, because a gap between generations means the rollout is paused"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stale",
+    "correct_feedback": "observedGeneration records the last spec generation the controller processed. Until it catches up with metadata.generation, every other status field still reflects the previous spec. kubectl rollout status waits for this first.",
+    "incorrect_feedback": "The spec write and the controller's status update are separate steps; a gap is normal for a moment and is not a rejection; a paused Deployment still observes new generations."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_status/"
+  ]
+}

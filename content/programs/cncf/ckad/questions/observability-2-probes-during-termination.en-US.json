@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-2-probes-during-termination",
+    "stem": "A Pod has all three probe kinds and has just received a deletion timestamp. Which probes does the kubelet keep running while the containers shut down?",
+    "options": [
+      {
+        "id": "all",
+        "text": "All three, so a hang during shutdown triggers a restart"
+      },
+      {
+        "id": "liveness",
+        "text": "Only the liveness probe, to detect a stuck shutdown"
+      },
+      {
+        "id": "none",
+        "text": "None of them; every probe stops at the deletion timestamp"
+      },
+      {
+        "id": "readiness",
+        "text": "Only the readiness probe; the other two stop"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "readiness",
+    "correct_feedback": "Once a Pod is being deleted, the kubelet stops liveness and startup probes (their result is pinned to success so shutdown is quiet), but readiness probes run for the container's whole life, which is why the EndpointSlice serving condition can still change.",
+    "incorrect_feedback": "Restarting a container that is being deleted makes no sense, so liveness and startup stop. Readiness does not stop, which an application can use by failing readiness on SIGTERM."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+  ]
+}

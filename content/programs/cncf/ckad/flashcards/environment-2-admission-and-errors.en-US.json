@@ -1,0 +1,318 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-2",
+  "deck": "environment-2-admission-and-errors",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Admission control, Pod Security and reading errors",
+  "cards": [
+    {
+      "id": "can-i-subresource",
+      "front": "How do you check permission for a subresource such as logs with `kubectl auth can-i`?",
+      "back": "Use `--subresource`: `kubectl auth can-i get pods --subresource=log -n shop`. `pods/log` would be read as TYPE/NAME.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "can-i-group",
+      "front": "Why can `can-i --as=jane` say no while jane's real requests work?",
+      "back": "Impersonation does not add her real groups. Pass `--as-group` for each group her access comes from.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "can-i-limit",
+      "front": "Does `kubectl auth can-i` check admission?",
+      "back": "No. It checks authorization only; admission can still reject an allowed request.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "impersonate-verb",
+      "front": "Which permission does `--as` require?",
+      "back": "The `impersonate` verb on users, groups or serviceaccounts for the target identity.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "forbidden-shape",
+      "front": "What part of a message identifies an RBAC denial?",
+      "back": "`User \"<name>\" cannot <verb> resource \"<resource>\" in API group \"<group>\"` followed by the namespace or `at the cluster scope`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cluster-scope-msg",
+      "front": "What does `at the cluster scope` in an RBAC error mean?",
+      "back": "The request is not namespaced, so only a ClusterRole bound with a ClusterRoleBinding can allow it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "grant-not-held",
+      "front": "What causes `is attempting to grant RBAC permissions not currently held`?",
+      "back": "RBAC escalation prevention: you tried to create a role or binding with permissions you do not have.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "default-plugins",
+      "front": "Name five admission plugins enabled by default in v1.37 that developers often meet.",
+      "back": "NamespaceLifecycle, LimitRanger, ServiceAccount, PodSecurity and ResourceQuota (also ValidatingAdmissionPolicy, DefaultStorageClass and the webhook plugins).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "plugin-flags",
+      "front": "Which kube-apiserver flags turn admission plugins on and off?",
+      "back": "`--enable-admission-plugins` and `--disable-admission-plugins`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "ns-lifecycle",
+      "front": "What does the NamespaceLifecycle plugin do?",
+      "back": "Rejects new objects in terminating or nonexistent namespaces and prevents deleting `default`, `kube-system` and `kube-public`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "limitranger",
+      "front": "Is LimitRanger mutating or validating?",
+      "back": "Both: it applies LimitRange defaults, then rejects values outside min and max.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "resourcequota-must",
+      "front": "Why does a Pod without resources fail with `must specify limits.memory`?",
+      "back": "A ResourceQuota covers limits.memory, so every new Pod must declare it; a LimitRange default can supply it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "sa-plugin-check",
+      "front": "What happens to a Pod whose `serviceAccountName` names a missing ServiceAccount?",
+      "back": "The ServiceAccount admission plugin rejects it with `error looking up service account`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "failedcreate",
+      "front": "Where do you find why a Deployment has no Pods at all?",
+      "back": "In the ReplicaSet's events (`kubectl describe rs`): `FailedCreate` shows the admission error for each Pod create.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "psa-levels",
+      "front": "What are the three Pod Security Standards levels?",
+      "back": "`privileged` (no restrictions), `baseline` (blocks known escalations) and `restricted` (hardening best practice).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "psa-modes",
+      "front": "What do the Pod Security modes enforce, warn and audit do?",
+      "back": "enforce rejects violating Pods; warn returns a client warning; audit annotates the audit log event.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "psa-label",
+      "front": "Write the label that enforces the restricted level on a namespace.",
+      "back": "`pod-security.kubernetes.io/enforce: restricted`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "psa-version",
+      "front": "What does `pod-security.kubernetes.io/enforce-version` do?",
+      "back": "Pins the level's checks to a Kubernetes minor version such as `v1.37`, or `latest` (default).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "psa-workloads",
+      "front": "Does Pod Security enforce mode reject a Deployment that violates the level?",
+      "back": "No. enforce applies to Pods; warn and audit also check workload templates. The Pods are rejected when the ReplicaSet creates them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "psa-warn-default",
+      "front": "A namespace sets only `enforce: restricted`. Do you still get warnings for Deployments?",
+      "back": "Yes. When warn is unset and enforce is stricter, warn defaults to the enforce level.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "psa-existing",
+      "front": "Does adding an enforce label evict violating running Pods?",
+      "back": "No. The API server returns warnings listing them; they are rejected only when recreated.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/"
+      ]
+    },
+    {
+      "id": "psa-dry-run",
+      "front": "How do you preview which Pods would violate a new enforce level?",
+      "back": "`kubectl label --dry-run=server --overwrite ns <ns> pod-security.kubernetes.io/enforce=<level>`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/"
+      ]
+    },
+    {
+      "id": "restricted-fields",
+      "front": "Which four settings does the restricted level typically require you to add?",
+      "back": "`runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [\"ALL\"]` and `seccompProfile.type: RuntimeDefault` (or Localhost).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-add-cap",
+      "front": "Which capability may be added back under restricted?",
+      "back": "Only `NET_BIND_SERVICE`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "baseline-forbids",
+      "front": "Name four things the baseline level forbids.",
+      "back": "Privileged containers, host namespaces (hostNetwork, hostPID, hostIPC), hostPath volumes and hostPorts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "psa-default",
+      "front": "Which level applies to a namespace without Pod Security labels?",
+      "back": "The plugin's configured default, which is `privileged` unless the administrator changed it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "runasnonroot-kubelet",
+      "front": "What does the kubelet do when `runAsNonRoot: true` but the image runs as UID 0?",
+      "back": "It refuses to start the container (`CreateContainerConfigError`). Set a non-zero `runAsUser` or fix the image.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "vap-what",
+      "front": "What is a ValidatingAdmissionPolicy?",
+      "back": "A cluster-scoped object (`admissionregistration.k8s.io/v1`, stable since v1.30) with CEL rules evaluated in the API server to accept or reject requests.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-binding",
+      "front": "What does a ValidatingAdmissionPolicyBinding specify?",
+      "back": "The policy name, matchResources (where it applies), validationActions and an optional paramRef.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-actions",
+      "front": "What are the validationActions values?",
+      "back": "`Deny` (reject), `Warn` (client warning) and `Audit` (audit annotation). Deny and Warn cannot be combined.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-message",
+      "front": "How do you recognize a ValidatingAdmissionPolicy denial?",
+      "back": "The message contains `ValidatingAdmissionPolicy '<policy>' with binding '<binding>' denied request:`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-cel-vars",
+      "front": "Name three CEL variables available in ValidatingAdmissionPolicy expressions.",
+      "back": "`object`, `oldObject`, `request` (also `params`, `namespaceObject`, `authorizer`, `variables`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "map-version",
+      "front": "What is the status of MutatingAdmissionPolicy in v1.37?",
+      "back": "Stable since v1.36 and enabled by default; it mutates objects with CEL without a webhook.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/mutating-admission-policy/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "webhook-fail",
+      "front": "What does `failed calling webhook` on every write usually mean?",
+      "back": "An admission webhook is unreachable and its `failurePolicy` is `Fail`, so matching requests are rejected.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/"
+      ]
+    },
+    {
+      "id": "dry-run-server",
+      "front": "Which kubectl option runs a request through admission without saving it?",
+      "back": "`--dry-run=server`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "one-sa-per-app",
+      "front": "Why give each application its own ServiceAccount?",
+      "back": "So its permissions stay minimal and errors and audit logs show which app made a request; sharing `default` unions everyone's grants.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "create-pods-power",
+      "front": "Why is `create` on Pods a sensitive permission?",
+      "back": "A Pod can run as any ServiceAccount in its namespace and mount its Secrets, gaining their access.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "exec-websocket",
+      "front": "Why can a role with `get` on `pods/exec` stop working after an upgrade to v1.35+?",
+      "back": "The `AuthorizePodWebsocketUpgradeCreatePermission` gate (beta, on by default since v1.35) requires `create` for WebSocket exec, attach and port-forward.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    }
+  ]
+}
