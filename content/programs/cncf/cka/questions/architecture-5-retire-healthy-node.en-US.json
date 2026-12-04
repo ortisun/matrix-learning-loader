@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-retire-healthy-node",
+    "stem": "You want to retire control plane node cp3 permanently. It is still healthy. What is the cleanest sequence?",
+    "options": [
+      {
+        "id": "delete-node",
+        "text": "Run kubectl delete node cp3, then power the machine off"
+      },
+      {
+        "id": "member-remove-only",
+        "text": "Run etcdctl member remove for cp3's member, then power it off"
+      },
+      {
+        "id": "drain-only",
+        "text": "Run kubectl drain cp3 --ignore-daemonsets, then power it off"
+      },
+      {
+        "id": "reset-delete",
+        "text": "Run kubeadm reset on cp3, then run kubectl delete node cp3"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reset-delete",
+    "correct_feedback": "kubeadm reset includes a remove-etcd-member phase that takes cp3's member out of the cluster before cleaning the node. It does not delete the Node object, so kubectl delete node finishes the job.",
+    "incorrect_feedback": "Deleting the Node object leaves the etcd member registered, and the cluster then counts a dead voter. Removing only the member leaves stale static Pods and the Node object. Draining moves workloads but changes no membership."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/"
+  ]
+}

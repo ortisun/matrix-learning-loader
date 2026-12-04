@@ -1,0 +1,493 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "deck": "architecture-7-extension-interfaces",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "CRI, CNI and CSI extension interfaces",
+  "cards": [
+    {
+      "id": "cri-caller",
+      "front": "In CRI, which component is the client and which is the server?",
+      "back": "The kubelet is the gRPC client; the container runtime (containerd, CRI-O, or cri-dockerd for Docker Engine) is the server, listening on a Unix domain socket.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://github.com/kubernetes/cri-api"
+      ]
+    },
+    {
+      "id": "cni-caller",
+      "front": "Which component executes CNI plugins on a v1.37 node?",
+      "back": "The container runtime, while it creates or tears down a Pod sandbox. The kubelet does not run CNI plugins.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "csi-callers",
+      "front": "Who calls a CSI driver's Controller service, and who calls its Node service?",
+      "back": "Controller service: the external sidecars (provisioner, attacher, resizer, snapshotter) next to the controller plugin. Node service: the kubelet on the same node.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/sidecar-containers.html"
+      ]
+    },
+    {
+      "id": "cni-transport",
+      "front": "How does a runtime pass the operation and configuration to a CNI plugin?",
+      "back": "It executes the plugin binary with CNI_COMMAND and other CNI_* environment variables, writes the JSON network configuration to stdin, and reads the JSON result or error from stdout.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "grpc-sockets",
+      "front": "What transport do CRI and CSI share?",
+      "back": "gRPC (protobuf over HTTP/2) on a Unix domain socket that only local processes can reach.",
+      "references": [
+        "https://github.com/kubernetes/cri-api",
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "cri-spec-home",
+      "front": "Where is the CRI API defined?",
+      "back": "In the Kubernetes cri-api repository (k8s.io/cri-api), as protobuf in package runtime.v1.",
+      "references": [
+        "https://github.com/kubernetes/cri-api"
+      ]
+    },
+    {
+      "id": "cri-services",
+      "front": "Name the two CRI gRPC services.",
+      "back": "RuntimeService (sandboxes, containers, exec, stats, status) and ImageService (list, inspect, pull, remove images, image filesystem info).",
+      "references": [
+        "https://github.com/kubernetes/cri-api"
+      ]
+    },
+    {
+      "id": "cri-v1-only",
+      "front": "Since which Kubernetes version does the kubelet accept only CRI v1?",
+      "back": "v1.26. A runtime that only serves v1alpha2 is rejected, and the node does not register.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "runtime-endpoint",
+      "front": "Which KubeletConfiguration field sets the CRI socket?",
+      "back": "`containerRuntimeEndpoint`, for example `unix:///run/containerd/containerd.sock`. The `--container-runtime-endpoint` flag is deprecated in its favor.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "containerd-socket",
+      "front": "Default containerd socket path?",
+      "back": "`/run/containerd/containerd.sock` (also reachable as `/var/run/containerd/containerd.sock` on most distributions, where /var/run links to /run).",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crio-socket",
+      "front": "Default CRI-O socket path?",
+      "back": "`/var/run/crio/crio.sock`, set by `listen` in the `[crio.api]` table.",
+      "references": [
+        "https://github.com/cri-o/cri-o/blob/main/docs/crio.conf.5.md"
+      ]
+    },
+    {
+      "id": "sandbox",
+      "front": "What does RunPodSandbox create?",
+      "back": "The Pod-level environment: shared network, IPC and UTS namespaces and the Pod cgroup on Linux runtimes (or a VM for runtimes such as Kata). The runtime also runs CNI ADD for the sandbox's network namespace.",
+      "references": [
+        "https://github.com/kubernetes/cri-api",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "pause",
+      "front": "What is the pause container for?",
+      "back": "It sleeps and holds the sandbox's namespaces open, so application containers can restart without the Pod losing its network namespace and IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "pause-config-containerd",
+      "front": "Where does containerd 2.x configure the pause (sandbox) image?",
+      "back": "`sandbox` under `[plugins.'io.containerd.cri.v1.images'.pinned_images]` in `/etc/containerd/config.toml`.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "pause-config-crio",
+      "front": "Where does CRI-O configure the pause image?",
+      "back": "`pause_image` in the `[crio.image]` table of the CRI-O configuration.",
+      "references": [
+        "https://github.com/cri-o/cri-o/blob/main/docs/crio.conf.5.md"
+      ]
+    },
+    {
+      "id": "sandbox-changed",
+      "front": "What does a SandboxChanged event mean?",
+      "back": "The Pod's sandbox died or changed. The kubelet kills all the Pod's containers, creates a new sandbox (new CNI ADD, usually a new IP) and restarts them. Investigate the node and runtime, not the app.",
+      "references": [
+        "https://github.com/kubernetes/cri-api",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "container-flow",
+      "front": "In which order does the kubelet start a Pod over CRI?",
+      "back": "RunPodSandbox, then for each container ImageStatus/PullImage, CreateContainer and StartContainer. Volumes are mounted before RunPodSandbox.",
+      "references": [
+        "https://github.com/kubernetes/cri-api"
+      ]
+    },
+    {
+      "id": "stopcontainer",
+      "front": "How does StopContainer relate to terminationGracePeriodSeconds?",
+      "back": "The kubelet passes the remaining grace period as the timeout. The runtime sends the stop signal (SIGTERM by default) and SIGKILL when the timeout expires.",
+      "references": [
+        "https://github.com/kubernetes/cri-api",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "execsync",
+      "front": "Which CRI call runs exec probes?",
+      "back": "`ExecSync`: it runs a command in the container with a timeout and returns stdout, stderr and the exit code.",
+      "references": [
+        "https://github.com/kubernetes/cri-api"
+      ]
+    },
+    {
+      "id": "exec-streaming",
+      "front": "How does kubectl exec reach a container?",
+      "back": "API server to kubelet; the kubelet calls the CRI Exec RPC, which returns a URL of the runtime's streaming server, and the kubelet proxies the stream.",
+      "references": [
+        "https://github.com/kubernetes/cri-api"
+      ]
+    },
+    {
+      "id": "runtime-conditions",
+      "front": "Which two runtime conditions does `crictl info` (CRI Status) report?",
+      "back": "`RuntimeReady` and `NetworkReady`. If either is false, the node's Ready condition becomes False with the runtime's message.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "pleg",
+      "front": "What does \"PLEG is not healthy\" point to?",
+      "back": "The kubelet's relist of sandboxes and containers over CRI (every second) is too slow, usually an overloaded or hung container runtime.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "cgroup-lookup",
+      "front": "How does the v1.37 kubelet choose its cgroup driver with containerd 2.x?",
+      "back": "It asks the runtime with the RuntimeConfig CRI call (GA since v1.34) and uses the runtime's driver; `cgroupDriver` in the kubelet config is only a fallback.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://kubernetes.io/blog/2025/09/12/kubernetes-v1-34-cri-cgroup-driver-lookup-now-GA/"
+      ]
+    },
+    {
+      "id": "containerd-1x-end",
+      "front": "Which was the last Kubernetes release to support containerd 1.x?",
+      "back": "v1.35. From v1.36 the kubelet requires containerd 2.0 or later; the `kubelet_cri_losing_support` metric flagged nodes at risk.",
+      "references": [
+        "https://kubernetes.io/blog/2025/09/12/kubernetes-v1-34-cri-cgroup-driver-lookup-now-GA/"
+      ]
+    },
+    {
+      "id": "systemdcgroup",
+      "front": "Where is the systemd cgroup driver enabled for runc in containerd 2.x?",
+      "back": "`SystemdCgroup = true` under `[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]`.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "containerd-default-runtime",
+      "front": "What is containerd's default runtime handler and its runtime_type?",
+      "back": "`default_runtime_name = 'runc'`, with `runtime_type = 'io.containerd.runc.v2'` (the containerd-shim-runc-v2 shim).",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "crio-default-runtime",
+      "front": "What OCI runtime does current CRI-O use by default?",
+      "back": "`crun` (`default_runtime` in `[crio.runtime]`), with conmon monitoring each container; runc can be configured as another handler.",
+      "references": [
+        "https://github.com/cri-o/cri-o/blob/main/docs/crio.conf.5.md"
+      ]
+    },
+    {
+      "id": "ctr-namespace",
+      "front": "Which containerd namespace holds Kubernetes containers?",
+      "back": "`k8s.io`. Use `ctr -n k8s.io containers list`; plain `ctr` uses the `default` namespace, and Docker uses `moby`.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+      ]
+    },
+    {
+      "id": "crictl-pods",
+      "front": "Which crictl command lists Pod sandboxes, and which CRI call does it use?",
+      "back": "`crictl pods`, backed by `ListPodSandbox`. Filters include `--name`, `--namespace` and `--label`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-ps",
+      "front": "What does `crictl ps -a` show that `crictl ps` does not?",
+      "back": "Exited containers as well as running ones. Neither form lists pause containers, which are sandboxes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-inspectp",
+      "front": "Which crictl command shows a sandbox's IP and network namespace?",
+      "back": "`crictl inspectp POD_ID` (CRI PodSandboxStatus).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-logs",
+      "front": "How do you read a container's last 30 lines when the API server is down?",
+      "back": "On the node: `crictl ps -a --name NAME` to find the ID, then `crictl logs --tail 30 CONTAINER_ID`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-config",
+      "front": "Where does crictl read its runtime endpoint?",
+      "back": "`/etc/crictl.yaml` (`runtime-endpoint`, `image-endpoint`), the `--runtime-endpoint` flag, or `CONTAINER_RUNTIME_ENDPOINT`. Without one it probes known sockets.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-caution",
+      "front": "Why not create Pods with crictl on a Kubernetes node?",
+      "back": "They are invisible to the API, nothing manages them, and the kubelet's reconciliation can remove them. Use `kubectl debug` instead.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "runtimeclass",
+      "front": "What does a RuntimeClass's handler field name?",
+      "back": "A runtime handler configured in the node's container runtime (for example a `runsc` entry in containerd). Kubernetes does not validate it; a missing handler fails RunPodSandbox.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "runtimeclass-api",
+      "front": "What API group and version is RuntimeClass, and how does a Pod use it?",
+      "back": "`node.k8s.io/v1`, cluster-scoped. Pods set `spec.runtimeClassName: NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "dockershim-dates",
+      "front": "When was dockershim deprecated and removed?",
+      "back": "Deprecated in v1.20 and removed from the kubelet in v1.24.",
+      "references": [
+        "https://kubernetes.io/blog/2022/02/17/dockershim-faq/"
+      ]
+    },
+    {
+      "id": "cri-dockerd",
+      "front": "How can Docker Engine still serve as a Kubernetes runtime?",
+      "back": "Through cri-dockerd, an external CRI adapter maintained by Mirantis outside the Kubernetes tree.",
+      "references": [
+        "https://kubernetes.io/blog/2022/02/17/dockershim-faq/"
+      ]
+    },
+    {
+      "id": "docker-images",
+      "front": "Do images built with `docker build` run on containerd and CRI-O?",
+      "back": "Yes. They are OCI-compatible images; the dockershim removal did not affect images.",
+      "references": [
+        "https://kubernetes.io/blog/2022/02/17/dockershim-faq/"
+      ]
+    },
+    {
+      "id": "kubelet-cni-flags",
+      "front": "What happened to the kubelet flags --network-plugin, --cni-bin-dir and --cni-conf-dir?",
+      "back": "They were removed in v1.24 with dockershim. CNI paths are configured in the container runtime.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "cni-ops",
+      "front": "List the CNI operations in spec 1.1.0.",
+      "back": "ADD, DEL, CHECK, VERSION, STATUS and GC, passed in `CNI_COMMAND`.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-check-version",
+      "front": "Which CNI spec version added CHECK, and which added STATUS and GC?",
+      "back": "CHECK: 0.4.0. STATUS and GC: 1.1.0.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-del",
+      "front": "What must a CNI plugin do on DEL if the interface is already gone?",
+      "back": "Return success. DEL is best-effort and must tolerate repeated calls and missing resources.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-chain",
+      "front": "How is a CNI chain executed for ADD and DEL?",
+      "back": "ADD: plugins in list order, each receiving the previous result as `prevResult`; stops at the first error. DEL: in reverse order.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-dirs",
+      "front": "Default CNI configuration and binary directories?",
+      "back": "Configuration: `/etc/cni/net.d/`. Binaries: `/opt/cni/bin/`. Both are runtime settings.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "cni-first-file",
+      "front": "Which file in /etc/cni/net.d does the runtime use?",
+      "back": "The first valid configuration file in lexical order, so a leftover `05-...` file beats a new `10-...` file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-type",
+      "front": "What does `type` in a CNI plugin entry name?",
+      "back": "The plugin executable's file name in the CNI bin directory, for example `bridge` runs `/opt/cni/bin/bridge`.",
+      "references": [
+        "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+      ]
+    },
+    {
+      "id": "cni-k8s-version",
+      "front": "Which CNI spec versions does Kubernetes require and recommend?",
+      "back": "Compatibility with v0.4.0 or later is required; v1.0.0 compatibility is recommended.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "cni-not-ready",
+      "front": "What node message appears before any CNI config is installed?",
+      "back": "\"container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized\"; the node is NotReady.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "cni-portmap",
+      "front": "Which CNI plugin implements hostPort?",
+      "back": "`portmap`, with `\"capabilities\": {\"portMappings\": true}` in the chain.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "csi-services",
+      "front": "Which three services does the CSI spec define?",
+      "back": "Identity, Controller and Node.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "csi-flow",
+      "front": "What is the order of CSI calls for a new block volume used by a Pod?",
+      "back": "CreateVolume, ControllerPublishVolume (attach), NodeStageVolume (mount once per node), NodePublishVolume (bind mount per Pod). Teardown reverses it.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "external-attacher",
+      "front": "What does external-attacher watch and call?",
+      "back": "It watches VolumeAttachment objects for its driver and calls ControllerPublishVolume and ControllerUnpublishVolume.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/sidecar-containers.html"
+      ]
+    },
+    {
+      "id": "external-provisioner",
+      "front": "What does external-provisioner watch and call?",
+      "back": "PVCs whose StorageClass provisioner is its driver; it calls CreateVolume and DeleteVolume and creates or deletes the PV.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/sidecar-containers.html"
+      ]
+    },
+    {
+      "id": "registrar",
+      "front": "What does node-driver-registrar do?",
+      "back": "Registers the node plugin's socket with the kubelet through `/var/lib/kubelet/plugins_registry/`, after which the kubelet calls NodeGetInfo and updates CSINode.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/sidecar-containers.html"
+      ]
+    },
+    {
+      "id": "attach-required",
+      "front": "What does `attachRequired: false` in a CSIDriver do, and is the field mutable?",
+      "back": "Kubernetes skips VolumeAttachment and ControllerPublishVolume. Default is true, and the field is immutable.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/csi-driver-v1/"
+      ]
+    },
+    {
+      "id": "csinode",
+      "front": "What does `CSINode.spec.drivers[].allocatable.count` hold?",
+      "back": "The maximum number of volumes of that driver the node can use; the scheduler enforces it (\"node(s) exceed max volume count\").",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/csi-node-v1/"
+      ]
+    },
+    {
+      "id": "va-status",
+      "front": "Which VolumeAttachment fields show whether an attach worked?",
+      "back": "`status.attached` (true or false) and `status.attachError`; `spec.nodeName` and `spec.source.persistentVolumeName` identify the attachment.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/volume-attachment-v1/"
+      ]
+    },
+    {
+      "id": "not-registered",
+      "front": "What does FailedMount \"driver name X not found in the list of registered CSI drivers\" mean?",
+      "back": "The node's kubelet has no registration for driver X: its node plugin Pod or node-driver-registrar is missing or failing on that node.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/sidecar-containers.html",
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/csi-node-v1/"
+      ]
+    }
+  ]
+}

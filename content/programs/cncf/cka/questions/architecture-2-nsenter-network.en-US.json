@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-2-nsenter-network",
+    "stem": "You need to run ip addr inside a container's network namespace from the node, and the container image has no shell. Which approach works?",
+    "options": [
+      {
+        "id": "exec",
+        "text": "kubectl exec <pod> -- ip addr"
+      },
+      {
+        "id": "nsenter",
+        "text": "nsenter --target <host-pid> --net ip addr"
+      },
+      {
+        "id": "chroot",
+        "text": "chroot /proc/<host-pid>/root ip addr"
+      },
+      {
+        "id": "crictl-net",
+        "text": "crictl exec --net-host <id> ip addr"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nsenter",
+    "correct_feedback": "nsenter joins chosen namespaces of a target process and runs a host binary there, so the node's ip tool reports the container's interfaces. crictl inspect gives the host PID.",
+    "incorrect_feedback": "kubectl exec and chroot both need the ip binary inside the image, and chroot does not change the network namespace anyway. crictl exec has no option to run a host binary in the container's network."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man1/nsenter.1.html",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

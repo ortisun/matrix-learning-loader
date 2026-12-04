@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-8-cr-stuck-finalizer",
+    "stem": "A custom resource has had a deletionTimestamp for two days, with finalizers: [backup.example.com/final-snapshot]. The backup operator was uninstalled last week. What is the right first step?",
+    "options": [
+      {
+        "id": "decide",
+        "text": "Decide whether to reinstall the operator or patch the finalizer away"
+      },
+      {
+        "id": "force",
+        "text": "Run kubectl delete with --force --grace-period=0"
+      },
+      {
+        "id": "etcd",
+        "text": "Delete the object's key directly with etcdctl del"
+      },
+      {
+        "id": "crd",
+        "text": "Delete the CRD so its cleanup removes the object"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "decide",
+    "correct_feedback": "The finalizer protects a final snapshot. Either reinstall the operator so it finishes its work, or accept skipping it and remove the finalizer with kubectl patch, setting metadata.finalizers to null.",
+    "incorrect_feedback": "--force does not bypass finalizers for custom resources. Editing etcd behind the API server risks corrupting the watch cache and other state. Deleting the CRD waits on the same finalizer and puts every other object of the type at risk."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/",
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+  ]
+}

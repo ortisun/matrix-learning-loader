@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-parallel-drains-pdb",
+    "stem": "A StatefulSet has three replicas spread over three nodes and a PDB with minAvailable: 2. You start kubectl drain on two of those nodes at the same time in two terminals. What happens?",
+    "options": [
+      {
+        "id": "both",
+        "text": "Both drains evict their replica at once, leaving one running"
+      },
+      {
+        "id": "one",
+        "text": "One eviction is allowed; the second drain retries until it fits"
+      },
+      {
+        "id": "error",
+        "text": "kubectl detects the second drain and exits with a lock error"
+      },
+      {
+        "id": "ignore",
+        "text": "Each drain checks the budget only for Pods on its own node"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "one",
+    "correct_feedback": "Every eviction is checked against the current budget on the API server, so concurrent drains still keep at least two healthy replicas. The second drain gets 429 responses and retries until the evicted replica is healthy again.",
+    "incorrect_feedback": "The budget is enforced centrally on each eviction, not per drain command, so it cannot be bypassed by running drains in parallel, and kubectl has no lock against concurrent drains."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/",
+    "https://kubernetes.io/docs/tasks/run-application/configure-pdb/"
+  ]
+}

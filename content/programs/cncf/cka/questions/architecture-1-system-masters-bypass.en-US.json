@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-1-system-masters-bypass",
+    "stem": "During an audit you find a client certificate with O=system:masters issued to a contractor two months ago. You delete every ClusterRoleBinding that mentions the contractor. Is the access gone?",
+    "options": [
+      {
+        "id": "still-valid",
+        "text": "No: system:masters bypasses RBAC, and the certificate works until it expires"
+      },
+      {
+        "id": "gone-after-restart",
+        "text": "Yes, but only after the next kube-apiserver restart reloads the group"
+      },
+      {
+        "id": "gone",
+        "text": "Yes: without a binding, the system:masters group has no permissions left"
+      },
+      {
+        "id": "revoke-csr",
+        "text": "Yes, provided you also delete the CertificateSigningRequest that issued it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "still-valid",
+    "correct_feedback": "Members of system:masters bypass authorization entirely, and Kubernetes has no certificate revocation. The remedies are rotating the CA or waiting for expiry, which is why system:masters must never be issued to people.",
+    "incorrect_feedback": "Removing bindings has no effect on system:masters, and neither does a restart. Deleting the CSR object only removes the request record; the issued certificate still works."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

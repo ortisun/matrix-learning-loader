@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-running-not-ready",
+    "stem": "Both CoreDNS Pods are Running but 0/1 Ready after someone edited cluster RBAC. Logs show repeated 'forbidden' errors while listing EndpointSlices. What is the impact and the fix?",
+    "options": [
+      {
+        "id": "impact-fix",
+        "text": "kube-dns loses its endpoints; restore list/watch in the system:coredns ClusterRole"
+      },
+      {
+        "id": "liveness",
+        "text": "The liveness probe restarts the Pods until RBAC recovers on its own; no action needed"
+      },
+      {
+        "id": "nothing",
+        "text": "Only metrics break; lookups keep working from CoreDNS's in-memory cache"
+      },
+      {
+        "id": "configmap",
+        "text": "Add a kubeconfig line to the kubernetes plugin so it stops using RBAC"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "impact-fix",
+    "correct_feedback": "The kubernetes plugin reports readiness only after its watches sync. Without list and watch on endpointslices (and services, pods, namespaces, endpoints), it never syncs, the ready plugin returns 503, and the kube-dns Service has no ready endpoints, so lookups fail. Restore the ClusterRole rules, for example from the kubeadm manifest.",
+    "incorrect_feedback": "Liveness (/health) stays green because the process is alive, so nothing restarts and nothing heals by itself. With no ready endpoints, clients cannot reach CoreDNS at all, so its cache does not help. A kubeconfig still authenticates as some identity that RBAC authorizes; it is meant for running CoreDNS outside the cluster."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/",
+    "https://coredns.io/plugins/kubernetes/",
+    "https://coredns.io/plugins/ready/"
+  ]
+}

@@ -1,0 +1,450 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "deck": "architecture-5-raft-and-etcd",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Consensus foundations: Raft, quorum and etcd",
+  "cards": [
+    {
+      "id": "quorum-formula",
+      "front": "How do you compute the quorum of an etcd cluster with n voting members?",
+      "back": "Quorum is a strict majority: floor(n/2) + 1. Three members need 2, five need 3, seven need 4.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "failure-tolerance",
+      "front": "How many member failures does an etcd cluster of n voting members tolerate?",
+      "back": "n minus the quorum, which equals floor((n-1)/2): 1 for three members, 2 for five, 3 for seven.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "why-odd",
+      "front": "Why do etcd clusters use an odd number of members?",
+      "back": "Adding a member to an odd-sized cluster raises the quorum without raising the failure tolerance: four tolerate one failure like three, six tolerate two like five. An odd size also guarantees a majority side in any two-way partition.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "two-members",
+      "front": "Why is a two-member etcd cluster less available than a single member?",
+      "back": "Two members need both votes for a quorum, so either failure stops writes. It tolerates zero failures while having two machines that can fail.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "six-vs-five",
+      "front": "What are the quorum and tolerance of a six-member cluster, and why prefer five?",
+      "back": "Six members need 4 and tolerate 2, exactly like five members (quorum 3, tolerance 2), but with an extra machine to fail and more replication per write.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "max-size",
+      "front": "What maximum etcd cluster size does the etcd project recommend?",
+      "back": "No more than seven members. Larger clusters tolerate more failures, but every write must be replicated to and acknowledged by more machines, so write performance suffers.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "majority-overlap",
+      "front": "What property of majorities makes Raft safe?",
+      "back": "Any two majorities of the same membership share at least one member, so a committed write (on a majority) is always known to some voter in any later election (also a majority).",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "replicated-state-machine",
+      "front": "What is a replicated state machine?",
+      "back": "Each member applies the same ordered log of commands to the same initial state, so all members reach the same state. Consensus decides the order of the log.",
+      "references": [
+        "https://raft.github.io/raft.pdf",
+        "https://raft.github.io/"
+      ]
+    },
+    {
+      "id": "raft-roles",
+      "front": "What are the three roles a Raft member can have?",
+      "back": "Leader (accepts writes and replicates them), follower (passive, answers the leader and candidates), and candidate (a follower that timed out and asks for votes).",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "raft-term",
+      "front": "What is a Raft term?",
+      "back": "A numbered period that starts with an election and has at most one leader. Terms act as a logical clock: a member that sees a higher term adopts it and becomes a follower.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "persisted-vote",
+      "front": "Which Raft state must a member persist before answering, and why?",
+      "back": "Its current term, its vote for that term and its log entries. Persisting them prevents a restarted member from voting twice in one term or forgetting acknowledged entries.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "etcd-timing-defaults",
+      "front": "What are etcd's default heartbeat interval and election timeout?",
+      "back": "`--heartbeat-interval=100` and `--election-timeout=1000`, in milliseconds. All members should use the same values.",
+      "references": [
+        "https://etcd.io/docs/v3.7/tuning/"
+      ]
+    },
+    {
+      "id": "tuning-rule",
+      "front": "How should heartbeat interval and election timeout relate to network round-trip time?",
+      "back": "Heartbeat close to the average round-trip time between members (about 0.5 to 1.5 times it); election timeout at least ten times the round-trip time.",
+      "references": [
+        "https://etcd.io/docs/v3.7/tuning/"
+      ]
+    },
+    {
+      "id": "randomized-timeout",
+      "front": "Why does Raft randomize election timeouts?",
+      "back": "So that one follower usually times out first and collects a majority before others start competing elections, avoiding repeated split votes.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "up-to-date-rule",
+      "front": "When does a Raft member refuse its vote to a candidate?",
+      "back": "When it has already voted for someone else in that term, or when the candidate's log is less up to date: an older last-entry term, or the same last term with a shorter log.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "vote-example",
+      "front": "Follower: last entry term 9. Candidate in term 10: longer log, last entry term 8. Does the follower vote for it?",
+      "back": "No. Last-entry terms are compared first, and 8 is older than 9. Length only breaks ties between equal last terms.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "append-entries-check",
+      "front": "What consistency check does a follower perform on AppendEntries?",
+      "back": "It accepts new entries only if its log contains an entry at `prevLogIndex` with term `prevLogTerm`; otherwise it rejects and the leader retries from an earlier index.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "commit-definition",
+      "front": "When is a Raft log entry committed?",
+      "back": "When the leader has stored an entry of its current term on a majority of members, counting itself. Earlier entries become committed along with it.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "current-term-rule",
+      "front": "Why does a Raft leader count replicas only for entries of its own term?",
+      "back": "An entry from an older term stored on a majority could still be overwritten by a later leader. Committing it indirectly through a new current-term entry avoids that case.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "noop-entry",
+      "front": "What does a newly elected etcd leader append first?",
+      "back": "An empty entry of its own term, which lets it commit earlier entries and learn the commit index quickly.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "next-index",
+      "front": "How does a Raft leader repair a follower whose log diverges?",
+      "back": "It lowers that follower's `nextIndex` after each rejection and resends from earlier until the logs match; the follower then replaces conflicting entries with the leader's.",
+      "references": [
+        "https://raft.github.io/raft.pdf"
+      ]
+    },
+    {
+      "id": "snapshot-catchup",
+      "front": "When does an etcd leader send a full snapshot to a follower?",
+      "back": "When the follower needs log entries the leader has already discarded after a Raft snapshot, for example after a long absence.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "minority-writes",
+      "front": "What happens to writes accepted by an old leader on the minority side of a partition?",
+      "back": "They never commit because the minority has no quorum. When the partition heals, the old leader sees the higher term, steps down, and its uncommitted entries are overwritten.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/failures/"
+      ]
+    },
+    {
+      "id": "checkquorum",
+      "front": "What does Raft's CheckQuorum do in etcd?",
+      "back": "A leader that has not heard from a quorum within an election timeout steps down to follower, so clients stop waiting on a leader that cannot commit.",
+      "references": [
+        "https://etcd.io/docs/v3.7/learning/design-learner/",
+        "https://etcd.io/docs/v3.7/op-guide/failures/"
+      ]
+    },
+    {
+      "id": "prevote",
+      "front": "What problem does etcd's `--pre-vote` (default true) solve?",
+      "back": "A member returning from isolation would otherwise start elections with an inflated term and depose a healthy leader. PreVote asks first whether it could win, without changing terms.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "uncommitted-loss",
+      "front": "Can a write that timed out during an etcd leader change still appear later?",
+      "back": "Yes. If the entry reached the new leader, it gets committed in the new term; otherwise it is discarded. etcd never loses a write it reported as committed.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/failures/"
+      ]
+    },
+    {
+      "id": "linearizable-read",
+      "front": "What does etcd's default (linearizable) read guarantee, and what does it need?",
+      "back": "It reflects every write committed before the read began. It needs a reachable leader that can confirm its leadership with a quorum, using the ReadIndex technique.",
+      "references": [
+        "https://etcd.io/docs/v3.7/learning/api_guarantees/"
+      ]
+    },
+    {
+      "id": "serializable-read",
+      "front": "What is a serializable read in etcd?",
+      "back": "A read answered from one member's local state (`etcdctl get KEY --consistency=s`). It works without quorum but may be stale.",
+      "references": [
+        "https://etcd.io/docs/v3.7/learning/api_guarantees/"
+      ]
+    },
+    {
+      "id": "remove-before-add",
+      "front": "Why remove a failed etcd member before adding its replacement?",
+      "back": "Adding first raises the quorum while the dead member still counts; a failed newcomer then stalls the cluster. Removing first keeps the quorum reachable at every step.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "strict-reconfig",
+      "front": "What does etcd's `--strict-reconfig-check` (default true) do?",
+      "back": "It rejects membership changes that would immediately cause loss of quorum.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/",
+        "https://etcd.io/docs/v3.7/op-guide/runtime-configuration/"
+      ]
+    },
+    {
+      "id": "learner-definition",
+      "front": "What is an etcd learner?",
+      "back": "A non-voting member that receives the leader's log but does not count toward the quorum and cannot become leader. Add one with `etcdctl member add NAME --peer-urls=URL --learner`.",
+      "references": [
+        "https://etcd.io/docs/v3.7/learning/design-learner/"
+      ]
+    },
+    {
+      "id": "learner-promote",
+      "front": "How and when is a learner promoted?",
+      "back": "With `etcdctl member promote MEMBER_ID`, which etcd accepts only once the learner's log is in sync with the leader's; otherwise it returns `can only promote a learner member which is in sync with leader`.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/runtime-configuration/"
+      ]
+    },
+    {
+      "id": "learner-limit",
+      "front": "How many learners does etcd allow at once by default?",
+      "back": "One. Adding another fails with `etcdserver: too many learner members in cluster`.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/runtime-configuration/"
+      ]
+    },
+    {
+      "id": "learner-requests",
+      "front": "Which client requests does an etcd learner serve?",
+      "back": "Only serializable reads and member status calls; it rejects other reads and all writes.",
+      "references": [
+        "https://etcd.io/docs/v3.7/learning/design-learner/"
+      ]
+    },
+    {
+      "id": "wal-and-db",
+      "front": "What are `member/wal` and `member/snap/db` in an etcd data directory?",
+      "back": "`wal` is the write-ahead log of Raft entries, fsynced before acknowledging. `snap/db` is the bbolt backend database holding the key-value data.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "revision",
+      "front": "What is an etcd revision, and how does Kubernetes use it?",
+      "back": "A cluster-wide counter that increases with every write transaction. Kubernetes derives each object's `metadata.resourceVersion` from it, and watches resume from it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "watch-410",
+      "front": "Why does a Kubernetes watch sometimes fail with `410 Gone`?",
+      "back": "The requested resource version was compacted away in etcd. The client must list again and start a new watch.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "compaction-owner",
+      "front": "Who compacts etcd history in a Kubernetes cluster, and how often by default?",
+      "back": "The kube-apiserver, every 5 minutes (`--etcd-compaction-interval`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "fragmentation",
+      "front": "Why does an etcd database file stay large after compaction?",
+      "back": "Compaction frees pages inside the bbolt file for reuse but does not return them to the filesystem. Defragmentation rewrites the file to its in-use size.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "defrag-command",
+      "front": "How do you defragment etcd online and offline?",
+      "back": "Online: `etcdctl defrag` against each member endpoint (or `--cluster`). Offline, with the member stopped: `etcdutl defrag --data-dir DIR`.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "defrag-blocks",
+      "front": "What happens to a member while it is defragmented, and what follows for ordering?",
+      "back": "It blocks reads and writes until it has rebuilt its file. Defragment one member at a time, followers first and the leader last.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "quota-default",
+      "front": "What is etcd's default space quota and suggested maximum?",
+      "back": "`--quota-backend-bytes=0` means 2 GiB. The etcd documentation suggests 8 GiB as the maximum for normal environments.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/",
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "nospace-effect",
+      "front": "What happens when an etcd member exceeds its space quota?",
+      "back": "etcd raises a cluster-wide NOSPACE alarm and accepts only reads and deletes. Kubernetes writes fail with `etcdserver: mvcc: database space exceeded`.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "nospace-recovery",
+      "front": "In what order do you recover from a NOSPACE alarm?",
+      "back": "Remove the cause and compact, defragment every member, then run `etcdctl alarm disarm`. Disarming earlier just lets the alarm fire again.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/",
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "max-request",
+      "front": "Why can a Kubernetes object not exceed about 1.5 MiB?",
+      "back": "etcd's default `--max-request-bytes` limits a single request to 1.5 MiB.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "disk-targets",
+      "front": "Which etcd disk metrics show a disk that is too slow, and what are the targets?",
+      "back": "99th percentile of `etcd_disk_wal_fsync_duration_seconds` below 10 ms, and of `etcd_disk_backend_commit_duration_seconds` below 25 ms.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/",
+        "https://etcd.io/docs/v3.7/metrics/"
+      ]
+    },
+    {
+      "id": "heartbeat-warning",
+      "front": "What does the etcd log message `failed to send out heartbeat on time` usually indicate?",
+      "back": "A slow disk delaying the leader's persistence, then CPU starvation, then network congestion. It often precedes unnecessary leader elections.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    },
+    {
+      "id": "snapshot-count",
+      "front": "What does `--snapshot-count` control, and what value does kubeadm set?",
+      "back": "The number of applied Raft entries between snapshots that let etcd truncate its log. kubeadm sets 10000.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/",
+        "https://etcd.io/docs/v3.7/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "member-list-cmd",
+      "front": "Which etcdctl command shows members, their URLs and learner status?",
+      "back": "`etcdctl member list -w table`.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/runtime-configuration/"
+      ]
+    },
+    {
+      "id": "endpoint-status-cmd",
+      "front": "Which etcdctl command shows the leader, Raft term and database size of every member?",
+      "back": "`etcdctl endpoint status --cluster -w table`. Look at IS LEADER, RAFT TERM, DB SIZE, IN USE and QUOTA.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "endpoint-health-cmd",
+      "front": "What does `etcdctl endpoint health --cluster` check?",
+      "back": "Whether each member can commit a proposal; it prints healthy or unhealthy per endpoint, for example `failed to commit proposal` when quorum is lost.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "move-leader",
+      "front": "How do you transfer etcd leadership before maintenance?",
+      "back": "`etcdctl move-leader TARGET_MEMBER_ID`, sent to the current leader's endpoint.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "force-new-cluster",
+      "front": "What does etcd's `--force-new-cluster` flag do?",
+      "back": "It starts the member as a new one-member cluster with its existing data, discarding the old membership. It is a disaster-recovery tool; remove the flag after use.",
+      "references": [
+        "https://etcd.io/docs/v3.7/op-guide/recovery/"
+      ]
+    },
+    {
+      "id": "cluster-id-mismatch",
+      "front": "What does the etcd warning `request ignored (cluster ID mismatch)` mean?",
+      "back": "A member of another (often older) cluster with overlapping peer addresses is contacting this cluster. Stop the stale process and keep peer URLs distinct.",
+      "references": [
+        "https://etcd.io/docs/v3.7/faq/"
+      ]
+    }
+  ]
+}

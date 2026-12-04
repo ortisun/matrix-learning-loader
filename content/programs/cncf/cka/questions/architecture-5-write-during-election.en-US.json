@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-write-during-election",
+    "stem": "During an etcd leader failure, a `kubectl apply` times out. Afterwards the object sometimes shows the new value and sometimes the old one. Why is either outcome possible?",
+    "options": [
+      {
+        "id": "maybe-replicated",
+        "text": "The entry may have reached the next leader, which then commits it, or it is discarded"
+      },
+      {
+        "id": "lost-committed",
+        "text": "etcd can roll back writes that it already committed when a new leader is elected"
+      },
+      {
+        "id": "client-retry",
+        "text": "kubectl keeps retrying the request in the background after it reports the timeout"
+      },
+      {
+        "id": "duplicate",
+        "text": "The API server wrote to two etcd members, which disagree until the next compaction runs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "maybe-replicated",
+    "correct_feedback": "A timed-out write was not acknowledged as committed. If the new leader already held the entry, it commits it in its term; if not, the entry disappears. etcd never loses an entry that was reported as committed.",
+    "incorrect_feedback": "etcd never rolls back an entry it reported as committed. kubectl reports the failure and does not retry in the background. The API server sends one request to etcd and Raft replicates it; members never hold divergent committed values."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/failures/"
+  ]
+}

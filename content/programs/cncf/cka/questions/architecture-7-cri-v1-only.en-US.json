@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-cri-v1-only",
+    "stem": "After upgrading a node's kubelet, the node never registers and the kubelet log says the runtime does not implement runtime.v1.RuntimeService. The runtime is an old build that only serves CRI v1alpha2. What is the cause?",
+    "options": [
+      {
+        "id": "tls",
+        "text": "Since v1.26 the kubelet requires mutual TLS on the CRI socket"
+      },
+      {
+        "id": "cgroup",
+        "text": "The kubelet and the runtime disagree on the cgroup driver in use"
+      },
+      {
+        "id": "v1-required",
+        "text": "Since v1.26 the kubelet requires CRI v1 and rejects a v1alpha2-only runtime"
+      },
+      {
+        "id": "cni",
+        "text": "/etc/cni/net.d is empty, so the runtime refuses CRI connections"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "v1-required",
+    "correct_feedback": "Kubernetes removed support for CRI v1alpha2 in v1.26. A runtime that answers Unimplemented for the runtime.v1 package cannot serve the kubelet, so the node does not register. Upgrade the runtime.",
+    "incorrect_feedback": "The CRI socket is a local Unix socket without TLS. A cgroup driver mismatch and a missing CNI config surface after the CRI handshake has succeeded, not as an unknown runtime.v1 service."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+    "https://github.com/kubernetes/cri-api"
+  ]
+}

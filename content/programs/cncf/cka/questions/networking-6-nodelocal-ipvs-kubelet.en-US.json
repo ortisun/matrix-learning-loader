@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-nodelocal-ipvs-kubelet",
+    "stem": "You deploy NodeLocal DNSCache on a cluster whose kube-proxy runs in IPVS mode. What else must you change?",
+    "options": [
+      {
+        "id": "kubelet",
+        "text": "Set each kubelet's clusterDNS to the cache's link-local address"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing, since the cache binds the kube-dns ClusterIP in every mode"
+      },
+      {
+        "id": "coredns",
+        "text": "Remove the forward plugin from CoreDNS so misses stay in the cache"
+      },
+      {
+        "id": "service",
+        "text": "Delete the kube-dns Service so its ClusterIP is free for the cache"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet",
+    "correct_feedback": "In IPVS mode the kube-dns ClusterIP is already bound to the IPVS interface, so the cache can listen only on its link-local address, such as 169.254.20.10. Pods must be told to use it through the kubelet's clusterDNS, and only Pods created afterwards pick it up.",
+    "incorrect_feedback": "Binding the ClusterIP is what makes iptables mode transparent; IPVS mode prevents it. CoreDNS still needs forward for external names. The kube-dns Service must stay; other components and the fallback path use it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/"
+  ]
+}

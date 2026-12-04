@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-csi-volumeattachment-error",
+    "stem": "A Pod waits with FailedAttachVolume. kubectl describe volumeattachment shows status.attached: false and an attachError from the cloud API saying the instance has reached its maximum number of disks. Which layer is failing?",
+    "options": [
+      {
+        "id": "node",
+        "text": "CSI Node: NodeStageVolume, called by the kubelet"
+      },
+      {
+        "id": "cri",
+        "text": "CRI: RunPodSandbox, which attaches volumes to the sandbox"
+      },
+      {
+        "id": "cni",
+        "text": "CNI: the plugin that connects the node to the storage network"
+      },
+      {
+        "id": "controller",
+        "text": "CSI Controller: ControllerPublishVolume by the attacher"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "controller",
+    "correct_feedback": "VolumeAttachment status is written by the external-attacher after ControllerPublishVolume. The error is from the attach step; the scheduler's volume limit from CSINode should normally prevent this.",
+    "incorrect_feedback": "Staging happens only after a successful attach. The sandbox is created after volumes are mounted, and CRI never attaches disks. CNI does not connect nodes to cloud disks."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/volume-attachment-v1/",
+    "https://kubernetes-csi.github.io/docs/sidecar-containers.html"
+  ]
+}

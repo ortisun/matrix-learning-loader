@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-stacked-local-member-down",
+    "stem": "In a stacked cluster, the etcd member on cp3 crashed while cp3's API server process keeps running. The load balancer uses a plain TCP check on port 6443. What do users notice?",
+    "options": [
+      {
+        "id": "intermittent",
+        "text": "Requests that the load balancer routes to cp3's API server fail"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing, because cp3's API server fails over to the other members"
+      },
+      {
+        "id": "total-outage",
+        "text": "Every request fails, because etcd lost its quorum"
+      },
+      {
+        "id": "read-only",
+        "text": "All writes fail, while reads succeed on every API server"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "intermittent",
+    "correct_feedback": "cp3's API server only talks to its local member, so it cannot serve requests, but its port is open and the TCP check keeps it in rotation. An HTTPS /readyz check would remove it.",
+    "incorrect_feedback": "Stacked API servers do not fail over to other members. Two of three members still form a quorum, so the other API servers work normally, for reads and writes alike."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/",
+    "https://kubernetes.io/docs/reference/using-api/health-checks/"
+  ]
+}

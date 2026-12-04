@@ -1,0 +1,514 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "deck": "architecture-3-kubeadm",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "kubeadm: create and manage clusters",
+  "cards": [
+    {
+      "id": "what-kubeadm-does",
+      "front": "What is kubeadm's job, and what does it deliberately leave out?",
+      "back": "It bootstraps a minimal, conformant cluster on prepared machines: certificates, kubeconfigs, control plane static Pods, local etcd, bootstrap tokens, CoreDNS and kube-proxy. It does not provision machines, install the runtime or packages, configure load balancers or install a CNI plugin.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "init-phase-list",
+      "front": "List the kubeadm init phases in order (v1.37).",
+      "back": "preflight, certs, kubeconfig, etcd, control-plane, kubelet-start, wait-control-plane, upload-config, upload-certs, mark-control-plane, bootstrap-token, kubelet-finalize, addon, show-join-command.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init-phase/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "run-one-phase",
+      "front": "How do you run a single kubeadm init phase, for example only the API server certificate?",
+      "back": "`kubeadm init phase certs apiserver` (generally `kubeadm init phase <phase> [subphase]`). `kubeadm init phase --help` lists phases.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init-phase/"
+      ]
+    },
+    {
+      "id": "skip-phases",
+      "front": "How do you run kubeadm init without installing kube-proxy?",
+      "back": "`kubeadm init --skip-phases=addon/kube-proxy`, or `skipPhases: [addon/kube-proxy]` in InitConfiguration.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "preflight-checks",
+      "front": "Name four things kubeadm init's preflight phase checks.",
+      "back": "Running as root, CPU (2) and memory (about 1700 MB) on a control plane, required ports free (6443, 10257, 10259, 2379, 2380, 10250), empty manifest and etcd directories, a reachable CRI socket, swap (warning) and net.ipv4.ip_forward = 1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "ignore-preflight",
+      "front": "How do you ignore one specific preflight error, such as too few CPUs in a lab?",
+      "back": "`--ignore-preflight-errors=NumCPU` (comma-separated check names; `all` ignores everything and should be avoided). In a file: nodeRegistration.ignorePreflightErrors.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "wait-control-plane-default",
+      "front": "What does wait-control-plane check in v1.37, and what is its default timeout?",
+      "back": "The kubelet's /healthz on port 10248, then the API server /livez, controller manager /healthz and scheduler /livez. Both waits default to 4 minutes (timeouts.kubeletHealthCheck and timeouts.controlPlaneComponentHealthCheck).",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm",
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "init-dry-run",
+      "front": "What does `kubeadm init --dry-run` do?",
+      "back": "Runs the workflow without changing the host: it writes would-be files to a temporary directory and prints the manifests and API calls it would make.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "certs-reuse",
+      "front": "How do you make kubeadm use your own CA?",
+      "back": "Place `ca.crt` and `ca.key` in /etc/kubernetes/pki before `kubeadm init`. The certs phase reuses existing files and signs everything else with them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "init-kubeconfig-files",
+      "front": "Which kubeconfig files does the kubeconfig phase of kubeadm init write?",
+      "back": "/etc/kubernetes/admin.conf, super-admin.conf, kubelet.conf, controller-manager.conf and scheduler.conf.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init-phase/",
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "kubelet-start-files",
+      "front": "Which files does the kubelet-start phase write on a kubeadm node?",
+      "back": "/var/lib/kubelet/config.yaml (KubeletConfiguration), /var/lib/kubelet/kubeadm-flags.env (KUBELET_KUBEADM_ARGS) and /var/lib/kubelet/instance-config.yaml (per-node settings such as the CRI socket); then it (re)starts the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "mark-control-plane",
+      "front": "What does the mark-control-plane phase add to the node?",
+      "back": "The label `node-role.kubernetes.io/control-plane` (plus `node.kubernetes.io/exclude-from-external-load-balancers`) and the taint `node-role.kubernetes.io/control-plane:NoSchedule`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "untaint-single-node",
+      "front": "How do you allow regular Pods on a single-node kubeadm cluster?",
+      "back": "`kubectl taint nodes <node> node-role.kubernetes.io/control-plane:NoSchedule-`",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "upload-config-cms",
+      "front": "Which ConfigMaps does the upload-config phase create?",
+      "back": "`kube-system/kubeadm-config` (ClusterConfiguration) and `kube-system/kubelet-config` (KubeletConfiguration).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "addon-phase",
+      "front": "Which add-ons does kubeadm init install?",
+      "back": "CoreDNS (a Deployment with the kube-dns Service) and kube-proxy (a DaemonSet with its ConfigMap). No CNI plugin.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "after-init-kubectl",
+      "front": "As a regular user, how do you set up kubectl after kubeadm init?",
+      "back": "`mkdir -p $HOME/.kube`, `sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config`, `sudo chown $(id -u):$(id -g) $HOME/.kube/config`. As root: `export KUBECONFIG=/etc/kubernetes/admin.conf`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "api-version",
+      "front": "Which kubeadm configuration apiVersion does Kubernetes v1.37 support?",
+      "back": "Only `kubeadm.k8s.io/v1beta4` (introduced in v1.31). v1beta3 is rejected as an old API spec; `kubeadm.k8s.io/v1` is experimental and needs --allow-experimental-api.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "migrate",
+      "front": "How do you convert an old kubeadm configuration file to a newer API version?",
+      "back": "`kubeadm config migrate --old-config old.yaml --new-config new.yaml`, run with a kubeadm release that still reads the old version (v1.36 for v1beta3).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-config/"
+      ]
+    },
+    {
+      "id": "init-vs-cluster",
+      "front": "InitConfiguration vs ClusterConfiguration: what goes where?",
+      "back": "InitConfiguration: per-node and per-run settings (nodeRegistration, localAPIEndpoint, bootstrapTokens, certificateKey, skipPhases, patches, timeouts). ClusterConfiguration: cluster-wide settings (version, controlPlaneEndpoint, networking, etcd, component extraArgs, certSANs, certificate lifetimes).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "stored-config",
+      "front": "Which kubeadm configuration kinds are stored in the cluster after init?",
+      "back": "ClusterConfiguration (ConfigMap kubeadm-config), KubeletConfiguration (kubelet-config) and KubeProxyConfiguration (kube-proxy). InitConfiguration and JoinConfiguration are not stored.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "kubelet-config-group",
+      "front": "What is the apiVersion of the KubeletConfiguration document in a kubeadm file?",
+      "back": "`kubelet.config.k8s.io/v1beta1`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "kubeproxy-config-group",
+      "front": "What is the apiVersion of the KubeProxyConfiguration document?",
+      "back": "`kubeproxy.config.k8s.io/v1alpha1`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "extraargs-format",
+      "front": "How are component extra flags written in v1beta4?",
+      "back": "As a list of name/value pairs: `extraArgs: [{name: audit-log-maxage, value: \"30\"}]`. v1beta3 used a map. The same applies to nodeRegistration.kubeletExtraArgs.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "mix-config",
+      "front": "Which flags can be combined with `kubeadm init --config`?",
+      "back": "Only operational ones: --upload-certs, --dry-run, --ignore-preflight-errors, --node-name, --kubeconfig, --v and any --skip-* flag. Others fail with \"can not mix '--config' with arguments\".",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "print-defaults",
+      "front": "How do you print all init defaults including the kubelet configuration?",
+      "back": "`kubeadm config print init-defaults --component-configs KubeletConfiguration` (add KubeProxyConfiguration as needed).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-config/"
+      ]
+    },
+    {
+      "id": "config-validate",
+      "front": "How do you check a kubeadm config file without side effects?",
+      "back": "`kubeadm config validate --config kubeadm.yaml`",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-config/"
+      ]
+    },
+    {
+      "id": "images-pull",
+      "front": "How do you pre-pull control plane images before init?",
+      "back": "`kubeadm config images pull --config kubeadm.yaml` (list them with `kubeadm config images list`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-config/"
+      ]
+    },
+    {
+      "id": "default-service-cidr",
+      "front": "What are kubeadm's default Service CIDR, kubernetes Service IP and DNS Service IP?",
+      "back": "Service CIDR 10.96.0.0/12; `kubernetes.default` gets 10.96.0.1 (first address); the cluster DNS Service gets 10.96.0.10 (tenth address).",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "pod-network-cidr",
+      "front": "What does `--pod-network-cidr` (networking.podSubnet) change?",
+      "back": "kubeadm passes --allocate-node-cidrs=true and --cluster-cidr to the controller manager, so each node gets spec.podCIDR, and sets kube-proxy's clusterCIDR. It must match the CNI plugin's network.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "control-plane-endpoint",
+      "front": "Why set controlPlaneEndpoint even on a single control plane node?",
+      "back": "It puts a stable DNS name or load balancer address into kubeconfigs, cluster-info and the API server certificate. Without it, joining another control plane node is refused.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "cert-validity-fields",
+      "front": "Which v1beta4 fields set certificate lifetimes, and their defaults?",
+      "back": "ClusterConfiguration.certificateValidityPeriod (8760h, one year) and caCertificateValidityPeriod (87600h, ten years).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "patch-targets",
+      "front": "Which targets can kubeadm patches modify?",
+      "back": "etcd, kube-apiserver, kube-controller-manager, kube-scheduler, kubeletconfiguration, corednsdeployment, kubeproxydaemonset. File name: target[suffix][+strategic|merge|json].yaml.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/control-plane-flags/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "reconfigure",
+      "front": "How do you make a component flag change survive kubeadm upgrades?",
+      "back": "Put it in ClusterConfiguration (for example apiServer.extraArgs) in the kubeadm-config ConfigMap or in patches, and apply it to the node's manifest. Hand edits to manifests are overwritten on upgrade.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-reconfigure/"
+      ]
+    },
+    {
+      "id": "notready-cni",
+      "front": "Why is a node NotReady right after kubeadm init?",
+      "back": "No CNI plugin is installed, so the runtime reports NetworkReady=false (\"cni plugin not initialized\") and the kubelet sets Ready=False. Install exactly one network plugin.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "coredns-pending",
+      "front": "Why does CoreDNS stay Pending until the CNI plugin is installed?",
+      "back": "The NotReady node carries the node.kubernetes.io/not-ready taint and CoreDNS needs Pod networking; control plane static Pods run anyway because they use hostNetwork.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "cni-paths",
+      "front": "Where does a CNI plugin install its configuration and binaries on a node?",
+      "back": "Configuration in /etc/cni/net.d, binaries in /opt/cni/bin.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "join-worker-command",
+      "front": "What is the shape of a worker join command?",
+      "back": "`kubeadm join <endpoint>:6443 --token <id.secret> --discovery-token-ca-cert-hash sha256:<hex>`",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/"
+      ]
+    },
+    {
+      "id": "print-join",
+      "front": "How do you print a fresh worker join command?",
+      "back": "`kubeadm token create --print-join-command` on a control plane node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "token-ttl",
+      "front": "What is a kubeadm bootstrap token's default TTL, and what does --ttl 0 mean?",
+      "back": "24 hours (24h0m0s). --ttl 0 means the token never expires.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "token-commands",
+      "front": "Which kubeadm token subcommands exist?",
+      "back": "create, list, delete, generate (prints a random token without creating it).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "token-usages",
+      "front": "What are the default usages and extra group of a kubeadm token?",
+      "back": "Usages: signing and authentication. Group: system:bootstrappers:kubeadm:default-node-token.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/"
+      ]
+    },
+    {
+      "id": "ca-hash-command",
+      "front": "How do you compute the discovery CA hash on a control plane node?",
+      "back": "`openssl x509 -pubkey -in /etc/kubernetes/pki/ca.crt | openssl rsa -pubin -outform der 2>/dev/null | openssl dgst -sha256 -hex | sed 's/^.* //'` (use `openssl pkey -pubin` for ECDSA keys).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/"
+      ]
+    },
+    {
+      "id": "hash-error",
+      "front": "What does the join error \"none of the public keys ... are pinned\" mean?",
+      "back": "The CA in cluster-info does not match --discovery-token-ca-cert-hash, typically a stale hash from a rebuilt cluster. Recompute it from the current ca.crt.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "token-error",
+      "front": "What does the join error \"token id ... is invalid for this cluster or it has expired\" mean?",
+      "back": "No valid token with that ID exists (expired and cleaned up, or deleted). Create a new one with `kubeadm token create --print-join-command`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/"
+      ]
+    },
+    {
+      "id": "join-worker-phases",
+      "front": "Which phases run during a worker join?",
+      "back": "preflight (including discovery), kubelet-start (bootstrap-kubelet.conf, config.yaml, kubeadm-flags.env, start the kubelet) and kubelet-wait-bootstrap (TLS bootstrap completes and kubelet.conf is written).",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join-phase/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "bootstrap-kubelet-conf",
+      "front": "What is /etc/kubernetes/bootstrap-kubelet.conf?",
+      "back": "A temporary kubeconfig that carries the bootstrap token. The kubelet uses it once to obtain its client certificate, then uses /etc/kubernetes/kubelet.conf.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "cp-join-command",
+      "front": "What do you add to a join command to join a control plane node with uploaded certificates?",
+      "back": "`--control-plane --certificate-key <64 hex characters>`",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "upload-certs-ttl",
+      "front": "How long does the kubeadm-certs Secret live, and how do you re-create it?",
+      "back": "Two hours. Re-create it with `kubeadm init phase upload-certs --upload-certs`, which prints a new certificate key.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "upload-certs-files",
+      "front": "Which files does --upload-certs share with joining control plane nodes?",
+      "back": "ca.crt/key, front-proxy-ca.crt/key, sa.key/sa.pub and etcd/ca.crt/key (or the external etcd client files).",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "cp-join-phases",
+      "front": "Which extra phases run when joining a control plane node?",
+      "back": "control-plane-prepare (download-certs, certs, kubeconfig, control-plane), etcd-join, control-plane-join (mark-control-plane) and wait-control-plane, around the usual kubelet-start.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join-phase/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "cp-join-requirement",
+      "front": "What must the first control plane have been initialized with to accept more control plane nodes?",
+      "back": "controlPlaneEndpoint. Otherwise join fails: \"unable to add a new control plane instance to a cluster that doesn't have a stable controlPlaneEndpoint address\".",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "check-expiration",
+      "front": "Which command shows kubeadm certificate expiry, and what columns does it print?",
+      "back": "`kubeadm certs check-expiration`: CERTIFICATE, EXPIRES, RESIDUAL TIME, CERTIFICATE AUTHORITY, EXTERNALLY MANAGED, followed by a table for the CAs.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "renew-all",
+      "front": "How do you renew all kubeadm-managed certificates on a control plane node?",
+      "back": "`kubeadm certs renew all`, then restart kube-apiserver, kube-controller-manager, kube-scheduler and etcd (move their manifests out and back) and recopy admin.conf. Repeat on each control plane node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "upgrade-renewal",
+      "front": "When are kubeadm certificates renewed automatically?",
+      "back": "During `kubeadm upgrade apply` and `kubeadm upgrade node`, unless --certificate-renewal=false is passed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "renew-keeps-sans",
+      "front": "Why can kubeadm certs renew not add a SAN to the API server certificate?",
+      "back": "Renewal copies subject and SANs from the existing certificate, not from kubeadm-config. Regenerate instead: update certSANs, move apiserver.crt/key away, run `kubeadm init phase certs apiserver --config <file>`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-reconfigure/"
+      ]
+    },
+    {
+      "id": "admin-vs-super",
+      "front": "admin.conf vs super-admin.conf?",
+      "back": "admin.conf: kubernetes-admin in group kubeadm:cluster-admins, bound to cluster-admin by RBAC. super-admin.conf: group system:masters, bypasses RBAC; break-glass only, created on the init node (since v1.29).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "kubeconfig-user",
+      "front": "How do you generate a certificate-based kubeconfig for another user with kubeadm?",
+      "back": "`kubeadm kubeconfig user --client-name=<user> --org=<group> [--validity-period=720h] --config <file>`; then bind RBAC to the user or group.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "reset-phases",
+      "front": "Which phases does kubeadm reset run?",
+      "back": "preflight, remove-etcd-member (control plane with local etcd) and cleanup-node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/",
+        "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+      ]
+    },
+    {
+      "id": "reset-leftovers",
+      "front": "What does kubeadm reset NOT clean up?",
+      "back": "CNI configuration (/etc/cni/net.d), packet filtering rules (iptables, nftables, IPVS) and kubeconfig files such as $HOME/.kube/config.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/"
+      ]
+    },
+    {
+      "id": "remove-node-order",
+      "front": "What is the order to remove a worker from a kubeadm cluster?",
+      "back": "`kubectl drain <node> --ignore-daemonsets`, `kubectl delete node <node>`, then `kubeadm reset -f` on the node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+      ]
+    }
+  ]
+}

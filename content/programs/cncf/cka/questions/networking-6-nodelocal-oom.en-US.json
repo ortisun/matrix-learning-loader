@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-nodelocal-oom",
+    "stem": "node-local-dns containers on some nodes are occasionally OOM-killed. Each time, every Pod on that node loses DNS for a short while. Why does the kill cause an outage rather than a fallback?",
+    "options": [
+      {
+        "id": "rules",
+        "text": "A killed container leaves its packet rules pointing at a dead listener"
+      },
+      {
+        "id": "coredns",
+        "text": "The OOM kill also restarts the CoreDNS Deployment on that node"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet rewrites every Pod's resolv.conf while the cache restarts"
+      },
+      {
+        "id": "daemonset",
+        "text": "DaemonSet Pods are not restarted after an OOM kill without a new rollout"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rules",
+    "correct_feedback": "The cache cleans up its interface and rules only on a graceful shutdown. After an OOM kill, the rules still steer DNS to the local address with nothing behind it. Size the memory limit from measured peaks.",
+    "incorrect_feedback": "CoreDNS is a separate Deployment and is unaffected. The kubelet does not rewrite resolv.conf for running Pods. DaemonSet containers restart like any other container, which is why the outage is short."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/"
+  ]
+}

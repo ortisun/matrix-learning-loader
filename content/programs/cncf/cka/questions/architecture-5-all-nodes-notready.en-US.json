@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-all-nodes-notready",
+    "stem": "At 02:00 every node in the cluster turns NotReady within a minute, but all control plane Pods are running and healthy on the nodes. What is the most likely cause, and what does the node lifecycle controller do?",
+    "options": [
+      {
+        "id": "kubelets-crash",
+        "text": "Every kubelet crashed after an update; the controller evicts all Pods after five minutes"
+      },
+      {
+        "id": "lb-outage",
+        "text": "The endpoint is down for kubelets; with no healthy node, the controller skips evictions"
+      },
+      {
+        "id": "etcd-quorum",
+        "text": "etcd lost quorum; the controller marks every node NotReady and deletes their Pods"
+      },
+      {
+        "id": "cni",
+        "text": "The CNI plugin crashed on all nodes; the controller cordons every node to stop scheduling"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lb-outage",
+    "correct_feedback": "Kubelets report through the shared endpoint, so its loss silences them all at once while the control plane itself stays healthy. When no node in the cluster is healthy, the node controller assumes a connectivity problem and skips evictions.",
+    "incorrect_feedback": "Simultaneous kubelet crashes on every node are unlikely, and evictions would be suppressed anyway. With lost quorum the controller could not write NotReady status. A CNI failure does not stop kubelet heartbeats."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/architecture/nodes/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-2-burstable-cgroup-path",
+    "stem": "Using the systemd cgroup driver, where in the cgroup tree do you find a container of a Burstable Pod?",
+    "options": [
+      {
+        "id": "system-slice",
+        "text": "system.slice/containerd.service/cri-containerd-<id>"
+      },
+      {
+        "id": "kubelet",
+        "text": "system.slice/kubelet.service/kubepods-pod<uid>.slice"
+      },
+      {
+        "id": "burstable-slice",
+        "text": "kubepods.slice/kubepods-burstable.slice/…-pod<uid>.slice"
+      },
+      {
+        "id": "root",
+        "text": "kubepods.slice/kubepods-pod<uid>.slice, as for Guaranteed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "burstable-slice",
+    "correct_feedback": "The kubelet creates kubepods.slice with one slice per QoS class for Burstable and BestEffort Pods and a slice per Pod inside it; the runtime puts each container in its own cri-containerd-<id>.scope there.",
+    "incorrect_feedback": "containerd.service holds the daemon and shims, not the containers' cgroups. The kubelet's service cgroup holds only the kubelet. Only Guaranteed Pod slices sit directly under kubepods.slice."
+  },
+  "references": [
+    "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd.slice.html"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-remove-node-order",
+    "stem": "You are decommissioning worker w3. Which order avoids disruption and leaves no stale objects?",
+    "options": [
+      {
+        "id": "reset-first",
+        "text": "kubeadm reset -f on w3 first, then kubectl drain w3 and kubectl delete node w3"
+      },
+      {
+        "id": "delete-first",
+        "text": "kubectl delete node w3, then kubectl drain w3, then kubeadm reset"
+      },
+      {
+        "id": "order",
+        "text": "kubectl drain w3 --ignore-daemonsets, kubectl delete node w3, kubeadm reset on w3"
+      },
+      {
+        "id": "reset-only",
+        "text": "kubeadm reset on w3 alone, since its cleanup phase also deletes the Node object"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "order",
+    "correct_feedback": "Draining evicts Pods while the node still runs them, deleting the Node removes it from the API, and reset cleans the machine.",
+    "incorrect_feedback": "Resetting first kills Pods abruptly, without graceful termination or PodDisruptionBudgets. A deleted Node cannot be drained. reset never calls the API to delete the Node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+  ]
+}

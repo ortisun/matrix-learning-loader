@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-order-mount-before-sandbox",
+    "stem": "A Pod with a CSI PVC is stuck in ContainerCreating. crictl pods on the node shows no sandbox for it. Which layer do you investigate first?",
+    "options": [
+      {
+        "id": "cni",
+        "text": "CNI, since the sandbox never received an IP address"
+      },
+      {
+        "id": "csi",
+        "text": "CSI, since volumes are mounted before RunPodSandbox"
+      },
+      {
+        "id": "image",
+        "text": "The image pull, since no container has been created"
+      },
+      {
+        "id": "app",
+        "text": "The application, via kubectl logs --previous on the Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "csi",
+    "correct_feedback": "The kubelet waits for attach and mount before creating the sandbox. No sandbox plus a volume means look at FailedAttachVolume or FailedMount events, VolumeAttachment and the node plugin.",
+    "incorrect_feedback": "A CNI failure happens during RunPodSandbox and leaves FailedCreatePodSandBox events, but here no sandbox was even attempted. Image pulls and application logs come after the sandbox exists."
+  },
+  "references": [
+    "https://github.com/container-storage-interface/spec/blob/master/spec.md",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+  ]
+}

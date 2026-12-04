@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-defrag-scope",
+    "stem": "On control plane node cp1 you run `etcdctl --endpoints=https://127.0.0.1:2379 ... defrag`. What does this defragment?",
+    "options": [
+      {
+        "id": "whole-cluster",
+        "text": "Every member, because a defrag request is replicated through Raft like a write"
+      },
+      {
+        "id": "cp1-only",
+        "text": "Only cp1's member; every other member needs its own defrag run against it"
+      },
+      {
+        "id": "leader-only",
+        "text": "Only the leader, which then streams a compact snapshot to every follower"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing; defragmentation only works offline with etcdutl on a stopped member"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cp1-only",
+    "correct_feedback": "etcdctl defrag acts on the endpoints you name. Run it against each member, or use --cluster to target all of them; etcd documents that the request is applied only to the local node.",
+    "incorrect_feedback": "Defragmentation rewrites a member's own database file and is not a Raft operation. Followers do not receive snapshots because of a defragmentation. Online defragmentation works with etcdctl; etcdutl defrag is the offline alternative."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+  ]
+}

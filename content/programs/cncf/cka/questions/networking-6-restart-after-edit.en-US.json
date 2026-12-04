@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-restart-after-edit",
+    "stem": "During the exam you edit the coredns ConfigMap and want the change active immediately and verified. Which sequence is appropriate?",
+    "options": [
+      {
+        "id": "rollout",
+        "text": "kubectl -n kube-system rollout restart deploy coredns, then check rollout status"
+      },
+      {
+        "id": "delete-svc",
+        "text": "kubectl -n kube-system delete svc kube-dns, then recreate it from its saved manifest"
+      },
+      {
+        "id": "kubelet",
+        "text": "systemctl restart kubelet on every node, then check the CoreDNS Pods"
+      },
+      {
+        "id": "delete-cm",
+        "text": "kubectl -n kube-system delete cm coredns, so kubeadm regenerates it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rollout",
+    "correct_feedback": "A rollout restart creates new CoreDNS Pods that read the current Corefile at start-up, without waiting for volume sync and reload. kubectl rollout status confirms both replicas became Ready, which also proves the Corefile parses; then a lookup from a Pod verifies the behaviour.",
+    "incorrect_feedback": "Recreating the Service does not make CoreDNS reread its configuration and risks changing the DNS address. Restarting kubelets does not reload CoreDNS. kubeadm does not regenerate a deleted ConfigMap by itself, so CoreDNS would lose its configuration."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+  ]
+}

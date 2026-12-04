@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-stub-domain-syntax",
+    "stem": "You must send every query for the zone acme.local to 10.150.0.53 and 10.150.0.54, without changing how other names are resolved. Which Corefile change does that?",
+    "options": [
+      {
+        "id": "replace-forward",
+        "text": "In .:53, change the main line to forward . 10.150.0.53 10.150.0.54"
+      },
+      {
+        "id": "kubernetes-zone",
+        "text": "Add acme.local to the zones on the kubernetes plugin line in .:53"
+      },
+      {
+        "id": "rewrite",
+        "text": "Add rewrite name suffix .acme.local .cluster.local to the .:53 block"
+      },
+      {
+        "id": "block",
+        "text": "Add a block: acme.local:53 { forward . 10.150.0.53 10.150.0.54 }"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "block",
+    "correct_feedback": "A stub domain is a server block for the zone with its own forward (errors and cache can be added too). Longest-zone matching sends acme.local names there, while the .:53 block keeps handling everything else. Use IP addresses for the upstreams.",
+    "incorrect_feedback": "Replacing the main forward would send all external names to the corporate servers. The kubernetes plugin would become authoritative for acme.local and answer NXDOMAIN for names it does not know. A suffix rewrite would make CoreDNS look the names up as cluster names, not ask the corporate servers."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/",
+    "https://coredns.io/plugins/forward/"
+  ]
+}

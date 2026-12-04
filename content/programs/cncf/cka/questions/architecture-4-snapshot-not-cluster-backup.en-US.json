@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-snapshot-not-cluster-backup",
+    "stem": "A team restores last night's etcd snapshot onto rebuilt control plane machines after a disk loss, with freshly generated certificates from a new kubeadm init. Nodes cannot rejoin and ServiceAccount tokens are rejected. What did their backup miss?",
+    "options": [
+      {
+        "id": "pki",
+        "text": "The CA keys and sa.key stored in /etc/kubernetes/pki"
+      },
+      {
+        "id": "wal",
+        "text": "The etcd write-ahead log, which snapshots leave out"
+      },
+      {
+        "id": "pv",
+        "text": "The PersistentVolume data of the stateful workloads"
+      },
+      {
+        "id": "images",
+        "text": "The container images cached on the control plane"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pki",
+    "correct_feedback": "An etcd snapshot holds API objects only. The restored cluster must keep the same cluster CA, etcd CA and service account signing key, or nodes, kubeconfigs and tokens issued by the old CA and key are no longer trusted.",
+    "incorrect_feedback": "A snapshot is complete without a separate WAL. Volume data and images are also outside etcd, but neither explains rejected tokens and nodes that cannot authenticate."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+  ]
+}

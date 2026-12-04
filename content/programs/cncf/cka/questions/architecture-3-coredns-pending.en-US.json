@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-coredns-pending",
+    "stem": "Why do the CoreDNS Pods stay Pending after kubeadm init until a CNI plugin is installed, while the API server Pod runs?",
+    "options": [
+      {
+        "id": "image",
+        "text": "The kubelet delays pulling the CoreDNS image until a CNI configuration file appears"
+      },
+      {
+        "id": "rbac",
+        "text": "CoreDNS cannot start without RBAC to list Services and EndpointSlices, which the CNI manifest creates"
+      },
+      {
+        "id": "quota",
+        "text": "kubeadm adds a ResourceQuota to kube-system from which only static Pods with priority system-node-critical are exempt"
+      },
+      {
+        "id": "taint",
+        "text": "The NotReady node has the not-ready taint and CoreDNS needs Pod networking; static Pods use hostNetwork"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "taint",
+    "correct_feedback": "The scheduler will not place CoreDNS on a node tainted node.kubernetes.io/not-ready. Static Pods are started by the kubelet directly with hostNetwork: true and do not go through the scheduler.",
+    "incorrect_feedback": "Image pulls do not wait for the CNI, kubeadm creates CoreDNS's RBAC itself in the addon phase, and kubeadm creates no ResourceQuota."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

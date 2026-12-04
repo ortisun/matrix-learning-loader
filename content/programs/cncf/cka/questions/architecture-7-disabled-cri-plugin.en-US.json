@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-disabled-cri-plugin",
+    "stem": "On a new node, containerd was installed from Docker's packages. The kubelet fails with \"unknown service runtime.v1.RuntimeService\" although containerd is running. What fixes it?",
+    "options": [
+      {
+        "id": "cri-dockerd",
+        "text": "Install cri-dockerd and point the kubelet at its socket"
+      },
+      {
+        "id": "restart-kubelet",
+        "text": "Restart the kubelet with --v=4 so it retries the handshake"
+      },
+      {
+        "id": "crio",
+        "text": "Set containerRuntimeEndpoint to unix:///var/run/crio/crio.sock"
+      },
+      {
+        "id": "enable-cri",
+        "text": "Remove \"cri\" from disabled_plugins and restart containerd"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "enable-cri",
+    "correct_feedback": "Docker's containerd packages ship a config with disabled_plugins = [\"cri\"], so the daemon runs without the CRI service. Enabling the plugin, for example from containerd config default, and restarting containerd makes runtime.v1.RuntimeService available.",
+    "incorrect_feedback": "cri-dockerd adapts Docker Engine, which is unnecessary when containerd is present. Verbosity does not add a missing gRPC service, and a CRI-O socket does not exist when CRI-O is not installed."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+    "https://github.com/containerd/containerd/blob/main/docs/cri/config.md"
+  ]
+}

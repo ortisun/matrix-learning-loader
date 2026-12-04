@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-enable-query-logging",
+    "stem": "You want to confirm that queries from a failing Pod reach CoreDNS at all. What is the quickest reversible change?",
+    "options": [
+      {
+        "id": "debug",
+        "text": "Add the debug plugin to the .:53 block, which prints every query packet"
+      },
+      {
+        "id": "verbosity",
+        "text": "Restart CoreDNS with the -v=6 flag to raise its log verbosity to debug"
+      },
+      {
+        "id": "errors",
+        "text": "Remove errors from the block so that all messages reach standard output"
+      },
+      {
+        "id": "log",
+        "text": "Add log to the .:53 block, wait for the reload, then read the CoreDNS logs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "log",
+    "correct_feedback": "The log plugin writes one line per query with client address, name, type, response code and duration; read it with kubectl -n kube-system logs -l k8s-app=kube-dns. If the failing Pod's queries never appear, the problem is on the path to CoreDNS; if they appear with NXDOMAIN, the name is wrong. Remove the line afterwards; it is noisy.",
+    "incorrect_feedback": "The debug plugin turns off crash recovery and enables extra debug messages from some plugins; it is not a query log. CoreDNS does not use a -v verbosity flag. Removing errors would hide information rather than add it."
+  },
+  "references": [
+    "https://coredns.io/plugins/log/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

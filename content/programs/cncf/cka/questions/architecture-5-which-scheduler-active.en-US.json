@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-which-scheduler-active",
+    "stem": "A task asks which control plane node runs the active kube-scheduler. Which command answers it?",
+    "options": [
+      {
+        "id": "pods-wide",
+        "text": "kubectl -n kube-system get pods -l component=kube-scheduler -o wide"
+      },
+      {
+        "id": "logs",
+        "text": "kubectl -n kube-system logs -l component=kube-scheduler --tail=1 --prefix"
+      },
+      {
+        "id": "endpoints",
+        "text": "kubectl -n kube-system get endpoints kube-scheduler -o yaml"
+      },
+      {
+        "id": "lease",
+        "text": "kubectl -n kube-system get lease kube-scheduler -o yaml | grep holderIdentity"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lease",
+    "correct_feedback": "The leader holds the kube-scheduler Lease in kube-system. Its spec.holderIdentity is the node's hostname followed by an underscore and a random ID.",
+    "incorrect_feedback": "Listing the Pods shows every scheduler copy, active or standby. The last log line of each copy does not identify the leader reliably. Leader election uses Lease objects; Endpoints-based locks are no longer used."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/architecture/leases/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/"
+  ]
+}

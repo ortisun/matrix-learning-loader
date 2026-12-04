@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-cni-agent-down",
+    "stem": "In a Calico cluster, new Pods on one node fail with FailedCreatePodSandBox: plugin type=\"calico\" failed (add): connection refused. Existing Pods work. Where do you look first?",
+    "options": [
+      {
+        "id": "apiserver",
+        "text": "The API server's admission webhooks, which may reject the Pod network"
+      },
+      {
+        "id": "coredns",
+        "text": "The CoreDNS Pods, since sandbox creation resolves the Pod's hostname"
+      },
+      {
+        "id": "calico-node",
+        "text": "The calico-node agent Pod on that node, which the binary relies on"
+      },
+      {
+        "id": "binary",
+        "text": "The /opt/cni/bin/calico file, which may be corrupt and need reinstalling"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "calico-node",
+    "correct_feedback": "Production plugins ship a thin CNI binary that talks to a node agent. A refused connection means the agent is not running or not ready; its logs and restarts explain why.",
+    "incorrect_feedback": "Admission webhooks run before the Pod is stored, not during sandbox creation. Sandbox creation does not resolve names through CoreDNS. The binary was found and executed, because the error text comes from it; what failed is its connection to the agent."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+    "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+  ]
+}

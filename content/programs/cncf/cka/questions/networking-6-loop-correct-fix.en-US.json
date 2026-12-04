@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-loop-correct-fix",
+    "stem": "CoreDNS crashes with 'Loop (127.0.0.1:51824 -> :53) detected for zone \".\"'. The nodes run systemd-resolved. Which change fixes both CoreDNS and every Pod that uses dnsPolicy: Default?",
+    "options": [
+      {
+        "id": "remove-loop",
+        "text": "Delete the loop line from the Corefile so CoreDNS stops exiting on start-up"
+      },
+      {
+        "id": "hardcode",
+        "text": "Replace forward . /etc/resolv.conf with forward . 8.8.8.8 in the Corefile"
+      },
+      {
+        "id": "kubelet-resolvconf",
+        "text": "Point kubelet resolvConf at /run/systemd/resolve/resolv.conf and recreate CoreDNS"
+      },
+      {
+        "id": "clusterfirst",
+        "text": "Set dnsPolicy: ClusterFirst on CoreDNS so it uses the cluster's own resolver"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet-resolvconf",
+    "correct_feedback": "The loop comes from 127.0.0.53 in the node's /etc/resolv.conf, which CoreDNS inherits and which points back into its own network namespace. Pointing each kubelet's resolvConf at the file with the real upstream servers, restarting the kubelet and recreating the CoreDNS Pods fixes the source for CoreDNS and for all Default-policy Pods.",
+    "incorrect_feedback": "Removing loop hides the symptom while the loop burns CPU and memory. Hard-coding an upstream fixes CoreDNS only; Default-policy Pods still receive the unusable 127.0.0.53. ClusterFirst would make CoreDNS forward to its own Service, which is also a loop."
+  },
+  "references": [
+    "https://coredns.io/plugins/loop/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

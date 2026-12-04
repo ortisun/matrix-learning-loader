@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-clusterdns-source",
+    "stem": "Pods on one worker get nameserver 10.96.0.11 while every other node's Pods get 10.96.0.10, the kube-dns ClusterIP. Where is the wrong value most likely configured?",
+    "options": [
+      {
+        "id": "configmap",
+        "text": "The coredns ConfigMap, in the address given to the forward plugin"
+      },
+      {
+        "id": "kubelet",
+        "text": "That node's kubelet configuration: clusterDNS or the --cluster-dns flag"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "That node's kube-proxy configuration, in its clusterCIDR setting"
+      },
+      {
+        "id": "service",
+        "text": "The kube-dns Service, whose externalIPs list gives each node its own address"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet",
+    "correct_feedback": "The kubelet writes each Pod's nameserver line from its clusterDNS setting, in /var/lib/kubelet/config.yaml on kubeadm nodes. A per-node difference points at one kubelet's configuration. Fix it, restart the kubelet, and recreate the affected Pods.",
+    "incorrect_feedback": "The forward target is where CoreDNS sends external queries, not the address clients use. kube-proxy's clusterCIDR describes the Pod range and never reaches resolv.conf. A Service has one ClusterIP for the whole cluster; externalIPs do not produce per-node nameserver lines."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/",
+    "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+  ]
+}

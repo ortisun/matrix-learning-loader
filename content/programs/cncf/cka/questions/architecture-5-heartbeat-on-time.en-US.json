@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-heartbeat-on-time",
+    "stem": "etcd logs `failed to send out heartbeat on time` and leader elections happen several times an hour. Network latency between members is under 1 ms. What should you check first?",
+    "options": [
+      {
+        "id": "disk-latency",
+        "text": "Disk fsync latency on the volume that holds the etcd data directory"
+      },
+      {
+        "id": "lease-duration",
+        "text": "The kube-controller-manager's --leader-elect-lease-duration"
+      },
+      {
+        "id": "quota",
+        "text": "How close each member's database is to the space quota"
+      },
+      {
+        "id": "snapshot-count",
+        "text": "Whether --snapshot-count is set too low on the members"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "disk-latency",
+    "correct_feedback": "Before a leader sends heartbeats it may need to persist data, and slow fsyncs delay it past the election timeout. etcd's FAQ names slow disks as the usual cause; check that the p99 of etcd_disk_wal_fsync_duration_seconds stays below 10 ms.",
+    "incorrect_feedback": "Kubernetes leader-election flags do not affect etcd's Raft heartbeats. A full quota triggers an alarm, not missed heartbeats. Snapshot frequency affects memory and catch-up, not heartbeat timing."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/faq/",
+    "https://etcd.io/docs/v3.7/metrics/"
+  ]
+}

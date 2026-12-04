@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-8-front-proxy",
+    "stem": "How does the kube-apiserver prove its identity to an aggregated extension API server when proxying a user's request?",
+    "options": [
+      {
+        "id": "user-token",
+        "text": "It forwards the user's own bearer token unchanged"
+      },
+      {
+        "id": "sa",
+        "text": "It presents the kube-system default ServiceAccount token"
+      },
+      {
+        "id": "front-proxy",
+        "text": "It presents its front-proxy client certificate over mTLS"
+      },
+      {
+        "id": "none",
+        "text": "It sends nothing; the Service network is trusted"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "front-proxy",
+    "correct_feedback": "The aggregator authenticates the user itself, then connects with the certificate from --proxy-client-cert-file and --proxy-client-key-file and puts the user's identity in X-Remote-User and X-Remote-Group headers. The extension server verifies the certificate against --requestheader-client-ca-file and the allowed names.",
+    "incorrect_feedback": "User credentials are not forwarded to extension servers. No ServiceAccount token is used for proxying. Extension servers must verify the proxy certificate, or anyone on the network could forge identity headers."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-aggregation-layer/"
+  ]
+}

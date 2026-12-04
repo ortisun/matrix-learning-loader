@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-etcdctl-tls",
+    "stem": "On a kubeadm control plane node, `etcdctl --endpoints=https://127.0.0.1:2379 member list` fails. Which command works?",
+    "options": [
+      {
+        "id": "api-v2",
+        "text": "ETCDCTL_API=2 etcdctl --endpoints=https://127.0.0.1:2379 member list"
+      },
+      {
+        "id": "http",
+        "text": "etcdctl --endpoints=http://127.0.0.1:2379 --insecure-transport member list"
+      },
+      {
+        "id": "insecure",
+        "text": "etcdctl --endpoints=https://127.0.0.1:2379 --insecure-skip-tls-verify member list"
+      },
+      {
+        "id": "tls-flags",
+        "text": "etcdctl --endpoints=https://127.0.0.1:2379 --cacert=... --cert=... --key=... member list (files in /etc/kubernetes/pki/etcd)"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tls-flags",
+    "correct_feedback": "kubeadm runs etcd with --client-cert-auth=true, so a client must verify the server with the etcd CA (ca.crt) and present a certificate signed by it, such as server.crt and server.key or healthcheck-client.crt and .key from /etc/kubernetes/pki/etcd.",
+    "incorrect_feedback": "The v2 API is gone from current etcd. kubeadm's etcd serves clients over HTTPS only, so a plain HTTP endpoint fails regardless of transport flags. Skipping server verification does not supply the client certificate that etcd requires."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+  ]
+}

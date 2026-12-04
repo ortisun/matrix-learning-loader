@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-nxdomain-rate-alert",
+    "stem": "CoreDNS metrics show 70 percent of responses are NXDOMAIN, almost all for names ending in .svc.cluster.local with an external domain in front, such as s3.amazonaws.com.svc.cluster.local. What is the cause and the best first remedy?",
+    "options": [
+      {
+        "id": "attack",
+        "text": "A DNS amplification attack from inside the cluster; block the source Pods' egress"
+      },
+      {
+        "id": "ndots",
+        "text": "Search expansion under ndots:5; clients should use trailing dots or lower ndots"
+      },
+      {
+        "id": "coredns-bug",
+        "text": "CoreDNS appends the cluster domain to forwarded names; upgrade CoreDNS"
+      },
+      {
+        "id": "cache",
+        "text": "cluster.local caching is disabled; remove the disable lines from cache"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ndots",
+    "correct_feedback": "Each external lookup first tries every cluster search domain, generating NXDOMAIN answers. Fixing it at the heavy clients, with trailing-dot names or a per-Pod ndots in dnsConfig, removes the wasted queries. autopath or NodeLocal DNSCache are cluster-side alternatives.",
+    "incorrect_feedback": "The pattern is normal resolver behaviour, not an attack. CoreDNS does not append domains; the clients' stub resolvers do. Enabling the cache for cluster.local would cache these NXDOMAINs but not stop the clients from sending them, and it would delay legitimate changes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://coredns.io/plugins/autopath/"
+  ]
+}

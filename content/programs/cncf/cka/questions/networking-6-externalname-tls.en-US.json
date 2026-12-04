@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-externalname-tls",
+    "stem": "Service payments-api of type ExternalName points to api.payments-provider.example. HTTPS calls to https://payments-api.shop fail with a certificate name mismatch. Why?",
+    "options": [
+      {
+        "id": "proxy",
+        "text": "kube-proxy terminates TLS for ExternalName Services with a cluster certificate"
+      },
+      {
+        "id": "ip",
+        "text": "ExternalName returns an IP that the provider reassigned to another host"
+      },
+      {
+        "id": "sni",
+        "text": "The client still sends payments-api.shop as SNI, which the certificate lacks"
+      },
+      {
+        "id": "coredns-tls",
+        "text": "CoreDNS needs the provider's CA bundle to resolve TLS-protected names"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sni",
+    "correct_feedback": "An ExternalName Service is a CNAME and nothing else. The client resolves the provider's address but keeps using the name it was configured with for SNI and the Host header, so the provider's certificate does not match. Use the external name in the client, or a proxy that originates TLS correctly.",
+    "incorrect_feedback": "kube-proxy programs no rules for ExternalName Services, so nobody terminates TLS in between. The answer is a CNAME to the provider's own name, not a stored IP. DNS takes no part in certificate validation, so CoreDNS needs no CA bundle."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://github.com/kubernetes/dns/blob/master/docs/specification.md"
+  ]
+}

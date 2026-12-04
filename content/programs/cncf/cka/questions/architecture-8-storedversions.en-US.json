@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-8-storedversions",
+    "stem": "You switched storage to v1 months ago and now remove v1beta1 from spec.versions. The API server refuses: v1beta1 was previously a storage version and must remain in spec.versions. What must happen first?",
+    "options": [
+      {
+        "id": "served-false",
+        "text": "Set served: false on v1beta1 for one release first"
+      },
+      {
+        "id": "delete-crd",
+        "text": "Delete and recreate the CRD without v1beta1"
+      },
+      {
+        "id": "annotation",
+        "text": "Mark v1beta1 with deprecated: true for one release"
+      },
+      {
+        "id": "migrate",
+        "text": "Migrate the data, then edit status.storedVersions"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "migrate",
+    "correct_feedback": "status.storedVersions lists every version that may still exist in etcd. Once all objects are rewritten at v1 (a no-op update of each, or a storage version migration), remove v1beta1 from storedVersions through the CRD's status subresource, then drop the version.",
+    "incorrect_feedback": "served: false stops clients from using the version but does not prove the data was rewritten. Deleting the CRD deletes all objects. deprecated: true only adds warnings."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/"
+  ]
+}

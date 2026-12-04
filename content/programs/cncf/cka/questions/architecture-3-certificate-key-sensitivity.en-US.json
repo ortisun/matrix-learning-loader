@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-certificate-key-sensitivity",
+    "stem": "A teammate pasted the output of kubeadm init --upload-certs, including the certificate key, into a public chat 30 minutes ago. What is the real exposure?",
+    "options": [
+      {
+        "id": "ca",
+        "text": "Combined with read access to the kubeadm-certs Secret, it decrypts the CA keys, enough to mint any credential"
+      },
+      {
+        "id": "none",
+        "text": "None; it is only a checksum kubeadm join uses to verify the downloaded certificates"
+      },
+      {
+        "id": "token",
+        "text": "It lets anyone list and create bootstrap tokens until the original token used at init expires"
+      },
+      {
+        "id": "node",
+        "text": "It lets anyone join worker nodes, because it replaces the bootstrap token during discovery"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ca",
+    "correct_feedback": "The certificate key is the AES-GCM key protecting the CA and service account keys. Delete the Secret (or let it expire), do not reuse the key, and review who can read Secrets in kube-system.",
+    "incorrect_feedback": "It is not a checksum, it grants no token management, and it does not replace the bootstrap token: it decrypts the most sensitive files of the cluster. The two-hour expiry limits but does not remove the risk."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+    "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+  ]
+}

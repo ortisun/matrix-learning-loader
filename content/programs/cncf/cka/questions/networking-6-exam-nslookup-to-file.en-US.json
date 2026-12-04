@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-exam-nslookup-to-file",
+    "stem": "A task asks you to resolve Service web in namespace shop from a temporary Pod and save the output to /opt/dns/web.txt on your terminal host. Which command does that?",
+    "options": [
+      {
+        "id": "exec-coredns",
+        "text": "kubectl -n kube-system exec deploy/coredns -- nslookup web.shop.svc.cluster.local > /opt/dns/web.txt"
+      },
+      {
+        "id": "inside-file",
+        "text": "kubectl run dnstest --restart=Never --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --command -- sh -c 'nslookup web.shop > /opt/dns/web.txt'"
+      },
+      {
+        "id": "run",
+        "text": "kubectl run dnstest --rm -i --restart=Never --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --command -- nslookup web.shop > /opt/dns/web.txt"
+      },
+      {
+        "id": "dig-local",
+        "text": "dig +search web.shop.svc.cluster.local > /opt/dns/web.txt, run directly on the terminal host"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "run",
+    "correct_feedback": "A disposable Pod runs nslookup inside the cluster (--command replaces the image's /agnhost entrypoint), --rm -i streams its output back and deletes the Pod, and the shell redirect writes the result on your host. kubectl may add a line saying the Pod was deleted; remove it if the task requires the lookup output only.",
+    "incorrect_feedback": "The CoreDNS image has no shell or nslookup to exec. Redirecting inside the container writes the file in the Pod's filesystem, not on your host. The terminal host does not use cluster DNS, so its dig cannot resolve a cluster Service name, fully qualified or not."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

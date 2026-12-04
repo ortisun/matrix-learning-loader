@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-coredns-dnspolicy-default",
+    "stem": "Why does the kubeadm CoreDNS Deployment set dnsPolicy: Default?",
+    "options": [
+      {
+        "id": "speed",
+        "text": "So CoreDNS starts faster by skipping the cluster DNS readiness check"
+      },
+      {
+        "id": "hostnet",
+        "text": "Because only Pods with dnsPolicy Default may bind the privileged port 53"
+      },
+      {
+        "id": "upstream",
+        "text": "So it forwards to the node's upstreams instead of back to its own Service"
+      },
+      {
+        "id": "rbac",
+        "text": "Because Default grants the ServiceAccount permission to watch Services"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "upstream",
+    "correct_feedback": "The forward plugin reads its upstreams from the Pod's own resolv.conf. With Default, that file comes from the kubelet's resolvConf, so external names go to real upstream resolvers. ClusterFirst would make CoreDNS forward to its own Service address and create a loop.",
+    "incorrect_feedback": "dnsPolicy has no effect on start-up checks. Binding port 53 comes from the NET_BIND_SERVICE capability, not from the DNS policy. Permissions come from the system:coredns ClusterRole; dnsPolicy grants nothing."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/release-1.37/cmd/kubeadm/app/phases/addons/dns/manifests.go",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://coredns.io/plugins/forward/"
+  ]
+}

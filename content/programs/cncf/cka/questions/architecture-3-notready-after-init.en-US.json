@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-notready-after-init",
+    "stem": "Right after kubeadm init, kubectl get nodes shows cp1 NotReady and the kubelet logs 'cni plugin not initialized'. What is the next step?",
+    "options": [
+      {
+        "id": "cni",
+        "text": "Install one CNI network plugin, for example with kubectl apply -f <plugin manifest>"
+      },
+      {
+        "id": "restart",
+        "text": "Restart the kubelet with systemctl restart kubelet until the node is Ready"
+      },
+      {
+        "id": "reset",
+        "text": "Run kubeadm reset and kubeadm init again, this time passing --pod-network-cidr"
+      },
+      {
+        "id": "coredns",
+        "text": "Scale CoreDNS to zero so that the kubelet stops waiting for cluster DNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cni",
+    "correct_feedback": "kubeadm does not install a Pod network. Until a CNI plugin writes its configuration to /etc/cni/net.d, the runtime reports NetworkReady=false and the node stays NotReady.",
+    "incorrect_feedback": "Restarting the kubelet does not create a network configuration, reinitializing changes nothing if no plugin is installed afterwards, and the kubelet does not wait for CoreDNS; CoreDNS is a victim of the missing network."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/",
+    "https://kubernetes.io/docs/concepts/cluster-administration/addons/"
+  ]
+}

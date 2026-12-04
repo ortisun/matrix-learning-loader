@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-production-expiry",
+    "stem": "An internal cluster built with kubeadm 13 months ago and never upgraded suddenly rejects all kubectl commands with Unauthorized, and controller manager logs show x509 expiry errors. What is the fix?",
+    "options": [
+      {
+        "id": "reinit",
+        "text": "Run kubeadm reset and then kubeadm init on the control plane node so that it issues a fresh set of certificates"
+      },
+      {
+        "id": "renew",
+        "text": "Run kubeadm certs renew all on each control plane node, restart the static Pods, recopy admin.conf"
+      },
+      {
+        "id": "ca",
+        "text": "Rotate the cluster CA first, because a one-year CA has expired and invalidated every leaf"
+      },
+      {
+        "id": "clock",
+        "text": "Set the system clock back one month on every node, then plan a maintenance window"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "renew",
+    "correct_feedback": "Leaf certificates expired after one year; the CA (ten years) is fine. Renewing and restarting restores service, and an alert on expiry prevents a repeat.",
+    "incorrect_feedback": "Reinitializing destroys the cluster state. kubeadm CAs last ten years by default, so the CA is fine. Moving clocks back breaks TLS, tokens and logs elsewhere."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/"
+  ]
+}
