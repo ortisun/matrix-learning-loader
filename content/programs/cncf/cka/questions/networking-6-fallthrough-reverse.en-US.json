@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-fallthrough-reverse",
+    "stem": "The kubernetes plugin line reads kubernetes cluster.local in-addr.arpa ip6.arpa with fallthrough in-addr.arpa ip6.arpa. What happens to a reverse lookup of 8.8.8.8 from a Pod?",
+    "options": [
+      {
+        "id": "forward",
+        "text": "The kubernetes plugin falls through, and forward sends the PTR query upstream"
+      },
+      {
+        "id": "nxdomain",
+        "text": "The kubernetes plugin answers NXDOMAIN as the authority for all of in-addr.arpa"
+      },
+      {
+        "id": "refused",
+        "text": "CoreDNS answers REFUSED, because the address is outside the cluster's CIDRs"
+      },
+      {
+        "id": "loop",
+        "text": "The loop plugin intercepts the query, since the address is not a cluster one"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "forward",
+    "correct_feedback": "Being authoritative for all of in-addr.arpa would make the plugin answer NXDOMAIN for every non-cluster address. fallthrough for the reverse zones passes those misses to the next plugin, so forward resolves them upstream. Forward lookups in cluster.local do not fall through.",
+    "incorrect_feedback": "NXDOMAIN would be the answer without fallthrough; with it, unknown reverse names move on. CoreDNS has no rule refusing addresses outside cluster ranges. loop only sends its probe at start-up; it does not handle client queries."
+  },
+  "references": [
+    "https://coredns.io/plugins/kubernetes/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/"
+  ]
+}

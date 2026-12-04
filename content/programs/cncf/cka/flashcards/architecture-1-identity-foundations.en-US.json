@@ -1,0 +1,206 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-1",
+  "deck": "architecture-1-identity-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Identity foundations: credentials, tokens and access models",
+  "cards": [
+    {
+      "id": "aaa-terms",
+      "front": "Distinguish identification, authentication, authorization and auditing.",
+      "back": "Identification is the claim (I am jane); authentication proves it; authorization decides what the proven identity may do; auditing records what was done.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "least-privilege",
+      "front": "State the principle of least privilege.",
+      "back": "Each principal holds only the permissions its task needs, at the narrowest scope, for the shortest time.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "default-deny",
+      "front": "What does default deny mean in Kubernetes authorization?",
+      "back": "Anything no authorizer allows is refused; RBAC has only allow rules, so the default is the only deny.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "rbac-vs-abac",
+      "front": "What is the difference between RBAC and ABAC?",
+      "back": "RBAC grants permission sets (roles) to principals; ABAC evaluates rules over attributes of principal, action, resource and context. Kubernetes keeps ABAC only as a legacy authorizer; admission policies play the attribute-based role.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "rebac-node",
+      "front": "Which Kubernetes authorizer is relationship-based?",
+      "back": "The Node authorizer: a kubelet may read a Secret or ConfigMap only if a Pod bound to its node references it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "confused-deputy",
+      "front": "Give a Kubernetes example of a confused deputy.",
+      "back": "A user without Secret access creates a Pod that mounts a Secret; the kubelet mounts it on their behalf, exposing data RBAC would refuse them directly.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "bearer-definition",
+      "front": "What is a bearer token?",
+      "back": "A credential that grants access to whoever presents it, sent as `Authorization: Bearer <token>`; possession alone is proof.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6750"
+      ]
+    },
+    {
+      "id": "pop-vs-bearer",
+      "front": "Why is a stolen client certificate without its key useless, unlike a stolen bearer token?",
+      "back": "mTLS makes the client prove possession of the private key during the handshake; a bearer token needs no further proof.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "jwt-parts",
+      "front": "What are the three parts of a signed JWT?",
+      "back": "Header, payload (claims) and signature, each base64url-encoded and joined by dots.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7519"
+      ]
+    },
+    {
+      "id": "base64url",
+      "front": "Does base64url encoding protect a JWT's payload?",
+      "back": "No. It is encoding, not encryption; anyone holding the token can read its claims. The signature only prevents tampering.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7519"
+      ]
+    },
+    {
+      "id": "registered-claims",
+      "front": "Name the registered JWT claims Kubernetes tokens use.",
+      "back": "`iss` issuer, `sub` subject, `aud` audience, `exp` expiry, `nbf` not before, `iat` issued at, `jti` token ID.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7519"
+      ]
+    },
+    {
+      "id": "jwt-verify",
+      "front": "What must a server check before trusting a JWT?",
+      "back": "The signature with the issuer's public key, then `iss`, that its own identifier is in `aud`, and `nbf`/`exp` against its clock.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7519",
+        "https://www.rfc-editor.org/rfc/rfc7515"
+      ]
+    },
+    {
+      "id": "kid",
+      "front": "What is the `kid` header for?",
+      "back": "It names the signing key, so a verifier can choose the right public key from a key set (JWKS).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7515"
+      ]
+    },
+    {
+      "id": "sa-issuer-flags",
+      "front": "Which kube-apiserver flags define ServiceAccount token issuance?",
+      "back": "`--service-account-issuer`, `--service-account-signing-key-file` (sa.key) and `--service-account-key-file` (sa.pub).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "sa-key-sensitive",
+      "front": "Why is /etc/kubernetes/pki/sa.key as sensitive as the CA key?",
+      "back": "Whoever has it can sign valid tokens for any ServiceAccount, including powerful ones in kube-system.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "tokenrequest",
+      "front": "What is the TokenRequest API?",
+      "back": "`create` on `serviceaccounts/token`; it returns a time-limited, audience-bound token, optionally bound to a Pod, Secret or Node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "bound-object",
+      "front": "What happens to a token bound to a Pod when the Pod is deleted?",
+      "back": "It stops authenticating at once, even if `exp` is in the future; that is how Kubernetes invalidates tokens without revocation lists.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "projected-volume",
+      "front": "Which files does the kube-api-access projected volume provide, and where?",
+      "back": "`token`, `ca.crt` and `namespace` under /var/run/secrets/kubernetes.io/serviceaccount.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "token-rotation",
+      "front": "How long does a kubelet-mounted token last, and what must applications do?",
+      "back": "About one hour; the kubelet refreshes the file before expiry, so applications must re-read it rather than cache it forever.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "audience",
+      "front": "What does a token's audience restrict?",
+      "back": "Which servers may accept it. A projected token with audience vault is refused by the API server, and an API token is refused by vault.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "legacy-token-secrets",
+      "front": "What changed for ServiceAccount token Secrets in v1.24 and v1.30?",
+      "back": "v1.24 stopped generating them automatically; since v1.30 auto-generated legacy tokens unused for a year are marked invalid and later deleted.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "issuer-discovery",
+      "front": "Which endpoints let external systems verify ServiceAccount tokens?",
+      "back": "`/.well-known/openid-configuration` and `/openid/v1/jwks`, stable since v1.21; the basis of workload identity federation.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "oidc-people",
+      "front": "Why is OIDC preferred over client certificates for people?",
+      "back": "ID tokens are short-lived and carry groups from the identity provider, so offboarding and team changes take effect without revocation; certificates cannot be revoked and freeze groups.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://openid.net/specs/openid-connect-core-1_0.html"
+      ]
+    },
+    {
+      "id": "structured-authn",
+      "front": "Which file-based mechanism configures JWT/OIDC issuers on the API server, and since when is it stable?",
+      "back": "An `AuthenticationConfiguration` file (`--authentication-config`), stable since v1.34; it supports several issuers and CEL claim mappings.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    }
+  ]
+}

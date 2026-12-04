@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-systemd-resolved-resolvconf",
+    "stem": "On Ubuntu nodes with systemd-resolved, /etc/resolv.conf contains nameserver 127.0.0.53. Which kubelet setting does kubeadm adjust so that Pods with dnsPolicy: Default and CoreDNS get usable upstream servers?",
+    "options": [
+      {
+        "id": "resolvconf",
+        "text": "resolvConf, pointed at /run/systemd/resolve/resolv.conf"
+      },
+      {
+        "id": "clusterdomain",
+        "text": "clusterDomain, set to the node's DNS domain"
+      },
+      {
+        "id": "clusterdns",
+        "text": "clusterDNS, set to 127.0.0.53"
+      },
+      {
+        "id": "hostnetwork",
+        "text": "It sets hostNetwork: true on CoreDNS so 127.0.0.53 becomes reachable"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "resolvconf",
+    "correct_feedback": "The kubelet passes the file named by resolvConf to Default-policy Pods. 127.0.0.53 is a loopback stub that only exists in the host's network namespace, so kubeadm detects systemd-resolved and points resolvConf at the file that lists the real upstream servers.",
+    "incorrect_feedback": "clusterDomain is the cluster's DNS suffix, not the upstream. Setting clusterDNS to a loopback address would break every ClusterFirst Pod. CoreDNS does not run on the host network in kubeadm clusters, and changing that would not be how kubeadm solves this."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/",
+    "https://coredns.io/plugins/loop/"
+  ]
+}

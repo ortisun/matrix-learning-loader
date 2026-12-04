@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-change-etcd-flag",
+    "stem": "You need to raise --quota-backend-bytes on all members of a stacked kubeadm cluster without an outage. Which approach is correct?",
+    "options": [
+      {
+        "id": "all-at-once",
+        "text": "Edit /etc/kubernetes/manifests/etcd.yaml on all three nodes at the same time"
+      },
+      {
+        "id": "configmap-then-nodes",
+        "text": "Update kubeadm-config, then each node's manifest, one node at a time"
+      },
+      {
+        "id": "etcdctl",
+        "text": "Change the quota at runtime with an etcdctl command sent to the leader's endpoint"
+      },
+      {
+        "id": "configmap-only",
+        "text": "Edit only the kubeadm-config ConfigMap; the running members reload it themselves"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "configmap-then-nodes",
+    "correct_feedback": "Add the flag under etcd.local.extraArgs in the kubeadm-config ConfigMap so future joins and upgrades keep it, then change one node's etcd manifest at a time and wait for health, so a quorum is always running.",
+    "incorrect_feedback": "Restarting all members together loses quorum. The quota is a server flag with no runtime API. kubeadm-config is read by kubeadm commands, not by running members."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-reconfigure/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

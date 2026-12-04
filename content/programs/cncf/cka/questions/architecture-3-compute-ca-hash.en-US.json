@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-compute-ca-hash",
+    "stem": "You have a token but lost the CA hash for a join. Which pipeline on a control plane node prints the value to use after sha256:?",
+    "options": [
+      {
+        "id": "file",
+        "text": "sha256sum /etc/kubernetes/pki/ca.crt | cut -d' ' -f1"
+      },
+      {
+        "id": "fingerprint",
+        "text": "openssl x509 -in /etc/kubernetes/pki/ca.crt -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f"
+      },
+      {
+        "id": "spki",
+        "text": "openssl x509 -pubkey -in /etc/kubernetes/pki/ca.crt | openssl pkey -pubin -outform der | openssl dgst -sha256 -hex"
+      },
+      {
+        "id": "key",
+        "text": "openssl rsa -in /etc/kubernetes/pki/ca.key -pubout -outform pem 2>/dev/null | openssl dgst -sha256 -hex | sed 's/^.* //'"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "spki",
+    "correct_feedback": "The hash covers the CA's DER-encoded public key (SubjectPublicKeyInfo). openssl pkey -pubin works for RSA and ECDSA; the documentation's variant uses openssl rsa -pubin for RSA keys.",
+    "incorrect_feedback": "The file hash and the certificate fingerprint cover the whole certificate, not the public key. Deriving the public key from ca.key is possible, but hashing its PEM text instead of the DER bytes gives a different digest."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+    "https://www.rfc-editor.org/rfc/rfc7469"
+  ]
+}

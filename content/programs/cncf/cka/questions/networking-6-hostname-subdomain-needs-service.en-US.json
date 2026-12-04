@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-hostname-subdomain-needs-service",
+    "stem": "A standalone Pod sets hostname: box-1 and subdomain: lab in namespace demo. Inside the Pod, hostname -f prints box-1.lab.demo.svc.cluster.local, but other Pods get NXDOMAIN for that name. What is missing?",
+    "options": [
+      {
+        "id": "setfqdn",
+        "text": "setHostnameAsFQDN: true, so the kubelet registers the full name"
+      },
+      {
+        "id": "headless",
+        "text": "A headless Service named lab in demo that selects the Pod"
+      },
+      {
+        "id": "verified",
+        "text": "pods verified in the Corefile, so CoreDNS checks the Pod's hostname"
+      },
+      {
+        "id": "statefulset",
+        "text": "A StatefulSet owning the Pod, since only its Pods get hostnames"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "headless",
+    "correct_feedback": "DNS publishes hostname.subdomain records only from endpoints of a headless Service with the same name as the subdomain, in the same namespace. Without it, the FQDN exists only inside the Pod's own hostname configuration.",
+    "incorrect_feedback": "setHostnameAsFQDN changes what the hostname command prints inside the Pod; the kubelet registers nothing in DNS. pods verified concerns dashed-IP Pod records. StatefulSets use this same mechanism, but any Pod with hostname and subdomain qualifies."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://github.com/kubernetes/dns/blob/master/docs/specification.md"
+  ]
+}

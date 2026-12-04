@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-cni-ipam-exhausted",
+    "stem": "On one node, new Pods fail with \"failed to allocate for range 0: no IP addresses available in range set: 10.244.3.1-10.244.3.254\" while only 40 Pods run there. What is the likely cause?",
+    "options": [
+      {
+        "id": "leak",
+        "text": "Stale host-local IP files from Pods whose DEL never completed"
+      },
+      {
+        "id": "cidr",
+        "text": "The Service CIDR overlaps the node's Pod range and reserves it"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS holds a lease on each Pod address it has ever resolved"
+      },
+      {
+        "id": "quota",
+        "text": "A ResourceQuota caps the number of Pods per node at 40"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "leak",
+    "correct_feedback": "host-local keeps one file per allocated IP. If teardown failed, for example after crashes, the files remain and the range looks full. Compare them with running sandboxes and remove stale ones, or let GC-capable runtimes clean up.",
+    "incorrect_feedback": "Service and Pod ranges are allocated separately. CoreDNS never allocates or reserves Pod addresses. A ResourceQuota is namespaced, limits objects at admission and cannot produce a CNI IPAM error."
+  },
+  "references": [
+    "https://www.cni.dev/plugins/current/",
+    "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+  ]
+}

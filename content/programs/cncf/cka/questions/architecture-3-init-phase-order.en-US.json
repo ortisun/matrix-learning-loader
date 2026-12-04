@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-init-phase-order",
+    "stem": "Which ordering of kubeadm init phases is correct in Kubernetes v1.37?",
+    "options": [
+      {
+        "id": "order",
+        "text": "preflight, certs, kubeconfig, etcd, control-plane, kubelet-start, wait-control-plane, upload-config"
+      },
+      {
+        "id": "kubelet-first",
+        "text": "preflight, kubelet-start, certs, kubeconfig, etcd, control-plane, wait-control-plane, upload-config"
+      },
+      {
+        "id": "token-early",
+        "text": "preflight, bootstrap-token, certs, kubeconfig, control-plane, etcd, kubelet-start, addon"
+      },
+      {
+        "id": "addon-before",
+        "text": "preflight, certs, addon, kubeconfig, control-plane, kubelet-start, upload-config, wait-control-plane"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "order",
+    "correct_feedback": "Files come first (certificates, then kubeconfigs that embed them, then manifests), then the kubelet starts and runs the manifests, kubeadm waits for health, and only then does it create API objects such as the ConfigMaps.",
+    "incorrect_feedback": "The kubelet cannot run the control plane before its manifests exist, and phases that create API objects (bootstrap-token, addon, upload-config) need a running API server, so they cannot precede wait-control-plane."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+    "https://github.com/kubernetes/kubernetes/tree/release-1.37/cmd/kubeadm"
+  ]
+}

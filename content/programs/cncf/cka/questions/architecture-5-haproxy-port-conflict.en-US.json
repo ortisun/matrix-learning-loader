@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-haproxy-port-conflict",
+    "stem": "You run HAProxy as a static Pod on each control plane node, listening on the VIP at port 6443. It fails to start after the API server comes up. What is the fix?",
+    "options": [
+      {
+        "id": "other-port",
+        "text": "Run HAProxy on another port, such as 8443, and use it in the endpoint"
+      },
+      {
+        "id": "bind-vip",
+        "text": "Bind HAProxy to 0.0.0.0:6443 so that it takes precedence over the API server"
+      },
+      {
+        "id": "hostnetwork-off",
+        "text": "Remove hostNetwork from the HAProxy Pod so it gets its own network namespace"
+      },
+      {
+        "id": "move-apiserver",
+        "text": "Move the API server to port 8443 by editing only its static Pod manifest"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "other-port",
+    "correct_feedback": "The API server binds 6443 on all addresses, including the VIP, so HAProxy on the same host needs a different port. The kubeadm HA considerations use 8443 for this reason.",
+    "incorrect_feedback": "Binding more widely makes the conflict worse. Without hostNetwork, HAProxy would not listen on the node's VIP at all. Moving only the API server's port leaves every kubeconfig, certificate and kubeadm setting pointing at 6443."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md"
+  ]
+}

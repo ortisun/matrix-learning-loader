@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-partition-minority-node",
+    "stem": "A network fault isolates cp3 from cp1 and cp2 in a stacked cluster; all three still reach the load balancer. The load balancer checks /readyz. What do clients experience?",
+    "options": [
+      {
+        "id": "normal",
+        "text": "No impact: cp3 fails readiness and drops out, while cp1 and cp2 keep a quorum"
+      },
+      {
+        "id": "outage",
+        "text": "A full outage, because the members cannot agree until the partition heals"
+      },
+      {
+        "id": "split",
+        "text": "Both sides accept writes, and etcd reconciles the conflicts after the partition"
+      },
+      {
+        "id": "read-only",
+        "text": "cp1 and cp2 become read-only until cp3 can acknowledge writes again"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "normal",
+    "correct_feedback": "cp1 and cp2 form a majority, elect or keep a leader, and serve normally. cp3's member cannot reach a quorum, so its API server fails /readyz and the load balancer stops using it. cp3 catches up after the fault clears.",
+    "incorrect_feedback": "Two of three members keep full read and write capability. The minority cannot commit, so there is nothing to reconcile later."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/failures/",
+    "https://kubernetes.io/docs/reference/using-api/health-checks/"
+  ]
+}

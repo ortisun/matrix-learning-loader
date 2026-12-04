@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-2-haproxy-colocated",
+    "stem": "You run HAProxy with keepalived on the three control plane nodes to provide the API endpoint. Why must HAProxy listen on a port such as 8443 instead of 6443?",
+    "options": [
+      {
+        "id": "port-conflict",
+        "text": "The local kube-apiserver already binds 6443"
+      },
+      {
+        "id": "tls",
+        "text": "HAProxy cannot forward TLS traffic on 6443"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet reserves 6443 for health checks"
+      },
+      {
+        "id": "keepalived",
+        "text": "keepalived sends VRRP adverts on port 6443"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "port-conflict",
+    "correct_feedback": "When the load balancer runs on the same hosts as the API servers, both cannot bind the same port, so the load balancer listens elsewhere and the controlPlaneEndpoint uses that port.",
+    "incorrect_feedback": "HAProxy forwards TCP, including TLS, on any port without terminating it. The kubelet does not use 6443, and VRRP is an IP protocol, not a TCP port."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+  ]
+}

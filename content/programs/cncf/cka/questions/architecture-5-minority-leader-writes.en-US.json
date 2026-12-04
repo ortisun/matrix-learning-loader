@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-minority-leader-writes",
+    "stem": "A partition isolates the etcd leader and one follower from the other three members of a five-member cluster. Clients that still reach the old leader keep sending writes. What happens to those writes?",
+    "options": [
+      {
+        "id": "merged",
+        "text": "They commit on the minority side and are replicated to the majority once the partition heals"
+      },
+      {
+        "id": "committed-leader",
+        "text": "They commit, because the old leader remains the legitimate leader for its own term"
+      },
+      {
+        "id": "conflict",
+        "text": "They are stored as conflicting versions that an operator must reconcile with etcdctl"
+      },
+      {
+        "id": "never-committed",
+        "text": "They never commit; clients time out and the entries are overwritten after the heal"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "never-committed",
+    "correct_feedback": "The old leader can reach only two of five members, which is not a quorum, so nothing it appends commits. The majority elects a new leader in a higher term; when the link returns, the old leader steps down and its uncommitted entries are replaced.",
+    "incorrect_feedback": "Committing needs a majority, which the minority side lacks no matter who leads it. Raft never keeps two versions of history and never asks an operator to merge; the log of the leader with the higher term wins."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/failures/",
+    "https://raft.github.io/raft.pdf"
+  ]
+}

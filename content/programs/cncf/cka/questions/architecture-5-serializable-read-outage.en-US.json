@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-serializable-read-outage",
+    "stem": "Two of three etcd members are down and you want to see the last value of a key as known by the survivor. Which command returns an answer?",
+    "options": [
+      {
+        "id": "default-get",
+        "text": "etcdctl get /registry/namespaces/prod --print-value-only"
+      },
+      {
+        "id": "serializable",
+        "text": "etcdctl get /registry/namespaces/prod --consistency=s"
+      },
+      {
+        "id": "snapshot-status",
+        "text": "etcdutl snapshot status /var/lib/etcd/member/snap/db"
+      },
+      {
+        "id": "rev-zero",
+        "text": "etcdctl get /registry/namespaces/prod --rev=0 --keys-only"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "serializable",
+    "correct_feedback": "A serializable read is answered from the member's local state without contacting the leader, so it works without a quorum. The value may be stale, which is acceptable for diagnosis.",
+    "incorrect_feedback": "--print-value-only changes the output format, but the read is still linearizable and needs the leader to confirm with a quorum, so it times out. snapshot status reports hash, revision and size, not key values. --rev=0 asks for a linearizable read of the latest revision."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/learning/api_guarantees/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

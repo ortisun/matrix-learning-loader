@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-hosts-without-fallthrough",
+    "stem": "Someone adds hosts { 10.0.9.9 legacy.corp.example } to the .:53 block without fallthrough. Soon after, every name that is not in that list, Service names included, returns NXDOMAIN. Why?",
+    "options": [
+      {
+        "id": "hosts-authoritative",
+        "text": "hosts is authoritative for the root zone and answers NXDOMAIN for unlisted names"
+      },
+      {
+        "id": "order",
+        "text": "hosts must appear after forward in the Corefile, or it shadows every plugin"
+      },
+      {
+        "id": "ttl",
+        "text": "The hosts plugin's 3600-second TTL poisons the cache with negative answers"
+      },
+      {
+        "id": "reload",
+        "text": "The reload failed, and CoreDNS is now serving an empty configuration"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hosts-authoritative",
+    "correct_feedback": "The hosts plugin takes the server block's zones when none are given, here the root zone. For a name in its zones but not in its list it answers NXDOMAIN, unless fallthrough passes the query on to kubernetes and forward. Add fallthrough, or restrict hosts to a specific zone.",
+    "incorrect_feedback": "Line order does not change execution order, which is compiled in. The 3600-second TTL applies to the hosts entries' own answers, not to negative answers for other names. A failed reload keeps the old configuration; it never serves an empty one."
+  },
+  "references": [
+    "https://coredns.io/plugins/hosts/"
+  ]
+}

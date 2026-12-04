@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-cni-first-file",
+    "stem": "After migrating a node from Cilium to Calico, new Pods on it still fail with errors from the Cilium plugin. /etc/cni/net.d contains 05-cilium.conflist and 10-calico.conflist. Why?",
+    "options": [
+      {
+        "id": "newest",
+        "text": "The runtime picks the oldest file by modification time, Cilium's"
+      },
+      {
+        "id": "both",
+        "text": "The runtime merges both files and Cilium's chain runs after Calico's"
+      },
+      {
+        "id": "cache",
+        "text": "containerd cached Cilium's config at boot and needs a reinstall"
+      },
+      {
+        "id": "lexical",
+        "text": "05-cilium.conflist sorts first in lexical order, so it still wins"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lexical",
+    "correct_feedback": "containerd and CRI-O load the first valid configuration file in lexical order. 05-cilium sorts before 10-calico, so the old plugin is still used. Remove the leftover file as part of the migration.",
+    "incorrect_feedback": "Runtimes choose by file name, not by age, use a single configuration instead of merging files, and reload the directory without being reinstalled."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+    "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+  ]
+}

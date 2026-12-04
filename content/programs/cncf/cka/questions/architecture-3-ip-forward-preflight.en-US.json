@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-ip-forward-preflight",
+    "stem": "kubeadm init fails preflight with '/proc/sys/net/ipv4/ip_forward contents are not set to 1'. What fixes it permanently?",
+    "options": [
+      {
+        "id": "modprobe",
+        "text": "Load the br_netfilter module with modprobe and list it in /etc/modules-load.d/k8s.conf"
+      },
+      {
+        "id": "ignore",
+        "text": "Add --ignore-preflight-errors=FileContent--proc-sys-net-ipv4-ip_forward to kubeadm init"
+      },
+      {
+        "id": "echo",
+        "text": "Run echo 1 > /proc/sys/net/ipv4/ip_forward on the node before running kubeadm init"
+      },
+      {
+        "id": "sysctl",
+        "text": "Put net.ipv4.ip_forward = 1 in /etc/sysctl.d/ and apply it with sysctl --system"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sysctl",
+    "correct_feedback": "Pods route through the host, so the kernel must forward IPv4 packets. A sysctl drop-in survives reboots; sysctl --system applies it now.",
+    "incorrect_feedback": "Writing /proc works only until the next reboot. Ignoring the check leaves Pod traffic unrouted. br_netfilter makes bridged traffic visible to iptables; it does not enable IP forwarding."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/"
+  ]
+}

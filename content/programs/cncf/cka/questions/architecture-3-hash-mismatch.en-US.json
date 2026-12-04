@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-hash-mismatch",
+    "stem": "A join fails with 'cluster CA found in cluster-info ConfigMap is invalid: none of the public keys \"sha256:...\" are pinned'. The cluster was rebuilt last week. What is the cause?",
+    "options": [
+      {
+        "id": "expired",
+        "text": "The bootstrap token expired, so the JWS check failed before the CA check"
+      },
+      {
+        "id": "stale",
+        "text": "The join command still carries the CA hash of the old cluster"
+      },
+      {
+        "id": "firewall",
+        "text": "A firewall drops traffic to port 6443 between the node and the API server"
+      },
+      {
+        "id": "swap",
+        "text": "Swap is enabled on the joining node, so its kubelet failed to start"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stale",
+    "correct_feedback": "Discovery succeeded (the node reached cluster-info and the JWS verified), but the CA's public key did not match the pin. A rebuilt cluster has a new CA, so recompute the hash.",
+    "incorrect_feedback": "An expired token gives an 'invalid or expired' error, a dropped port gives a timeout before any CA is seen, and swap affects the kubelet later, not discovery."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-join/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/"
+  ]
+}

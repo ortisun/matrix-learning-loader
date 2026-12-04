@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-cert-san-vip",
+    "stem": "controlPlaneEndpoint is `k8s-api.example.internal:6443`. A monitoring tool that connects to the VIP 10.0.0.10 directly gets `x509: certificate is valid for ... not 10.0.0.10`. What fixes it properly?",
+    "options": [
+      {
+        "id": "insecure",
+        "text": "Set insecure-skip-tls-verify in the monitoring tool's kubeconfig"
+      },
+      {
+        "id": "hosts-file",
+        "text": "Map k8s-api.example.internal to 10.0.0.10 in the tool's /etc/hosts"
+      },
+      {
+        "id": "restart",
+        "text": "Restart the API servers so that they reload the control plane endpoint"
+      },
+      {
+        "id": "certsans",
+        "text": "Add the IP to apiServer.certSANs and reissue the apiserver certificates"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "certsans",
+    "correct_feedback": "kubeadm adds the endpoint name to the API server certificate, but not the raw VIP address. Extra names and IPs go in apiServer.certSANs, after which each node's apiserver certificate must be reissued.",
+    "incorrect_feedback": "Skipping verification removes protection against impersonation. A hosts entry would only help if the tool connected by name, which is not the reported setup. A restart reuses the existing certificate."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+  ]
+}

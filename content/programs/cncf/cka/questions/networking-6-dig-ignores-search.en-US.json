@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-dig-ignores-search",
+    "stem": "Inside a Pod in namespace shop, nslookup payments returns the ClusterIP, but dig payments returns NXDOMAIN with the root zone's SOA. What is going on?",
+    "options": [
+      {
+        "id": "dig-search",
+        "text": "dig skips the search list by default and asked for payments. literally"
+      },
+      {
+        "id": "cache",
+        "text": "CoreDNS cached a negative answer for payments from an earlier failed lookup"
+      },
+      {
+        "id": "nslookup-hosts",
+        "text": "nslookup read the answer from /etc/hosts, which dig cannot see"
+      },
+      {
+        "id": "udp",
+        "text": "dig used TCP, and CoreDNS answers Service names only over UDP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dig-search",
+    "correct_feedback": "Unlike the stub resolver and nslookup, dig sends exactly the name you give it unless you add +search. payments. is not a valid top-level domain, so the answer is NXDOMAIN. Use dig +search payments or the full name payments.shop.svc.cluster.local.",
+    "incorrect_feedback": "A cached negative answer would affect nslookup too, since both ask the same server. The kubelet's /etc/hosts holds only the Pod's own entries, not Service names. CoreDNS serves the same records over UDP and TCP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/",
+    "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-restore-new-dir",
+    "stem": "You restored a snapshot with etcdutl snapshot restore /opt/backup/etcd.db --data-dir /var/lib/etcd-from-backup. What must you change so that the kubeadm etcd static Pod uses it?",
+    "options": [
+      {
+        "id": "flag",
+        "text": "The --data-dir flag in the etcd command to /var/lib/etcd-from-backup"
+      },
+      {
+        "id": "mount",
+        "text": "The volumeMounts mountPath of etcd-data to /var/lib/etcd-from-backup"
+      },
+      {
+        "id": "hostpath",
+        "text": "The hostPath path of the etcd-data volume to /var/lib/etcd-from-backup"
+      },
+      {
+        "id": "apiserver",
+        "text": "The --etcd-servers flag of kube-apiserver to the new member URL"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hostpath",
+    "correct_feedback": "The container still expects its data at /var/lib/etcd; only the host directory mounted there changes. Edit volumes[].hostPath.path for etcd-data in /etc/kubernetes/manifests/etcd.yaml and the kubelet recreates etcd on the restored data.",
+    "incorrect_feedback": "Changing only --data-dir or only the mountPath points etcd at a container path where nothing is mounted. A restored member keeps listening on the same client URL, so kube-apiserver's --etcd-servers needs no change."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

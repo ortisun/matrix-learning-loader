@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-1-kubeadm-admin-group",
+    "stem": "In a kubeadm cluster, someone deleted the ClusterRoleBinding kubeadm:cluster-admins and now kubectl with /etc/kubernetes/admin.conf gets Forbidden on everything. How do you recover?",
+    "options": [
+      {
+        "id": "super-admin",
+        "text": "Use super-admin.conf, which bypasses RBAC, to recreate the binding"
+      },
+      {
+        "id": "renew",
+        "text": "Run kubeadm certs renew admin.conf to issue a fresh admin certificate"
+      },
+      {
+        "id": "cannot",
+        "text": "Rebuild the control plane, because cluster-admin access cannot be restored"
+      },
+      {
+        "id": "restart",
+        "text": "Restart kube-apiserver so that auto-reconciliation restores the binding"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "super-admin",
+    "correct_feedback": "admin.conf's user is in group kubeadm:cluster-admins, which only has access through that binding. The break-glass super-admin.conf credential is in system:masters and can recreate it.",
+    "incorrect_feedback": "Renewing the certificate does not create a binding. kubeadm:cluster-admins is created by kubeadm, not one of the API server's default bindings, so reconciliation does not restore it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

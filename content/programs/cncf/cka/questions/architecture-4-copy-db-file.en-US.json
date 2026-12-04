@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-4-copy-db-file",
+    "stem": "Instead of etcdctl snapshot save, a cron job copies /var/lib/etcd/member/snap/db from a running member. A restore attempt with etcdutl fails an integrity check. Why, and what is the better practice?",
+    "options": [
+      {
+        "id": "format",
+        "text": "The db file is in WAL format and must be converted with etcdutl migrate"
+      },
+      {
+        "id": "perm",
+        "text": "The copy lost its 0600 mode, and etcdutl rejects world-readable files"
+      },
+      {
+        "id": "hash",
+        "text": "A copied db file lacks the integrity hash; use etcdctl snapshot save instead"
+      },
+      {
+        "id": "encrypted",
+        "text": "The live db file is encrypted with the peer key and cannot be read"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hash",
+    "correct_feedback": "snapshot save produces a consistent file with an integrity hash that restore checks. A file copied from a data directory has no hash, restores only with --skip-hash-check, and may miss writes still only in the write-ahead log.",
+    "incorrect_feedback": "The db file is the bbolt backend, not the WAL, and etcdutl migrate changes storage versions, not formats. File modes do not affect the hash check, and etcd does not encrypt its backend with the peer key."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.6/op-guide/recovery/"
+  ]
+}

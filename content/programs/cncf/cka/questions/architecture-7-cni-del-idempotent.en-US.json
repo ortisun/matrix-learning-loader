@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-7-cni-del-idempotent",
+    "stem": "Your custom CNI plugin returns an error on DEL when the veth it created is already gone, and Pods hang in Terminating. What does the CNI specification require?",
+    "options": [
+      {
+        "id": "error",
+        "text": "Return error code 3 (container unknown) so the runtime retries later"
+      },
+      {
+        "id": "skip",
+        "text": "Nothing, since runtimes skip DEL once the network namespace is gone"
+      },
+      {
+        "id": "idempotent",
+        "text": "Succeed when resources are already gone, even on repeated calls"
+      },
+      {
+        "id": "check",
+        "text": "Call CHECK first and skip the teardown when CHECK reports a mismatch"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "idempotent",
+    "correct_feedback": "The spec makes DEL best-effort and idempotent: plugins should release what they can and return success if the interface or allocation no longer exists. Errors block sandbox teardown.",
+    "incorrect_feedback": "Code 3 reports an unknown container but is not a retry protocol, and returning any error blocks teardown. Runtimes still call DEL when the namespace is gone so IPAM can release addresses. CHECK is never a prerequisite of DEL."
+  },
+  "references": [
+    "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+  ]
+}

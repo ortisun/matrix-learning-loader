@@ -1,0 +1,508 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "deck": "architecture-2-node-preparation",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Preparing nodes for a kubeadm installation",
+  "cards": [
+    {
+      "id": "kubeadm-scope",
+      "front": "What does kubeadm leave to you when you build a cluster?",
+      "back": "Preparing the machines: the operating system, kernel settings, swap, the container runtime, the kubelet and kubectl packages, the firewall and the network add-on. kubeadm bootstraps the control plane and joins nodes.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "min-memory",
+      "front": "What memory does the kubeadm installation guide ask for per machine?",
+      "back": "2 GB or more of RAM per machine. kubeadm init's Mem preflight check fails below 1700 MB as reported by the kernel; kubeadm join does not check memory.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "min-cpu",
+      "front": "Which machines need at least 2 CPUs for kubeadm?",
+      "back": "Control plane machines. kubeadm init fails the NumCPU check with fewer than 2 CPUs; worker joins are not checked.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "identity-values",
+      "front": "Which three values must be unique for every node according to the kubeadm installation guide?",
+      "back": "The hostname, the MAC address and the product_uuid. Cloned virtual machines are the usual source of duplicates.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "product-uuid-path",
+      "front": "Where do you read a node's product_uuid?",
+      "back": "`sudo cat /sys/class/dmi/id/product_uuid`. The kubelet reports it as `status.nodeInfo.systemUUID`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/",
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "machine-id-template",
+      "front": "How do you stop VM clones from sharing /etc/machine-id?",
+      "back": "Empty `/etc/machine-id` in the template before capturing it; systemd generates a new ID at first boot.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "node-name-default",
+      "front": "What name does a node register with by default?",
+      "back": "Its hostname in lowercase. Override it with `kubeadm init/join --node-name`. Two machines with one hostname fight over one Node object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "default-route-ip",
+      "front": "Which IP address do kubeadm and the kubelet advertise by default?",
+      "back": "The address of the interface that holds the default route. Check with `ip route show` and set `--apiserver-advertise-address` or the kubelet's node IP when that is the wrong network.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "failswapon-default",
+      "front": "What is the default of the kubelet's failSwapOn in v1.37, and what does it do?",
+      "back": "`true`: the kubelet refuses to start on a Linux node with swap enabled.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/"
+      ]
+    },
+    {
+      "id": "nodeswap-ga",
+      "front": "In which release did swap support for Linux nodes (NodeSwap) become stable?",
+      "back": "v1.34. The kubelet still refuses swap by default; you opt in with `failSwapOn: false`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/"
+      ]
+    },
+    {
+      "id": "swapbehavior-default",
+      "front": "What is the default memorySwap.swapBehavior, and what does it mean?",
+      "back": "`NoSwap`: Pods get no swap, even with `failSwapOn: false`. System daemons and the kubelet can still swap.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "limitedswap-who",
+      "front": "Which Pods may use swap under LimitedSwap?",
+      "back": "Only Burstable Pods, and only containers whose memory request is lower than their memory limit. Guaranteed, BestEffort and high-priority Pods get none.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/"
+      ]
+    },
+    {
+      "id": "limitedswap-formula",
+      "front": "How is a container's swap limit computed under LimitedSwap?",
+      "back": "(container memory request / node total memory) × swap available to Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/"
+      ]
+    },
+    {
+      "id": "swap-preflight",
+      "front": "Is kubeadm's Swap preflight check an error or a warning?",
+      "back": "A warning: kubeadm cannot know whether the kubelet tolerates swap. The message says swap is supported for cgroup v2 only.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/"
+      ]
+    },
+    {
+      "id": "swap-persist",
+      "front": "How do you disable swap persistently?",
+      "back": "`sudo swapoff -a` now, then remove or comment out swap entries in `/etc/fstab` and mask any swap or zram units. `swapon --show` must print nothing after a reboot.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "ip-forward-sysctl",
+      "front": "Which sysctl does kubeadm require on IPv4 clusters, and what happens if it is wrong?",
+      "back": "`net.ipv4.ip_forward = 1`. Otherwise preflight fails with `[ERROR FileContent--proc-sys-net-ipv4-ip_forward]`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "sysctl-persist",
+      "front": "How do you make net.ipv4.ip_forward = 1 survive reboots?",
+      "back": "Put it in a file such as `/etc/sysctl.d/k8s.conf` and apply with `sudo sysctl --system`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://man7.org/linux/man-pages/man5/sysctl.d.5.html"
+      ]
+    },
+    {
+      "id": "sysctl-order",
+      "front": "Two files in /etc/sysctl.d set the same key. Which wins?",
+      "back": "The file applied last: files are processed in lexical order of their names, so `99-x.conf` overrides `k8s.conf`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/sysctl.d.5.html"
+      ]
+    },
+    {
+      "id": "modules-load-file",
+      "front": "Which file loads overlay and br_netfilter at every boot?",
+      "back": "A file in `/etc/modules-load.d/`, for example `k8s.conf`, with one module name per line.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/modules-load.d.5.html"
+      ]
+    },
+    {
+      "id": "br-netfilter-why",
+      "front": "What does br_netfilter do for a Kubernetes node?",
+      "back": "It sends traffic crossing a Linux bridge through the iptables/nftables hooks, so Service NAT and policies apply to same-node Pod traffic. It creates the `net.bridge.bridge-nf-call-*` sysctls.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "bridge-sysctl-missing",
+      "front": "Why can sysctl report that /proc/sys/net/bridge/bridge-nf-call-iptables does not exist?",
+      "back": "The `br_netfilter` module is not loaded; the keys appear only after `modprobe br_netfilter`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/modules-load.d.5.html"
+      ]
+    },
+    {
+      "id": "overlay-why",
+      "front": "Why is the overlay module needed on a node?",
+      "back": "containerd's default snapshotter, `overlayfs`, assembles container root filesystems from image layers with the overlay filesystem.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html",
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "ipv6-forwarding",
+      "front": "What extra forwarding setting do IPv6 or dual-stack clusters need?",
+      "back": "IPv6 forwarding, for example `net.ipv6.conf.all.forwarding = 1`; kubeadm checks `net.ipv6.conf.default.forwarding` when IPv6 is used.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "cgroup-version-cmd",
+      "front": "How do you check whether a node runs cgroup v2?",
+      "back": "`stat -fc %T /sys/fs/cgroup/`: `cgroup2fs` means v2, `tmpfs` means v1.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "cgroupv1-status",
+      "front": "What is the status of cgroup v1 for a v1.37 kubelet?",
+      "back": "Deprecated since v1.35. `failCgroupV1` defaults to `true`, so the kubelet refuses to start on cgroup v1 unless you set it to `false`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "cgroupv2-reqs",
+      "front": "What does Kubernetes require for cgroup v2?",
+      "back": "A distribution that enables it, Linux 5.8 or later, a runtime that supports it, and the systemd cgroup driver. For v1.37 that runtime is containerd 2.x or a current CRI-O.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "driver-rule",
+      "front": "Which cgroup driver should a systemd host use, and why?",
+      "back": "`systemd`. With `cgroupfs` the node has two cgroup managers with different views, which can destabilize it under pressure; with cgroup v2 systemd is recommended.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "driver-from-cri",
+      "front": "Since which version does the kubelet take its cgroup driver from the runtime?",
+      "back": "v1.34 (`KubeletCgroupDriverFromCRI` stable). It asks via the `RuntimeConfig` CRI call; containerd 2.0+ and CRI-O 1.28+ answer.",
+      "references": [
+        "https://kubernetes.io/blog/2025/09/12/kubernetes-v1-34-cri-cgroup-driver-lookup-now-GA/"
+      ]
+    },
+    {
+      "id": "kubeadm-driver-default",
+      "front": "What cgroupDriver does kubeadm set for the kubelet when you set none?",
+      "back": "`systemd`, since v1.22. The kubelet binary's own default is `cgroupfs`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "driver-change",
+      "front": "How do you change the cgroup driver of a node that already joined?",
+      "back": "Drain it, remove it and rejoin with the new runtime configuration, or replace it. Changing it in place can break sandbox re-creation for existing Pods.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "containerd-1x-end",
+      "front": "Which Kubernetes release was the last to support containerd 1.x?",
+      "back": "v1.35. From v1.36 you need containerd 2.0 or later.",
+      "references": [
+        "https://kubernetes.io/blog/2025/09/12/kubernetes-v1-34-cri-cgroup-driver-lookup-now-GA/"
+      ]
+    },
+    {
+      "id": "containerd-recommended",
+      "front": "Which containerd versions does the containerd project recommend for Kubernetes 1.37?",
+      "back": "2.3.0+ or 2.4.0+, according to containerd's Kubernetes support matrix.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/RELEASES.md"
+      ]
+    },
+    {
+      "id": "containerd-config-path",
+      "front": "Where is containerd's configuration file, and how do you print the defaults?",
+      "back": "`/etc/containerd/config.toml`; `containerd config default` prints the defaults and `containerd config dump` the effective configuration.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+        "https://github.com/containerd/containerd/blob/main/docs/getting-started.md"
+      ]
+    },
+    {
+      "id": "containerd-v3",
+      "front": "Which config version does containerd 2.x use?",
+      "back": "`version = 3`, introduced in containerd 2.0, with renamed plugin sections such as `io.containerd.cri.v1.runtime`.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/getting-started.md"
+      ]
+    },
+    {
+      "id": "systemdcgroup-v3",
+      "front": "Where do you set SystemdCgroup = true in a containerd 2.x config?",
+      "back": "Under `[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "systemdcgroup-v2",
+      "front": "Where was SystemdCgroup set in a containerd 1.x (version 2) config?",
+      "back": "Under `[plugins.\"io.containerd.grpc.v1.cri\".containerd.runtimes.runc.options]`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "sandbox-image",
+      "front": "Where does containerd 2.x configure the Pod sandbox (pause) image?",
+      "back": "`sandbox = '...'` under `[plugins.'io.containerd.cri.v1.images'.pinned_images]`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "cri-disabled",
+      "front": "A packaged containerd answers crictl with unknown service runtime.v1.RuntimeService. Why?",
+      "back": "Its config.toml disables the CRI plugin (`disabled_plugins = [\"cri\"]`). Remove `cri` from the list and restart containerd.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "containerd-restart",
+      "front": "When does containerd read config.toml?",
+      "back": "Only at start. Run `sudo systemctl restart containerd` after every change.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "socket-containerd",
+      "front": "What is containerd's CRI socket?",
+      "back": "`unix:///var/run/containerd/containerd.sock` (`/var/run` links to `/run`).",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "socket-crio",
+      "front": "What is CRI-O's CRI socket?",
+      "back": "`unix:///var/run/crio/crio.sock`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "socket-cri-dockerd",
+      "front": "What is the CRI socket when Docker Engine is used through cri-dockerd?",
+      "back": "`unix:///var/run/cri-dockerd.sock`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "cri-socket-select",
+      "front": "How do you tell kubeadm which runtime to use when several are installed?",
+      "back": "`--cri-socket <endpoint>` on the command line or `nodeRegistration.criSocket` in the kubeadm configuration.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/",
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "crictl-yaml",
+      "front": "Where does crictl read its runtime endpoint?",
+      "back": "`/etc/crictl.yaml`, keys `runtime-endpoint` and `image-endpoint`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "cri-version",
+      "front": "Which CRI API version does Kubernetes v1.37 require?",
+      "back": "v1. Since v1.26 the kubelet only works with runtimes that implement CRI v1.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/container-runtimes/"
+      ]
+    },
+    {
+      "id": "pkgs-repo-url",
+      "front": "What is the Debian repository line for Kubernetes 1.37 packages?",
+      "back": "`deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /`",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "pkgs-one-minor",
+      "front": "What does a pkgs.k8s.io repository contain?",
+      "back": "Packages of one Kubernetes minor version. Moving to another minor version means changing the URL.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/",
+        "https://kubernetes.io/blog/2023/08/15/pkgs-k8s-io-introduction/"
+      ]
+    },
+    {
+      "id": "legacy-repos",
+      "front": "What happened to apt.kubernetes.io and yum.kubernetes.io?",
+      "back": "They were frozen on September 13, 2023 and later removed. Use pkgs.k8s.io.",
+      "references": [
+        "https://kubernetes.io/blog/2023/08/15/pkgs-k8s-io-introduction/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "apt-hold",
+      "front": "Which command keeps apt from upgrading the Kubernetes packages?",
+      "back": "`sudo apt-mark hold kubelet kubeadm kubectl`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "rpm-exclude",
+      "front": "How does the RPM repository file prevent accidental Kubernetes upgrades?",
+      "back": "`exclude=kubelet kubeadm kubectl cri-tools kubernetes-cni`; install with `--disableexcludes=kubernetes`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "pin-patch",
+      "front": "How do you install exactly kubeadm 1.37.1 from pkgs.k8s.io with apt?",
+      "back": "`sudo apt-get install -y kubeadm=1.37.1-1.1`; `apt-cache madison kubeadm` lists the available version strings.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "kubelet-crashloop",
+      "front": "Why does the kubelet restart every few seconds right after the package install?",
+      "back": "It waits for `/var/lib/kubelet/config.yaml`, which `kubeadm init` or `kubeadm join` writes. This is expected.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "kubelet-dropin",
+      "front": "Which systemd drop-in connects the kubelet to kubeadm's files?",
+      "back": "`/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf`; it loads `/var/lib/kubelet/config.yaml` and `/var/lib/kubelet/kubeadm-flags.env`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "skew-kubelet",
+      "front": "How far may the kubelet differ from kube-apiserver?",
+      "back": "Never newer; up to three minor versions older. With 1.37 API servers: 1.37 to 1.34.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "skew-kubectl",
+      "front": "How far may kubectl differ from kube-apiserver?",
+      "back": "One minor version older or newer. With 1.37 API servers: 1.36, 1.37 or 1.38.",
+      "references": [
+        "https://kubernetes.io/releases/version-skew-policy/"
+      ]
+    },
+    {
+      "id": "skew-kubeadm-cp",
+      "front": "Which control plane versions can kubeadm deploy?",
+      "back": "Its own version or one minor version older: kubeadm 1.37 deploys 1.37 or 1.36.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "skew-kubeadm-join",
+      "front": "Which kubeadm version must you use for kubeadm join?",
+      "back": "The same version that created the cluster with init or last upgraded it.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "time-sync",
+      "front": "Why must node clocks be synchronized?",
+      "back": "TLS certificates and tokens have validity times; skew causes `x509: certificate has expired or is not yet valid`, and logs from different nodes cannot be correlated.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/timedatectl.html",
+        "https://chrony-project.org/documentation.html"
+      ]
+    },
+    {
+      "id": "ports-control-plane",
+      "front": "Which inbound TCP ports does a kubeadm control plane node need?",
+      "back": "6443 API server, 2379-2380 etcd, 10250 kubelet, 10259 scheduler and 10257 controller manager (the last two local only).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "ports-worker",
+      "front": "Which inbound ports does a worker node need?",
+      "back": "TCP 10250 kubelet, TCP 10256 kube-proxy health, and TCP and UDP 30000-32767 for NodePort Services, plus the network add-on's ports.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    }
+  ]
+}

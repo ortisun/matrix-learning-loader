@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-3-join-csr-autoapprove",
+    "stem": "Right after a worker joins, kubectl get csr shows a CSR with signer kubernetes.io/kube-apiserver-client-kubelet and condition Approved,Issued. Who approved it?",
+    "options": [
+      {
+        "id": "kubeadm",
+        "text": "kubeadm join itself, using the bootstrap token's rights to approve its own CSR"
+      },
+      {
+        "id": "admin",
+        "text": "An administrator, since kubelet CSRs require kubectl certificate approve to be run"
+      },
+      {
+        "id": "apiserver",
+        "text": "The API server's admission chain, which approves every CSR that a bootstrap token user creates"
+      },
+      {
+        "id": "kcm",
+        "text": "kube-controller-manager's CSR approver, allowed by kubeadm's RBAC for the token's group"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kcm",
+    "correct_feedback": "kubeadm binds system:bootstrappers:kubeadm:default-node-token to the role that allows auto-approval of new node client certificates; the controller manager then approves and signs.",
+    "incorrect_feedback": "The token's group may create CSRs and have them auto-approved, but approval is done by the controller, not by kubeadm or by admission. No human step is needed for kubelet client CSRs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+  ]
+}

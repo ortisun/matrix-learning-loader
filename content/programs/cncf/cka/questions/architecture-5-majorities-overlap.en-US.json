@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-majorities-overlap",
+    "stem": "Why can a network partition never produce two etcd leaders that both commit writes at the same time?",
+    "options": [
+      {
+        "id": "lb-coordination",
+        "text": "The API load balancer pins all writes to the API servers on one side of the partition"
+      },
+      {
+        "id": "timestamps",
+        "text": "Members compare wall-clock timestamps and discard the writes of the older leader"
+      },
+      {
+        "id": "overlap",
+        "text": "Committing needs a majority, and two majorities of one membership always share a member"
+      },
+      {
+        "id": "merge-later",
+        "text": "The minority side queues its writes and replays them to the majority after the partition"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "overlap",
+    "correct_feedback": "Only one side of a partition can contain more than half of the members. A leader on the other side can collect votes or acknowledgements from at most a minority, so nothing it accepts is committed.",
+    "incorrect_feedback": "Load balancers are unaware of etcd membership. Raft orders entries by term and index, not by clocks. Uncommitted entries on the minority side are overwritten when it rejoins, never merged."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/failures/",
+    "https://raft.github.io/raft.pdf"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "architecture-5-nospace-recovery-order",
+    "stem": "After a NOSPACE alarm, which sequence returns the cluster to normal writes?",
+    "options": [
+      {
+        "id": "disarm-first",
+        "text": "Disarm the alarm first, then defragment each member while writes resume"
+      },
+      {
+        "id": "raise-quota",
+        "text": "Raise the quota on one member and restart it; the alarm then clears itself"
+      },
+      {
+        "id": "compact-defrag-disarm",
+        "text": "Free space by compacting, defragment every member, then disarm the alarm"
+      },
+      {
+        "id": "delete-wal",
+        "text": "Delete each member's write-ahead log directory to free space, then restart"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "compact-defrag-disarm",
+    "correct_feedback": "Compaction frees space inside the database, defragmentation returns it so the file drops below the quota, and only then does disarming hold. Until the alarm is disarmed, writes stay blocked.",
+    "incorrect_feedback": "Disarming before space is freed lets the alarm fire again almost immediately. Alarms do not clear on their own, and a quota change needs every member restarted consistently. Deleting the WAL destroys data that the member needs."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/maintenance/",
+    "https://etcd.io/docs/v3.7/faq/"
+  ]
+}

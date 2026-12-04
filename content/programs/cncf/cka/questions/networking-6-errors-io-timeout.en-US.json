@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-errors-io-timeout",
+    "stem": "CoreDNS logs show many lines like [ERROR] plugin/errors: 2 api.partner.example. A: read udp 10.244.0.3:41253->10.0.0.2:53: i/o timeout. Cluster names resolve normally. What does this point to?",
+    "options": [
+      {
+        "id": "upstream",
+        "text": "CoreDNS gets no timely answers from its upstream 10.0.0.2"
+      },
+      {
+        "id": "client",
+        "text": "The client Pod at 10.244.0.3 is not reading the answers sent to it"
+      },
+      {
+        "id": "rbac",
+        "text": "CoreDNS lost its permission to list and watch Services"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy is not translating the kube-dns ClusterIP to CoreDNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "upstream",
+    "correct_feedback": "The address pair shows CoreDNS's own Pod IP sending to 10.0.0.2 on port 53, its forward target, and the read timing out. External names fail or are slow while cluster names, served from memory, keep working. Check reachability and health of the upstream from the node network.",
+    "incorrect_feedback": "10.244.0.3 is the source of the forwarded query, which is CoreDNS itself, not the client. RBAC problems break cluster names, not external ones. kube-proxy problems would stop queries from reaching CoreDNS at all, so it would not be logging forward timeouts."
+  },
+  "references": [
+    "https://coredns.io/plugins/errors/",
+    "https://coredns.io/plugins/forward/"
+  ]
+}

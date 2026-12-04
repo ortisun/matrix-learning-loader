@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-6-clusterip-no-endpoints",
+    "stem": "A ClusterIP Service api in namespace shop has a selector that matches no Pods. nslookup api.shop returns 10.104.11.7. What does that tell you about a failing client?",
+    "options": [
+      {
+        "id": "dns-bug",
+        "text": "CoreDNS is serving stale data from its cache and should be restarted"
+      },
+      {
+        "id": "not-dns",
+        "text": "DNS works as designed; check the Service's selector and endpoints"
+      },
+      {
+        "id": "wrong-ip",
+        "text": "The address is a Pod IP that has since moved to another node"
+      },
+      {
+        "id": "cache",
+        "text": "The client's local cache is hiding an NXDOMAIN answer from CoreDNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-dns",
+    "correct_feedback": "A ClusterIP Service's A record points at its virtual IP, which exists as long as the Service exists. An empty selector match leaves the Service with no endpoints, so connections fail even though the name resolves. Troubleshoot endpoints, not DNS.",
+    "incorrect_feedback": "Nothing is stale: the A record is correct. 10.104.11.7 is the Service's ClusterIP, not a Pod IP. Even without caches, CoreDNS returns this address, because the record does not depend on endpoints."
+  },
+  "references": [
+    "https://github.com/kubernetes/dns/blob/master/docs/specification.md",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

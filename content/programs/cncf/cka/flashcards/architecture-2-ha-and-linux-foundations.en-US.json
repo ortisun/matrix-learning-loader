@@ -1,0 +1,231 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "deck": "architecture-2-ha-and-linux-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "HA prerequisites and Linux foundations for nodes",
+  "cards": [
+    {
+      "id": "ha-endpoint",
+      "front": "Which kubeadm flag sets the shared address of an HA control plane, and why use a DNS name?",
+      "back": "`--control-plane-endpoint` (`controlPlaneEndpoint`). A name lets you move the load balancer later without reissuing certificates and kubeconfigs.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+      ]
+    },
+    {
+      "id": "ha-convert",
+      "front": "Can kubeadm turn a cluster created without --control-plane-endpoint into an HA cluster?",
+      "back": "No, that conversion is not supported. Set the endpoint at the first `kubeadm init`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/"
+      ]
+    },
+    {
+      "id": "ha-lb-check",
+      "front": "What health check should an API server load balancer use?",
+      "back": "At minimum a TCP check of the API server port (6443); an HTTPS check of `/readyz` also removes servers that are up but not ready.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+        "https://github.com/kubernetes/kubeadm/blob/main/docs/ha-considerations.md"
+      ]
+    },
+    {
+      "id": "etcd-quorum",
+      "front": "How many failures do 3, 4 and 5 etcd members tolerate?",
+      "back": "1, 1 and 2. A majority, floor(n/2)+1, must stay available, so odd sizes are preferred.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/"
+      ]
+    },
+    {
+      "id": "namespace-types",
+      "front": "Name the eight Linux namespace types.",
+      "back": "mount, PID, network, UTS, IPC, user, cgroup and time.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "pod-shared-ns",
+      "front": "Which namespaces do containers in one Pod share by default?",
+      "back": "Network, IPC and UTS, held by the sandbox (pause) container. Mount and PID namespaces are per container unless `shareProcessNamespace: true`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "hostusers-false",
+      "front": "What does hostUsers: false do in a Pod spec?",
+      "back": "Runs the Pod in its own user namespace, so root in the container maps to an unprivileged host user. Stable since v1.36.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "ns-proc",
+      "front": "Where can you see which namespaces a process belongs to?",
+      "back": "`/proc/<pid>/ns/`, one symbolic link per namespace; equal inode numbers mean a shared namespace. `lsns` summarizes them.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "nsenter",
+      "front": "How do you run a host tool inside a container's network namespace?",
+      "back": "`sudo nsenter --target <host-pid> --net <command>`, with the PID from `crictl inspect`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/nsenter.1.html",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "cgroup-v2-tree",
+      "front": "What is the cgroup v2 unified hierarchy?",
+      "back": "One tree mounted at `/sys/fs/cgroup` (type `cgroup2`); every directory is a cgroup and each process is in exactly one.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "cgroup-procs-file",
+      "front": "Which cgroup file lists, and moves, the processes in a cgroup?",
+      "back": "`cgroup.procs`.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "subtree-control",
+      "front": "What is cgroup.subtree_control?",
+      "back": "The controllers enabled for a cgroup's children. Controllers are enabled top-down, only if present in the cgroup's own `cgroup.controllers`.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "no-internal",
+      "front": "What is the cgroup v2 no-internal-processes rule?",
+      "back": "A non-root cgroup that enables controllers for its children cannot hold processes itself, so processes live in leaf cgroups.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "cpu-max",
+      "front": "What does cpu.max = 50000 100000 mean?",
+      "back": "The cgroup may use 50 ms of CPU time per 100 ms period: half a CPU. `max 100000` means no limit.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "cpu-weight",
+      "front": "What is the range and default of cpu.weight?",
+      "back": "1 to 10000, default 100. It sets the relative share of CPU under contention.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "memory-events",
+      "front": "Which file shows that a cgroup hit an OOM kill?",
+      "back": "`memory.events`, counter `oom_kill`.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "proc-cgroup",
+      "front": "What does /proc/<pid>/cgroup look like on cgroup v2?",
+      "back": "A single line beginning with `0::` followed by the cgroup path.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "systemd-units",
+      "front": "What are a slice, a scope and a service in systemd's cgroup tree?",
+      "back": "A slice is an inner node holding other units; a scope groups externally started processes (containers); a service is a unit systemd starts itself.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.slice.html"
+      ]
+    },
+    {
+      "id": "kubepods-tree",
+      "front": "Where are Guaranteed and Burstable Pod cgroups with the systemd driver?",
+      "back": "Guaranteed: `kubepods.slice/kubepods-pod<uid>.slice`. Burstable: `kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod<uid>.slice`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.slice.html",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "overlay-dirs",
+      "front": "What are lowerdir, upperdir and workdir in overlayfs?",
+      "back": "lowerdir: read-only layers (image). upperdir: writable layer receiving changes. workdir: empty scratch directory on the same filesystem as upperdir.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "copy-up",
+      "front": "What is copy-up in overlayfs?",
+      "back": "When a lower-layer file is first modified, overlayfs copies it into upperdir and changes the copy; the lower layer never changes.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "whiteout",
+      "front": "How does overlayfs delete a file that exists in a lower layer?",
+      "back": "It creates a whiteout entry in upperdir that hides the lower file in the merged view.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "xfs-ftype",
+      "front": "Which XFS setting does overlayfs need on the backing filesystem?",
+      "back": "`ftype=1` (directory entry types, d_type). XFS formatted with `ftype=0` cannot back overlayfs.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "builtin-module",
+      "front": "lsmod does not list overlay. How do you check whether the kernel supports it?",
+      "back": "`grep overlay /proc/filesystems`; built-in features never appear in lsmod.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/modprobe.8.html"
+      ]
+    },
+    {
+      "id": "sysctl-proc",
+      "front": "How does a sysctl name map to /proc/sys?",
+      "back": "Dots become slashes: `net.ipv4.ip_forward` is `/proc/sys/net/ipv4/ip_forward`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/sysctl.d.5.html"
+      ]
+    },
+    {
+      "id": "sysctl-netns",
+      "front": "Why can a Pod see a different net.core.somaxconn than the node?",
+      "back": "`net.*` sysctls are per network namespace; each Pod has its own copy and sets it with `securityContext.sysctls`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "unsafe-sysctls",
+      "front": "How do you let Pods on a node set an unsafe namespaced sysctl?",
+      "back": "List it in the kubelet's `allowedUnsafeSysctls`; otherwise Pods using it fail with `SysctlForbidden`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    }
+  ]
+}
