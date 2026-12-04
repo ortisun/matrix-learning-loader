@@ -1,0 +1,369 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "deck": "environment-7-tokens-and-troubleshooting",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "ServiceAccount tokens, API access and 401/403",
+  "cards": [
+    {
+      "id": "ct-basic",
+      "front": "What does `kubectl create token api` print?",
+      "back": "A bound JWT for ServiceAccount `api`, for the API server's audience, with the server's default lifetime (usually one hour). It creates no object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "ct-duration",
+      "front": "How do you request a 10-minute token with kubectl?",
+      "back": "`kubectl create token NAME --duration=10m`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "ct-min",
+      "front": "Minimum `--duration` accepted by `kubectl create token`?",
+      "back": "10 minutes. Shorter values fail with `may not specify a duration less than 10 minutes`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/authentication-resources/token-request-v1/"
+      ]
+    },
+    {
+      "id": "ct-request",
+      "front": "Is `--duration` guaranteed?",
+      "back": "No. The server decides and may return a shorter or longer lifetime; decode `exp` if it matters.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "ct-audience",
+      "front": "How do you add several audiences to a token?",
+      "back": "Repeat `--audience`. Include the API server's audience if the API server must accept it too.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "ct-bound-kinds",
+      "front": "Valid values of `--bound-object-kind`?",
+      "back": "`Pod`, `Secret` and `Node`; `--bound-object-name` is required with it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "ct-revoke",
+      "front": "How can you revoke a token from `kubectl create token` on demand?",
+      "back": "Bind it to a Secret with `--bound-object-kind=Secret --bound-object-name=X` and delete that Secret.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "ct-rbac",
+      "front": "Which permission is needed to run `kubectl create token`?",
+      "back": "`create` on `serviceaccounts/token` in the ServiceAccount's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "ct-cert-trap",
+      "front": "Why does `kubectl --token=$T auth whoami` still show the admin on kind?",
+      "back": "The admin kubeconfig's client certificate is still presented and authenticates first. Use `--kubeconfig=/dev/null --server=... --certificate-authority=... --token=...`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "whoami",
+      "front": "What does `kubectl auth whoami` show?",
+      "back": "The user name, UID, groups and extra attributes the API server derives from your credentials (SelfSubjectReview, stable since v1.28).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_whoami/"
+      ]
+    },
+    {
+      "id": "legacy-secret",
+      "front": "How do you create a long-lived token for ServiceAccount `x`?",
+      "back": "A Secret of type `kubernetes.io/service-account-token` with annotation `kubernetes.io/service-account.name: x`; the control plane fills in `token`, `ca.crt` and `namespace`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "legacy-props",
+      "front": "Key properties of a legacy token Secret's token?",
+      "back": "Issuer `kubernetes/serviceaccount`, no `exp`, no audience, no Pod binding; valid until the Secret or ServiceAccount is deleted.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "legacy-cleaner",
+      "front": "What does the legacy token cleaner do?",
+      "back": "Since v1.30, kube-controller-manager labels auto-generated legacy tokens unused for a year (default) with `kubernetes.io/legacy-token-invalid-since`, making them invalid, and later deletes them.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "legacy-last-used",
+      "front": "Which label shows when a legacy token was last used?",
+      "back": "`kubernetes.io/legacy-token-last-used`, maintained by the API server.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "jwt-parts",
+      "front": "What are the three parts of a JWT?",
+      "back": "Header, payload (claims) and signature, each base64url-encoded and joined by dots.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7519"
+      ]
+    },
+    {
+      "id": "jwt-claims",
+      "front": "Which JWT claims matter for ServiceAccount tokens?",
+      "back": "`iss` (issuer), `sub` (user name), `aud` (audiences), `exp`/`iat`/`nbf` (times), plus the private `kubernetes.io` claim with namespace, ServiceAccount and bound object.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7519",
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "decode",
+      "front": "How do you read a token's payload in a shell?",
+      "back": "`echo \"$T\" | cut -d. -f2 | tr '_-' '/+' | base64 -d`. Decoding is not decrypting; anyone can read it.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7519"
+      ]
+    },
+    {
+      "id": "bearer",
+      "front": "What is a bearer token?",
+      "back": "A token that grants access to whoever presents it in `Authorization: Bearer <token>`; the server checks the token, not the client.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6750"
+      ]
+    },
+    {
+      "id": "env-vars",
+      "front": "Which env vars tell in-cluster clients where the API server is?",
+      "back": "`KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT`, injected into every container.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "dns-name",
+      "front": "Which DNS name reaches the API server from a Pod?",
+      "back": "`kubernetes.default.svc` (the `kubernetes` Service in `default`); it is in the API server's certificate.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "curl",
+      "front": "Minimal safe curl to list Pods from inside a Pod?",
+      "back": "`curl --cacert $SA/ca.crt -H \"Authorization: Bearer $(cat $SA/token)\" https://kubernetes.default.svc/api/v1/namespaces/$(cat $SA/namespace)/pods` with `SA=/var/run/secrets/kubernetes.io/serviceaccount`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "no-k",
+      "front": "Why never use `curl -k` with a ServiceAccount token?",
+      "back": "It skips verifying the server, so an impostor endpoint would receive a valid bearer token.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "go-incluster",
+      "front": "In-cluster configuration call in client-go?",
+      "back": "`rest.InClusterConfig()`; it re-reads the token file so rotation is handled.",
+      "references": [
+        "https://github.com/kubernetes/client-go"
+      ]
+    },
+    {
+      "id": "py-incluster",
+      "front": "In-cluster configuration call in the Python client?",
+      "back": "`config.load_incluster_config()`; locally use `config.load_kube_config()`.",
+      "references": [
+        "https://github.com/kubernetes-client/python"
+      ]
+    },
+    {
+      "id": "kubectl-incluster",
+      "front": "What does kubectl do in a Pod with no kubeconfig but a mounted token?",
+      "back": "It uses in-cluster configuration and acts as the Pod's ServiceAccount.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "apis-path",
+      "front": "API path for Deployments in namespace `shop`?",
+      "back": "`/apis/apps/v1/namespaces/shop/deployments`. Core resources use `/api/v1/...`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/api-concepts/"
+      ]
+    },
+    {
+      "id": "ips-sa",
+      "front": "How do you give all Pods of a ServiceAccount a registry pull secret?",
+      "back": "`kubectl patch serviceaccount NAME -p '{\"imagePullSecrets\":[{\"name\":\"regcred\"}]}'`; new Pods get it at admission.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "ips-condition",
+      "front": "When does admission copy a ServiceAccount's `imagePullSecrets` into a Pod?",
+      "back": "At Pod creation, and only if the Pod lists no `imagePullSecrets` of its own. Lists are not merged.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "ips-replace",
+      "front": "Does patching a ServiceAccount's `imagePullSecrets` append?",
+      "back": "No. The patch replaces the whole list; include existing entries.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "ips-existing",
+      "front": "Do running Pods get a pull secret newly added to their ServiceAccount?",
+      "back": "No. Restart the workload so new Pods are admitted with it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "ips-ns",
+      "front": "Can a pull Secret come from another namespace?",
+      "back": "No. It must be in the Pod's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/"
+      ]
+    },
+    {
+      "id": "ips-type",
+      "front": "Which Secret type holds registry credentials?",
+      "back": "`kubernetes.io/dockerconfigjson`, created with `kubectl create secret docker-registry`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "cred-provider",
+      "front": "How can the kubelet pull images using a Pod's ServiceAccount identity?",
+      "back": "A credential provider plugin can receive a Pod-bound token (since v1.33; feature gate `KubeletServiceAccountTokenForCredentialProviders`, beta and on by default since v1.34) and exchange it for registry credentials.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubelet-credential-provider/"
+      ]
+    },
+    {
+      "id": "wi-idea",
+      "front": "What is cloud workload identity, in one sentence?",
+      "back": "The cloud trusts the cluster's token issuer, and a Pod exchanges a projected token with the cloud's audience for short-lived cloud credentials mapped to its ServiceAccount.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "wi-mapping",
+      "front": "What breaks a workload identity mapping?",
+      "back": "Renaming the ServiceAccount or moving the app to another namespace, since the cloud trusts `system:serviceaccount:<ns>:<name>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "t-401",
+      "front": "What does a 401 from the API server mean?",
+      "back": "Authentication failed: the token is expired, for the wrong audience, bound to a deleted object, from a recreated ServiceAccount, or otherwise not accepted.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "t-403",
+      "front": "What does a 403 from the API server mean?",
+      "back": "The identity is known but authorization (or an admission plugin) refused the action. A new token will not help.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "t-anon",
+      "front": "An error names `system:anonymous`. What does that mean?",
+      "back": "The request carried no credentials: check automounting and whether the code sends the header.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "t-default",
+      "front": "An error names `system:serviceaccount:<ns>:default`. Likely cause?",
+      "back": "The Pod template does not set `serviceAccountName`, or it is placed at the wrong level.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "t-wrong-aud",
+      "front": "Token from `--audience=vault` gets 401 at the API server. Why?",
+      "back": "The API server only accepts tokens whose `aud` includes its own audiences.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "t-x509",
+      "front": "`x509: certificate signed by unknown authority` from an in-Pod client. Fix?",
+      "back": "Trust the mounted `ca.crt` (or use the library's in-cluster config) and call `kubernetes.default.svc`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+      ]
+    },
+    {
+      "id": "t-incluster",
+      "front": "`InClusterConfig` cannot find the token file. First check?",
+      "back": "`automountServiceAccountToken` on the Pod and its ServiceAccount, and any volume mounted over the same path.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "t-leak",
+      "front": "An unbound token leaked. How do you revoke it immediately?",
+      "back": "Delete and recreate the ServiceAccount, which voids every token it has; then restart its Pods. Otherwise it lasts until `exp`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "t-after-hour",
+      "front": "An app loses API access about an hour after start on a managed cluster. Likely cause?",
+      "back": "It read the token once and cached it; the cluster does not extend token expiry. Re-read the file or use a client library.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    }
+  ]
+}

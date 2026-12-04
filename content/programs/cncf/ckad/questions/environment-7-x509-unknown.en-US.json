@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-7-x509-unknown",
+    "stem": "A Go service in a Pod calls `https://10.96.0.1` with the mounted token using its own HTTP client and gets `x509: certificate signed by unknown authority`. What is the most likely cause?",
+    "options": [
+      {
+        "id": "ca",
+        "text": "The client does not trust the mounted `ca.crt`; it uses only system CAs"
+      },
+      {
+        "id": "token",
+        "text": "The token expired, and the API server answers with an invalid certificate"
+      },
+      {
+        "id": "rbac",
+        "text": "The ServiceAccount lacks permission to read the API server's certificate"
+      },
+      {
+        "id": "dns",
+        "text": "The ClusterIP is wrong and the call reached a different Service"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ca",
+    "correct_feedback": "The API server's certificate is signed by the cluster CA, which is not among the system's public roots. Load `ca.crt` into the client's trust pool, or use `rest.InClusterConfig()`, which does it for you.",
+    "incorrect_feedback": "Token problems produce 401 after the TLS handshake, not certificate errors. RBAC does not govern TLS, and 10.96.0.1 is the usual `kubernetes` Service ClusterIP in kind and kubeadm."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/",
+    "https://github.com/kubernetes/client-go"
+  ]
+}

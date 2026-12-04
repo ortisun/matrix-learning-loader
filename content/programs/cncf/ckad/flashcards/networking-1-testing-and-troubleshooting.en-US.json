@@ -1,0 +1,296 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "deck": "networking-1-testing-and-troubleshooting",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "NetworkPolicy foundations, testing and troubleshooting",
+  "cards": [
+    {
+      "id": "five-tuple",
+      "front": "Which five fields identify a TCP or UDP conversation for a packet filter?",
+      "back": "Source IP, source port, destination IP, destination port and protocol.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/conntrack.8.html",
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "l3-l4",
+      "front": "At which layers does NetworkPolicy operate?",
+      "back": "Layers 3 and 4: IP addresses, ports and protocols. It cannot match HTTP paths, methods or hostnames.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "stateful",
+      "front": "What does a stateful filter (conntrack) remember?",
+      "back": "Accepted connections, so that later packets of the same conversation in both directions pass without new rules.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/conntrack.8.html"
+      ]
+    },
+    {
+      "id": "allowlist",
+      "front": "Why does an allowlist fail safe?",
+      "back": "A missing rule blocks a flow visibly; with a blocklist, a missing rule leaves an invisible hole.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "drop-vs-reject",
+      "front": "What is the difference between dropping and rejecting a packet?",
+      "back": "A drop sends nothing back, so the client waits for its timeout; a reject returns an error such as a TCP reset, so the client fails at once.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "blocked-symptom",
+      "front": "How does a connection blocked by most NetworkPolicy implementations usually look to the client?",
+      "back": "A timeout, because the packet is dropped silently.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "refused-meaning",
+      "front": "A test prints `Connection refused`. What does that usually mean?",
+      "back": "The packet reached the destination, but nothing listened on the port. It is usually not a policy drop.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "test-identity",
+      "front": "What must a throwaway test Pod share with the real client?",
+      "back": "Its namespace and its labels, so it matches the same policy peers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "run-command",
+      "front": "Which command runs a one-off HTTP test as app=frontend in shop?",
+      "back": "`kubectl -n shop run probe --image=busybox:1.36 --labels=app=frontend --rm -it --restart=Never -- wget -qO- -T 2 http://api`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "rm-flag",
+      "front": "What does `--rm` do in `kubectl run ... --rm -it`?",
+      "back": "It deletes the Pod when the attached command exits.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "wget-timeout",
+      "front": "What does `-T 2` do in busybox `wget`?",
+      "back": "Sets a two-second network timeout, so a dropped connection fails quickly.",
+      "references": [
+        "https://busybox.net/downloads/BusyBox.html"
+      ]
+    },
+    {
+      "id": "nc-zw",
+      "front": "What do `-z` and `-w 2` do in `nc -z -w 2 db 5432`?",
+      "back": "`-z` connects without sending data; `-w 2` sets a two-second timeout. The exit code is 0 when the connection opened.",
+      "references": [
+        "https://busybox.net/downloads/BusyBox.html"
+      ]
+    },
+    {
+      "id": "nslookup-check",
+      "front": "Why run `nslookup` during a policy test?",
+      "back": "To separate a DNS failure from a connection failure. A timed-out lookup points at missing DNS egress.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "dns-blocked-output",
+      "front": "What does `nslookup` print in busybox when DNS egress is blocked?",
+      "back": "`;; connection timed out; no servers could be reached`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "agnhost-connect",
+      "front": "What does `/agnhost connect --timeout=2s host:port` print for a dropped connection, and for a refused one?",
+      "back": "`TIMEOUT` for no answer and `REFUSED` for a refusal; `DNS` for a resolution failure.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/master/test/images/agnhost"
+      ]
+    },
+    {
+      "id": "negative-test",
+      "front": "Why must you run a test that should fail?",
+      "back": "A successful allowed connection also happens when nothing is enforced or nothing is selected; only a blocked connection proves the policy works.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ping-useless",
+      "front": "Why is `ping` a poor NetworkPolicy test?",
+      "back": "ICMP is not part of the API, so plugins differ; test the real TCP or UDP port instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "first-check",
+      "front": "A default deny is in place, but everything still connects. What do you check first?",
+      "back": "Whether the network plugin enforces NetworkPolicy at all.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "labels-check",
+      "front": "Which command shows whether a client matches a peer's podSelector?",
+      "back": "`kubectl get pod CLIENT -n NS --show-labels`, compared with the selector in `kubectl describe netpol`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/"
+      ]
+    },
+    {
+      "id": "ns-labels-check",
+      "front": "Which command shows the labels a namespaceSelector can match?",
+      "back": "`kubectl get ns --show-labels`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "describe-all",
+      "front": "How do you read every policy in a namespace in plain language at once?",
+      "back": "`kubectl describe netpol -n NS` without a name.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/"
+      ]
+    },
+    {
+      "id": "describe-isolated",
+      "front": "What does `<none> (Selected pods are isolated for ingress connectivity)` in `kubectl describe` mean?",
+      "back": "The policy isolates the selected Pods for ingress and admits nothing in that direction.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/"
+      ]
+    },
+    {
+      "id": "selector-none-column",
+      "front": "What does `<none>` in the POD-SELECTOR column of `kubectl get netpol` mean?",
+      "back": "An empty selector: the policy selects every Pod in the namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/"
+      ]
+    },
+    {
+      "id": "template-labels",
+      "front": "Why label a Deployment's template rather than its Pods to match a policy?",
+      "back": "New Pods from a rollout or reschedule take labels from `spec.template.metadata.labels`; a label set on a Pod by hand is lost with that Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_label/"
+      ]
+    },
+    {
+      "id": "exam-label",
+      "front": "An exam task forbids changing policies. How do you let Pod A reach Pod B?",
+      "back": "Add the labels that B's existing policy admits to Pod A, with `kubectl label pod A key=value`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_label/"
+      ]
+    },
+    {
+      "id": "existing-conns",
+      "front": "Does a new policy cut connections that are already open?",
+      "back": "It depends on the plugin; the API leaves it undefined. Test with a fresh connection.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "eventual",
+      "front": "Why should an app retry its first connections after starting?",
+      "back": "Policies are programmed eventually; a new Pod can be isolated before its allow rules are in place.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "hostnetwork",
+      "front": "How are `hostNetwork` Pods treated by NetworkPolicy?",
+      "back": "Behavior is undefined; most plugins treat their traffic as node traffic, which selectors do not match.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ns-local-dns",
+      "front": "What extra egress rule does NodeLocal DNSCache need?",
+      "back": "An `ipBlock` for the node-local cache address, because Pods send queries there instead of to CoreDNS.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "api-server-egress",
+      "front": "How do you allow egress to the Kubernetes API server?",
+      "back": "With `ipBlock` for the API server's endpoint addresses and port (often 6443), from the `kubernetes` Service's EndpointSlice; test, since plugins differ.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "one-rule-two-sources",
+      "front": "Why split one rule with two peers and two ports into two rules?",
+      "back": "In one rule, every peer may use every port; separate rules bind each source to its own port.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/policy-resources/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "blocks-too-much-port",
+      "front": "Allowed client times out; the rule names port 80. What is the usual cause?",
+      "back": "Port 80 is the Service port; the rule must name the container port the traffic reaches.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "ship-with-app",
+      "front": "Where should an application's NetworkPolicies be maintained?",
+      "back": "With the application's manifests (chart or Kustomize base), so label changes and policies are reviewed together.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "labels-identity",
+      "front": "Why do labels count as security identity under NetworkPolicy?",
+      "back": "Policies admit peers by label, so whoever can change a Pod or namespace label can change what it may reach.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "not-l7-auth",
+      "front": "What does NetworkPolicy not provide that a service mesh can?",
+      "back": "Layer 7 rules, workload authentication and encryption (for example mutual TLS).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    }
+  ]
+}

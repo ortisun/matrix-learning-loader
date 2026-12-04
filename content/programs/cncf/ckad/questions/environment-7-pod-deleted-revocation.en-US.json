@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-7-pod-deleted-revocation",
+    "stem": "You copy a Pod's mounted token for debugging, then delete the Pod. The token's `exp` is still 40 minutes away. What happens if you use it two minutes later?",
+    "options": [
+      {
+        "id": "403",
+        "text": "It is rejected with 403, because RBAC drops the deleted Pod's rules"
+      },
+      {
+        "id": "anon",
+        "text": "It is downgraded and the request runs as `system:anonymous`"
+      },
+      {
+        "id": "works",
+        "text": "It keeps working until `exp`, because JWTs cannot be revoked"
+      },
+      {
+        "id": "401",
+        "text": "It is rejected with 401, because the token is bound to the Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "401",
+    "correct_feedback": "Mounted tokens are bound to the Pod. The API server checks that the bound object still exists with the same UID; authentication fails from 60 seconds after the Pod's deletion timestamp.",
+    "incorrect_feedback": "Plain JWTs cannot be revoked, but Kubernetes adds the bound-object check on top. RBAC rules never belong to Pods, and an invalid token is rejected, not downgraded to anonymous."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+  ]
+}

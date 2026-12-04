@@ -1,0 +1,497 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "deck": "networking-2-services",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Services: types, ports, selectors and endpoints",
+  "cards": [
+    {
+      "id": "what-is-service",
+      "front": "What three things does a Service give clients that Pods alone cannot?",
+      "back": "A stable DNS name, a stable virtual IP (for normal Services) and a live list of ready Pods selected by labels, to which each new connection is sent.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "default-type",
+      "front": "What is the default spec.type of a Service?",
+      "back": "`ClusterIP`: reachable only from inside the cluster.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "selector-semantics",
+      "front": "How does a Service selector decide whether a Pod is selected?",
+      "back": "Every key and value in `spec.selector` must be present on the Pod. Only equality-based maps are supported; there is no `matchExpressions`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "selector-namespace",
+      "front": "Can a Service select Pods in another namespace?",
+      "back": "No. A Service's selector sees only Pods in the Service's own namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "selector-targets-pods",
+      "front": "Does a Service select a Deployment?",
+      "back": "No. It selects Pods by label. Any Pod with matching labels, from any controller or created by hand, becomes an endpoint.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "pod-template-hash-selector",
+      "front": "Why must pod-template-hash never appear in a Service selector?",
+      "back": "Its value differs per ReplicaSet and changes with every rollout, so the Service would lose the new Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "port-field",
+      "front": "What does `port` in a Service port entry mean?",
+      "back": "The port clients connect to on the Service's cluster IP (and on a load balancer address).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "targetport-field",
+      "front": "What does `targetPort` mean, and what is its default?",
+      "back": "The port on each endpoint Pod that receives the traffic, given as a number or a container port name. If omitted it equals `port`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "nodeport-field",
+      "front": "What does `nodePort` mean?",
+      "back": "A port opened on every node's IP for a NodePort or LoadBalancer Service; traffic to `nodeIP:nodePort` reaches the Service's endpoints.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "nodeport-range",
+      "front": "What is the default node port range?",
+      "back": "30000–32767, set by the API server flag `--service-node-port-range`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "nodeport-auto",
+      "front": "What happens if you omit nodePort on a NodePort Service?",
+      "back": "The control plane allocates a free port from the node port range.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "nodeport-cluster-wide",
+      "front": "Why can two Services in different namespaces not use the same nodePort?",
+      "back": "Node ports open on every node, so they are allocated cluster-wide. The second request fails with \"provided port is already allocated\".",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "containerport-informational",
+      "front": "Does containerPort open or restrict a port?",
+      "back": "No. It is informational. A process can listen on an undeclared port and a numeric targetPort still reaches it. The declaration gives the port a name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "named-targetport",
+      "front": "What is the benefit of `targetPort: http` over `targetPort: 8080`?",
+      "back": "The name is resolved per Pod, so the container port number can change in a rollout without editing the Service.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "multiport-names",
+      "front": "When are port names required in a Service?",
+      "back": "When the Service has more than one port. Each name must be unique, use lowercase alphanumerics and `-`, and start and end with an alphanumeric.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "protocol-default",
+      "front": "What is the default protocol of a Service port, and what else is allowed?",
+      "back": "`TCP`. `UDP` and `SCTP` are the alternatives.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "appprotocol",
+      "front": "What is `appProtocol` on a Service port?",
+      "back": "A hint about the application protocol for implementations such as Ingress controllers and meshes, e.g. `http`, `kubernetes.io/h2c`, `kubernetes.io/ws`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "endpointslice-controller",
+      "front": "Which component turns a Service's selector into endpoints?",
+      "back": "The EndpointSlice controller in kube-controller-manager, which writes `discovery.k8s.io/v1` EndpointSlice objects.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "endpointslice-label",
+      "front": "Which label links an EndpointSlice to its Service?",
+      "back": "`kubernetes.io/service-name=<service name>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "list-slices",
+      "front": "Which command lists the endpoints of Service api?",
+      "back": "`kubectl get endpointslices -l kubernetes.io/service-name=api` (or the Endpoints line of `kubectl describe svc api`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "endpoints-deprecated",
+      "front": "Since which version is the v1 Endpoints API deprecated?",
+      "back": "v1.33. `kubectl get endpoints` still works but prints a warning to use `discovery.k8s.io/v1` EndpointSlice.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "ready-condition",
+      "front": "What does `ready: true` mean on an endpoint?",
+      "back": "The Pod is Ready and not terminating. Only such endpoints receive new connections in normal operation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "serving-condition",
+      "front": "What does `serving: true` mean on an endpoint?",
+      "back": "The Pod passes readiness, whether or not it is terminating.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "terminating-fallback",
+      "front": "Where do proxies send traffic when all usable endpoints are terminating?",
+      "back": "To endpoints that are both serving and terminating, so connections drain instead of failing.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "readiness-gates-traffic",
+      "front": "What role does a readiness probe play for Services?",
+      "back": "It is the switch: a Pod becomes a ready endpoint only while Ready. A Running Pod with READY 0/1 gets no Service traffic.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "publish-not-ready",
+      "front": "What does `publishNotReadyAddresses: true` do?",
+      "back": "Publishes every selected endpoint as ready, ignoring readiness. Meant for StatefulSet headless Services whose peers must find each other early.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "selectorless-service",
+      "front": "What happens if a Service has no selector?",
+      "back": "No EndpointSlices are created. You (or another controller) write them by hand, e.g. to name an external database.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "clusterip-type",
+      "front": "From where is a ClusterIP Service reachable?",
+      "back": "From Pods and nodes inside the cluster, and from outside only through something that forwards to it (Ingress, Gateway, port-forward).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "nodeport-type",
+      "front": "What does a NodePort Service add to a ClusterIP Service?",
+      "back": "One port per Service port, opened on every node's IP, forwarding to the Service's endpoints wherever they run.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "lb-type",
+      "front": "What does a LoadBalancer Service add?",
+      "back": "An external address provisioned by a controller, written to `status.loadBalancer.ingress`, in front of node ports and the cluster IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/"
+      ]
+    },
+    {
+      "id": "lb-pending",
+      "front": "Why does a LoadBalancer Service show EXTERNAL-IP <pending> on kind or bare metal?",
+      "back": "No controller provides load balancers there. The cluster IP and node ports work; MetalLB or cloud-provider-kind can fill the gap.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "externalname-type",
+      "front": "What is an ExternalName Service?",
+      "back": "A DNS alias: lookups return a CNAME to `spec.externalName`. No cluster IP, no endpoints, no proxying, no port mapping.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "externalname-ip",
+      "front": "Can externalName hold an IP address?",
+      "back": "No. It is treated as a DNS name and will not resolve. Use a selector-less Service with a manual EndpointSlice for a fixed IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "externalname-tls",
+      "front": "Why can HTTPS to an ExternalName Service fail?",
+      "back": "The client sends the in-cluster name in SNI and the Host header and checks the certificate against it, which the external server does not know.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "headless",
+      "front": "How do you make a Service headless?",
+      "back": "Set `spec.clusterIP: None`. No virtual IP is allocated and kube-proxy ignores it; DNS returns the ready Pod IPs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "headless-none-vs-empty",
+      "front": "Is `clusterIP: None` the same as omitting clusterIP?",
+      "back": "No. Omitting it means \"allocate a cluster IP\"; `None` means headless.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "clusterip-immutable",
+      "front": "Can you change spec.clusterIP on an existing Service?",
+      "back": "No, it is immutable. To switch between headless and normal, delete and recreate the Service.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/service-v1/"
+      ]
+    },
+    {
+      "id": "headless-nodeport",
+      "front": "Can a headless Service be of type NodePort?",
+      "back": "No. NodePort and LoadBalancer need a cluster IP; validation rejects `None` for them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "externalips-deprecated",
+      "front": "What is the status of spec.externalIPs in v1.37?",
+      "back": "Deprecated since v1.36, because any Service author could claim an arbitrary address. Use a LoadBalancer implementation or a Gateway.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "expose-selector",
+      "front": "Where does `kubectl expose deployment web` get its selector?",
+      "back": "It copies the Deployment's `matchLabels`. It fails if the selector uses `matchExpressions`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/"
+      ]
+    },
+    {
+      "id": "expose-ports",
+      "front": "What does `kubectl expose` do when you omit --port?",
+      "back": "It copies the ports declared in the Pod template, and fails if there are none.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/"
+      ]
+    },
+    {
+      "id": "expose-no-nodeport",
+      "front": "Does `kubectl expose` have a --node-port flag?",
+      "back": "No. Use `--type=NodePort` and then set `nodePort` by patch or edit, or generate YAML with `--dry-run=client -o yaml`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/"
+      ]
+    },
+    {
+      "id": "expose-headless",
+      "front": "How do you create a headless Service with kubectl expose?",
+      "back": "Add `--cluster-ip=None`, e.g. `kubectl expose deployment db --cluster-ip=None --port=5432`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/"
+      ]
+    },
+    {
+      "id": "expose-dry-run",
+      "front": "How do you get an editable Service manifest from expose?",
+      "back": "`kubectl expose deployment web --port=80 --target-port=8080 --dry-run=client -o yaml > svc.yaml`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/"
+      ]
+    },
+    {
+      "id": "create-service-selector",
+      "front": "Which selector does `kubectl create service nodeport web-np` set?",
+      "back": "`app=web-np`. It matches nothing unless your Pods carry that label; fix it with `kubectl set selector`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_service/"
+      ]
+    },
+    {
+      "id": "create-service-tcp",
+      "front": "What does `--tcp=80:8080` mean in kubectl create service?",
+      "back": "Service port 80, target port 8080. The port is named `80-8080`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_service/"
+      ]
+    },
+    {
+      "id": "create-service-nodeport-flag",
+      "front": "How do you pick the node port with kubectl create service?",
+      "back": "`kubectl create service nodeport web --tcp=80:8080 --node-port=30080`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_service/"
+      ]
+    },
+    {
+      "id": "create-externalname",
+      "front": "How do you create an ExternalName Service imperatively?",
+      "back": "`kubectl create service externalname payments --external-name=api.payments.example.com`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_service/"
+      ]
+    },
+    {
+      "id": "create-headless",
+      "front": "How do you create a headless Service with kubectl create service?",
+      "back": "`kubectl create service clusterip db --clusterip=\"None\" --tcp=5432:5432`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_service/"
+      ]
+    },
+    {
+      "id": "run-expose",
+      "front": "What does `kubectl run cache --image=... --port=6379 --expose` create?",
+      "back": "A Pod and a ClusterIP Service of the same name, selecting the Pod's `run=cache` label.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "run-label",
+      "front": "Which label does `kubectl run debug` put on the Pod?",
+      "back": "`run=debug`, which `kubectl expose pod debug` copies into the selector.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "set-selector",
+      "front": "How do you replace a Service's selector in place?",
+      "back": "`kubectl set selector service web app=web,tier=fe`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_selector/"
+      ]
+    },
+    {
+      "id": "type-change",
+      "front": "What happens when you patch a NodePort Service back to ClusterIP?",
+      "back": "The node port is released and the cluster IP is kept.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "session-affinity",
+      "front": "What does `sessionAffinity: ClientIP` do?",
+      "back": "Sends new connections from the same client IP to the same endpoint until the affinity times out.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "affinity-timeout",
+      "front": "What is the default and maximum of sessionAffinityConfig.clientIP.timeoutSeconds?",
+      "back": "Default 10800 (three hours); maximum 86400 (one day).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/service-v1/"
+      ]
+    },
+    {
+      "id": "affinity-nat",
+      "front": "Why does ClientIP affinity overload one Pod behind a NAT gateway?",
+      "back": "Affinity is keyed on the source IP the node sees, and all users behind the NAT share one.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "itp-local",
+      "front": "What does `internalTrafficPolicy: Local` do?",
+      "back": "Cluster IP traffic uses only endpoints on the client's node; with none there, the traffic is dropped (clients time out).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service-traffic-policy/"
+      ]
+    },
+    {
+      "id": "etp-local",
+      "front": "What does `externalTrafficPolicy: Local` do?",
+      "back": "External traffic (node port, load balancer) goes only to endpoints on the receiving node, and the client source IP is preserved.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "etp-cluster-snat",
+      "front": "Which source IP does a Pod see with externalTrafficPolicy: Cluster?",
+      "back": "A node IP, because the receiving node source-NATs the packet so the reply returns through it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "health-check-node-port",
+      "front": "What is healthCheckNodePort?",
+      "back": "A port, allocated for LoadBalancer Services with externalTrafficPolicy Local, on which kube-proxy reports whether the node has a local ready endpoint.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+        "https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/"
+      ]
+    }
+  ]
+}

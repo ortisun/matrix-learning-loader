@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 480" role="img" aria-labelledby="title desc">
+  <title id="title">Requests decide where a Pod runs; limits decide what the kernel does while it runs</title>
+  <desc id="desc">Left: a node with 2 CPU allocatable already has 1500m of requests placed on it, so a Pod requesting 600m does not fit and stays Pending with Insufficient cpu, even though actual usage is low. Right: at run time a container with a 200m CPU limit runs 20 ms in each 100 ms period and is throttled for the rest, while a container whose memory reaches its 256Mi limit is OOM-killed with exit code 137 and restarted.</desc>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="24" y="36" font-weight="700" font-size="16">At scheduling time: requests</text>
+    <text x="24" y="58" font-size="13" fill="#6b7280">the scheduler adds requests, never live usage</text>
+
+    <text x="24" y="96" font-weight="700">node-1: allocatable cpu 2 (2000m)</text>
+    <rect x="24" y="110" width="380" height="56" rx="6" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <rect x="24" y="110" width="133" height="56" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <rect x="157" y="110" width="95" height="56" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <rect x="252" y="110" width="57" height="56" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="90" y="134" text-anchor="middle" font-size="13">api</text>
+    <text x="90" y="154" text-anchor="middle" font-size="13" fill="#6b7280">700m</text>
+    <text x="204" y="134" text-anchor="middle" font-size="13">db</text>
+    <text x="204" y="154" text-anchor="middle" font-size="13" fill="#6b7280">500m</text>
+    <text x="280" y="134" text-anchor="middle" font-size="13">job</text>
+    <text x="280" y="154" text-anchor="middle" font-size="13" fill="#6b7280">300m</text>
+    <text x="356" y="134" text-anchor="middle" font-size="13" fill="#0f8a6a">free</text>
+    <text x="356" y="154" text-anchor="middle" font-size="13" fill="#0f8a6a">500m</text>
+
+    <rect x="252" y="184" width="152" height="48" rx="6" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="328" y="204" text-anchor="middle" font-size="13">new Pod</text>
+    <text x="328" y="222" text-anchor="middle" font-size="13" fill="#c2410c">requests 600m</text>
+    <text x="24" y="210" font-size="13">1500m requested</text>
+    <text x="24" y="228" font-size="13" fill="#6b7280">real usage: only 400m</text>
+
+    <rect x="24" y="252" width="380" height="82" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="40" y="278" font-weight="700" fill="#c2410c">STATUS Pending</text>
+    <text x="40" y="300" font-size="13">FailedScheduling: 0/1 nodes are available:</text>
+    <text x="40" y="320" font-size="13" fill="#c2410c">1 Insufficient cpu</text>
+
+    <text x="24" y="372" font-size="13">The 600m does not fit in the 500m left,</text>
+    <text x="24" y="392" font-size="13">no matter how idle the node is.</text>
+    <text x="24" y="422" font-size="13" fill="#6b7280">Fix: lower the request, free requests on</text>
+    <text x="24" y="442" font-size="13" fill="#6b7280">the node, or add capacity.</text>
+
+    <line x1="440" y1="24" x2="440" y2="456" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 4"/>
+
+    <text x="464" y="36" font-weight="700" font-size="16">At run time: limits (cgroups)</text>
+    <text x="464" y="58" font-size="13" fill="#6b7280">enforced by the Linux kernel on the node</text>
+
+    <text x="464" y="96" font-weight="700">CPU limit 200m: cpu.max = 20000 100000</text>
+    <rect x="464" y="110" width="96" height="40" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <rect x="560" y="110" width="96" height="40" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <rect x="656" y="110" width="96" height="40" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <rect x="752" y="110" width="96" height="40" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <rect x="464" y="110" width="19" height="40" fill="#0f8a6a" fill-opacity="0.35" stroke="#0f8a6a" stroke-width="1.5"/>
+    <rect x="560" y="110" width="19" height="40" fill="#0f8a6a" fill-opacity="0.35" stroke="#0f8a6a" stroke-width="1.5"/>
+    <rect x="656" y="110" width="19" height="40" fill="#0f8a6a" fill-opacity="0.35" stroke="#0f8a6a" stroke-width="1.5"/>
+    <rect x="752" y="110" width="19" height="40" fill="#0f8a6a" fill-opacity="0.35" stroke="#0f8a6a" stroke-width="1.5"/>
+    <text x="522" y="135" text-anchor="middle" font-size="13" fill="#c2410c">throttled</text>
+    <text x="618" y="135" text-anchor="middle" font-size="13" fill="#c2410c">throttled</text>
+    <text x="714" y="135" text-anchor="middle" font-size="13" fill="#c2410c">throttled</text>
+    <text x="810" y="135" text-anchor="middle" font-size="13" fill="#c2410c">throttled</text>
+    <text x="464" y="170" font-size="13" fill="#6b7280">each box is one 100 ms period; green = 20 ms of CPU</text>
+    <text x="464" y="190" font-size="13">Result: slower, never killed. Watch latency.</text>
+
+    <text x="464" y="236" font-weight="700">Memory limit 256Mi: memory.max</text>
+    <line x1="464" y1="330" x2="848" y2="330" stroke="#6b7280" stroke-width="1.5"/>
+    <line x1="464" y1="264" x2="848" y2="264" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="848" y="256" text-anchor="end" font-size="13" fill="#c2410c">256Mi limit</text>
+    <polyline points="464,322 530,316 590,304 650,290 700,276 730,264" fill="none" stroke="#2f6fde" stroke-width="2.5"/>
+    <line x1="730" y1="264" x2="730" y2="330" stroke="#c2410c" stroke-width="2.5"/>
+    <polyline points="730,326 790,322 848,316" fill="none" stroke="#2f6fde" stroke-width="2.5" stroke-dasharray="5 4"/>
+    <text x="736" y="300" font-size="13" fill="#c2410c">OOM kill</text>
+    <text x="464" y="352" font-size="13" fill="#6b7280">usage grows over time; the kernel cannot slow memory down</text>
+
+    <rect x="464" y="370" width="384" height="64" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="480" y="396" font-weight="700" fill="#c2410c">Last State: Terminated, OOMKilled</text>
+    <text x="480" y="418" font-size="13">Exit Code 137 (128 + SIGKILL 9), Restart Count +1</text>
+  </g>
+</svg>

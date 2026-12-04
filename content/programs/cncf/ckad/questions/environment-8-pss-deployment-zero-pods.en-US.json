@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-pss-deployment-zero-pods",
+    "stem": "`kubectl apply` of a Deployment in a `restricted` namespace prints `Warning: would violate PodSecurity \"restricted:latest\"` and then `deployment.apps/api created`. `kubectl get deploy api` shows `0/3`. Where is the rejection recorded?",
+    "options": [
+      {
+        "id": "rs",
+        "text": "In FailedCreate events on the Deployment's ReplicaSet"
+      },
+      {
+        "id": "deploy-events",
+        "text": "In the Deployment's own status conditions only"
+      },
+      {
+        "id": "pod-events",
+        "text": "In the events of the three Pending Pods"
+      },
+      {
+        "id": "audit",
+        "text": "Only in the API server audit log, nowhere visible"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rs",
+    "correct_feedback": "enforce applies to Pods. The Deployment and ReplicaSet are created, and the ReplicaSet controller's Pod creations are refused; `kubectl describe rs -l app=api` shows FailedCreate with the PodSecurity message.",
+    "incorrect_feedback": "The Deployment may show a ReplicaFailure condition, but the detailed message is in the ReplicaSet events. No Pods exist to carry events. The audit annotation exists too but is not the only place."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

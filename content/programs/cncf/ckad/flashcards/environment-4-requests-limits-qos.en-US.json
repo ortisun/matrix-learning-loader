@@ -1,0 +1,490 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-4",
+  "deck": "environment-4-requests-limits-qos",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Requests, limits, cgroups and QoS classes",
+  "cards": [
+    {
+      "id": "request-meaning",
+      "front": "What is a container's resource request used for?",
+      "back": "It is the amount the container is promised: the scheduler reserves it when placing the Pod, the CPU request becomes the cgroup's cpu.weight, and the memory request ranks the Pod during node-pressure eviction. It does not cap usage.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "limit-meaning",
+      "front": "What is a container's resource limit used for?",
+      "back": "It is the ceiling the Linux kernel enforces at run time through the container's cgroup: above the CPU limit the container is throttled, above the memory limit it is OOM-killed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "one-liner",
+      "front": "Summarize requests vs limits in one sentence.",
+      "back": "Requests decide where a Pod runs (scheduling and eviction ranking); limits decide what the kernel does while it runs (throttling for CPU, OOM kill for memory).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "field-path",
+      "front": "Give the field paths for a container's CPU request and memory limit.",
+      "back": "`spec.containers[].resources.requests.cpu` and `spec.containers[].resources.limits.memory` (in a workload: under `spec.template.spec.containers[]`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "limit-copies-request",
+      "front": "A container sets a limit but no request for a resource, and no LimitRange applies. What request does it get?",
+      "back": "The API server copies the limit into the request, so request = limit for that resource.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "request-no-limit",
+      "front": "A container sets a request but no limit. What can it use?",
+      "back": "It is guaranteed its request and may use whatever is free on the node above that, with no ceiling (unless a LimitRange adds a default limit).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "request-gt-limit",
+      "front": "What happens if a container's request is larger than its limit?",
+      "back": "The API server rejects the object: `requests: Invalid value: \"1Gi\": must be less than or equal to memory limit of 512Mi`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "cpu-unit",
+      "front": "What is one CPU unit in Kubernetes?",
+      "back": "One physical core or one virtual CPU (vCPU or hyperthread). CPU quantities are absolute: 500m is half a CPU on any node size.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "millicores",
+      "front": "How many millicores is `0.25` CPU, and how is it stored?",
+      "back": "250 millicores; the API server stores it as `250m`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "cpu-precision",
+      "front": "What is the smallest CPU precision, and what happens to `0.0005`?",
+      "back": "1m (one millicore). Finer values are rounded up, so `0.0005` is stored as `1m`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "mi-vs-m",
+      "front": "How many bytes are `128Mi` and `128M`?",
+      "back": "`128Mi` = 128 × 1024² = 134,217,728 bytes; `128M` = 128,000,000 bytes. Mi is binary (powers of 1024), M is decimal (powers of 1000).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "lowercase-m",
+      "front": "What does `memory: 400m` mean?",
+      "back": "0.4 bytes: lowercase m is milli. v1.37 warns `fractional byte value \"400m\" is invalid` but still creates the object. You meant `400Mi` or `400M`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "gi-vs-g",
+      "front": "By roughly what percentage is 1Gi larger than 1G?",
+      "back": "About 7.4% (1,073,741,824 vs 1,000,000,000 bytes).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "extended-equal",
+      "front": "What rule applies to requests and limits of extended resources such as `nvidia.com/gpu`?",
+      "back": "They must be whole numbers and the request must equal the limit; usually you set only the limit and the request is copied.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/device-plugins/"
+      ]
+    },
+    {
+      "id": "hugepages",
+      "front": "Can huge pages (`hugepages-2Mi`) be overcommitted?",
+      "back": "No. Huge pages are pre-allocated and cannot be overcommitted; request must equal limit when both are set.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-hugepages/scheduling-hugepages/"
+      ]
+    },
+    {
+      "id": "set-resources",
+      "front": "Which command sets requests and limits on all containers of Deployment api?",
+      "back": "`kubectl set resources deployment api --requests=cpu=200m,memory=256Mi --limits=memory=512Mi` (add `-c NAME` for one container). It changes the template and starts a rollout.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_resources/"
+      ]
+    },
+    {
+      "id": "run-no-flags",
+      "front": "Does `kubectl run` have `--requests` or `--limits` flags in current versions?",
+      "back": "No. Generate YAML with `kubectl run NAME --image=IMG --dry-run=client -o yaml`, add `resources`, then apply.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "edit-pod-forbidden",
+      "front": "Why does `kubectl edit pod` fail when you change a container's CPU request?",
+      "back": "Resources are not mutable through a normal Pod update (`pod updates may not change fields other than ...`). Use `--subresource resize` or change the controller's template.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "pod-request-sum",
+      "front": "How is a Pod's effective request computed from its containers?",
+      "back": "Sum of app containers plus sidecar (restartPolicy: Always init) containers, or the largest classic init container if that is bigger, plus RuntimeClass Pod overhead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "init-max",
+      "front": "Why does only the largest classic init container count toward the Pod's request?",
+      "back": "Classic init containers run one at a time and finish before the app starts, so they never use resources at the same time as each other or the app.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "scheduler-fit",
+      "front": "What check does the scheduler's NodeResourcesFit filter perform?",
+      "back": "Node allocatable minus the sum of requests of Pods already on the node must be at least the Pod's request, for every requested resource.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "scheduler-no-usage",
+      "front": "Does the scheduler look at a node's live CPU or memory usage?",
+      "back": "No. It uses requests only. A node with high requests and low usage is full; one with no requests is empty even if busy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "allocatable",
+      "front": "What is node allocatable?",
+      "back": "Capacity minus kube-reserved, system-reserved and the hard eviction threshold: what is left for Pods. `kubectl describe node` shows both.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/"
+      ]
+    },
+    {
+      "id": "overcommit",
+      "front": "Why can the sum of limits on a node exceed 100%?",
+      "back": "Limits are not reservations; the scheduler ignores them. This is overcommit, flagged in `kubectl describe node` as `Total limits may be over 100 percent`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "failedscheduling",
+      "front": "What event and message tell you a Pod is Pending for lack of CPU?",
+      "back": "`Warning FailedScheduling ... 0/3 nodes are available: 3 Insufficient cpu.`, followed by a `preemption:` part saying whether preemption could help.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "cgroup-def",
+      "front": "What is a cgroup?",
+      "back": "A Linux kernel control group: a set of processes that the kernel measures and limits as a unit (CPU time, memory, I/O). Kubernetes enforces limits through cgroups.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "cgroup-v2",
+      "front": "What is the cgroup v1 status for a v1.37 kubelet?",
+      "back": "Deprecated since v1.35; the kubelet refuses to start on a cgroup v1 host unless `failCgroupV1: false` is set. cgroup v2 at `/sys/fs/cgroup` is the norm.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cgroups/"
+      ]
+    },
+    {
+      "id": "cpu-max",
+      "front": "Which cgroup v2 file holds the CPU limit and what does `25000 100000` mean?",
+      "back": "`cpu.max`: quota 25,000 µs of CPU per 100,000 µs period, that is a 250m limit.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+        "https://docs.kernel.org/scheduler/sched-bwc.html"
+      ]
+    },
+    {
+      "id": "cpu-weight",
+      "front": "What does the CPU request become in the container's cgroup?",
+      "back": "`cpu.weight` (1 to 10000, default 100), a relative share used only when CPUs are contended. The exact conversion is done by the container runtime.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "memory-max",
+      "front": "Which cgroup v2 file holds the memory limit, and in what unit?",
+      "back": "`memory.max`, in bytes (for example 167772160 for 160Mi); `max` means no limit.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "cgroup-parent",
+      "front": "Under which cgroup parent does the kubelet place a Guaranteed Pod?",
+      "back": "Directly under `kubepods`; Burstable and BestEffort Pods go under `kubepods-burstable` and `kubepods-besteffort`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "cpu-compressible",
+      "front": "Why is CPU called compressible and memory incompressible?",
+      "back": "Taking CPU away only slows a process; taking memory away loses data. So CPU limits throttle and memory limits kill.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "throttling",
+      "front": "What is CPU throttling?",
+      "back": "When a cgroup has used its CFS bandwidth quota for the current period, all its threads wait until the next period starts.",
+      "references": [
+        "https://docs.kernel.org/scheduler/sched-bwc.html"
+      ]
+    },
+    {
+      "id": "throttle-threads",
+      "front": "Why can a container with `limits.cpu: 1` be throttled while averaging 30% of its limit?",
+      "back": "The quota is shared by all threads: 8 parallel threads burn 100 ms in 12.5 ms of wall time, then wait 87.5 ms. Averages hide these bursts.",
+      "references": [
+        "https://docs.kernel.org/scheduler/sched-bwc.html"
+      ]
+    },
+    {
+      "id": "nr-throttled",
+      "front": "Which counters show throttling?",
+      "back": "`nr_periods`, `nr_throttled` and `throttled_usec` in the container's `cpu.stat`; cAdvisor exports `container_cpu_cfs_throttled_periods_total`. `kubectl top` cannot show throttling.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+        "https://docs.kernel.org/scheduler/sched-bwc.html"
+      ]
+    },
+    {
+      "id": "idle-node-cpu",
+      "front": "On an idle node, can a container with a 100m request and no CPU limit use 3 CPUs?",
+      "back": "Yes. Weights only matter under contention; with no limit there is no quota.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "no-cpu-limit-tradeoff",
+      "front": "What is the trade-off of running a service with a CPU request but no CPU limit?",
+      "back": "No throttling and access to idle CPU; but spikes can slow neighbours above their requests, and the Pod cannot be Guaranteed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "gomaxprocs",
+      "front": "How does Go 1.25+ choose GOMAXPROCS in a container?",
+      "back": "By default from the cgroup CPU limit, so a container with a 2-CPU limit uses GOMAXPROCS=2 instead of the node's core count.",
+      "references": [
+        "https://go.dev/doc/go1.25"
+      ]
+    },
+    {
+      "id": "memory-charged",
+      "front": "What memory is charged to a container's cgroup?",
+      "back": "Anonymous memory (heap, stacks), page cache of files it reads and writes, tmpfs files including `medium: Memory` emptyDirs, and some kernel memory such as socket buffers.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "oom-sequence",
+      "front": "What happens when a container's allocation would exceed `memory.max`?",
+      "back": "The kernel reclaims (drops clean cache, swaps if allowed); if that is not enough, the cgroup OOM killer sends SIGKILL.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "exit-137",
+      "front": "What exit code and reason does an OOM-killed container show?",
+      "back": "Exit code 137 (128 + 9 for SIGKILL) and `lastState.terminated.reason: OOMKilled`; the kubelet restarts it per restartPolicy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "oom-group",
+      "front": "What does `memory.oom.group = 1` on a container cgroup do?",
+      "back": "The OOM killer kills all processes in the container together. The kubelet sets it on cgroup v2 unless `singleProcessOOMKill: true`.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "oom-sibling",
+      "front": "When one container in a Pod is OOM-killed, what happens to the others?",
+      "back": "Nothing: each container has its own memory.max; only the offending container is killed and restarted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "memory-request-kernel",
+      "front": "With the default v1.37 kubelet config, does the memory request change any cgroup setting?",
+      "back": "No. MemoryQoS is beta and enabled, but `memory.high`/`memory.min` are set only if `memoryThrottlingFactor` or `memoryReservationPolicy` is configured. The request drives scheduling and eviction.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "working-set",
+      "front": "What is the working set?",
+      "back": "Memory usage minus inactive file cache. It is what `kubectl top` shows and what eviction tracks; it predicts OOM kills better than `memory.current`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "heap-headroom",
+      "front": "Why should a JVM heap be smaller than the container memory limit?",
+      "back": "Stacks, metaspace and native buffers live outside the heap. If -Xmx equals the limit, the kernel kills the process before the JVM can report an OutOfMemoryError. ~75% of the limit is a common start.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "qos-guaranteed",
+      "front": "When is a Pod Guaranteed?",
+      "back": "Every container (init included) has CPU and memory requests and limits, all above zero, with request = limit for each. With Pod-level resources, Pod-level CPU and memory requests must equal limits.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-burstable",
+      "front": "When is a Pod Burstable?",
+      "back": "It is not Guaranteed, and at least one container (or the Pod level) sets a CPU or memory request or limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-besteffort",
+      "front": "When is a Pod BestEffort?",
+      "back": "No container and no Pod-level setting has a CPU or memory request or limit. Requests for ephemeral-storage or extended resources do not change that.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-limits-only",
+      "front": "QoS of a Pod whose only container sets `limits: {cpu: 1, memory: 1Gi}`?",
+      "back": "Guaranteed: the requests are copied from the limits.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-plus-sidecar",
+      "front": "That Guaranteed Pod gains a sidecar with no resources. New QoS class?",
+      "back": "Burstable: not every container has equal CPU and memory requests and limits.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-field",
+      "front": "Where do you read a Pod's QoS class?",
+      "back": "`status.qosClass`, e.g. `kubectl get pod NAME -o jsonpath='{.status.qosClass}'`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-immutable",
+      "front": "Can a Pod's QoS class change after creation?",
+      "back": "No. It is fixed at creation; an in-place resize that would change it is rejected with `Pod QOS Class may not change as a result of resizing`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "oom-score-adj",
+      "front": "Which `oom_score_adj` does the kubelet give each QoS class?",
+      "back": "Guaranteed −997, BestEffort 1000, Burstable min(max(2, 1000 − 1000 × memoryRequest ÷ nodeMemory), 999).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "preempt-qos",
+      "front": "Does scheduler preemption consider QoS class?",
+      "back": "No. Preemption removes lower-priority Pods based on PriorityClass, regardless of QoS.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "scheduler-cpu-q",
+      "front": "A Pod requests 300m; the node has 4 CPUs allocatable, Pods use 1.2 CPUs but request 3.9. Is it scheduled there?",
+      "back": "No. 3900m + 300m > 4000m. The scheduler counts requests, not usage.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "throttle-q",
+      "front": "A container with `limits.cpu: 500m` and 10 busy threads: what happens in one 100 ms period?",
+      "back": "The threads together consume the 50 ms quota quickly (about 5 ms of wall time on 10 cores), then all are throttled until the period ends; `nr_throttled` increments.",
+      "references": [
+        "https://docs.kernel.org/scheduler/sched-bwc.html"
+      ]
+    },
+    {
+      "id": "hpa-needs-request",
+      "front": "Why does an HPA CPU utilization target need CPU requests?",
+      "back": "Utilization is usage divided by the request; without requests the HPA cannot compute the metric.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "always-requests",
+      "front": "Why should every production container set requests?",
+      "back": "Without them the scheduler reserves nothing for it, it gets the lowest CPU weight, and it is first to be evicted or OOM-killed under node pressure.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    }
+  ]
+}

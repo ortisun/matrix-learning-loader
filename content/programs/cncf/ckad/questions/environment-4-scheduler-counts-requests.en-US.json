@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-4-scheduler-counts-requests",
+    "stem": "Node worker-2 has 4 CPUs allocatable. Its Pods request 3800m in total but kubectl top shows them using only 900m. A new Pod requests 500m CPU. What does kube-scheduler do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Skips worker-2, because 3800m plus 500m exceeds its 4 CPUs allocatable"
+      },
+      {
+        "id": "b",
+        "text": "Places it on worker-2 only if the Pod also sets a CPU limit below 200m"
+      },
+      {
+        "id": "c",
+        "text": "Skips worker-2 until metrics-server reports usage above 3500m there"
+      },
+      {
+        "id": "d",
+        "text": "Places it on worker-2, because measured usage leaves about 3 CPUs idle"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The resource filter compares the Pod's request with allocatable minus the requests already placed on the node. Requests are reservations, so 3800m + 500m does not fit in 4000m no matter how idle the node is.",
+    "incorrect_feedback": "The scheduler never reads live usage from metrics-server, so neither the idle CPUs nor a usage threshold matter. Limits are not counted for placement at all, so adding a small CPU limit does not make room."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+  ]
+}

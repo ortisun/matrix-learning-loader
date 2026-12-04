@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-kernel-rofs-errno",
+    "stem": "A container with `readOnlyRootFilesystem: true` runs as root with all default capabilities. It tries to write `/usr/local/app.cfg`. What happens?",
+    "options": [
+      {
+        "id": "works",
+        "text": "It succeeds, because root has CAP_DAC_OVERRIDE"
+      },
+      {
+        "id": "eacces",
+        "text": "It fails with EACCES, permission denied by DAC"
+      },
+      {
+        "id": "eperm",
+        "text": "It fails with EPERM from the seccomp filter"
+      },
+      {
+        "id": "erofs",
+        "text": "It fails with EROFS, a read-only file system"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "erofs",
+    "correct_feedback": "A read-only mount refuses writes for every user, root included, before permission bits or capabilities are consulted. No capability makes it writable.",
+    "incorrect_feedback": "CAP_DAC_OVERRIDE bypasses mode bits but not a read-only mount. The error is not EACCES, because the refusal does not come from the permission bits. Seccomp is not involved in this write."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://man7.org/linux/man-pages/man3/errno.3.html"
+  ]
+}

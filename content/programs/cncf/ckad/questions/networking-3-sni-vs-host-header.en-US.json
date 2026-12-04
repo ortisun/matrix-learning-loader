@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-sni-vs-host-header",
+    "stem": "The Ingress serves shop.example.com over TLS with its own certificate. curl -k -v -H 'Host: shop.example.com' https://203.0.113.10/ shows the controller's self-signed default certificate. Why?",
+    "options": [
+      {
+        "id": "port",
+        "text": "The Host header must include :443 for the HTTPS listener to match it"
+      },
+      {
+        "id": "k",
+        "text": "The -k flag tells curl to request the server's default certificate instead"
+      },
+      {
+        "id": "secret",
+        "text": "The Secret must be re-created after an Ingress adds a TLS section"
+      },
+      {
+        "id": "sni",
+        "text": "The certificate is chosen from SNI, which curl took from the IP in the URL"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sni",
+    "correct_feedback": "During the TLS handshake the client names the host in SNI, before any HTTP header is sent. curl derives SNI from the URL, here an IP, so the proxy has no matching TLS host and presents its default. curl --resolve shop.example.com:443:203.0.113.10 https://shop.example.com/ sets SNI and Host correctly.",
+    "incorrect_feedback": "Existing Secrets are picked up when the Ingress changes. A Host header does not need a port, and the certificate is chosen before the header is read anyway. -k only disables verification of whatever certificate the server presents."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc6066",
+    "https://curl.se/docs/manpage.html"
+  ]
+}

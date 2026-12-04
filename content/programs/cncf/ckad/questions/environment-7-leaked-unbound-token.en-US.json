@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-7-leaked-unbound-token",
+    "stem": "A token from `kubectl create token deployer --duration=720h` (not bound to any object) was posted in a public chat. What can you do to revoke it right away?",
+    "options": [
+      {
+        "id": "delete-secret",
+        "text": "Delete the token Secret that the command created for it"
+      },
+      {
+        "id": "recreate",
+        "text": "Delete and recreate the ServiceAccount, which voids all its tokens"
+      },
+      {
+        "id": "expire",
+        "text": "Run `kubectl create token deployer --duration=0` to expire it"
+      },
+      {
+        "id": "unbind",
+        "text": "Remove the audience from the API server's accepted list"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "recreate",
+    "correct_feedback": "An unbound token stays valid until `exp` unless its ServiceAccount's UID changes. Recreating the ServiceAccount invalidates it, along with every other token for that ServiceAccount, so restart its Pods afterwards. Next time, bind such tokens to a Secret you can delete.",
+    "incorrect_feedback": "`kubectl create token` stores nothing, so there is no Secret to delete. Requesting a new token does not affect earlier ones, and changing the API server's audiences would break the whole cluster."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+  ]
+}

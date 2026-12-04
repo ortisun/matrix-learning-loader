@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-busybox-nslookup",
+    "stem": "In a BusyBox 1.36 Pod in namespace frontend, wget http://api.checkout/ works but nslookup api.checkout returns NXDOMAIN. What explains the difference?",
+    "options": [
+      {
+        "id": "tcp",
+        "text": "CoreDNS answers wget's lookup over TCP but refuses nslookup over UDP"
+      },
+      {
+        "id": "noendpoints",
+        "text": "The Service has no endpoints, so DNS returns no record to nslookup"
+      },
+      {
+        "id": "busybox",
+        "text": "BusyBox nslookup asks for dotted names as written, skipping the search list"
+      },
+      {
+        "id": "hostnet",
+        "text": "nslookup works only in Pods that use dnsPolicy ClusterFirstWithHostNet"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "busybox",
+    "correct_feedback": "wget resolves through the C library, which applies the search list and ndots. BusyBox's nslookup applet does not for a name that contains a dot, so it asks for api.checkout literally. Use the full name with nslookup.",
+    "incorrect_feedback": "Both lookups use the same DNS server and transport. A ClusterIP Service's A record does not depend on endpoints. ClusterFirstWithHostNet is for Pods with hostNetwork: true."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-port-forward-vs-readiness",
+    "stem": "kubectl port-forward service/api 8080:80 returns pages from your laptop, but other Pods get connection refused from the Service. kubectl get pods shows every api Pod as READY 0/1. Why do the results differ?",
+    "options": [
+      {
+        "id": "policy",
+        "text": "A NetworkPolicy blocks Pod traffic, while port-forward is exempt as an admin connection"
+      },
+      {
+        "id": "readiness",
+        "text": "Unready Pods are left out of the endpoints, while port-forward connects straight to one Pod"
+      },
+      {
+        "id": "dns",
+        "text": "Cluster DNS hides Services with unready Pods, while port-forward uses the API server instead"
+      },
+      {
+        "id": "affinity",
+        "text": "Session affinity pins Pods to your laptop, while other clients are refused by kube-proxy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "readiness",
+    "correct_feedback": "The Service routes only to ready endpoints, and with none it rejects connections. port-forward picks a running Pod selected by the Service and tunnels to it through the kubelet, without consulting readiness or kube-proxy.",
+    "incorrect_feedback": "A NetworkPolicy drop would cause timeouts, not refusals. DNS keeps publishing a ClusterIP Service's address regardless of readiness. Session affinity only chooses among ready endpoints and never refuses other clients."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/",
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+  ]
+}

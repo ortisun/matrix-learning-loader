@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" role="img" aria-labelledby="title desc">
+  <title id="title">How a Service virtual IP is translated on the client's node</title>
+  <desc id="desc">A client process opens a TCP connection to the cluster IP 10.96.45.10 on port 80. Rules on the client's own node rewrite the destination to a ready Pod, 10.244.2.7 on port 8080, and record the translation in connection tracking. The reply is rewritten back so that the client sees it come from the cluster IP.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="13" fill="currentColor">
+    <rect x="16" y="20" width="560" height="300" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="32" y="44" font-size="14" font-weight="700">Node 1 (the client's node)</text>
+
+    <rect x="36" y="64" width="200" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="52" y="90" font-size="14" font-weight="700">Client Pod</text>
+    <text x="52" y="112">IP 10.244.1.4</text>
+    <text x="52" y="134">connect(10.96.45.10, 80)</text>
+
+    <rect x="336" y="64" width="220" height="96" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="352" y="90" font-size="14" font-weight="700">Node packet rules</text>
+    <text x="352" y="112">match 10.96.45.10:80/TCP</text>
+    <text x="352" y="134">pick a ready endpoint</text>
+
+    <path d="M236 112 L332 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <text x="36" y="196" font-weight="700">Packet leaving the Pod</text>
+    <text x="36" y="218">src 10.244.1.4:51234</text>
+    <text x="36" y="238">dst <tspan fill="#2f6fde" font-weight="700">10.96.45.10:80</tspan> (cluster IP)</text>
+
+    <text x="336" y="196" font-weight="700">After destination NAT</text>
+    <text x="336" y="218">src 10.244.1.4:51234</text>
+    <text x="336" y="238">dst <tspan fill="#0f8a6a" font-weight="700">10.244.2.7:8080</tspan> (Pod)</text>
+
+    <text x="36" y="278" fill="#6b7280">conntrack remembers the rewrite, so every packet of</text>
+    <text x="36" y="298" fill="#6b7280">this connection goes to the same Pod.</text>
+
+    <rect x="620" y="64" width="244" height="160" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="636" y="90" font-size="14" font-weight="700">Node 2: backend Pod</text>
+    <text x="636" y="112">IP 10.244.2.7</text>
+    <text x="636" y="134">listens on 0.0.0.0:8080</text>
+    <text x="636" y="164" fill="#6b7280">never sees the cluster IP</text>
+    <text x="636" y="184" fill="#6b7280">as a destination</text>
+
+    <path d="M556 112 L616 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <text x="16" y="356" font-weight="700">Reply</text>
+    <text x="16" y="378">src 10.244.2.7:8080 is rewritten to src <tspan fill="#2f6fde" font-weight="700">10.96.45.10:80</tspan> on node 1,</text>
+    <text x="16" y="400">so the client's socket accepts it as the answer to the connection it opened.</text>
+  </g>
+</svg>

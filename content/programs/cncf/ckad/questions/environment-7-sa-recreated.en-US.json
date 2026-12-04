@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-7-sa-recreated",
+    "stem": "Someone deletes the ServiceAccount `api` and immediately recreates it with the same name. The RoleBindings are unchanged. What happens to the running Pods that use it?",
+    "options": [
+      {
+        "id": "evict",
+        "text": "They are evicted by the ServiceAccount controller and recreated"
+      },
+      {
+        "id": "fine",
+        "text": "Nothing, since RoleBindings match by name and the name is unchanged"
+      },
+      {
+        "id": "401",
+        "text": "Their API calls fail with 401 until the Pods are recreated"
+      },
+      {
+        "id": "403",
+        "text": "Their API calls fail with 403 until the RoleBindings are recreated"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "401",
+    "correct_feedback": "Each token carries the ServiceAccount's UID. The new ServiceAccount has a different UID, so existing tokens no longer authenticate. New Pods get valid tokens, and the existing bindings then apply because they match by name.",
+    "incorrect_feedback": "The bindings are fine, which is why this is a 401 and not a 403. No controller evicts Pods because a ServiceAccount was recreated; you have to restart them."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-ape-sudo-breaks",
+    "stem": "After adding `allowPrivilegeEscalation: false`, a legacy entrypoint that runs `sudo -u app ./start` fails with an error that sudo must be setuid root. Why?",
+    "options": [
+      {
+        "id": "seccomp",
+        "text": "The runtime's default seccomp filter blocks the sudo binary"
+      },
+      {
+        "id": "caps",
+        "text": "Dropping SETUID removed sudo's ability to read its config file"
+      },
+      {
+        "id": "rofs",
+        "text": "sudo needs to write its timestamp under /var/run, now read-only"
+      },
+      {
+        "id": "nnp",
+        "text": "no_new_privs makes the setuid bit on sudo have no effect"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nnp",
+    "correct_feedback": "sudo relies on its setuid-root bit to become root before switching users. With no_new_privs the bit is ignored, so sudo runs as the caller. Switch users at build time with USER, or with runAsUser, instead.",
+    "incorrect_feedback": "Seccomp filters system calls, not specific binaries. The setting in the question does not drop capabilities or make anything read-only; it only sets no_new_privs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://man7.org/linux/man-pages/man2/prctl.2.html"
+  ]
+}

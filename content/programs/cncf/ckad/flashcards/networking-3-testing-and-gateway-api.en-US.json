@@ -1,0 +1,386 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "deck": "networking-3-testing-and-gateway-api",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Testing Ingress, kubectl create ingress and the Gateway API",
+  "cards": [
+    {
+      "id": "l4-l7",
+      "front": "Why can a Service not route `/api` and `/` to different Pods?",
+      "back": "A Service works at layer 4 on addresses and ports and never reads the HTTP request. Path routing needs a layer 7 reverse proxy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "reverse-proxy",
+      "front": "What is a reverse proxy?",
+      "back": "A server that accepts the client's connection, reads the request, and opens its own connection to the chosen backend.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "host-header",
+      "front": "Which HTTP header do Ingress host rules match?",
+      "back": "`Host` (or `:authority` in HTTP/2 and HTTP/3).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9110"
+      ]
+    },
+    {
+      "id": "test-by-ip",
+      "front": "Why does `curl http://203.0.113.10/` miss a rule for `shop.example.com`?",
+      "back": "curl sends `Host: 203.0.113.10`, which does not equal the rule's host.",
+      "references": [
+        "https://curl.se/docs/manpage.html",
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "curl-host",
+      "front": "How do you test HTTP host routing without DNS?",
+      "back": "`curl -H 'Host: shop.example.com' http://ADDRESS/path`",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "sni",
+      "front": "What is SNI used for at an ingress controller?",
+      "back": "The TLS client names the host in the handshake so the proxy can choose the certificate before reading any HTTP header.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6066"
+      ]
+    },
+    {
+      "id": "curl-resolve",
+      "front": "How do you test HTTPS for `shop.example.com` against an address without DNS?",
+      "back": "`curl --resolve shop.example.com:443:ADDRESS https://shop.example.com/`, which sets both SNI and Host.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "curl-connect-to",
+      "front": "Which curl option sends `https://shop.example.com/` to local port 8443 while keeping SNI and Host unchanged?",
+      "back": "`--connect-to shop.example.com:443:127.0.0.1:8443`",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "curl-cacert",
+      "front": "How do you make curl trust a self-signed Ingress certificate without disabling checks?",
+      "back": "`--cacert tls.crt`. `-k` skips verification entirely.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "termination",
+      "front": "After TLS termination at the Ingress, how does traffic usually reach the Pods?",
+      "back": "As plain HTTP to the target port, unless the controller is configured to re-encrypt.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "code-404",
+      "front": "What does a 404 from the ingress controller indicate?",
+      "back": "No rule matched the host and path, and no default backend handled it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://www.rfc-editor.org/rfc/rfc9110"
+      ]
+    },
+    {
+      "id": "code-503",
+      "front": "What does a 503 from the ingress controller usually indicate?",
+      "back": "The route exists but the Service is missing or has no ready endpoints.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "code-502",
+      "front": "What does a 502 from the ingress controller usually indicate?",
+      "back": "The proxy reached a Pod but got no valid HTTP response: wrong targetPort, crash, or HTTPS on that port.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+        "https://www.rfc-editor.org/rfc/rfc9110"
+      ]
+    },
+    {
+      "id": "code-504",
+      "front": "What does a 504 from the ingress controller indicate?",
+      "back": "The backend did not answer within the proxy's timeout.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9110"
+      ]
+    },
+    {
+      "id": "describe-errors",
+      "front": "In `kubectl describe ingress`, what do `api:80 ()` and `api:80 (<error: services \"api\" not found>)` mean?",
+      "back": "Empty parentheses: the Service exists with no ready endpoints. The error: the Service does not exist.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "bisect",
+      "front": "In which order do you test to find a broken hop behind an Ingress?",
+      "back": "Pod (port-forward), then Service (curl from a Pod to its DNS name), then Ingress (curl with the Host header).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+        "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+      ]
+    },
+    {
+      "id": "networkpolicy",
+      "front": "Your namespace has default-deny ingress. What must you allow for the Ingress to work?",
+      "back": "Ingress traffic from the controller's namespace (or Pods) to your Pods on the app port.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "shared-hosts",
+      "front": "Are Ingress host names scoped to a namespace?",
+      "back": "No. Any namespace can claim any host; duplicates are resolved by the controller in its own way.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "kci-syntax",
+      "front": "What is the `--rule` format of `kubectl create ingress`?",
+      "back": "`host/path=service:port[,tls[=secret]]`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "kci-star",
+      "front": "In `kubectl create ingress`, which path type does `--rule=\"h/api*=svc:80\"` produce?",
+      "back": "`Prefix` with path `/api`. A trailing `*` means Prefix; it is removed from the path.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "kci-no-star",
+      "front": "Which path type does `kubectl create ingress` generate for a path without `*`?",
+      "back": "`Exact`. `h/=svc:80` gives `/` Exact, which matches only the root.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "kci-class",
+      "front": "Which `kubectl create ingress` flag sets `spec.ingressClassName`?",
+      "back": "`--class=NAME`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "kci-tls",
+      "front": "What does `,tls=shop-tls` at the end of a `--rule` do?",
+      "back": "Adds the rule's host to a TLS entry with Secret `shop-tls`. A bare `,tls` uses the controller's default certificate.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "kci-default",
+      "front": "Which `kubectl create ingress` flag sets the default backend?",
+      "back": "`--default-backend=service:port`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "kci-port-name",
+      "front": "How does `kubectl create ingress` treat `svc:http` versus `svc:80`?",
+      "back": "A name becomes `port.name: http`; a number becomes `port.number: 80`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "kci-yaml",
+      "front": "How do you get YAML from `kubectl create ingress` without creating the object?",
+      "back": "Add `--dry-run=client -o yaml` and redirect to a file.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "Which command prints the nested field names of an Ingress path?",
+      "back": "`kubectl explain ingress.spec.rules.http.paths --recursive`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "gateway-api",
+      "front": "What is the Gateway API?",
+      "back": "SIG Network's successor to Ingress: CRDs in `gateway.networking.k8s.io` (GatewayClass, Gateway, HTTPRoute and more), installed separately from Kubernetes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/gateway/"
+      ]
+    },
+    {
+      "id": "gateway-version",
+      "front": "Which Gateway API release is current as of late 2026, and which core resources are GA?",
+      "back": "v1.7.0 (October 2026). GatewayClass, Gateway and HTTPRoute are `v1` and GA since v1.0.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/gateway/"
+      ]
+    },
+    {
+      "id": "gateway-roles",
+      "front": "Which Gateway API resource does an application developer normally own?",
+      "back": "The route, such as HTTPRoute. GatewayClass and Gateway belong to the infrastructure and platform teams.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/roles-and-personas/"
+      ]
+    },
+    {
+      "id": "parentrefs",
+      "front": "What does `spec.parentRefs` of an HTTPRoute do?",
+      "back": "Names the Gateway (and optionally a listener with `sectionName`) the route attaches to. `namespace` defaults to the route's own.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "pathprefix",
+      "front": "What are the Gateway API path match types?",
+      "back": "`Exact`, `PathPrefix` (like Ingress Prefix) and `RegularExpression` (implementation-specific). `Prefix` is rejected.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "backendref-port",
+      "front": "Is `port` required in an HTTPRoute `backendRefs` entry for a Service?",
+      "back": "Yes. It is the Service port, and omitting it is rejected.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "weight",
+      "front": "How does `weight` in `backendRefs` work?",
+      "back": "Traffic is split in proportion to weight / sum of weights. Default 1; 0 sends nothing.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "match-and-or",
+      "front": "How are conditions combined in HTTPRoute `matches`?",
+      "back": "Within one match entry they are ANDed; separate entries are ORed.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "no-matches",
+      "front": "What does an HTTPRoute rule without `matches` match?",
+      "back": "Everything: the default is a `PathPrefix` match on `/`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "route-precedence",
+      "front": "In what order does HTTPRoute matching break ties?",
+      "back": "Exact path, longest PathPrefix, method, most header matches, most query matches; then oldest route, then namespace/name; then rule order.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "gw-wildcard",
+      "front": "How does an HTTPRoute hostname `*.example.com` differ from the Ingress wildcard?",
+      "back": "It is a suffix match, so it covers `a.b.example.com`; the Ingress wildcard covers one label only.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/hostnames/"
+      ]
+    },
+    {
+      "id": "route-status",
+      "front": "Which HTTPRoute conditions tell you whether it attached and resolved its backends?",
+      "back": "`Accepted` and `ResolvedRefs` in `status.parents[].conditions`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/",
+        "https://gateway-api.sigs.k8s.io/docs/concepts/troubleshooting/"
+      ]
+    },
+    {
+      "id": "not-allowed",
+      "front": "What does `Accepted=False` with reason `NotAllowedByListeners` mean?",
+      "back": "The Gateway listener's `allowedRoutes` does not admit routes from your namespace or of your kind.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "backend-not-found",
+      "front": "What does `ResolvedRefs=False` with reason `BackendNotFound` mean?",
+      "back": "A `backendRefs` Service does not exist; requests to it get a 500.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "urlrewrite",
+      "front": "Which HTTPRoute filter strips a path prefix?",
+      "back": "`URLRewrite` with `path.type: ReplacePrefixMatch` (extended support).",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/"
+      ]
+    },
+    {
+      "id": "ingress2gateway",
+      "front": "What does ingress2gateway do?",
+      "back": "SIG Network's tool (1.0 in March 2026) that drafts Gateway API resources from Ingresses and many ingress-nginx annotations, warning about what it cannot translate.",
+      "references": [
+        "https://kubernetes.io/blog/2026/03/20/ingress2gateway-1-0-release/"
+      ]
+    },
+    {
+      "id": "cloud-provider-kind",
+      "front": "Which local tool provides an ingress controller for kind clusters?",
+      "back": "cloud-provider-kind (v0.9.0 and later), which creates the IngressClass `cloud-provider-kind` and also implements the Gateway API.",
+      "references": [
+        "https://kind.sigs.k8s.io/docs/user/ingress/"
+      ]
+    },
+    {
+      "id": "x-forwarded-for",
+      "front": "Behind an ingress proxy, where does the app find the client IP?",
+      "back": "In `X-Forwarded-For` or `Forwarded` (RFC 7239), trusted only when set by the proxy.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7239"
+      ]
+    },
+    {
+      "id": "rollout-errors",
+      "front": "What prevents 502/503 errors through an Ingress during rollouts?",
+      "back": "Readiness probes plus a short `preStop` delay, so Pods leave the endpoints before they stop serving.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/",
+        "https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-6-volume-update",
+    "stem": "A Secret mounted as a volume (without subPath) is updated. How does the new value reach the files in a running container?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "The kubelet restarts the container so it remounts the volume"
+      },
+      {
+        "id": "inplace",
+        "text": "The API server writes the new bytes into the node's tmpfs directly"
+      },
+      {
+        "id": "never",
+        "text": "It never does; volumes are filled once when the Pod starts"
+      },
+      {
+        "id": "swap",
+        "text": "After a sync, the kubelet writes a new directory and swaps ..data"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "swap",
+    "correct_feedback": "On its periodic sync the kubelet notices the change through its cache, writes the new data to a fresh timestamped directory and atomically repoints the ..data symlink, so readers see the old or the new version, never a mix. Expect a delay of up to the sync period plus cache propagation.",
+    "incorrect_feedback": "No restart is involved, the API server never writes to nodes, and only subPath mounts and environment variables are frozen at start."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/secret/"
+  ]
+}

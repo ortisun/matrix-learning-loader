@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" role="img" aria-labelledby="title desc">
+  <title id="title">How Linux decides whether a process may access a file</title>
+  <desc id="desc">The mode string drwxrws--- splits into a file type, owner bits, group bits with the setgid flag, and other bits. The kernel compares the process effective user ID with the file owner, then the process group IDs with the file group, and uses exactly one class of bits: owner, group or other.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="36" font-weight="700">ls -ld /data  →  drwxrws---  2  root  2000  /data</text>
+
+    <rect x="20" y="56" width="60" height="48" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="50" y="86" text-anchor="middle" font-weight="700">d</text>
+    <rect x="90" y="56" width="150" height="48" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="165" y="86" text-anchor="middle" font-weight="700">rwx</text>
+    <rect x="250" y="56" width="150" height="48" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="325" y="86" text-anchor="middle" font-weight="700">rws</text>
+    <rect x="410" y="56" width="150" height="48" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="485" y="86" text-anchor="middle" font-weight="700">---</text>
+
+    <text x="50" y="126" text-anchor="middle" font-size="13" fill="#6b7280">type</text>
+    <text x="165" y="126" text-anchor="middle" font-size="13" fill="#6b7280">owner (root)</text>
+    <text x="325" y="126" text-anchor="middle" font-size="13" fill="#6b7280">group 2000 + setgid</text>
+    <text x="485" y="126" text-anchor="middle" font-size="13" fill="#6b7280">everyone else</text>
+
+    <text x="590" y="74" font-size="13">r = 4  read · list a directory</text>
+    <text x="590" y="94" font-size="13">w = 2  write · create, delete entries</text>
+    <text x="590" y="114" font-size="13">x = 1  execute · enter a directory</text>
+
+    <rect x="20" y="160" width="260" height="60" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="150" y="186" text-anchor="middle" font-weight="700">Process uid=1000</text>
+    <text x="150" y="206" text-anchor="middle" font-size="13">gid=3000 groups=2000,3000</text>
+
+    <path d="M280 190 L336 190" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="340" y="160" width="250" height="60" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="465" y="186" text-anchor="middle" font-weight="700">uid == file owner?</text>
+    <text x="465" y="206" text-anchor="middle" font-size="13">1000 ≠ root (0): no</text>
+    <path d="M590 190 L640 190" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="650" y="186" font-size="13">yes → owner bits rwx</text>
+
+    <path d="M465 220 L465 256" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="340" y="260" width="250" height="60" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="465" y="286" text-anchor="middle" font-weight="700">file group in my GIDs?</text>
+    <text x="465" y="306" text-anchor="middle" font-size="13">2000 is a supplementary group</text>
+    <path d="M590 290 L640 290" stroke="#0f8a6a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="650" y="286" font-size="13" fill="#0f8a6a" font-weight="700">yes → group bits rws</text>
+    <text x="650" y="306" font-size="13">read, write, enter: allowed</text>
+
+    <path d="M465 320 L465 356" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="340" y="360" width="250" height="56" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="465" y="386" text-anchor="middle" font-weight="700">no → other bits ---</text>
+    <text x="465" y="404" text-anchor="middle" font-size="13">Permission denied</text>
+
+    <text x="20" y="270" font-size="13" fill="#6b7280">Only one class applies.</text>
+    <text x="20" y="290" font-size="13" fill="#6b7280">An owner whose bits deny</text>
+    <text x="20" y="310" font-size="13" fill="#6b7280">is denied even if the group</text>
+    <text x="20" y="330" font-size="13" fill="#6b7280">bits would allow.</text>
+  </g>
+</svg>

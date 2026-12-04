@@ -1,0 +1,252 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-5",
+  "deck": "environment-5-config-updates-and-troubleshooting",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "ConfigMaps: updates, rollouts and troubleshooting",
+  "cards": [
+    {
+      "id": "update-env",
+      "front": "Does a running container see a ConfigMap change delivered through `env` or `envFrom`?",
+      "back": "Never. The values were fixed when the container started; new Pods are needed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "update-args",
+      "front": "Does a running container see a ConfigMap change used through `$(VAR)` in `args`?",
+      "back": "Never. Arguments are fixed at container start.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "update-volume",
+      "front": "Does a running container see a ConfigMap change in a full volume mount?",
+      "back": "Yes, eventually: the files change in place after the kubelet's next sync, usually within a minute or two.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "update-subpath",
+      "front": "Does a file mounted from a ConfigMap with `subPath` receive updates?",
+      "back": "No, never. Only a new container gets the new content.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "update-delay",
+      "front": "What determines the delay before a ConfigMap volume shows a change?",
+      "back": "The kubelet sync period (one minute by default) plus the delay of the kubelet's ConfigMap cache, which watches by default.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "data-symlink",
+      "front": "What is `..data` in a ConfigMap volume?",
+      "back": "A symlink to the timestamped directory holding the current files. Each key is a symlink into `..data`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "atomic-update",
+      "front": "How does the kubelet update ConfigMap volume files atomically?",
+      "back": "It writes a new timestamped directory, then renames a new `..data` symlink over the old one. Readers see all old or all new files.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/rename.2.html"
+      ]
+    },
+    {
+      "id": "subpath-why",
+      "front": "Why does a `subPath` mount miss ConfigMap updates?",
+      "back": "It is a bind mount resolved to the original file at container creation. The update swaps `..data` to a new directory, so the bind mount keeps the old file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "inotify",
+      "front": "A process watches a mounted ConfigMap file with inotify. What should it watch instead?",
+      "back": "The directory: updates replace `..data` by rename instead of modifying the file, so a watch on the file is lost after the first update.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/inotify.7.html"
+      ]
+    },
+    {
+      "id": "app-reload",
+      "front": "Files in the container changed, but the app behaves the old way. Why?",
+      "back": "It read the configuration at startup and keeps it in memory. It must reload on a signal or file change, or be restarted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "added-key",
+      "front": "A key is added to a ConfigMap mounted without `items`. What appears in the container?",
+      "back": "A new file for that key, after the kubelet's next refresh.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "immutable-field",
+      "front": "How do you make a ConfigMap immutable?",
+      "back": "Set the top-level field `immutable: true`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "immutable-effects",
+      "front": "What can you still change on an immutable ConfigMap?",
+      "back": "Only metadata such as labels and annotations. `data`, `binaryData` and the `immutable` flag are frozen.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "immutable-change",
+      "front": "How do you change the content of an immutable ConfigMap?",
+      "back": "Create a new ConfigMap, usually with a versioned name, and point the Pod template at it; or delete and recreate the old one.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "immutable-scale",
+      "front": "Why do immutable ConfigMaps reduce API server load?",
+      "back": "The kubelet stops watching them for changes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "no-auto-rollout",
+      "front": "Why does editing a ConfigMap not roll out the Deployment that uses it?",
+      "back": "A Deployment rolls out only when `spec.template` changes, and the template references the ConfigMap by an unchanged name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "rollout-restart",
+      "front": "What does `kubectl rollout restart deployment/NAME` change?",
+      "back": "It sets the `kubectl.kubernetes.io/restartedAt` annotation in the Pod template, which starts a normal rolling update.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_restart/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "checksum-annotation",
+      "front": "What is a checksum annotation on a Pod template for?",
+      "back": "It holds a hash of the configuration, so a config change changes the template and triggers a rollout. Helm charts compute it with `sha256sum`.",
+      "references": [
+        "https://helm.sh/docs/howto/charts_tips_and_tricks/"
+      ]
+    },
+    {
+      "id": "generator-hash",
+      "front": "How does Kustomize's `configMapGenerator` make config changes roll out?",
+      "back": "It appends a content hash to the ConfigMap name and rewrites references, so new content means a new name and a changed template.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+      ]
+    },
+    {
+      "id": "append-hash",
+      "front": "What does `kubectl create configmap --append-hash` do?",
+      "back": "It appends a hash of the content to the name. References in workloads are not updated for you.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "undo-inplace",
+      "front": "Why does `rollout undo` not restore a ConfigMap you edited in place?",
+      "back": "The previous template references the same ConfigMap name, which now holds the new data. Versioned or hashed names avoid this.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "ccce-not-found",
+      "front": "A Pod shows `CreateContainerConfigError` and the event `configmap \"app\" not found`. What is missing?",
+      "back": "A ConfigMap required by `env` or `envFrom` in the Pod's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "ccce-key",
+      "front": "Which error does a missing key in a required `configMapKeyRef` produce?",
+      "back": "`CreateContainerConfigError` with `couldn't find key KEY in ConfigMap NS/NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "failedmount",
+      "front": "A Pod stays `ContainerCreating` with `FailedMount ... configmap \"x\" not found`. What is wrong?",
+      "back": "A required configMap volume references a ConfigMap that does not exist in the Pod's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "items-missing",
+      "front": "Which event does a missing key listed in a volume's `items` produce?",
+      "back": "`FailedMount` with a message saying the ConfigMap references a non-existent config key.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "retry",
+      "front": "Do you need to delete a Pod after creating the ConfigMap it was missing?",
+      "back": "Usually not. The kubelet keeps retrying, so the Pod starts once the object or key exists.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "first-check",
+      "front": "Which command shows the waiting reason and the event that names a missing ConfigMap or key?",
+      "back": "`kubectl describe pod POD`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "read-keys",
+      "front": "How do you print all keys and values of a ConfigMap on one line?",
+      "back": "`kubectl get cm NAME -o jsonpath='{.data}'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "check-env",
+      "front": "How do you check the variables a container actually received?",
+      "back": "`kubectl exec POD -- env` (or `printenv`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "optional-risk",
+      "front": "Why is `optional: true` a poor fix for a required setting?",
+      "back": "The container starts without it, so the failure moves from Pod status into runtime behavior and logs.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    }
+  ]
+}
