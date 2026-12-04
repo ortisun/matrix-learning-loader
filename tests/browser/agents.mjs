@@ -10,7 +10,7 @@ export async function verifyAgents(author) {
   assert.equal(await author.locator("script").count(), 0, "the agents page stays server-rendered");
   assert.equal(await author.locator('[data-nav="agents"][aria-current="page"]').count(), 1);
   assert.equal(await author.locator(".agent-card").count(), 6);
-  assert.equal(await author.locator('.agent-card[data-soon="true"]').count(), 3);
+  assert.equal(await author.locator('.agent-card[data-soon="true"]').count(), 2, "voice agents are not built yet");
   assert.match(await author.locator(".agent-card").nth(1).locator(".agent-status").textContent(),
     /^(Nenhuma sugestão agora|\d+ ajustes sugeridos)$/);
   assert.match(await author.locator(".agents-activity").textContent(), /Caderno de questões criado: Licitações/);

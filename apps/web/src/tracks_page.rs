@@ -136,56 +136,115 @@ fn countdown(locale: Locale, track: &Track) -> String {
     }
 }
 
-fn track_card(locale: Locale, track: Track) -> AnyView {
-    let code = locale.code();
-    let percent = (track.lessons > 0).then(|| 100 * track.completed / track.lessons);
-    let summary = exam_summary(locale, &track.exam);
-    let when = countdown(locale, &track);
+/// "CERTIFICAÇÃO · PROVA PRÁTICA" or "CONCURSO · CEBRASPE": the kind of goal
+/// and how it is examined.
+fn kind_line(locale: Locale, track: &Track) -> String {
     let concurso = track.kind == "concurso";
     let kind = if concurso {
         locale.text("Public-service exam", "Concurso")
     } else {
         locale.text("Certification", "Certificação")
     };
+    let detail = match (
+        concurso,
+        track.exam.board.as_deref(),
+        track.exam.format.as_deref(),
+    ) {
+        (true, Some(board), _) => Some(board.to_owned()),
+        (_, _, Some("performance-based")) => {
+            Some(locale.text("Practical exam", "Prova prática").to_owned())
+        }
+        (_, _, Some("multiple-choice")) => Some(
+            locale
+                .text("Multiple choice", "Múltipla escolha")
+                .to_owned(),
+        ),
+        (_, _, Some("true-false")) => {
+            Some(locale.text("True or false", "Certo ou errado").to_owned())
+        }
+        _ => None,
+    };
+    detail.map_or_else(|| kind.to_owned(), |detail| format!("{kind} · {detail}"))
+}
+
+fn track_card(locale: Locale, track: Track) -> AnyView {
+    let code = locale.code();
+    let concurso = track.kind == "concurso";
+    let completion = (track.lessons > 0).then(|| 100 * track.completed / track.lessons);
+    let metric = match (track.readiness, completion) {
+        (Some(readiness), _) => Some((
+            locale.text("Readiness", "Prontidão"),
+            i64::from(readiness),
+            "accent",
+        )),
+        (None, Some(percent)) => Some((
+            locale.text("Lessons completed", "Aulas concluídas"),
+            percent,
+            "teal",
+        )),
+        _ => None,
+    };
+    let summary = exam_summary(locale, &track.exam);
+    let kind = kind_line(locale, &track);
+    let when = countdown(locale, &track);
+    let progress = format!(
+        "{} {} / {}{}",
+        locale.text("Lessons completed", "Aulas concluídas"),
+        track.completed,
+        track.lessons,
+        track
+            .weekly_hours
+            .map(|hours| format!(" · {hours} {}", locale.text("h a week", "h por semana")))
+            .unwrap_or_default()
+    );
+    let next = if concurso {
+        Some((
+            format!(
+                "/{code}/questions?program={}:{}",
+                track.program, track.version
+            ),
+            locale
+                .text("Question bank", "Caderno de questões")
+                .to_owned(),
+        ))
+    } else {
+        track
+            .next
+            .clone()
+            .map(|next| (format!("/{code}/lessons/{}", next.edition), next.title))
+    };
     view! {
-        <li class="track-card" data-focus=track.focus.to_string()>
-            <header>
-                <p class="track-kind">{format!("{kind} · {when}")}</p>
-                <h2>{track.title.clone()}<small>{format!(" {}", track.version)}</small></h2>
-                {track.focus.then(|| view! {
-                    <span class="track-focus">{locale.text("Study plan focus", "Foco do plano de estudos")}</span>
-                })}
-            </header>
-            <dl class="track-facts">
-                <div><dt>{locale.text("Readiness", "Prontidão")}</dt>
-                    <dd>{track.readiness.map_or("—".to_owned(), |value| format!("{value}%"))}</dd></div>
-                <div><dt>{locale.text("Lessons completed", "Aulas concluídas")}</dt>
-                    <dd>{format!("{} / {}", track.completed, track.lessons)}</dd></div>
-                {track.weekly_hours.map(|hours| view! {
-                    <div><dt>{locale.text("Weekly hours", "Horas por semana")}</dt><dd>{hours}</dd></div>
-                })}
-            </dl>
-            {percent.map(|percent| view! {
-                <span class="track-bar" aria-hidden="true"><span style=format!("width:{percent}%")></span></span>
+        <li class="track-card card" data-kind=track.kind.clone() data-focus=track.focus.to_string()>
+            <div class="track-top">
+                <p class="eyebrow track-kind">{kind}</p>
+                <span class="track-when">{when}</span>
+            </div>
+            <h3 class="track-title">{track.title.clone()}<small>{format!(" {}", track.version)}</small></h3>
+            {metric.map(|(label, value, tone)| view! {
+                <div class="track-metric">
+                    <div class="meter-label"><span>{label}</span><strong>{format!("{value}%")}</strong></div>
+                    <span class="meter" data-tone=tone aria-hidden="true"><span style=format!("width:{value}%")></span></span>
+                </div>
             })}
-            {summary.map(|summary| view! { <p class="track-exam">{summary}</p> })}
-            <div class="track-actions">
-                {track.next.map(|next| view! {
-                    <a class="track-next" href=format!("/{code}/lessons/{}", next.edition)>
-                        {locale.text("Next:", "Próximo:")}" "{next.title}
-                    </a>
-                })}
-                {concurso.then(|| view! {
-                    <a class="track-questions" href=format!("/{code}/questions?program={}:{}", track.program, track.version)>
-                        {locale.text("Question bank", "Caderno de questões")}
-                    </a>
-                })}
-                {(!track.focus).then(|| view! {
-                    <a href=format!("/{code}/study-plan")>{locale.text("Make it the plan's focus", "Usar como foco do plano")}</a>
-                })}
+            <div class="track-facts">
+                {summary.map(|summary| view! { <p class="track-exam">{summary}</p> })}
+                <p class="track-progress">{progress}</p>
+            </div>
+            {next.map(|(href, title)| view! {
+                <a class="track-next" href=href>
+                    <span>{format!("{} {title}", locale.text("Next:", "Próximo:"))}</span>
+                    <span aria-hidden="true">"→"</span>
+                </a>
+            })}
+            <div class="track-secondary">
+                {if track.focus {
+                    view! { <span class="pill" data-tone="accent">{locale.text("Study plan focus", "Foco do plano de estudos")}</span> }.into_any()
+                } else {
+                    view! { <a href=format!("/{code}/study-plan")>{locale.text("Make it the plan's focus", "Usar como foco do plano")}</a> }.into_any()
+                }}
                 <form method="post" action=format!("/{code}/tracks/{}/archive", track.track)>
                     <input type="hidden" name="csrf" value=track.archive_csrf/>
-                    <button type="submit" class="track-archive">{locale.text("Archive", "Arquivar")}</button>
+                    <button type="submit" class="quiet track-archive">{locale.text("Archive", "Arquivar")}</button>
                 </form>
             </div>
         </li>
@@ -203,38 +262,52 @@ pub fn tracks_screen(locale: Locale, page: TracksPage) -> AnyView {
     } = page;
     let empty = tracks.is_empty();
     view! {
-        <article class="tracks">
-            <header class="tracks-heading">
+        <article class="tracks page">
+            <header class="page-heading">
                 <h1>{locale.text("Tracks", "Trilhas")}</h1>
                 <p>{locale.text(
                     "Each goal with its exam, readiness and next step.",
                     "Cada objetivo com a sua prova, a prontidão e o próximo passo.")}</p>
             </header>
             {if empty {
-                view! { <p class="tracks-empty">{locale.text(
+                view! { <p class="tracks-empty muted">{locale.text(
                     "No tracks yet. Add the certification you are preparing for.",
                     "Nenhuma trilha ainda. Adicione a certificação que você está preparando.")}</p> }.into_any()
             } else {
-                view! { <ul class="track-list">{tracks.into_iter().map(|track| track_card(locale, track)).collect_view()}</ul> }.into_any()
+                view! {
+                    <section class="tracks-active" aria-labelledby="tracks-active-title">
+                        <h2 id="tracks-active-title">{locale.text("In progress", "Em andamento")}</h2>
+                        <ul class="track-list">{tracks.into_iter().map(|track| track_card(locale, track)).collect_view()}</ul>
+                    </section>
+                }.into_any()
             }}
-            <section class="track-new" aria-labelledby="track-new-title">
+            <section class="track-new card" aria-labelledby="track-new-title">
                 <h2 id="track-new-title">{locale.text("Add or update a track", "Criar ou atualizar uma trilha")}</h2>
+                <p class="muted">{locale.text(
+                    "Choose the goal and its exam date. Saving the same goal again updates it.",
+                    "Escolha o objetivo e a data da prova. Salvar o mesmo objetivo de novo atualiza a trilha.")}</p>
                 <form method="post" action=format!("/{code}/tracks")>
                     <input type="hidden" name="csrf" value=csrf/>
                     <input type="hidden" name="request" value=request/>
-                    <label for="track-program">{locale.text("Certification", "Certificação")}</label>
-                    <select id="track-program" name="program" required>
-                        {programs.into_iter().map(|choice| view! {
-                            <option value=format!("{}:{}", choice.program, choice.version)>
-                                {format!("{} — {}", choice.title, choice.version)}
-                            </option>
-                        }).collect_view()}
-                    </select>
-                    <label for="track-date">{locale.text("Exam date", "Data da prova")}</label>
-                    <input id="track-date" type="date" name="exam_date"/>
-                    <label for="track-hours">{locale.text("Hours per week", "Horas por semana")}</label>
-                    <input id="track-hours" type="number" name="weekly_hours" min="1" max="80"/>
-                    <button type="submit">{locale.text("Save track", "Salvar trilha")}</button>
+                    <div class="field track-program">
+                        <label for="track-program">{locale.text("Certification", "Certificação")}</label>
+                        <select id="track-program" name="program" required>
+                            {programs.into_iter().map(|choice| view! {
+                                <option value=format!("{}:{}", choice.program, choice.version)>
+                                    {format!("{} — {}", choice.title, choice.version)}
+                                </option>
+                            }).collect_view()}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="track-date">{locale.text("Exam date", "Data da prova")}</label>
+                        <input id="track-date" type="date" name="exam_date"/>
+                    </div>
+                    <div class="field">
+                        <label for="track-hours">{locale.text("Hours per week", "Horas por semana")}</label>
+                        <input id="track-hours" type="number" name="weekly_hours" min="1" max="80"/>
+                    </div>
+                    <button type="submit" class="primary">{locale.text("Save track", "Salvar trilha")}</button>
                 </form>
             </section>
         </article>
@@ -291,9 +364,9 @@ mod tests {
         )
         .to_html();
         assert!(!html.contains("<script"));
-        assert!(html.contains("Certificação · em 23 dias"));
+        assert!(html.contains("Certificação · Prova prática") && html.contains("em 23 dias"));
         assert!(html.contains("Prova prática · 2 h · aprovação 66%"));
-        assert!(html.contains(">78%<") && html.contains("1 / 4"));
+        assert!(html.contains(">78%<") && html.contains("Aulas concluídas 1 / 4 · 8 h por semana"));
         assert!(html.contains("Foco do plano de estudos"));
         assert!(!html.contains("Usar como foco do plano"));
         assert!(html.contains("href=\"/pt-BR/lessons/e2\"") && html.contains("Rolling updates"));
@@ -330,7 +403,9 @@ mod tests {
         concurso.kind = "concurso".into();
         concurso.exam = cebraspe;
         let html = track_card(Locale::Portuguese, concurso).to_html();
-        assert!(html.contains("Concurso · em 23 dias"));
+        assert!(
+            html.contains("Concurso · Cebraspe") && html.contains("Próximo: Caderno de questões")
+        );
         assert!(html.contains("href=\"/pt-BR/questions?program=p1:1.37\""));
         let mut undated = track(false);
         undated.exam_date = None;
