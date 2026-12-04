@@ -338,6 +338,9 @@ GRANT EXECUTE ON FUNCTION
     assessment.read_question_notebook(text,uuid), assessment.lock_notebook_item(text,uuid,integer),
     assessment.record_notebook_answer(text,uuid,integer,text,text,text,text),
     assessment.question_bank(text,uuid,text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.agents_overview(text,text),
+    workspace.decide_coach_insight(text,text,text), workspace.set_coach_fact_hidden(text,text,boolean),
+    workspace.set_coach_enabled(text,boolean) TO web_test;
 GRANT EXECUTE ON FUNCTION memory.lesson_decks(text,uuid), memory.adopt_deck(text,uuid,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.link_highlight_card(text,uuid,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.set_lesson_completion(text,uuid,boolean),
@@ -472,6 +475,7 @@ db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curate
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learner-tracks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/question-notebooks.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/agents-coach.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql
