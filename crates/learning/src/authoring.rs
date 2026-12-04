@@ -23,7 +23,10 @@ pub struct Inventory {
 pub struct ExamFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
-    /// `performance-based` or `multiple-choice`.
+    /// The examining board of a public-service exam, such as `Cebraspe`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board: Option<String>,
+    /// `performance-based`, `multiple-choice` or `true-false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -36,13 +39,26 @@ pub struct ExamFacts {
     pub passing_scaled_score: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scaled_score_maximum: Option<u32>,
+    /// How much of a right answer a wrong answer cancels, in percent (ADR
+    /// 0021). Cebraspe's true/false exams use 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrong_answer_penalty_percent: Option<u16>,
 }
 
 impl ExamFacts {
     pub fn valid(&self) -> bool {
-        self.format
+        self.format.as_deref().is_none_or(|format| {
+            matches!(
+                format,
+                "performance-based" | "multiple-choice" | "true-false"
+            )
+        }) && self
+            .board
             .as_deref()
-            .is_none_or(|format| matches!(format, "performance-based" | "multiple-choice"))
+            .is_none_or(|board| valid_text(board) && board.chars().count() <= 60)
+            && self
+                .wrong_answer_penalty_percent
+                .is_none_or(|penalty| penalty <= 100)
             && self
                 .duration_minutes
                 .is_none_or(|minutes| (1..=600).contains(&minutes))

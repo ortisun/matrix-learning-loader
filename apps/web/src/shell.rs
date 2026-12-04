@@ -68,6 +68,8 @@ pub fn section_of(page: &Page) -> &'static str {
         Page::LearnerDashboard(_) => "stats",
         #[cfg(feature = "ssr")]
         Page::Tracks(_) => "tracks",
+        #[cfg(feature = "ssr")]
+        Page::QuestionPractice(_) | Page::QuestionNotebook(_) => "questions",
         _ => "",
     }
 }
@@ -140,7 +142,14 @@ const STUDY: [Item; 8] = [
     },
 ];
 
-const ASSESSMENT: [Item; 4] = [
+const ASSESSMENT: [Item; 5] = [
+    Item {
+        key: "questions",
+        path: "/questions",
+        english: "Question bank",
+        portuguese: "Questões",
+        icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h3",
+    },
     Item {
         key: "exams",
         path: "/exams",

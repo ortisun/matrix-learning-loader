@@ -10,6 +10,7 @@ pub mod generation_eval;
 pub mod highlight_cards;
 pub mod kubernetes_exam;
 pub mod kubernetes_task;
+pub mod net_scoring;
 pub mod notebook;
 pub mod planner;
 pub mod pomodoro;

@@ -71,9 +71,9 @@ export async function verifyCatalogAdmin(browser, administrator, secondSession, 
 
   await page.reload();
   const next = page.locator('a[href*="?after="]');
-  assert.match(await next.getAttribute("href"), /27%2B%2F%26%C3%A9$/);
+  assert.match(await next.getAttribute("href"), /26%2B%2F%26%C3%A9$/);
   await next.click();
-  await page.getByText("Pagination fixture 28", {exact: true}).waitFor();
+  await page.getByText("Pagination fixture 27", {exact: true}).waitFor();
   await page.getByText("Pagination fixture 32", {exact: true}).waitFor();
   assert.equal(await page.getByText(program.name, {exact: true}).count(), 0);
   await page.getByRole("link", {name: "English", exact: true}).click();

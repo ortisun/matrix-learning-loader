@@ -57,6 +57,8 @@ pub mod practical_blueprint_studio;
 pub mod practical_exam_tasks;
 pub mod practical_examination;
 #[cfg(feature = "ssr")]
+pub mod question_bank;
+#[cfg(feature = "ssr")]
 pub mod question_studio;
 #[cfg(feature = "ssr")]
 pub mod readiness;
@@ -72,7 +74,6 @@ pub mod study_plan;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
 mod study_timer;
 mod terminal;
-#[cfg(feature = "ssr")]
 pub mod tracks_page;
 #[cfg(any(test, all(feature = "hydrate", target_arch = "wasm32")))]
 mod visual_preview;
@@ -265,6 +266,12 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Tracks(Box<tracks_page::TracksPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    QuestionPractice(Box<question_bank::QuestionBankPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    QuestionNotebook(Box<question_bank::NotebookPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Readiness(Box<readiness::Readiness>),
@@ -493,6 +500,18 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::Tracks(_) => "/tracks".to_owned(),
         #[cfg(feature = "ssr")]
+        Page::QuestionPractice(page) => page.program.as_ref().map_or_else(
+            || "/questions".to_owned(),
+            |program| {
+                format!(
+                    "/questions?program={program}:{}",
+                    page.version.clone().unwrap_or_default()
+                )
+            },
+        ),
+        #[cfg(feature = "ssr")]
+        Page::QuestionNotebook(page) => format!("/questions/{}", page.notebook),
+        #[cfg(feature = "ssr")]
         Page::Readiness(readiness) => format!("/readiness{}", readiness.query),
         #[cfg(feature = "ssr")]
         Page::Library(_) => "/library".to_owned(),
@@ -636,6 +655,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::Tracks(page) => tracks_page::tracks_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::QuestionPractice(page) => question_bank::question_bank_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::QuestionNotebook(page) => question_bank::notebook_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Readiness(readiness) => view! {
             <readiness::ReadinessScreen locale readiness=*readiness/>

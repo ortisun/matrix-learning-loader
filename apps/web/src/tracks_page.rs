@@ -57,7 +57,15 @@ pub struct TracksPage {
 /// "Practical exam · 2 h · pass at 66%" from the exam facts.
 pub fn exam_summary(locale: Locale, exam: &ExamFacts) -> Option<String> {
     let mut parts = Vec::new();
+    if let Some(board) = exam.board.as_deref() {
+        parts.push(format!("{} {board}", locale.text("Board", "Banca")));
+    }
     match exam.format.as_deref() {
+        Some("true-false") => parts.push(
+            locale
+                .text("True or false items", "Itens certo ou errado")
+                .to_owned(),
+        ),
         Some("performance-based") => {
             parts.push(locale.text("Practical exam", "Prova prática").to_owned())
         }
@@ -96,6 +104,21 @@ pub fn exam_summary(locale: Locale, exam: &ExamFacts) -> Option<String> {
         )),
         _ => {}
     }
+    match exam.wrong_answer_penalty_percent {
+        Some(100) => parts.push(
+            locale
+                .text(
+                    "a wrong answer cancels a right one",
+                    "um erro anula um acerto",
+                )
+                .to_owned(),
+        ),
+        Some(penalty) if penalty > 0 => parts.push(format!(
+            "{} {penalty}%",
+            locale.text("a wrong answer costs", "cada erro desconta")
+        )),
+        _ => {}
+    }
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
@@ -118,10 +141,16 @@ fn track_card(locale: Locale, track: Track) -> AnyView {
     let percent = (track.lessons > 0).then(|| 100 * track.completed / track.lessons);
     let summary = exam_summary(locale, &track.exam);
     let when = countdown(locale, &track);
+    let concurso = track.kind == "concurso";
+    let kind = if concurso {
+        locale.text("Public-service exam", "Concurso")
+    } else {
+        locale.text("Certification", "Certificação")
+    };
     view! {
         <li class="track-card" data-focus=track.focus.to_string()>
             <header>
-                <p class="track-kind">{format!("{} · {when}", locale.text("Certification", "Certificação"))}</p>
+                <p class="track-kind">{format!("{kind} · {when}")}</p>
                 <h2>{track.title.clone()}<small>{format!(" {}", track.version)}</small></h2>
                 {track.focus.then(|| view! {
                     <span class="track-focus">{locale.text("Study plan focus", "Foco do plano de estudos")}</span>
@@ -144,6 +173,11 @@ fn track_card(locale: Locale, track: Track) -> AnyView {
                 {track.next.map(|next| view! {
                     <a class="track-next" href=format!("/{code}/lessons/{}", next.edition)>
                         {locale.text("Next:", "Próximo:")}" "{next.title}
+                    </a>
+                })}
+                {concurso.then(|| view! {
+                    <a class="track-questions" href=format!("/{code}/questions?program={}:{}", track.program, track.version)>
+                        {locale.text("Question bank", "Caderno de questões")}
                     </a>
                 })}
                 {(!track.focus).then(|| view! {
@@ -282,6 +316,22 @@ mod tests {
             "Multiple choice · 65 questions · 130 min · 720 / 1000 to pass"
         );
         assert_eq!(exam_summary(Locale::English, &ExamFacts::default()), None);
+        let cebraspe = ExamFacts {
+            board: Some("Cebraspe".into()),
+            format: Some("true-false".into()),
+            wrong_answer_penalty_percent: Some(100),
+            ..ExamFacts::default()
+        };
+        assert_eq!(
+            exam_summary(Locale::Portuguese, &cebraspe).unwrap(),
+            "Banca Cebraspe · Itens certo ou errado · um erro anula um acerto"
+        );
+        let mut concurso = track(false);
+        concurso.kind = "concurso".into();
+        concurso.exam = cebraspe;
+        let html = track_card(Locale::Portuguese, concurso).to_html();
+        assert!(html.contains("Concurso · em 23 dias"));
+        assert!(html.contains("href=\"/pt-BR/questions?program=p1:1.37\""));
         let mut undated = track(false);
         undated.exam_date = None;
         undated.days_left = None;

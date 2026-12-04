@@ -111,7 +111,7 @@ seed_program() {
 INSERT INTO catalog.program(program_id,name) VALUES(:'program',:'name') ON CONFLICT DO NOTHING;
 SQL
     catalog --import "$package/coverage.json"
-    for lesson in "$package"/lessons/*.json; do catalog --lesson "$lesson"; done
+    for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
     for question in "$package"/questions/*.json; do catalog --practice "$question"; done
     if [[ -d $package/blueprints ]]; then
         for blueprint in "$package"/blueprints/*.json; do catalog --blueprint "$blueprint"; done
@@ -136,6 +136,7 @@ SQL
 seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
 seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
 seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
+seed_program content/programs/concursos/analista-ti 'Analista de TI (modelo Cebraspe)'
 
 # Container laboratories with terminal access, plus a timed practical exam.
 if ! seeded labs:cks; then
