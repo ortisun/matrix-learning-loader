@@ -1,0 +1,514 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-4",
+  "deck": "networking-4-gateway-api",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Gateway API: routing ingress traffic",
+  "cards": [
+    {
+      "id": "not-in-core",
+      "front": "Is the Gateway API built into Kubernetes v1.37?",
+      "back": "No. It is a SIG Network subproject that ships CRDs in the group gateway.networking.k8s.io on its own release schedule. You install the CRDs and an implementation (controller) separately.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/getting-started/",
+        "https://kubernetes.io/docs/concepts/services-networking/gateway/"
+      ]
+    },
+    {
+      "id": "version-used",
+      "front": "Which Gateway API release and channel does this objective's material rely on?",
+      "back": "Gateway API v1.7.0, standard channel, released on 29 October 2026.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/getting-started/",
+        "https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0"
+      ]
+    },
+    {
+      "id": "install-command",
+      "front": "How do you install the Gateway API v1.7.0 standard CRDs?",
+      "back": "`kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml`",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/getting-started/"
+      ]
+    },
+    {
+      "id": "bundle-annotations",
+      "front": "Which annotations on a Gateway API CRD tell you the installed release and channel?",
+      "back": "`gateway.networking.k8s.io/bundle-version` (for example v1.7.0) and `gateway.networking.k8s.io/channel` (standard or experimental).",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/versioning/"
+      ]
+    },
+    {
+      "id": "standard-channel",
+      "front": "What does the standard release channel contain?",
+      "back": "Resources and fields that have graduated to beta or GA, with backward-compatible upgrades. It is the channel to run in production.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/versioning/"
+      ]
+    },
+    {
+      "id": "experimental-channel",
+      "front": "What does the experimental channel add on top of standard?",
+      "back": "Alpha resources (in v1.7.0 these use the group gateway.networking.x-k8s.io, with kinds such as XBackendTrafficPolicy) and new fields that have not graduated. Breaking changes are possible.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/versioning/",
+        "https://gateway-api.sigs.k8s.io/guides/crd-management/"
+      ]
+    },
+    {
+      "id": "safe-upgrades-vap",
+      "front": "What does the safe-upgrades.gateway.networking.k8s.io policy do?",
+      "back": "A ValidatingAdmissionPolicy shipped with the bundles since v1.5. In v1.7.0 it blocks installing experimental CRDs over standard ones and downgrading to a release older than v1.7.0, unless you delete it.",
+      "references": [
+        "https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0"
+      ]
+    },
+    {
+      "id": "crd-ownership",
+      "front": "Who should install and upgrade Gateway API CRDs in a cluster?",
+      "back": "A cluster administrator or provisioning tool. Implementations must not overwrite them with another version or channel, because all controllers in the cluster share them.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/crd-management/"
+      ]
+    },
+    {
+      "id": "category",
+      "front": "Which command lists every Gateway API object in the cluster?",
+      "back": "`kubectl get gateway-api -A`: all Gateway API CRDs declare the category gateway-api.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "api-resources",
+      "front": "How do you see which Gateway API kinds and versions a cluster serves?",
+      "back": "`kubectl api-resources --api-group=gateway.networking.k8s.io`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_api-resources/"
+      ]
+    },
+    {
+      "id": "std-kinds",
+      "front": "Which kinds are in the standard channel of Gateway API v1.7.0?",
+      "back": "GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLSPolicy, ListenerSet, TLSRoute, TCPRoute and UDPRoute.",
+      "references": [
+        "https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0",
+        "https://gateway-api.sigs.k8s.io/docs/concepts/api-overview/"
+      ]
+    },
+    {
+      "id": "grpcroute-since",
+      "front": "Since which Gateway API release is GRPCRoute in the standard channel?",
+      "back": "v1.1.0, as gateway.networking.k8s.io/v1.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/api-overview/",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/grpcroute/"
+      ]
+    },
+    {
+      "id": "tlsroute-since",
+      "front": "Since which release is TLSRoute in the standard channel, and before that?",
+      "back": "Since v1.5.0 as v1. Earlier releases had TLSRoute only in the experimental channel with alpha versions.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/api-overview/",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/tlsroute/"
+      ]
+    },
+    {
+      "id": "tcp-udp-since",
+      "front": "What is the channel status of TCPRoute and UDPRoute in v1.7.0?",
+      "back": "Standard channel, v1, since v1.6.0; v1alpha2 is deprecated. They are optional for implementations.",
+      "references": [
+        "https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0"
+      ]
+    },
+    {
+      "id": "referencegrant-versions",
+      "front": "Which ReferenceGrant API versions does v1.7.0 serve?",
+      "back": "Both v1 (since v1.5.0) and v1beta1 (since v0.6.0). v1beta1 is the safe choice when you do not know the cluster's release.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/",
+        "https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0"
+      ]
+    },
+    {
+      "id": "gatewayclass-scope",
+      "front": "What is the scope of a GatewayClass?",
+      "back": "Cluster-scoped, like IngressClass and StorageClass. Gateways reference it by name in spec.gatewayClassName.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gatewayclass/"
+      ]
+    },
+    {
+      "id": "controllername-immutable",
+      "front": "Can you change spec.controllerName of an existing GatewayClass?",
+      "back": "No, it is immutable. Create a new class to switch controllers.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gatewayclass/"
+      ]
+    },
+    {
+      "id": "gatewayclass-pending",
+      "front": "What does a GatewayClass with Accepted=Unknown, reason Pending, mean?",
+      "back": "No controller has claimed the class: the controller is missing, not running, or uses a different controllerName.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gatewayclass/",
+        "https://gateway-api.sigs.k8s.io/docs/concepts/troubleshooting/"
+      ]
+    },
+    {
+      "id": "supported-features",
+      "front": "Where does a controller publish the Gateway API features it supports?",
+      "back": "In the GatewayClass `status.supportedFeatures` list, complemented by its conformance report.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gatewayclass/",
+        "https://gateway-api.sigs.k8s.io/docs/conformance/"
+      ]
+    },
+    {
+      "id": "gateway-required",
+      "front": "Which fields are required in a Gateway spec?",
+      "back": "`gatewayClassName` and `listeners` (at least one listener, at most 64).",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "listener-required",
+      "front": "Which fields are required in a Gateway listener?",
+      "back": "`name`, `port` and `protocol`. hostname, tls and allowedRoutes are optional.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "listener-protocols",
+      "front": "Which listener protocol values are core to the Gateway API?",
+      "back": "HTTP, HTTPS, TLS, TCP and UDP.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "listener-unique",
+      "front": "What must be unique for each listener in a Gateway?",
+      "back": "Its name, and the combination of port, protocol and hostname.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "https-mode",
+      "front": "Which tls.mode may an HTTPS listener use?",
+      "back": "Only Terminate (the default). Passthrough requires protocol TLS.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/tls/"
+      ]
+    },
+    {
+      "id": "tls-forbidden",
+      "front": "On which listener protocols is the tls block forbidden?",
+      "back": "HTTP, TCP and UDP. The API rejects such a Gateway.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "hostname-forbidden",
+      "front": "On which listener protocols is hostname not allowed?",
+      "back": "TCP and UDP, which carry no host name to match.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "listener-hostname-matching",
+      "front": "What does a listener hostname match for HTTP, HTTPS and TLS listeners?",
+      "back": "HTTP: the Host header. TLS: the SNI. HTTPS: both SNI and Host.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/",
+        "https://gateway-api.sigs.k8s.io/docs/concepts/hostnames/"
+      ]
+    },
+    {
+      "id": "wildcard-listener",
+      "front": "Which names does a listener or route hostname *.example.com match?",
+      "back": "Any name ending in .example.com with one or more extra labels, such as shop.example.com and eu.shop.example.com, but not example.com itself.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/docs/concepts/hostnames/",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "listener-precedence",
+      "front": "Two listeners differ only by hostname. Which one wins for a request?",
+      "back": "The most specific: an exact hostname before a wildcard, a longer wildcard before a shorter one, any wildcard before an empty hostname.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "conflicted",
+      "front": "What happens to listeners that are not distinct?",
+      "back": "They are marked Conflicted=True, none of them is accepted, and the Gateway reports reason ListenersNotValid.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "allowedroutes-default",
+      "front": "What is the default of allowedRoutes.namespaces.from?",
+      "back": "Same: only Routes in the Gateway's own namespace may attach.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/multiple-ns/"
+      ]
+    },
+    {
+      "id": "allowedroutes-values",
+      "front": "Which values can allowedRoutes.namespaces.from take?",
+      "back": "Same (default), All, or Selector together with a namespace label selector.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/multiple-ns/"
+      ]
+    },
+    {
+      "id": "allowedroutes-kinds",
+      "front": "Which Route kinds does a listener accept when allowedRoutes.kinds is empty?",
+      "back": "The kinds that fit its protocol, for example HTTPRoute for HTTP and HTTPS and TLSRoute for TLS.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "printer-columns",
+      "front": "What do the CLASS, ADDRESS and PROGRAMMED columns of kubectl get gateway show?",
+      "back": "spec.gatewayClassName, status.addresses[*].value and the status of the Programmed condition.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "programmed",
+      "front": "What does Programmed=True on a Gateway mean?",
+      "back": "The controller has sent the configuration to the data plane and the addresses should be ready to receive traffic.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "initial-status",
+      "front": "What status does a new Gateway have before any controller reconciles it?",
+      "back": "Accepted and Programmed both Unknown, reason Pending, message \"Waiting for controller\".",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "parentref-defaults",
+      "front": "What do parentRefs[].group, kind and namespace default to in an HTTPRoute?",
+      "back": "group gateway.networking.k8s.io, kind Gateway, and the Route's own namespace.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "sectionname",
+      "front": "What does parentRefs[].sectionName select on a Gateway?",
+      "back": "A listener by name. Without it, the Route attaches to every listener that accepts it.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "hostname-intersection",
+      "front": "A listener and an HTTPRoute both set hostnames that do not intersect. What happens?",
+      "back": "The Route is not accepted on that listener: Accepted=False with reason NoMatchingListenerHostname.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/",
+        "https://gateway-api.sigs.k8s.io/docs/concepts/hostnames/"
+      ]
+    },
+    {
+      "id": "attachedroutes",
+      "front": "Which Gateway status field counts the Routes attached to each listener?",
+      "back": "`status.listeners[].attachedRoutes`",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "matches-or-and",
+      "front": "How are multiple entries in an HTTPRoute rule's matches combined, and the conditions inside one entry?",
+      "back": "Entries are ORed; the path, headers, queryParams and method inside one entry are ANDed.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "default-match",
+      "front": "What is the default match of an HTTPRoute rule without matches?",
+      "back": "A PathPrefix match on /, which matches every request.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "path-types",
+      "front": "Which path match types exist in HTTPRoute, and which are core?",
+      "back": "PathPrefix (default) and Exact are core; RegularExpression is implementation-specific.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "pathprefix-elements",
+      "front": "Does PathPrefix /abc match /abcd?",
+      "back": "No. Prefixes match whole path elements: /abc matches /abc, /abc/ and /abc/def only.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "match-precedence",
+      "front": "In what order does HTTPRoute match precedence compare rules?",
+      "back": "Exact path, longest prefix, method match, most header matches, most query matches; then oldest Route, then namespace/name alphabetically, then rule order.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "no-match-404",
+      "front": "What does a gateway return when no attached rule matches a request?",
+      "back": "HTTP 404.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "backendref-port",
+      "front": "What does backendRefs[].port refer to for a Service backend?",
+      "back": "The Service port (not the target port). It is required for Service backends.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "weight-semantics",
+      "front": "How does backendRefs[].weight split traffic?",
+      "back": "Each backend gets weight divided by the sum of weights in the rule. Default 1, range 0 to 1,000,000; weights are not percentages.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "weight-zero",
+      "front": "What does weight: 0 on a backendRef do?",
+      "back": "Sends no traffic to that backend while keeping it configured.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/traffic-splitting/"
+      ]
+    },
+    {
+      "id": "invalid-backend",
+      "front": "What happens to traffic for an invalid backendRef, such as a missing Service?",
+      "back": "Its share of requests gets HTTP 500, and the Route reports ResolvedRefs=False (for example BackendNotFound).",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "filter-core",
+      "front": "Which HTTPRoute filters are core?",
+      "back": "RequestHeaderModifier and RequestRedirect. ResponseHeaderModifier, URLRewrite, RequestMirror and CORS are extended; ExtensionRef is implementation-specific.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "redirect-rewrite",
+      "front": "Can one HTTPRoute rule combine RequestRedirect and URLRewrite?",
+      "back": "No. The API rejects that combination.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/"
+      ]
+    },
+    {
+      "id": "redirect-default",
+      "front": "What is the default statusCode of a RequestRedirect filter?",
+      "back": "302. Allowed values are 301, 302, 303, 307 and 308; 301 and 302 are core.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/"
+      ]
+    },
+    {
+      "id": "https-redirect-section",
+      "front": "How do you attach an HTTP-to-HTTPS redirect without a redirect loop?",
+      "back": "Put the RequestRedirect (scheme: https) in a Route whose parentRef uses sectionName of the HTTP listener only.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/"
+      ]
+    },
+    {
+      "id": "replaceprefixmatch",
+      "front": "With PathPrefix /shop and URLRewrite ReplacePrefixMatch /, what path does /shop/cart become?",
+      "back": "/cart",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "referencegrant-location",
+      "front": "In which namespace does a ReferenceGrant live?",
+      "back": "In the namespace of the referenced object (the target), such as the Service's or Secret's namespace.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/"
+      ]
+    },
+    {
+      "id": "referencegrant-fields",
+      "front": "What do a ReferenceGrant's from and to entries contain?",
+      "back": "from: group, kind and namespace of allowed referrers. to: group and kind of allowed targets, with an optional name.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/"
+      ]
+    },
+    {
+      "id": "grant-not-for-attach",
+      "front": "Does a Route attaching to a Gateway in another namespace need a ReferenceGrant?",
+      "back": "No. Attachment is allowed by the listener's allowedRoutes. Other cross-namespace references, such as backends and certificates, need a grant.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/",
+        "https://gateway-api.sigs.k8s.io/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "gateway-api-not-annotations",
+      "front": "How does the Gateway API replace controller-specific Ingress annotations?",
+      "back": "With typed, portable fields: filters (redirects, rewrites, header changes, mirroring, CORS), backend weights, timeouts and retries, plus ExtensionRef and policy objects for implementation-specific features.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/getting-started/migrating-from-ingress/",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "refnotpermitted",
+      "front": "Which condition and reason report a cross-namespace backend without a ReferenceGrant?",
+      "back": "ResolvedRefs=False with reason RefNotPermitted on the Route.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/"
+      ]
+    }
+  ]
+}

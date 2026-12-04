@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-nsenter",
+    "stem": "On a node, you want to run the node's ss binary inside the network namespace of a container that has no tools. You have the container's host PID in $PID. Which command does it?",
+    "options": [
+      {
+        "id": "nsenter",
+        "text": "nsenter -t \"$PID\" -n ss -ltn"
+      },
+      {
+        "id": "chroot",
+        "text": "chroot /proc/$PID/root ss -ltn"
+      },
+      {
+        "id": "crictl-exec",
+        "text": "crictl exec $PID ss -ltn"
+      },
+      {
+        "id": "ip-netns",
+        "text": "ip netns exec $PID ss -ltn"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nsenter",
+    "correct_feedback": "nsenter -t PID -n enters only the network namespace of that process and runs the node's own binary there, so it sees the container's sockets even though the image has no tools.",
+    "incorrect_feedback": "chroot changes the filesystem root, not the network namespace, and would need ss inside the image. crictl exec takes a container ID and runs a binary from the image. ip netns exec expects a named namespace, not a PID."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man1/nsenter.1.html",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

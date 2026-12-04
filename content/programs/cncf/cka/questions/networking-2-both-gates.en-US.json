@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-both-gates",
+    "stem": "Pod web in namespace front is isolated for egress by a policy that allows only DNS. Pod api in namespace back has an ingress policy that admits Pods from namespace front on TCP 8080. What happens when web connects to api on 8080?",
+    "options": [
+      {
+        "id": "ingress-wins",
+        "text": "It succeeds, because the destination's ingress policy explicitly allows it"
+      },
+      {
+        "id": "replies-only",
+        "text": "It succeeds for the SYN but replies are dropped"
+      },
+      {
+        "id": "egress-drops",
+        "text": "It fails at web's egress gate, because no egress rule allows api on 8080"
+      },
+      {
+        "id": "dns-fails",
+        "text": "It fails only because DNS is not allowed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "egress-drops",
+    "correct_feedback": "A connection needs both sides to agree. web is isolated for egress and its only egress rule allows DNS, so the connection to api:8080 is dropped on web's side before api's ingress policy matters.",
+    "incorrect_feedback": "The ingress rule on api cannot override web's egress isolation. Nothing in the setup blocks DNS, which the egress policy allows. Replies are never the problem: if the SYN were allowed, the replies would follow the tracked connection."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

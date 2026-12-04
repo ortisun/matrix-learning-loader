@@ -1,0 +1,501 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "deck": "troubleshooting-5-service-connectivity",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Diagnosing Services and connectivity",
+  "cards": [
+    {
+      "id": "request-hops",
+      "front": "List the hops of a request from a client Pod to a Service backend, in order.",
+      "back": "Name resolution through CoreDNS, Service translation (DNAT of the ClusterIP to a Pod IP by kube-proxy rules on the client's node), the Pod network and NetworkPolicy (CNI), and the listening process in the backend Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "translation-node",
+      "front": "On which node is a ClusterIP translated to a Pod IP?",
+      "back": "On the client's node, by the packet filter rules kube-proxy wrote there. A broken kube-proxy on node A breaks Services for clients on node A only.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "refused-meaning",
+      "front": "A Service request fails with 'connection refused' in milliseconds. What does that tell you?",
+      "back": "Something answered: the path works. Look at endpoints (none or none ready), the targetPort and the listening process.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "timeout-meaning",
+      "front": "A Service request times out while the Service has ready endpoints. Where do you look?",
+      "back": "At anything that drops packets: NetworkPolicy, traffic policies set to Local, kube-proxy on the client's node, the Pod network or a firewall.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "no-endpoints-reject",
+      "front": "What do clients see when a Service has no endpoints, in iptables or nftables mode?",
+      "back": "An immediate 'connection refused': kube-proxy installs a REJECT for Services without endpoints so that clients fail fast.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "policy-drops",
+      "front": "Does a NetworkPolicy refuse or drop denied traffic?",
+      "back": "It drops it silently, so the client retries its SYN and eventually times out.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "slice-label",
+      "front": "Which label links an EndpointSlice to its Service?",
+      "back": "`kubernetes.io/service-name: SERVICE_NAME`. List a Service's slices with `kubectl get endpointslices -l kubernetes.io/service-name=NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "placeholder-slice",
+      "front": "What does an EndpointSlice with PORTS `<unset>` and ENDPOINTS `<unset>` mean?",
+      "back": "The controller found no Pods matching the Service's selector and keeps an empty placeholder slice.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "get-lists-all",
+      "front": "Does the ENDPOINTS column of `kubectl get endpointslices` show only ready addresses?",
+      "back": "No. It lists every address in the slice, ready or not. Check `.endpoints[].conditions.ready` to see readiness.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "describe-ready-only",
+      "front": "Which endpoints does the `Endpoints:` line of `kubectl describe svc` show?",
+      "back": "Only ready endpoints, as IP:port pairs.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "slice-ports-column",
+      "front": "What port does the PORTS column of an EndpointSlice show?",
+      "back": "The resolved target port on the Pods, not the Service port. It exposes a wrong targetPort at a glance.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "ready-condition",
+      "front": "Which EndpointSlice endpoints does kube-proxy route new connections to?",
+      "back": "Endpoints whose `ready` condition is true (ready means serving and not terminating). Terminating but serving endpoints are used only when no ready ones exist.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "slice-conditions",
+      "front": "Name the three endpoint conditions in an EndpointSlice.",
+      "back": "`ready`, `serving` and `terminating`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "publish-not-ready",
+      "front": "What does `spec.publishNotReadyAddresses: true` do?",
+      "back": "Marks the Service's endpoints ready regardless of Pod readiness; used for peer discovery, often with StatefulSets and headless Services.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "endpoints-deprecated",
+      "front": "Since which version is the core v1 Endpoints API deprecated?",
+      "back": "v1.33, in favour of EndpointSlices. `kubectl get endpoints` prints a deprecation warning.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "selector-and",
+      "front": "How are multiple key-value pairs in a Service selector combined?",
+      "back": "With AND: a Pod must carry every pair to be selected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "selector-namespace",
+      "front": "Can a Service select Pods in another namespace?",
+      "back": "No. A selector only matches Pods in the Service's own namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "set-selector",
+      "front": "Which imperative command replaces a Service's selector?",
+      "back": "`kubectl set selector svc NAME key=value`, for example `kubectl -n shop set selector svc web app=web`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_selector/"
+      ]
+    },
+    {
+      "id": "show-svc-selector",
+      "front": "Which command shows a Service's selector in a column?",
+      "back": "`kubectl get svc NAME -o wide` (SELECTOR column).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "compare-labels",
+      "front": "How do you check whether any Pod matches a Service selector app=web?",
+      "back": "`kubectl get pods -l app=web` in the Service's namespace; an empty result proves a selection problem. `--show-labels` shows all labels.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "selectorless",
+      "front": "What does a Service without `spec.selector` get from the EndpointSlice controller?",
+      "back": "Nothing. You must create its EndpointSlices yourself, labelled `kubernetes.io/service-name`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "managed-by",
+      "front": "Which label should a hand-made EndpointSlice set so the controller leaves it alone?",
+      "back": "`endpointslice.kubernetes.io/managed-by` with a value other than the controller's own.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "targetport-default",
+      "front": "What is a Service port's `targetPort` when you omit it?",
+      "back": "The same value as `port`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "named-targetport",
+      "front": "How is a named `targetPort` such as `http` resolved?",
+      "back": "Per Pod, through `containers[].ports[].name`. Pods that do not declare that name cannot serve the Service port.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "containerport-info",
+      "front": "Does declaring `containerPort` open or restrict traffic to a container?",
+      "back": "No. It is informational for plain traffic; it matters for named target ports and hostPort.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "protocol-default",
+      "front": "What is the default `protocol` of a Service port?",
+      "back": "TCP. UDP or SCTP services must set `protocol` explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "multi-port-names",
+      "front": "When must Service ports have names?",
+      "back": "When the Service has more than one port; every port then needs a unique name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "wrong-clusterip-port",
+      "front": "What happens when a client uses the target port instead of the Service port on a ClusterIP?",
+      "back": "No rule exists for that port: in iptables mode the client times out; in nftables mode kube-proxy rejects it (refused).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "loopback-bind",
+      "front": "Why does an app listening on 127.0.0.1:8080 refuse Service traffic?",
+      "back": "Service traffic arrives on the Pod IP; a loopback-only socket accepts only connections from inside the Pod's own network namespace.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "port-forward-loopback",
+      "front": "Why can `kubectl port-forward` succeed while the Service fails?",
+      "back": "Port-forward connects inside the Pod over loopback and skips DNS, the ClusterIP, kube-proxy and NetworkPolicy.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+      ]
+    },
+    {
+      "id": "short-name",
+      "front": "From which Pods does the short name `web` resolve to Service web in namespace shop?",
+      "back": "Only from Pods in namespace shop, through the first search domain. Other namespaces must use `web.shop` or the full name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "service-fqdn",
+      "front": "What is the fully qualified DNS name of Service web in namespace shop with the default cluster domain?",
+      "back": "`web.shop.svc.cluster.local`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "pod-resolv-conf",
+      "front": "What should /etc/resolv.conf contain in a Pod with `dnsPolicy: ClusterFirst`?",
+      "back": "`nameserver` = kube-dns ClusterIP, a `search` line starting with `NAMESPACE.svc.cluster.local`, and `options ndots:5`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "coredns-label",
+      "front": "Which label selects CoreDNS Pods, and what is the DNS Service called?",
+      "back": "`k8s-app=kube-dns`; the Service in kube-system is named `kube-dns`, both kept for compatibility with kube-dns.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+      ]
+    },
+    {
+      "id": "dns-sanity",
+      "front": "Which lookup proves that cluster DNS itself works?",
+      "back": "`nslookup kubernetes.default.svc.cluster.local`, because the kubernetes Service always exists.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "egress-dns",
+      "front": "What must a namespace with default-deny egress allow so names resolve?",
+      "back": "Egress to the CoreDNS Pods on port 53 over both UDP and TCP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "hostnet-dns",
+      "front": "Which dnsPolicy lets a hostNetwork Pod use cluster DNS?",
+      "back": "`ClusterFirstWithHostNet`; with plain ClusterFirst it falls back to the node's resolver.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "headless-dns",
+      "front": "What does DNS return for a headless Service (`clusterIP: None`)?",
+      "back": "The IPs of its ready Pods; clients connect directly, with no kube-proxy translation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "externalname",
+      "front": "What does an ExternalName Service do on the data path?",
+      "back": "Nothing: CoreDNS returns a CNAME to `spec.externalName`. No proxying, ports ignored, Host header and SNI unchanged.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "kube-proxy-objects",
+      "front": "Where do kube-proxy's workload and configuration live on a kubeadm cluster?",
+      "back": "DaemonSet `kube-proxy` and ConfigMap `kube-proxy` (key `config.conf`) in kube-system; Pods labelled `k8s-app=kube-proxy`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+      ]
+    },
+    {
+      "id": "default-mode",
+      "front": "Which kube-proxy mode does an empty `mode` select on Linux in v1.37?",
+      "back": "`iptables`. A future release will change the default to `nftables`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "ipvs-status",
+      "front": "What is the status of kube-proxy's ipvs mode in v1.37?",
+      "back": "Deprecated since v1.35; nftables is the recommended replacement.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "nftables-kernel",
+      "front": "What does kube-proxy's nftables mode require from the node?",
+      "back": "Linux with kernel 5.13 or later.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "nftables-tables",
+      "front": "Which nftables tables does kube-proxy's nftables mode own?",
+      "back": "`ip kube-proxy` and `ip6 kube-proxy`. Inspect with `nft list table ip kube-proxy`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "proxy-mode-log",
+      "front": "How do you find kube-proxy's mode from its logs?",
+      "back": "Look for a line such as `\"Using iptables Proxier\"` (or nftables, ipvs) near startup.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "proxymode-endpoint",
+      "front": "Which local URL prints kube-proxy's active mode?",
+      "back": "`http://localhost:10249/proxyMode`, on the metrics server (default bind 127.0.0.1:10249).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "healthz-port",
+      "front": "On which port does kube-proxy serve /healthz and /livez?",
+      "back": "10256. Load balancers probe `NODE_IP:10256/healthz`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "iptables-chains",
+      "front": "What are KUBE-SERVICES, KUBE-SVC-* and KUBE-SEP-* chains?",
+      "back": "KUBE-SERVICES matches ClusterIP:port; KUBE-SVC-* picks an endpoint at random; each KUBE-SEP-* DNATs to one PodIP:targetPort.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "find-rules",
+      "front": "How do you find a Service's iptables rules on a node?",
+      "back": "`iptables-save | grep 'NAMESPACE/NAME'`; kube-proxy puts the Service name in rule comments.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "no-ping",
+      "front": "Why is ping a useless test for a ClusterIP?",
+      "back": "The ClusterIP is virtual and only matches the Service's protocol and ports; ICMP echo is not translated to any Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "restart-proxy",
+      "front": "Which command restarts kube-proxy everywhere after a ConfigMap fix?",
+      "back": "`kubectl -n kube-system rollout restart daemonset kube-proxy`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+      ]
+    },
+    {
+      "id": "etp-local",
+      "front": "What does `externalTrafficPolicy: Local` do on a node with no local endpoint?",
+      "back": "kube-proxy does not forward the external traffic, so it is dropped (timeout). It preserves the client source IP elsewhere.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "health-check-nodeport",
+      "front": "What is `spec.healthCheckNodePort` for?",
+      "back": "On LoadBalancer Services with externalTrafficPolicy Local, a port that answers 200 only on nodes with local endpoints, for load balancer health checks.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "itp-local",
+      "front": "What does `internalTrafficPolicy: Local` do?",
+      "back": "Sends in-cluster traffic only to endpoints on the client's node, and drops it when there are none.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "etp-cluster-snat",
+      "front": "Why does an app behind a NodePort with externalTrafficPolicy Cluster see node IPs as clients?",
+      "back": "Traffic may be forwarded to another node, so kube-proxy masquerades the source to a node IP.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "nodeport-range",
+      "front": "What is the default NodePort range and which flag changes it?",
+      "back": "30000-32767, set with kube-apiserver `--service-node-port-range`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "nftables-nodeport",
+      "front": "On which addresses do NodePorts answer in nftables mode by default?",
+      "back": "Only the node's primary IPs (`--nodeport-addresses primary`), not 127.0.0.1. iptables mode answers on all local addresses.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "lb-pending",
+      "front": "What does `EXTERNAL-IP <pending>` on a LoadBalancer Service mean?",
+      "back": "No load balancer controller has assigned an address; the NodePort and ClusterIP still work.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "same-vs-cross-node",
+      "front": "Pod-to-Pod works on one node but fails across nodes. Which layer?",
+      "back": "The inter-node Pod network: CNI agents, tunnels, routes or a firewall between nodes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "session-affinity",
+      "front": "What is the default stickiness timeout of `sessionAffinity: ClientIP`?",
+      "back": "10800 seconds (3 hours), set in `sessionAffinityConfig.clientIP.timeoutSeconds`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    }
+  ]
+}

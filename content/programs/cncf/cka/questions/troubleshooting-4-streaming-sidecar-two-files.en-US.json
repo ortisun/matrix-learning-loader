@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-streaming-sidecar-two-files",
+    "stem": "An application writes an access log and an audit log to two files in a shared `emptyDir`. You want both visible with `kubectl logs`, separately. What does the documentation recommend?",
+    "options": [
+      {
+        "id": "agent",
+        "text": "One sidecar running a full logging agent that ships both files to the backend"
+      },
+      {
+        "id": "merge",
+        "text": "Configure the application to write both to stdout in their different formats"
+      },
+      {
+        "id": "init",
+        "text": "An init container that copies both files to stdout at start"
+      },
+      {
+        "id": "sidecars",
+        "text": "Two streaming sidecars, each running `tail -F` on one file and printing it to its own stdout"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sidecars",
+    "correct_feedback": "Each sidecar turns one file into one stream, read with `kubectl logs POD -c NAME`, and node agents pick them up automatically. Native sidecars (init containers with `restartPolicy: Always`) start before the app and stop after it.",
+    "incorrect_feedback": "An agent sidecar bypasses the CRI logs, so `kubectl logs` shows nothing. Mixing formats in one stream is discouraged. A plain init container runs once to completion before the app starts, so it cannot follow files."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+  ]
+}

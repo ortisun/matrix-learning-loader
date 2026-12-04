@@ -1,0 +1,327 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "deck": "troubleshooting-4-streams-and-nodes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Standard streams, buffering and node-level logs",
+  "cards": [
+    {
+      "id": "fd-numbers",
+      "front": "Which file descriptor numbers are stdin, stdout and stderr?",
+      "back": "0 is stdin, 1 is stdout, 2 is stderr.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/stdin.3.html"
+      ]
+    },
+    {
+      "id": "fd-inherit",
+      "front": "How does a process get its stdin, stdout and stderr?",
+      "back": "It inherits them from its parent: `fork()` copies the descriptor table and `execve()` keeps it (except close-on-exec descriptors).",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/stdin.3.html",
+        "https://man7.org/linux/man-pages/man2/dup.2.html"
+      ]
+    },
+    {
+      "id": "container-fds",
+      "front": "What are fd 1 and fd 2 of a container's main process connected to, without `tty: true`?",
+      "back": "Pipes whose read ends are held by the container runtime.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "proc-fd",
+      "front": "How can you see where a process's descriptors point?",
+      "back": "`ls -l /proc/PID/fd`. Pipes show as `pipe:[inode]`, terminals as `/dev/pts/N`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html"
+      ]
+    },
+    {
+      "id": "redirect-both",
+      "front": "Which bash redirection sends both stdout and stderr to `out.txt`?",
+      "back": "`cmd > out.txt 2>&1` (or `cmd &> out.txt`).",
+      "references": [
+        "https://www.gnu.org/software/bash/manual/html_node/Redirections.html"
+      ]
+    },
+    {
+      "id": "redirect-order",
+      "front": "What does `cmd 2>&1 > out.txt` put in the file?",
+      "back": "Only stdout. `2>&1` copied the old fd 1 (the terminal) to fd 2 before fd 1 moved to the file.",
+      "references": [
+        "https://www.gnu.org/software/bash/manual/html_node/Redirections.html"
+      ]
+    },
+    {
+      "id": "dup2",
+      "front": "Which system call does a shell use to implement `2>&1`?",
+      "back": "`dup2()`, which makes one descriptor a copy of another.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/dup.2.html"
+      ]
+    },
+    {
+      "id": "dev-stdout",
+      "front": "What is `/dev/stdout` on Linux?",
+      "back": "A symbolic link to `/proc/self/fd/1`, so writing to it writes to the process's own fd 1.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/stdin.3.html"
+      ]
+    },
+    {
+      "id": "nginx-stdout",
+      "front": "How does the official nginx image send its access and error logs to the container log?",
+      "back": "Its log files are symbolic links: `access.log` to `/dev/stdout` and `error.log` to `/dev/stderr`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "pipe-capacity",
+      "front": "What is the default capacity of a Linux pipe?",
+      "back": "65,536 bytes (16 pages of 4 KiB).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pipe.7.html"
+      ]
+    },
+    {
+      "id": "pipe-full",
+      "front": "What happens when a process writes to a full pipe?",
+      "back": "A blocking `write()` waits until the reader frees space. A stalled reader can freeze the writer.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pipe.7.html"
+      ]
+    },
+    {
+      "id": "sigpipe",
+      "front": "What happens when a process writes to a pipe with no reader?",
+      "back": "It receives SIGPIPE, which terminates it by default; if ignored, `write()` fails with `EPIPE`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pipe.7.html",
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "exit-141",
+      "front": "What does exit status 141 in a shell mean?",
+      "back": "The process was killed by SIGPIPE (128 + 13).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "pipe-buf",
+      "front": "Which pipe writes are guaranteed not to interleave with other writers?",
+      "back": "Writes of at most `PIPE_BUF` bytes, 4096 on Linux.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pipe.7.html"
+      ]
+    },
+    {
+      "id": "isatty",
+      "front": "How does a program detect that its output is a terminal?",
+      "back": "With `isatty(fd)`; in a shell, `[ -t 1 ]`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/isatty.3.html"
+      ]
+    },
+    {
+      "id": "stdio-modes",
+      "front": "Which three buffering modes does C stdio have?",
+      "back": "Unbuffered, line buffered and fully (block) buffered.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "stdout-default",
+      "front": "When is C stdout line buffered and when fully buffered?",
+      "back": "Line buffered when it refers to a terminal; fully buffered when it is a pipe or a file.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "stderr-default",
+      "front": "How is C stderr buffered by default?",
+      "back": "It is unbuffered.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "python-unbuffered",
+      "front": "Which switches make Python's stdout and stderr unbuffered?",
+      "back": "`python -u` or a non-empty `PYTHONUNBUFFERED` environment variable; `print(..., flush=True)` flushes one call.",
+      "references": [
+        "https://docs.python.org/3/using/cmdline.html#cmdoption-u"
+      ]
+    },
+    {
+      "id": "python-stderr",
+      "front": "How is Python 3's stderr buffered when it is not a terminal?",
+      "back": "Line buffered (since Python 3.9).",
+      "references": [
+        "https://docs.python.org/3/library/sys.html#sys.stderr"
+      ]
+    },
+    {
+      "id": "sigkill-buffer",
+      "front": "What output is lost when a process is killed with SIGKILL?",
+      "back": "Anything still in its user-space buffers; only bytes already passed to `write()` reach the pipe and the log.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html",
+        "https://man7.org/linux/man-pages/man3/setvbuf.3.html"
+      ]
+    },
+    {
+      "id": "tty-merge",
+      "front": "Why does `tty: true` merge a container's stdout and stderr?",
+      "back": "Both descriptors point to the same pseudo-terminal, so the runtime cannot tell the streams apart; every line is recorded as `stdout`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pty.7.html",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "tty-crlf",
+      "front": "Why may lines end in `\\r` when a container has a terminal?",
+      "back": "The terminal line discipline translates `\\n` into `\\r\\n` on output (the `onlcr` setting).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pty.7.html"
+      ]
+    },
+    {
+      "id": "exec-not-logged",
+      "front": "Does output of a command run with `kubectl exec` appear in `kubectl logs`?",
+      "back": "No. The exec'd process gets its own streams connected to the client.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "go-log-stderr",
+      "front": "Where does Go's standard `log` package write by default?",
+      "back": "To stderr. Kubernetes components using klog also write to stderr, so the stream says nothing about severity.",
+      "references": [
+        "https://pkg.go.dev/log",
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/"
+      ]
+    },
+    {
+      "id": "klog-letter",
+      "front": "What does the first letter of a klog line mean?",
+      "back": "Severity: `I` info, `W` warning, `E` error, `F` fatal; followed by the date as MMDD.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/"
+      ]
+    },
+    {
+      "id": "klog-verbosity",
+      "front": "Which flag controls the verbosity of Kubernetes components?",
+      "back": "`-v` (`--v=N`); higher values log more detail, 0 only essentials.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/"
+      ]
+    },
+    {
+      "id": "logging-format-json",
+      "front": "How do you switch a supporting component to JSON log output?",
+      "back": "`--logging-format=json`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/"
+      ]
+    },
+    {
+      "id": "kubelet-journal",
+      "front": "Where are the kubelet's and the runtime's own logs on a systemd node?",
+      "back": "In journald: `journalctl -u kubelet`, `journalctl -u containerd`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/"
+      ]
+    },
+    {
+      "id": "crictl-exited",
+      "front": "Which crictl command lists exited containers too?",
+      "back": "`crictl ps -a`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-logs",
+      "front": "How do you read a container's output with crictl?",
+      "back": "`crictl logs [--tail N] [-f] [-p] CONTAINER_ID`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "static-pod-logs",
+      "front": "Where is the output of a kubeadm static Pod such as kube-apiserver stored?",
+      "back": "Like any container: under `/var/log/pods/kube-system_kube-apiserver-NODE_UID/kube-apiserver/`, readable with `crictl logs` when the API is down.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "node-log-query",
+      "front": "Which API path reads a node's service logs, and what does it need?",
+      "back": "`/api/v1/nodes/NODE/proxy/logs/?query=kubelet`; stable since v1.36 but only if the kubelet config enables it, and the caller needs `nodes/proxy`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/system-logs/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "node-agent",
+      "front": "Which cluster-level logging pattern needs no application change?",
+      "back": "A node logging agent DaemonSet reading the container log files on each node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "streaming-sidecar",
+      "front": "What does a streaming sidecar do?",
+      "back": "Tails an application's log file from a shared volume and prints it to its own stdout, so `kubectl logs -c SIDECAR` and node agents see it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "agent-sidecar",
+      "front": "What is the drawback of a logging agent in a sidecar?",
+      "back": "It costs resources in every Pod, and its logs bypass the CRI files, so `kubectl logs` cannot show them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "debug-target",
+      "front": "How can you read files of a container whose image has no shell?",
+      "back": "`kubectl debug -it POD --image=busybox:1.36 --target=CONTAINER -- sh`, then `/proc/1/root/...` given enough privileges.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "job-ttl",
+      "front": "Why does a Job with `ttlSecondsAfterFinished` lose its logs?",
+      "back": "After the TTL the Job is deleted with its Pods, and Pod log files are deleted with the Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/",
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    }
+  ]
+}

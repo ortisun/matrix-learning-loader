@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title desc">
+  <title id="title">From symptom to failing cluster component</title>
+  <desc id="desc">Four questions in order. Does kubectl reach the API server? If not, check the context, then the kube-apiserver and etcd containers with crictl and the kubelet journal. Do new Pods get a node? If they stay Pending without events, check the scheduler. Do Deployments create ReplicaSets and Pods? If not, check the controller manager. Do Service IPs and names work from a Pod? If not, check kube-proxy, CoreDNS and the network plugin.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="30" y="34" font-weight="700">Ask in this order</text>
+    <text x="560" y="34" font-weight="700">If the answer is no</text>
+
+    <rect x="30" y="56" width="420" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="50" y="84" font-weight="700">1. Does kubectl reach the API server?</text>
+    <text x="50" y="108" font-size="13" fill="#6b7280">kubectl get --raw='/readyz?verbose'</text>
+    <text x="50" y="130" font-size="13" fill="#6b7280">refused, timeout, x509 or [-]etcd</text>
+
+    <rect x="530" y="56" width="350" height="96" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="550" y="84" font-weight="700">API server or etcd</text>
+    <text x="550" y="108" font-size="13">check context, then on the node:</text>
+    <text x="550" y="130" font-size="13">crictl ps -a · crictl logs · manifests</text>
+
+    <rect x="30" y="192" width="420" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="50" y="220" font-weight="700">2. Do new Pods get a node?</text>
+    <text x="50" y="244" font-size="13" fill="#6b7280">kubectl describe pod: Node and Events</text>
+    <text x="50" y="266" font-size="13" fill="#6b7280">Pending, Node &lt;none&gt;, no events at all</text>
+
+    <rect x="530" y="192" width="350" height="96" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="550" y="220" font-weight="700">kube-scheduler</text>
+    <text x="550" y="244" font-size="13">mirror Pod, logs --previous, manifest,</text>
+    <text x="550" y="266" font-size="13">Lease kube-system/kube-scheduler</text>
+
+    <rect x="30" y="328" width="420" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="50" y="356" font-weight="700">3. Do objects produce their children?</text>
+    <text x="50" y="380" font-size="13" fill="#6b7280">Deployment → ReplicaSet → Pods, Jobs,</text>
+    <text x="50" y="402" font-size="13" fill="#6b7280">namespace deletion, ServiceAccounts</text>
+
+    <rect x="530" y="328" width="350" height="96" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="550" y="356" font-weight="700">kube-controller-manager</text>
+    <text x="550" y="380" font-size="13">mirror Pod, logs, --controllers,</text>
+    <text x="550" y="402" font-size="13">controller-manager.conf, its Lease</text>
+
+    <rect x="30" y="464" width="420" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="50" y="492" font-weight="700">4. Do Service IPs and names work?</text>
+    <text x="50" y="516" font-size="13" fill="#6b7280">from a test Pod: IP works, name fails,</text>
+    <text x="50" y="538" font-size="13" fill="#6b7280">or ClusterIP fails while Pod IPs work</text>
+
+    <rect x="530" y="464" width="350" height="96" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="550" y="492" font-weight="700">kube-proxy, CoreDNS, CNI</text>
+    <text x="550" y="516" font-size="13">DaemonSet and Deployment status, logs,</text>
+    <text x="550" y="538" font-size="13">ConfigMaps kube-proxy and coredns</text>
+
+    <path d="M450 104 L526 104" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M450 240 L526 240" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M450 376 L526 376" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M450 512 L526 512" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="488" y="96" text-anchor="middle" font-size="13" fill="#c2410c">no</text>
+    <text x="488" y="232" text-anchor="middle" font-size="13" fill="#c2410c">no</text>
+    <text x="488" y="368" text-anchor="middle" font-size="13" fill="#c2410c">no</text>
+    <text x="488" y="504" text-anchor="middle" font-size="13" fill="#c2410c">no</text>
+
+    <path d="M240 152 L240 188" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M240 288 L240 324" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M240 424 L240 460" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="252" y="176" font-size="13" fill="#0f8a6a">yes</text>
+    <text x="252" y="312" font-size="13" fill="#0f8a6a">yes</text>
+    <text x="252" y="448" font-size="13" fill="#0f8a6a">yes</text>
+  </g>
+</svg>

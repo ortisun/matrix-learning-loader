@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" role="img" aria-labelledby="title desc">
+  <title id="title">Destination NAT and connection tracking for a Service connection</title>
+  <desc id="desc">A client Pod sends a packet to the cluster IP. Netfilter on the client's node rewrites the destination to a backend Pod and records the translation in the connection tracking table. The backend replies to the client's real address, and connection tracking rewrites the reply's source back to the cluster IP so the client recognises its connection.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+    <marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0f8a6a"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="30" y="20" width="160" height="56" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="110" y="44" text-anchor="middle" font-weight="700">client Pod</text>
+    <text x="110" y="64" text-anchor="middle" font-size="13">10.244.1.4</text>
+
+    <rect x="340" y="20" width="200" height="56" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="440" y="44" text-anchor="middle" font-weight="700">netfilter on node A</text>
+    <text x="440" y="64" text-anchor="middle" font-size="13">nat rules + conntrack</text>
+
+    <rect x="690" y="20" width="160" height="56" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="770" y="44" text-anchor="middle" font-weight="700">backend Pod</text>
+    <text x="770" y="64" text-anchor="middle" font-size="13">10.244.2.7:8080</text>
+
+    <line x1="110" y1="76" x2="110" y2="330" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 4"/>
+    <line x1="440" y1="76" x2="440" y2="330" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 4"/>
+    <line x1="770" y1="76" x2="770" y2="330" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 4"/>
+
+    <text x="275" y="112" text-anchor="middle" font-size="13">1. 10.244.1.4:51234 → 10.96.45.10:80</text>
+    <path d="M114 122 L434 122" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+
+    <rect x="450" y="132" width="230" height="46" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="565" y="152" text-anchor="middle" font-size="13">2. first packet: pick endpoint,</text>
+    <text x="565" y="170" text-anchor="middle" font-size="13">DNAT, store conntrack entry</text>
+
+    <text x="605" y="198" text-anchor="middle" font-size="13">3. 10.244.1.4:51234 → 10.244.2.7:8080</text>
+    <path d="M444 208 L764 208" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+
+    <text x="605" y="244" text-anchor="middle" font-size="13">4. 10.244.2.7:8080 → 10.244.1.4:51234</text>
+    <path d="M766 254 L446 254" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow-ok)"/>
+
+    <text x="275" y="292" text-anchor="middle" font-size="13">5. 10.96.45.10:80 → 10.244.1.4:51234</text>
+    <path d="M436 302 L116 302" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow-ok)"/>
+    <text x="275" y="322" text-anchor="middle" font-size="13" fill="#6b7280">reply source restored from conntrack</text>
+
+    <rect x="140" y="346" width="600" height="100" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="160" y="370" font-weight="700" font-size="13">conntrack entry (one per connection, both directions)</text>
+    <text x="160" y="390" font-size="13">original: src 10.244.1.4:51234 dst 10.96.45.10:80</text>
+    <text x="160" y="410" font-size="13">reply: src 10.244.2.7:8080 dst 10.244.1.4:51234</text>
+    <text x="160" y="434" font-size="13" fill="#6b7280">later packets of the connection skip the nat rules and reuse this entry</text>
+  </g>
+</svg>

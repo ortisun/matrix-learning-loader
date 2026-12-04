@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-ping-clusterip",
+    "stem": "A colleague says the Service is broken because ping 10.96.12.7 (its ClusterIP) gets no reply, although curl to the same IP on port 80 works. What do you explain?",
+    "options": [
+      {
+        "id": "icmp-policy",
+        "text": "A NetworkPolicy blocks ICMP but allows TCP"
+      },
+      {
+        "id": "broken",
+        "text": "The Service is half broken and needs to be recreated"
+      },
+      {
+        "id": "virtual",
+        "text": "A ClusterIP is virtual and only handles the Service's protocol and ports, so ping is not a valid test"
+      },
+      {
+        "id": "dns",
+        "text": "ping uses DNS differently from curl"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "virtual",
+    "correct_feedback": "In iptables and nftables modes, kube-proxy only translates the protocol and port pairs defined on the Service; no interface owns the ClusterIP, so ICMP echo gets no useful answer. Test with the real protocol.",
+    "incorrect_feedback": "No policy is needed to explain it: the behaviour is by design. Recreating the Service changes its IP and nothing else. The colleague pinged an IP address, so DNS was not involved."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+  ]
+}

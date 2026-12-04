@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-no-pod-network-cidr",
+    "stem": "A cluster was created with plain kubeadm init, with no --pod-network-cidr. After applying the Flannel manifest, the kube-flannel Pods crash with an error that the node's Pod CIDR is not assigned. What is the root cause?",
+    "options": [
+      {
+        "id": "flannel-version",
+        "text": "The Flannel image is too old for Kubernetes v1.37"
+      },
+      {
+        "id": "no-allocation",
+        "text": "kube-controller-manager is not allocating node CIDRs, so spec.podCIDR is empty on every node"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy is not running in iptables mode"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS is Pending, so Flannel cannot resolve the API server"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-allocation",
+    "correct_feedback": "Without --pod-network-cidr, kubeadm does not start kube-controller-manager with --allocate-node-cidrs=true and --cluster-cidr, so nodes get no Pod CIDR. Flannel in its Kubernetes subnet-manager mode needs that field. Add the flags to the controller manager manifest (matching Flannel's network) or rebuild the cluster with the option.",
+    "incorrect_feedback": "Image age and kube-proxy mode do not produce this message. CoreDNS is Pending because there is no network yet, which is a symptom of the same problem, and Flannel reaches the API server by its service address or host network, not through CoreDNS."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+    "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md"
+  ]
+}

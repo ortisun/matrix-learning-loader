@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-previous-not-found",
+    "stem": "`kubectl -n shop logs api-6d4b9 -c api --previous` fails with `previous terminated container \"api\" in pod \"api-6d4b9\" not found`. What is the most likely reason?",
+    "options": [
+      {
+        "id": "rbac",
+        "text": "Your Role grants `pods/log` but not the `previous` verb"
+      },
+      {
+        "id": "rotated",
+        "text": "The kubelet rotated the previous instance's log file away"
+      },
+      {
+        "id": "never",
+        "text": "The `api` container has not restarted in this Pod, so there is no terminated instance"
+      },
+      {
+        "id": "init",
+        "text": "`--previous` only works for init containers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "never",
+    "correct_feedback": "`--previous` reads the instance recorded in `lastState.terminated`. A container that has never exited in this Pod has no such instance. If the Pod itself was replaced, the previous output lived in the old Pod and is gone with it.",
+    "incorrect_feedback": "RBAC has no `previous` verb; reading any log needs only `get` on `pods/log`. Rotation affects the size of a file, not whether a terminated instance exists. `--previous` works for any container in the Pod, not only init containers."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

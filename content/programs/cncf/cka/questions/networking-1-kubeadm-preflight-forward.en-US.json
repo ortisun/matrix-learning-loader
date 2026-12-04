@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-kubeadm-preflight-forward",
+    "stem": "kubeadm join fails with: [ERROR FileContent--proc-sys-net-ipv4-ip_forward]: /proc/sys/net/ipv4/ip_forward contents are not set to 1. What is the durable fix?",
+    "options": [
+      {
+        "id": "ignore",
+        "text": "Run kubeadm join with --ignore-preflight-errors=all"
+      },
+      {
+        "id": "echo",
+        "text": "echo 1 > /proc/sys/net/ipv4/ip_forward and continue"
+      },
+      {
+        "id": "sysctl-d",
+        "text": "Write net.ipv4.ip_forward = 1 to a file in /etc/sysctl.d/, run sysctl --system, then join again"
+      },
+      {
+        "id": "modprobe",
+        "text": "Load the br_netfilter module"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sysctl-d",
+    "correct_feedback": "Forwarding must be on for the node to route Pod traffic, and it must survive reboots. A file under /etc/sysctl.d/ applied with sysctl --system does both.",
+    "incorrect_feedback": "Ignoring the check leaves a node that cannot forward Pod traffic. Writing to /proc fixes it only until the next reboot. br_netfilter controls whether bridged traffic passes iptables; it does not enable IP forwarding."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/container-runtimes/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+  ]
+}

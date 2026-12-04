@@ -245,6 +245,20 @@ mod tests {
                         "{} names an unknown objective",
                         path.display()
                     );
+                    // Figures are otherwise only checked on import, so a
+                    // broken one would first fail when a package is seeded.
+                    for figure in referenced_figures(&lesson.body) {
+                        let asset = program.join("assets").join(&figure);
+                        let bytes = fs::read(&asset).unwrap_or_else(|_| {
+                            panic!("{} references missing figure {figure}", path.display())
+                        });
+                        assert_eq!(
+                            validate_svg(&bytes),
+                            Ok(()),
+                            "{}: figure {figure}",
+                            path.display()
+                        );
+                    }
                 }
             }
         }

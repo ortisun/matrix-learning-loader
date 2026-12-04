@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-localhost-bind",
+    "stem": "kubectl port-forward svc/api 8080:80 returns correct responses, but requests from other Pods to the api ClusterIP get 'connection refused'. The EndpointSlice shows ready endpoints on 8080. What is the most likely cause?",
+    "options": [
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy is down on every node"
+      },
+      {
+        "id": "policy",
+        "text": "A NetworkPolicy blocks other Pods"
+      },
+      {
+        "id": "loopback",
+        "text": "The application listens on 127.0.0.1:8080, which port-forward reaches through the Pod's loopback but the Service cannot"
+      },
+      {
+        "id": "dns",
+        "text": "The name api resolves to the wrong IP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "loopback",
+    "correct_feedback": "Port-forward enters the Pod's network namespace and connects on localhost, so a loopback-only listener answers it. Traffic through the Service arrives on the Pod IP, where nothing listens, and the Pod's kernel refuses it. Bind the application to 0.0.0.0.",
+    "incorrect_feedback": "A broken kube-proxy would not produce resets from the Pod, and a NetworkPolicy drop produces timeouts. The failure is a refusal of the connection, after DNS already returned an address."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/",
+    "https://man7.org/linux/man-pages/man8/ss.8.html"
+  ]
+}

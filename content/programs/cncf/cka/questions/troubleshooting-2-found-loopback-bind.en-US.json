@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-found-loopback-bind",
+    "stem": "Prometheus on a worker cannot scrape https://<cp-ip>:10257/metrics, while curl on the control plane node to 127.0.0.1:10257 works. What explains this?",
+    "options": [
+      {
+        "id": "firewall",
+        "text": "A Kubernetes NetworkPolicy blocks the port"
+      },
+      {
+        "id": "cert",
+        "text": "The worker lacks the controller manager's CA"
+      },
+      {
+        "id": "hostnet",
+        "text": "The controller manager runs without hostNetwork, so only Pods in kube-system reach it"
+      },
+      {
+        "id": "bind",
+        "text": "kubeadm binds the controller manager to 127.0.0.1, so the port is only reachable from the node itself"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bind",
+    "correct_feedback": "A socket bound to loopback accepts connections only from the same network namespace. Changing --bind-address (with authorization for /metrics) is required to expose it.",
+    "incorrect_feedback": "NetworkPolicies apply to Pod traffic, not to host-network sockets. A CA problem would produce a TLS error after connecting, not a connection failure. Control plane static Pods do use hostNetwork."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+  ]
+}

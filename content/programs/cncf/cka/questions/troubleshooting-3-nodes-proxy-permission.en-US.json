@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-3-nodes-proxy-permission",
+    "stem": "A developer can run kubectl top pod in their namespace but gets Forbidden on kubectl get --raw /api/v1/nodes/worker-1/proxy/stats/summary. Why?",
+    "options": [
+      {
+        "id": "metrics-server",
+        "text": "The Summary API is served by metrics-server, which they cannot reach"
+      },
+      {
+        "id": "disabled",
+        "text": "The Summary API is disabled by default"
+      },
+      {
+        "id": "tls",
+        "text": "Their kubeconfig lacks the kubelet CA"
+      },
+      {
+        "id": "node-proxy",
+        "text": "Proxying to a kubelet needs permission on the nodes/proxy subresource, which the default namespace roles do not grant"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-proxy",
+    "correct_feedback": "The request goes through the API server's node proxy, which requires access to nodes/proxy, a powerful cluster-scoped permission. Reading the Metrics API needs only metrics.k8s.io pods.",
+    "incorrect_feedback": "The kubelet, not metrics-server, serves the Summary API. The API server makes the kubelet connection, so the user's kubeconfig needs no kubelet CA. The endpoint is enabled by default."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+    "https://kubernetes.io/docs/reference/instrumentation/node-metrics/"
+  ]
+}

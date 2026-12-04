@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-ipam-exhausted",
+    "stem": "New Pods on node worker-2 stay in ContainerCreating with the event: failed to setup network for sandbox ... no IP addresses available in range set: 10.244.2.1-10.244.2.254. Only 40 Pods run on the node. What is the most likely cause?",
+    "options": [
+      {
+        "id": "maxpods",
+        "text": "The kubelet's maxPods limit has been reached"
+      },
+      {
+        "id": "quota",
+        "text": "A ResourceQuota on the namespace limits Pod IPs"
+      },
+      {
+        "id": "leaked",
+        "text": "IP allocations leaked in the host-local IPAM store, for example after sandboxes were removed without a successful CNI DEL"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS cannot assign names to new Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "leaked",
+    "correct_feedback": "host-local keeps one record per allocated address on the node. If sandboxes disappear without a DEL call, their records remain and the range looks full. Compare the store (such as /var/lib/cni/networks/NETWORK/) with running Pods and clean up per the plugin's guidance.",
+    "incorrect_feedback": "maxPods would make the scheduler stop placing Pods there, not cause an IPAM error. ResourceQuota counts objects and resources, not IPs, and DNS plays no part in address allocation."
+  },
+  "references": [
+    "https://www.cni.dev/plugins/current/",
+    "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+  ]
+}

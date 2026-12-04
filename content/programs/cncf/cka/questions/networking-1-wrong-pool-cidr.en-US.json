@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-wrong-pool-cidr",
+    "stem": "A kubeadm cluster was initialized with --pod-network-cidr=10.244.0.0/16. The team installs Calico with its example Installation resource unchanged, whose IP pool is 192.168.0.0/16, and the office LAN is also 192.168.0.0/16. What problem should you expect?",
+    "options": [
+      {
+        "id": "none",
+        "text": "None; Calico ignores the office network"
+      },
+      {
+        "id": "dns",
+        "text": "CoreDNS fails because of the different range"
+      },
+      {
+        "id": "overlap",
+        "text": "Pod addresses overlap the office LAN, so traffic between Pods and office hosts is misrouted; the pool should be set to the cluster's 10.244.0.0/16"
+      },
+      {
+        "id": "kubeproxy",
+        "text": "kube-proxy refuses to start"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "overlap",
+    "correct_feedback": "Pod ranges must not overlap networks the cluster reaches, and the add-on's pool should match the range given to kubeadm. Edit the Installation's ipPools cidr before applying it.",
+    "incorrect_feedback": "Calico does not know about the office network, which is exactly why the overlap breaks routing. DNS and kube-proxy do not fail just because the pool differs, although kube-proxy's cluster CIDR then no longer describes Pod traffic correctly."
+  },
+  "references": [
+    "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+  ]
+}

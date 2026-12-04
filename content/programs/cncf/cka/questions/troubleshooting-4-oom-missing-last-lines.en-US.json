@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-oom-missing-last-lines",
+    "stem": "A Python service ends with `OOMKilled`, exit code 137. Its output stops several lines before the point the developers know it reached. What explains the missing lines?",
+    "options": [
+      {
+        "id": "rotation",
+        "text": "The kubelet rotated the file just before the kill"
+      },
+      {
+        "id": "buffer",
+        "text": "The lines were still in the process's stdout buffer, which SIGKILL discards without flushing"
+      },
+      {
+        "id": "truncate",
+        "text": "The kubelet truncates the last lines of OOM-killed containers"
+      },
+      {
+        "id": "message",
+        "text": "The termination message overwrote the end of the log"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "buffer",
+    "correct_feedback": "Python block-buffers stdout when it is a pipe. SIGKILL ends the process immediately, so text not yet passed to `write()` never reaches the pipe or the log file. Line buffering or `PYTHONUNBUFFERED=1` prevents the loss.",
+    "incorrect_feedback": "Rotation keeps the content in the previous file, the kubelet never edits output, and termination messages are stored in the Pod status, not in the log file."
+  },
+  "references": [
+    "https://docs.python.org/3/using/cmdline.html#cmdoption-u",
+    "https://man7.org/linux/man-pages/man3/setvbuf.3.html",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  ]
+}

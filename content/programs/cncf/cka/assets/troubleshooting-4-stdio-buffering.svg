@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" role="img" aria-labelledby="title desc">
+  <title id="title">Where output waits between a print call and the reader</title>
+  <desc id="desc">In user space, a print call puts text into the language runtime's stdio buffer. The buffer is flushed per line when stdout is a terminal and only when it is full when stdout is a pipe or file. A write system call then hands the bytes to the kernel through file descriptor 1. The kernel keeps them in a pipe buffer of 64 KiB by default until the reader, such as a container runtime, consumes them. A full pipe blocks the writer.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="24" y="34" font-size="13" fill="#6b7280">User space: the application process</text>
+    <rect x="24" y="48" width="200" height="64" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="124" y="74" text-anchor="middle" font-weight="700">print / printf / log</text>
+    <text x="124" y="96" text-anchor="middle" font-size="13" fill="#6b7280">your code writes text</text>
+
+    <path d="M224 80 L270 80" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="274" y="48" width="340" height="150" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="444" y="74" text-anchor="middle" font-weight="700">stdio buffer in the language runtime</text>
+    <text x="294" y="102" font-size="13">stdout is a terminal: flush per line</text>
+    <text x="294" y="126" font-size="13" fill="#c2410c">stdout is a pipe or file: flush when full</text>
+    <text x="294" y="150" font-size="13">stderr in C: no buffer at all</text>
+    <text x="294" y="178" font-size="13" fill="#6b7280">fflush, -u, PYTHONUNBUFFERED=1</text>
+
+    <path d="M444 198 L444 262" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="456" y="252" font-size="13">write(1, buf, n)</text>
+
+    <line x1="24" y1="226" x2="876" y2="226" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="876" y="218" text-anchor="end" font-size="13" fill="#6b7280">system call boundary</text>
+    <text x="24" y="250" font-size="13" fill="#6b7280">Kernel</text>
+
+    <rect x="24" y="266" width="220" height="104" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="134" y="290" text-anchor="middle" font-weight="700">File descriptor table</text>
+    <text x="134" y="314" text-anchor="middle" font-size="13">0 stdin · 1 stdout · 2 stderr</text>
+    <text x="134" y="336" text-anchor="middle" font-size="13" fill="#6b7280">inherited by child</text>
+    <text x="134" y="358" text-anchor="middle" font-size="13" fill="#6b7280">processes</text>
+
+    <path d="M244 318 L318 318" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="322" y="266" width="250" height="104" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="447" y="290" text-anchor="middle" font-weight="700">Pipe buffer</text>
+    <text x="447" y="314" text-anchor="middle" font-size="13">64 KiB by default on Linux</text>
+    <text x="447" y="336" text-anchor="middle" font-size="13" fill="#c2410c">full pipe: the writer blocks</text>
+    <text x="447" y="358" text-anchor="middle" font-size="13" fill="#6b7280">no reader: SIGPIPE / EPIPE</text>
+
+    <path d="M572 318 L646 318" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="650" y="266" width="226" height="104" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="763" y="290" text-anchor="middle" font-weight="700">Reader process</text>
+    <text x="763" y="314" text-anchor="middle" font-size="13">shell, tee, or the</text>
+    <text x="763" y="336" text-anchor="middle" font-size="13">container runtime</text>
+    <text x="763" y="358" text-anchor="middle" font-size="13" fill="#6b7280">read(fd, …)</text>
+
+    <text x="24" y="404" font-size="13" fill="#6b7280">Text still in the stdio buffer is lost if the process is killed with SIGKILL.</text>
+  </g>
+</svg>

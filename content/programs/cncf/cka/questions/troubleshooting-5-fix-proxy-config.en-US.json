@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-5-fix-proxy-config",
+    "stem": "kube-proxy Pods are in CrashLoopBackOff after someone edited the kube-proxy ConfigMap in kube-system and introduced an invalid field. You have corrected the ConfigMap. What is the quickest reliable way to get every kube-proxy Pod running with the corrected configuration?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "kubectl -n kube-system rollout restart daemonset kube-proxy"
+      },
+      {
+        "id": "delete-ds",
+        "text": "Delete the kube-proxy DaemonSet and wait for kubeadm to recreate it"
+      },
+      {
+        "id": "reboot",
+        "text": "Reboot every node"
+      },
+      {
+        "id": "kubelet",
+        "text": "Restart the kubelet on every node"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restart",
+    "correct_feedback": "kube-proxy reads its configuration file at start (a running kube-proxy also exits when it detects that the file changed, but the ConfigMap volume can take a while to update). A rolling restart of the DaemonSet creates Pods that read the corrected ConfigMap right away.",
+    "incorrect_feedback": "kubeadm does not reconcile add-ons after init, so a deleted DaemonSet stays deleted until you run its addon phase again. Rebooting nodes or restarting kubelets is slow, disruptive and unnecessary for a DaemonSet configuration change."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/",
+    "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+  ]
+}

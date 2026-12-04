@@ -1,0 +1,215 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-4",
+  "deck": "networking-4-http-tls-edge",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "HTTP and TLS at the edge",
+  "cards": [
+    {
+      "id": "host-required",
+      "front": "Which header must every HTTP/1.1 request carry, and what happens without it?",
+      "back": "Host. A server must answer an HTTP/1.1 request without it with 400 Bad Request.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9112"
+      ]
+    },
+    {
+      "id": "authority",
+      "front": "Which HTTP/2 pseudo-header plays the role of the Host header?",
+      "back": "`:authority`",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9113"
+      ]
+    },
+    {
+      "id": "h2-multiplexing",
+      "front": "What does HTTP/2 change compared with HTTP/1.1 on one connection?",
+      "back": "Binary frames and many concurrent streams on one TCP connection, with HPACK header compression.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9113"
+      ]
+    },
+    {
+      "id": "alpn",
+      "front": "What is ALPN used for?",
+      "back": "A TLS extension in which the client lists application protocols (for example h2, http/1.1) and the server picks one during the handshake.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7301"
+      ]
+    },
+    {
+      "id": "h2c",
+      "front": "What is h2c?",
+      "back": "HTTP/2 over cleartext TCP, started with prior knowledge (or an upgrade) instead of ALPN.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9113"
+      ]
+    },
+    {
+      "id": "sni",
+      "front": "What is SNI and where is it sent?",
+      "back": "Server Name Indication: the requested host name, sent in clear text in the TLS ClientHello so the server can choose a certificate.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6066"
+      ]
+    },
+    {
+      "id": "passthrough-visibility",
+      "front": "What can a proxy without the private key read from a TLS 1.3 connection?",
+      "back": "The ClientHello fields in clear text, chiefly SNI and the ALPN list. The certificate and all HTTP data are encrypted.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8446"
+      ]
+    },
+    {
+      "id": "tls13-rtt",
+      "front": "How many round trips does a full TLS 1.3 handshake need before application data?",
+      "back": "One round trip (1-RTT).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8446"
+      ]
+    },
+    {
+      "id": "san",
+      "front": "Which certificate field do clients check against the host name?",
+      "back": "The Subject Alternative Name (SAN) DNS entries; the subject CN is not used for this by modern clients.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9525"
+      ]
+    },
+    {
+      "id": "cert-wildcard",
+      "front": "Which names does a certificate SAN *.example.com cover?",
+      "back": "Exactly one extra label: shop.example.com, but neither example.com nor eu.shop.example.com.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9525"
+      ]
+    },
+    {
+      "id": "chain-order",
+      "front": "In what order should tls.crt hold certificates?",
+      "back": "The leaf certificate first, followed by the intermediate CA certificates.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets"
+      ]
+    },
+    {
+      "id": "create-tls-secret",
+      "front": "Which command creates a TLS Secret from PEM files?",
+      "back": "`kubectl create secret tls NAME --cert=tls.crt --key=tls.key -n NAMESPACE`; it refuses a certificate and key that do not match.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+      ]
+    },
+    {
+      "id": "openssl-san",
+      "front": "Which command prints a certificate's names and expiry?",
+      "back": "`openssl x509 -in tls.crt -noout -subject -ext subjectAltName -enddate`",
+      "references": [
+        "https://docs.openssl.org/master/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "s-client-sni",
+      "front": "Which openssl flag sends SNI when testing an edge?",
+      "back": "`openssl s_client -connect ADDR:443 -servername HOST` (add `-alpn h2` to test ALPN).",
+      "references": [
+        "https://docs.openssl.org/master/man1/openssl-s_client/",
+        "https://www.rfc-editor.org/rfc/rfc6066"
+      ]
+    },
+    {
+      "id": "curl-resolve",
+      "front": "How does curl test a host name against a specific address without DNS?",
+      "back": "`curl --resolve HOST:443:ADDRESS https://HOST/`, which sets both SNI and Host correctly.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/tls/"
+      ]
+    },
+    {
+      "id": "421",
+      "front": "What does 421 Misdirected Request mean at an HTTPS edge?",
+      "back": "The request arrived on a connection (often a reused HTTP/2 connection) whose TLS settings belong to another host; the client should retry on a new connection.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9110",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "coalescing",
+      "front": "What is HTTP/2 connection coalescing?",
+      "back": "A client reusing one connection for another host name when the certificate covers it and the address matches.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9113"
+      ]
+    },
+    {
+      "id": "terminate-vs-passthrough",
+      "front": "What can an edge do when it terminates TLS that it cannot do with passthrough?",
+      "back": "Read and route on Host, path and headers, apply redirects and header changes, retry and record per-request metrics.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/tls/"
+      ]
+    },
+    {
+      "id": "reencrypt",
+      "front": "What is TLS re-encryption at the edge?",
+      "back": "The edge terminates the client's TLS, routes the request, then opens a new TLS connection to the backend and validates its certificate.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/policy/backendtlspolicy/"
+      ]
+    },
+    {
+      "id": "x-forwarded",
+      "front": "Which headers tell a backend the client address and original scheme behind a terminating proxy?",
+      "back": "X-Forwarded-For and X-Forwarded-Proto, or the standard Forwarded header (RFC 7239).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7239"
+      ]
+    },
+    {
+      "id": "redirect-codes",
+      "front": "Which redirect codes preserve the method and body?",
+      "back": "307 (temporary) and 308 (permanent). 301 and 302 may turn POST into GET in many clients; 303 always means GET.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9110"
+      ]
+    },
+    {
+      "id": "status-500-503",
+      "front": "At a Gateway, what usually distinguishes a 500 from a 503?",
+      "back": "500: the backend reference is invalid. 503: the Service exists but has no ready endpoints.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/httproute/"
+      ]
+    },
+    {
+      "id": "grpc-l4",
+      "front": "Why can gRPC load stick to one Pod behind a ClusterIP Service?",
+      "back": "gRPC multiplexes all calls over one long-lived HTTP/2 connection, and layer 4 balancing chooses a backend once per connection.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/grpc-routing/",
+        "https://www.rfc-editor.org/rfc/rfc9113"
+      ]
+    },
+    {
+      "id": "hsts",
+      "front": "What does the Strict-Transport-Security header do?",
+      "back": "Tells browsers to use HTTPS for the host for max-age seconds. It is honoured only when received over HTTPS.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6797",
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/http-header-modifier/"
+      ]
+    },
+    {
+      "id": "acme",
+      "front": "Which protocol lets tools like cert-manager obtain and renew certificates automatically?",
+      "back": "ACME (RFC 8555), used by CAs such as Let's Encrypt.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8555"
+      ]
+    }
+  ]
+}

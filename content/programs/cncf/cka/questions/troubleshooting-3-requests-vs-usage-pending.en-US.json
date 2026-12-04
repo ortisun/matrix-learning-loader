@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-3-requests-vs-usage-pending",
+    "stem": "kubectl top node shows every node at about 25% CPU, yet a new Pod requesting 500m CPU stays Pending with \"Insufficient cpu\". What explains it?",
+    "options": [
+      {
+        "id": "metrics-stale",
+        "text": "metrics-server data is stale, so the scheduler sees old usage"
+      },
+      {
+        "id": "requests",
+        "text": "The scheduler counts CPU requests, which already fill the nodes' allocatable, not measured usage"
+      },
+      {
+        "id": "limits",
+        "text": "The scheduler counts CPU limits, which are above 100%"
+      },
+      {
+        "id": "throttling",
+        "text": "The nodes are throttled, so the scheduler avoids them"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "requests",
+    "correct_feedback": "Scheduling compares a Pod's requests with each node's allocatable minus the requests of Pods already there. kubectl describe node will show CPU requests near 100% even though usage is low: the reservations are idle.",
+    "incorrect_feedback": "The scheduler does not read the Metrics API at all, so staleness is irrelevant. Limits are not considered for placement. Throttling is a per-container kernel mechanism and has no role in scheduling."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/"
+  ]
+}

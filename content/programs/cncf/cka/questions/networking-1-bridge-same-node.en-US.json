@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-bridge-same-node",
+    "stem": "On a Flannel node, Pods 10.244.1.5 and 10.244.1.6 both have their veth peers attached to cni0 (10.244.1.1/24). How does a packet from the first reach the second?",
+    "options": [
+      {
+        "id": "vxlan",
+        "text": "It is encapsulated by flannel.1 and decapsulated on the same node"
+      },
+      {
+        "id": "routed-eth0",
+        "text": "It leaves through the node's eth0 and returns from the router"
+      },
+      {
+        "id": "bridged",
+        "text": "The Pod ARPs for 10.244.1.6 and the cni0 bridge switches the frame between the two veth ports"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy forwards it because both Pods are on the same node"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bridged",
+    "correct_feedback": "Both addresses are in the same /24, so the sender treats the destination as on-link, resolves its MAC with ARP and the bridge forwards the frame at layer 2. No routing hop or tunnel is involved.",
+    "incorrect_feedback": "Encapsulation is only for remote node Pod CIDRs, and same-node traffic never needs to leave through eth0. kube-proxy handles Service virtual IPs, not direct Pod-to-Pod traffic."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/bridge.8.html",
+    "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md"
+  ]
+}

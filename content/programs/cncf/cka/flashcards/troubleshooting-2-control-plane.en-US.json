@@ -1,0 +1,509 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "deck": "troubleshooting-2-control-plane",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Cluster components: diagnose and repair",
+  "cards": [
+    {
+      "id": "cp-components",
+      "front": "Which four control plane components does kubeadm run as static Pods?",
+      "back": "etcd, kube-apiserver, kube-controller-manager and kube-scheduler, from etcd.yaml, kube-apiserver.yaml, kube-controller-manager.yaml and kube-scheduler.yaml in `/etc/kubernetes/manifests`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "only-etcd-client",
+      "front": "Which component is the only client of etcd in a standard cluster?",
+      "back": "kube-apiserver. Every other component reads and writes cluster state through the API server.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/components/"
+      ]
+    },
+    {
+      "id": "static-pod-definition",
+      "front": "What is a static Pod?",
+      "back": "A Pod the kubelet runs directly from a manifest file (or URL) on its node, without the API server creating it. The kubelet keeps it running and mirrors it into the API.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-pod-path",
+      "front": "Which kubelet configuration field names the static Pod directory, and what value does kubeadm set?",
+      "back": "`staticPodPath` in `/var/lib/kubelet/config.yaml`; kubeadm sets `/etc/kubernetes/manifests`. The kubelet's own default is empty, which disables static Pods from files.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "pod-manifest-path-flag",
+      "front": "Which deprecated kubelet flag is the old equivalent of `staticPodPath`?",
+      "back": "`--pod-manifest-path`. Prefer the `staticPodPath` field of the kubelet configuration file.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "mirror-pod",
+      "front": "What is a mirror Pod?",
+      "back": "The read-only API object the kubelet creates for each static Pod so that kubectl can show it. Editing or deleting it does not change the static Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "mirror-pod-name",
+      "front": "How is a mirror Pod named?",
+      "back": "The static Pod's name plus a hyphen and the node name, for example `kube-scheduler-cp1`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "mirror-pod-annotation",
+      "front": "Which annotation marks a Pod as a mirror Pod?",
+      "back": "`kubernetes.io/config.mirror`. Mirror Pods also carry an owner reference to their Node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "delete-mirror",
+      "front": "What happens when you `kubectl delete` a control plane mirror Pod?",
+      "back": "The API object disappears briefly and the kubelet recreates it; the container keeps running. To stop the Pod, remove its manifest file.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "restart-static",
+      "front": "How do you restart a static Pod?",
+      "back": "Move its manifest out of the static Pod directory, wait until the kubelet stops the Pod (about 20 seconds), then move the file back.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "file-check-frequency",
+      "front": "How often does the kubelet scan the static Pod directory by default?",
+      "back": "Every 20 seconds (`fileCheckFrequency`). Allow at least that long after saving a manifest before judging a fix.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "dot-files",
+      "front": "Which files in the static Pod directory does the kubelet ignore?",
+      "back": "Only files whose names start with a dot. Every other file is processed, whatever its extension, so `kube-apiserver.yaml.bak` is a second manifest.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-no-api-refs",
+      "front": "Which objects can a static Pod's spec not reference?",
+      "back": "Any other API object, such as ConfigMaps, Secrets or ServiceAccounts. The kubelet must be able to start it without the API.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-hostnetwork",
+      "front": "Which Pod setting makes control plane ports node ports, and what is a side effect?",
+      "back": "`hostNetwork: true`. The components share the node's network namespace, so another host process on the same port stops them from starting.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "flag-mount-host",
+      "front": "Which three strings must agree when a control plane flag references a file?",
+      "back": "The path in the `--flag`, the `mountPath` of the container's volumeMount, and the `path` of the hostPath volume (plus the file must exist on the host).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "crictl-cp",
+      "front": "Which command lists the API server container, including exited instances, when kubectl cannot connect?",
+      "back": "`crictl ps -a --name kube-apiserver`. The ATTEMPT column shows how often the kubelet restarted it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-logs",
+      "front": "How do you read the last output of an exited control plane container without the API?",
+      "back": "`crictl logs --tail 30 <container-id>` with the ID from `crictl ps -a`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "no-container",
+      "front": "No container for a control plane component exists at all in `crictl ps -a`. Where do you look?",
+      "back": "`journalctl -u kubelet`: the manifest may not parse, the image may not pull, or the kubelet is not running.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+      ]
+    },
+    {
+      "id": "pod-log-path",
+      "front": "Where does the kubelet write container output on the node?",
+      "back": "`/var/log/pods/<namespace>_<pod>_<uid>/<container>/<restart>.log`, with symlinks in `/var/log/containers/`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "logs-previous",
+      "front": "Which kubectl flag shows the log of the crashed previous container instance?",
+      "back": "`--previous` (`-p`), for example `kubectl -n kube-system logs kube-scheduler-cp1 --previous`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "apiserver-port",
+      "front": "On which port does kube-apiserver serve by default in kubeadm?",
+      "back": "6443, over HTTPS (`--secure-port`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "scheduler-port",
+      "front": "On which port and address does kube-scheduler serve in kubeadm?",
+      "back": "HTTPS on 10259, bound to 127.0.0.1 (`--bind-address=127.0.0.1`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "kcm-port",
+      "front": "On which port and address does kube-controller-manager serve in kubeadm?",
+      "back": "HTTPS on 10257, bound to 127.0.0.1.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "etcd-ports",
+      "front": "What are etcd's ports in a kubeadm cluster?",
+      "back": "2379 for clients (HTTPS), 2380 for peers, and 2381 on 127.0.0.1 for metrics and health over plain HTTP.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "kubelet-ports",
+      "front": "Which kubelet ports matter for control plane debugging?",
+      "back": "10250 for the kubelet API (logs, exec) and 10248 on localhost for `/healthz`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "livez-readyz",
+      "front": "What is the difference between `/livez` and `/readyz` on the API server?",
+      "back": "`/livez` says whether the process should be restarted; `/readyz` says whether it should receive traffic.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "healthz-deprecated",
+      "front": "Since which version is the API server's `/healthz` endpoint deprecated?",
+      "back": "Since v1.16. Use `/livez` and `/readyz`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "readyz-verbose",
+      "front": "Which command lists every API server readiness check with its status?",
+      "back": "`kubectl get --raw='/readyz?verbose'`. Each line is `[+]name ok` or `[-]name failed`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "readyz-exclude",
+      "front": "How do you run the readiness checks while skipping one, such as etcd?",
+      "back": "Add `exclude`: `curl -k 'https://localhost:6443/readyz?verbose&exclude=etcd'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "cs-deprecated",
+      "front": "What is the status of `kubectl get componentstatuses`?",
+      "back": "Deprecated since v1.19. It probes fixed addresses and misreports HA and non-default setups; use health endpoints and the component Pods.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/health-checks/"
+      ]
+    },
+    {
+      "id": "health-paths-anonymous",
+      "front": "Why can you `curl -k` the scheduler's `/livez` without credentials?",
+      "back": "`/healthz`, `/livez` and `/readyz` are in the default `--authorization-always-allow-paths` of the scheduler and controller manager.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "refused-6443",
+      "front": "kubectl reports connection refused on 6443. What two things do you check?",
+      "back": "Your context and kubeconfig `server`, then the kube-apiserver container on the control plane node with `crictl ps -a` and `crictl logs`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/",
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/"
+      ]
+    },
+    {
+      "id": "etcd-servers-flag",
+      "front": "What does kubeadm set for `--etcd-servers` with stacked etcd?",
+      "back": "`https://127.0.0.1:2379`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "etcd-client-flags",
+      "front": "Which API server flags hold the TLS files for etcd?",
+      "back": "`--etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt`, `--etcd-certfile` and `--etcd-keyfile` pointing at `apiserver-etcd-client.crt` and `.key`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "etcd-ca-mixup",
+      "front": "What symptom follows if `--etcd-cafile` points at the cluster CA `/etc/kubernetes/pki/ca.crt`?",
+      "back": "The API server cannot verify etcd's certificate: its log shows x509 \"signed by unknown authority\" for 127.0.0.1:2379 and it never becomes ready.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "apiserver-authz-default",
+      "front": "Which authorization modes and admission plugins does kubeadm enable on the API server?",
+      "back": "`--authorization-mode=Node,RBAC` and `--enable-admission-plugins=NodeRestriction` (on top of the default-enabled plugins).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "probe-kill",
+      "front": "A control plane component restarts every few minutes with no fatal error in its log. What do you suspect?",
+      "back": "A wrong liveness probe (port, path, host or scheme) in its manifest; the kubelet journal shows \"Liveness probe failed\".",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "sched-symptom",
+      "front": "What does a Pod look like when no scheduler is working?",
+      "back": "`Pending`, `Node: <none>`, and no events at all, because a working scheduler records `FailedScheduling` events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "failedscheduling",
+      "front": "A Pending Pod has a `FailedScheduling` event. Is the scheduler broken?",
+      "back": "No. The event proves the scheduler evaluated the nodes; fix the constraint it reports (resources, taints, affinity).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "scheduler-name",
+      "front": "Why might Pods stay Pending without events while the default scheduler is healthy?",
+      "back": "Their `spec.schedulerName` names a scheduler that is not running.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/"
+      ]
+    },
+    {
+      "id": "nodename-bypass",
+      "front": "Which Pod field bypasses the scheduler?",
+      "back": "`spec.nodeName`. The named node's kubelet runs the Pod without any scheduling checks.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "ds-needs-scheduler",
+      "front": "Do DaemonSet Pods need kube-scheduler?",
+      "back": "Yes. The DaemonSet controller sets node affinity, and the default scheduler binds the Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "leases-cp",
+      "front": "Which Leases show the active scheduler and controller manager?",
+      "back": "`kube-system/kube-scheduler` and `kube-system/kube-controller-manager`; read `holderIdentity` and `renewTime`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "scheduler-kubeconfig",
+      "front": "Which kubeconfig does kube-scheduler use in kubeadm?",
+      "back": "`/etc/kubernetes/scheduler.conf` for `--kubeconfig`, `--authentication-kubeconfig` and `--authorization-kubeconfig`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "kcm-kubeconfig",
+      "front": "Which kubeconfig does kube-controller-manager use in kubeadm?",
+      "back": "`/etc/kubernetes/controller-manager.conf`, identity `system:kube-controller-manager`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "kcm-symptom-deploy",
+      "front": "A Deployment exists but has no ReplicaSet. Which component is failing?",
+      "back": "kube-controller-manager (its Deployment controller).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "kcm-symptom-ns",
+      "front": "Why would deleted namespaces stay Terminating cluster-wide?",
+      "back": "The namespace controller in kube-controller-manager is not running, so nothing empties and finalizes them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "id": "kcm-symptom-sa",
+      "front": "Which controller creates the `default` ServiceAccount in new namespaces?",
+      "back": "The ServiceAccount controller in kube-controller-manager. Without it, Pods in new namespaces are rejected.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "kcm-controllers-flag",
+      "front": "How does `--controllers` select controllers?",
+      "back": "`*` enables every controller that is on by default, a name adds one, and `-name` disables one. kubeadm sets `*,bootstrapsigner,tokencleaner`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "kcm-signing",
+      "front": "Which kube-controller-manager flags let it sign approved CSRs?",
+      "back": "`--cluster-signing-cert-file` and `--cluster-signing-key-file`, which kubeadm points at the cluster CA.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "etcd-datadir",
+      "front": "Where does kubeadm's etcd keep its data?",
+      "back": "`/var/lib/etcd`, mounted through the `etcd-data` hostPath volume.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "etcd-own-ca",
+      "front": "Which CA signs etcd's server, peer and client certificates in kubeadm?",
+      "back": "The separate etcd CA, `/etc/kubernetes/pki/etcd/ca.crt`, not the cluster CA.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "etcdctl-health",
+      "front": "Write the etcdctl health check for kubeadm's local etcd.",
+      "back": "`etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key endpoint health`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "etcdctl-status",
+      "front": "Which etcdctl command shows each member's DB size, leader flag and Raft term?",
+      "back": "`etcdctl <tls flags> endpoint status -w table`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+      ]
+    },
+    {
+      "id": "etcd-nospace",
+      "front": "What does etcd's NOSPACE alarm do, and how do you clear it?",
+      "back": "etcd accepts only reads and deletes. Compact, defragment, then `etcdctl alarm disarm`.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "etcd-quota-default",
+      "front": "What is etcd's default backend space quota?",
+      "back": "2 GiB unless `--quota-backend-bytes` sets another value.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/maintenance/"
+      ]
+    },
+    {
+      "id": "etcdutl-restore",
+      "front": "Which tool restores an etcd snapshot in etcd 3.6?",
+      "back": "`etcdutl snapshot restore`. `etcdctl snapshot restore` was deprecated in 3.5 and removed in 3.6.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/recovery/"
+      ]
+    },
+    {
+      "id": "certs-validity",
+      "front": "How long are kubeadm certificates valid by default?",
+      "back": "Leaf certificates 1 year, CAs 10 years. kubeadm renews leaf certificates during control plane upgrades.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "certs-check",
+      "front": "Which command lists kubeadm certificate expiry dates?",
+      "back": "`kubeadm certs check-expiration`, including certificates embedded in admin.conf, super-admin.conf, controller-manager.conf and scheduler.conf.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "certs-after-renew",
+      "front": "What must follow `kubeadm certs renew all`?",
+      "back": "Restart the control plane static Pods on that node, and refresh copies of admin.conf such as `~/.kube/config`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    }
+  ]
+}

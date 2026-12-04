@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-static-pods-hostnet",
+    "stem": "On a fresh kubeadm control-plane node with no network add-on, kube-apiserver and etcd run, but a test nginx Pod stays in ContainerCreating. Why can the control plane run?",
+    "options": [
+      {
+        "id": "hostnet",
+        "text": "The control plane static Pods use hostNetwork: true, so they do not need the CNI plugin"
+      },
+      {
+        "id": "priority",
+        "text": "They have system-cluster-critical priority, which skips networking"
+      },
+      {
+        "id": "loopback",
+        "text": "They only use loopback, which the kubelet sets up itself"
+      },
+      {
+        "id": "docker",
+        "text": "They run outside containerd"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hostnet",
+    "correct_feedback": "kubeadm's static Pod manifests set hostNetwork, so their sandboxes share the node namespace and no CNI ADD is needed. Ordinary Pods need a Pod IP and wait for the plugin.",
+    "incorrect_feedback": "Priority affects scheduling and eviction, not networking. They are not limited to loopback (other nodes reach the API server), and they run in containerd like every other Pod."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+  ]
+}

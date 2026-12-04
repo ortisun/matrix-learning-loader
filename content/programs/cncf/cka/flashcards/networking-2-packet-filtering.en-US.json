@@ -1,0 +1,260 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "deck": "networking-2-packet-filtering",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Packet filtering foundations and policy operations",
+  "cards": [
+    {
+      "id": "five-tuple",
+      "front": "What is the five-tuple?",
+      "back": "Source address, destination address, protocol, source port and destination port: the fields a layer 3 and 4 filter decides on.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "protocol-numbers",
+      "front": "Which IP protocol numbers identify TCP, UDP, SCTP and ICMP?",
+      "back": "TCP 6, UDP 17, SCTP 132, ICMP 1.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293",
+        "https://www.rfc-editor.org/rfc/rfc768"
+      ]
+    },
+    {
+      "id": "ephemeral-range",
+      "front": "What is the default Linux ephemeral port range, and which sysctl sets it?",
+      "back": "32768 to 60999, set by `net.ipv4.ip_local_port_range`.",
+      "references": [
+        "https://docs.kernel.org/networking/ip-sysctl.html"
+      ]
+    },
+    {
+      "id": "stateless",
+      "front": "What is a stateless packet filter?",
+      "back": "One that judges each packet alone, so replies need their own rules, typically allowing a wide range of ports.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables-extensions.8.html"
+      ]
+    },
+    {
+      "id": "stateful",
+      "front": "What does a stateful filter evaluate its rules for?",
+      "back": "Only packets that would start a new connection. Packets of a tracked connection pass by matching the state table.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables-extensions.8.html",
+        "https://docs.kernel.org/networking/nf_conntrack-sysctl.html"
+      ]
+    },
+    {
+      "id": "ct-new",
+      "front": "What does the conntrack state NEW mean?",
+      "back": "The packet starts a connection the table does not know yet, such as a TCP SYN.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables-extensions.8.html"
+      ]
+    },
+    {
+      "id": "ct-established",
+      "front": "What does the conntrack state ESTABLISHED mean?",
+      "back": "The packet belongs to a connection that has seen traffic in both directions, or is a reply to a tracked packet.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables-extensions.8.html"
+      ]
+    },
+    {
+      "id": "ct-related",
+      "front": "What does the conntrack state RELATED mean?",
+      "back": "A new flow tied to a known one, such as an ICMP error about a tracked connection.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables-extensions.8.html"
+      ]
+    },
+    {
+      "id": "ct-invalid",
+      "front": "What does the conntrack state INVALID mean?",
+      "back": "A packet that fits no known connection or valid state, such as a stray TCP ACK. Filters usually drop it.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables-extensions.8.html"
+      ]
+    },
+    {
+      "id": "udp-tracking",
+      "front": "How does conntrack handle UDP, which has no connections?",
+      "back": "It creates a pseudo-connection for the first datagram and treats datagrams with swapped addresses and ports as replies.",
+      "references": [
+        "https://docs.kernel.org/networking/nf_conntrack-sysctl.html"
+      ]
+    },
+    {
+      "id": "tcp-timeout",
+      "front": "How long does Linux keep an idle ESTABLISHED TCP conntrack entry by default?",
+      "back": "432000 seconds (5 days), `net.netfilter.nf_conntrack_tcp_timeout_established`.",
+      "references": [
+        "https://docs.kernel.org/networking/nf_conntrack-sysctl.html"
+      ]
+    },
+    {
+      "id": "udp-timeout",
+      "front": "What are the default UDP conntrack timeouts?",
+      "back": "30 seconds (`nf_conntrack_udp_timeout`) and 120 seconds for a flow with traffic both ways (`nf_conntrack_udp_timeout_stream`).",
+      "references": [
+        "https://docs.kernel.org/networking/nf_conntrack-sysctl.html"
+      ]
+    },
+    {
+      "id": "table-full",
+      "front": "What does `nf_conntrack: table full, dropping packet` mean?",
+      "back": "The conntrack table reached `net.netfilter.nf_conntrack_max`, so packets that would create new entries are dropped.",
+      "references": [
+        "https://docs.kernel.org/networking/nf_conntrack-sysctl.html"
+      ]
+    },
+    {
+      "id": "conntrack-list",
+      "front": "Which command lists tracked TCP connections to port 8080 on a node?",
+      "back": "`conntrack -L -p tcp --dport 8080` from conntrack-tools, run as root.",
+      "references": [
+        "https://conntrack-tools.netfilter.org/conntrack.html"
+      ]
+    },
+    {
+      "id": "assured",
+      "front": "What does `[ASSURED]` mean in a conntrack entry?",
+      "back": "Traffic has been seen in both directions, so the entry is not dropped early when the table is under pressure.",
+      "references": [
+        "https://conntrack-tools.netfilter.org/conntrack.html",
+        "https://docs.kernel.org/networking/nf_conntrack-sysctl.html"
+      ]
+    },
+    {
+      "id": "drop-vs-reject",
+      "front": "How does a dropped connection differ from a rejected one for the client?",
+      "back": "Drop: no answer, the client retransmits until it times out. Reject: an RST or ICMP error, the client fails at once.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/iptables-extensions.8.html",
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "refused-meaning",
+      "front": "What does `Connection refused` tell you?",
+      "back": "The packet reached the host and nothing listened on the port, so the kernel replied with RST. A dropping policy is unlikely.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "agnhost-connect",
+      "front": "What prefixes does `/agnhost connect` print on failure?",
+      "back": "`TIMEOUT`, `DNS`, `REFUSED`, `OTHER` or `UNKNOWN`, so a test can tell a drop from a refusal.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/test/images/agnhost/README.md"
+      ]
+    },
+    {
+      "id": "allowlist",
+      "front": "Why does an allowlist fail closed?",
+      "back": "Anything not explicitly allowed is blocked, so new or forgotten paths stay closed. A blocklist allows everything nobody thought to block.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "least-privilege",
+      "front": "What does least privilege mean for Pod networking?",
+      "back": "Each workload may open only the connections it needs: default deny plus narrow allow rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "dnat",
+      "front": "What is DNAT in the context of Services?",
+      "back": "Destination NAT: the ClusterIP and port are rewritten to a backend Pod IP and targetPort, so filters after it see the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "snat",
+      "front": "Why can `externalTrafficPolicy: Cluster` hide a client's IP from a policy?",
+      "back": "Traffic forwarded to a Pod on another node is source-NATed to a node address so replies return the same way.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/"
+      ]
+    },
+    {
+      "id": "labels-to-ips",
+      "front": "How does a plugin turn label selectors into filters?",
+      "back": "Its node agent watches Pods, namespaces and policies, resolves each selector to current Pod IPs and programs sets or maps (ipset, nftables sets, eBPF maps, OVS flows).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    },
+    {
+      "id": "distributed",
+      "front": "On which node is a connection's egress check done, and on which its ingress check?",
+      "back": "Egress on the source Pod's node, ingress on the destination Pod's node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "labels-identity",
+      "front": "Why should RBAC limit who can label Pods and namespaces?",
+      "back": "Labels are the identity NetworkPolicy trusts; relabelling can grant or remove network access immediately.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cluster-wide",
+      "front": "Can a standard NetworkPolicy apply to all namespaces?",
+      "back": "No. It is namespaced. Use automation per namespace, plugin CRDs (Calico GlobalNetworkPolicy, CiliumClusterwideNetworkPolicy) or SIG Network's evolving cluster-scoped policy API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://network-policy-api.sigs.k8s.io/"
+      ]
+    },
+    {
+      "id": "no-l7",
+      "front": "Can NetworkPolicy filter by HTTP path or domain name?",
+      "back": "No. It works at layers 3 and 4; L7 and FQDN rules need a service mesh or plugin extensions.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "no-logging",
+      "front": "Does NetworkPolicy log dropped connections?",
+      "back": "No. The API has no logging; plugins provide flow logs, such as Cilium Hubble or Calico flow logs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "port-forward",
+      "front": "Why does `kubectl port-forward` reach a Pod under default deny?",
+      "back": "The kubelet forwards the stream into the Pod's network namespace and connects locally, a path no policy filters.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+      ]
+    },
+    {
+      "id": "rollout-order",
+      "front": "In what order do you isolate a running application safely?",
+      "back": "Map real flows, apply allow policies covering them, verify, then apply default deny last.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    }
+  ]
+}

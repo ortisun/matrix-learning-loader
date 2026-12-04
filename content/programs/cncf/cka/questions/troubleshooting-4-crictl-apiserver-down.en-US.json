@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-crictl-apiserver-down",
+    "stem": "After you edit `/etc/kubernetes/manifests/kube-apiserver.yaml` on a kubeadm control plane node, `kubectl` returns `connection refused`. Which commands show the API server's last output?",
+    "options": [
+      {
+        "id": "kubectl",
+        "text": "`kubectl -n kube-system logs kube-apiserver-cp1`"
+      },
+      {
+        "id": "crictl",
+        "text": "On the node: `crictl ps -a --name kube-apiserver`, then `crictl logs <container-id>`"
+      },
+      {
+        "id": "journal",
+        "text": "On the node: `journalctl -u kube-apiserver`"
+      },
+      {
+        "id": "systemctl",
+        "text": "On the node: `systemctl status kube-apiserver`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl",
+    "correct_feedback": "The API server runs as a static Pod container managed by the kubelet. With the API down, ask the runtime directly: `ps -a` includes exited containers, and `crictl logs` shows why the last one exited, such as an unknown flag.",
+    "incorrect_feedback": "`kubectl logs` needs the API server that is down. On kubeadm clusters the API server is not a systemd unit, so `journalctl -u` and `systemctl` for it show nothing."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-4-partial-lines-backend",
+    "stem": "Your logging backend shows some long JSON log events split into several broken records. On the node, those lines carry the tag `P`. What is the fix?",
+    "options": [
+      {
+        "id": "rotation",
+        "text": "Increase `containerLogMaxSize` so rotation does not cut lines"
+      },
+      {
+        "id": "unbuffered",
+        "text": "Run the application unbuffered"
+      },
+      {
+        "id": "crlf",
+        "text": "Remove carriage returns from the application's output"
+      },
+      {
+        "id": "parser",
+        "text": "Configure the node agent's CRI parser to join `P` records with the following `F` record"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "parser",
+    "correct_feedback": "The runtime splits lines longer than its record limit (containerd defaults to 16 KiB) into `P` pieces. `kubectl logs` reassembles them, but a node agent must be told to do the same with a CRI-aware parser.",
+    "incorrect_feedback": "Rotation does not split individual records, buffering affects when bytes are written, not how the runtime frames them, and carriage returns do not produce `P` tags."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/constants.go"
+  ]
+}

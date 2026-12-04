@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-2-etcd-metrics-port",
+    "stem": "kubeadm's liveness probe for etcd uses plain HTTP, although etcd requires client certificates. How is that possible?",
+    "options": [
+      {
+        "id": "anonymous",
+        "text": "etcd allows anonymous HTTPS requests on 2379 for /health"
+      },
+      {
+        "id": "exec",
+        "text": "The probe runs etcdctl inside the container with the certificates"
+      },
+      {
+        "id": "metrics-url",
+        "text": "The probe targets --listen-metrics-urls=http://127.0.0.1:2381, a separate plain HTTP listener for metrics and health"
+      },
+      {
+        "id": "kubelet-cert",
+        "text": "The kubelet presents its own client certificate to etcd"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "metrics-url",
+    "correct_feedback": "kubeadm configures a separate loopback-only HTTP listener on 2381 for metrics and health, so the probe needs no certificates.",
+    "incorrect_feedback": "Port 2379 always requires a client certificate in kubeadm's setup. Current kubeadm uses httpGet probes, not exec. The kubelet's certificate is signed by the cluster CA, which etcd does not trust."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-1-first-conf-wins",
+    "stem": "A node was migrated from Calico to Cilium. /etc/cni/net.d now contains 05-cilium.conflist and 10-calico.conflist, and a leftover 00-old-bridge.conflist. New Pods on the node get addresses from the old bridge range. Why?",
+    "options": [
+      {
+        "id": "first-lexical",
+        "text": "The runtime uses the first configuration file in lexical order, which is 00-old-bridge.conflist"
+      },
+      {
+        "id": "merge",
+        "text": "The runtime merges all files, and the bridge plugin runs first"
+      },
+      {
+        "id": "newest",
+        "text": "The runtime picks the most recently modified file"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet selects the configuration by the Pod's annotation"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "first-lexical",
+    "correct_feedback": "containerd and CRI-O use the first network configuration in sorted order by default, which is why add-ons prefix their files with numbers. Remove leftover files when changing plugins.",
+    "incorrect_feedback": "Files are not merged into one chain; a chain is defined inside one .conflist. Modification time does not decide, and the kubelet no longer selects CNI configurations at all."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/",
+    "https://github.com/containernetworking/cni/blob/main/SPEC.md"
+  ]
+}

@@ -1,0 +1,491 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-5",
+  "deck": "troubleshooting-5-network-tools",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Network troubleshooting tools and TCP signatures",
+  "cards": [
+    {
+      "id": "test-pod",
+      "front": "Which command opens a throwaway BusyBox shell in namespace shop?",
+      "back": "`kubectl -n shop run tmp --rm -it --restart=Never --image=busybox:1.36 -- sh`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "rm-attach",
+      "front": "What does `--rm` require in `kubectl run`?",
+      "back": "An attached session (`-it` or `--attach`); the Pod is deleted when the session ends.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "busybox-wget-timeout",
+      "front": "Which BusyBox wget flag sets a 3-second network timeout?",
+      "back": "`-T 3`, as in `wget -qO- -T 3 http://web.shop/`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "busybox-errors",
+      "front": "Map BusyBox wget errors: 'bad address', 'Connection refused', 'download timed out'.",
+      "back": "DNS failure; TCP refusal (reset or ICMP port unreachable); no answer within -T (drop).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "pin-node",
+      "front": "How do you run a test Pod on a specific node to compare nodes?",
+      "back": "Add `--overrides='{\"spec\":{\"nodeName\":\"NODE\"}}'` to `kubectl run`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "policy-test-identity",
+      "front": "Why should a NetworkPolicy test Pod run in the client's namespace with its labels?",
+      "back": "Policies select sources by namespace and Pod labels; another identity can be allowed or denied differently.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ephemeral-cmd",
+      "front": "Which command adds a BusyBox debug container to running Pod api, sharing its processes?",
+      "back": "`kubectl debug -it pod/api --image=busybox:1.36 --target=api`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "ephemeral-stable",
+      "front": "Since which version are ephemeral containers stable?",
+      "back": "v1.25.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "shared-netns",
+      "front": "Do containers of one Pod share a network namespace?",
+      "back": "Yes. All containers, including ephemeral ones, see the same interfaces, IP, routes and listening sockets.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "target-flag",
+      "front": "What does `--target` add to `kubectl debug`?",
+      "back": "Sharing of the target container's process namespace, so tools can see its processes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "default-profile",
+      "front": "Which kubectl debug profile is used when you omit `--profile`?",
+      "back": "`legacy`, planned for deprecation; prefer `general`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "netadmin-profile",
+      "front": "Which kubectl debug profile adds NET_ADMIN and NET_RAW?",
+      "back": "`netadmin`, needed for tcpdump and similar tools.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "node-debug",
+      "front": "What does `kubectl debug node/NAME -it --image=...` give you?",
+      "back": "A Pod in the node's network, PID and IPC namespaces with the node's root filesystem at /host. Use `--profile=sysadmin` for privileges; delete it afterwards.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "tcp-handshake",
+      "front": "What are the three segments of the TCP handshake?",
+      "back": "SYN from the client, SYN-ACK from the server, ACK from the client.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "econnrefused",
+      "front": "Which packets produce ECONNREFUSED for a TCP connect?",
+      "back": "A RST answering the SYN, or an ICMP port-unreachable (for example from a REJECT rule).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "syn-retries",
+      "front": "What is Linux's default `net.ipv4.tcp_syn_retries`, and how long does connect then wait?",
+      "back": "6, about 127 seconds before ETIMEDOUT.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "ehostunreach",
+      "front": "What causes 'No route to host' (EHOSTUNREACH)?",
+      "back": "An ICMP host-unreachable or prohibited message, or failed ARP for the next hop.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "enetunreach",
+      "front": "What does 'Network is unreachable' mean?",
+      "back": "The client host has no route for the destination at all; checked locally with `ip route`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "econnreset",
+      "front": "What does 'Connection reset by peer' indicate?",
+      "back": "An established connection received a RST: crash, proxy abort or lost connection state.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "udp-closed-port",
+      "front": "What usually happens when a UDP datagram reaches a closed port on a reachable host?",
+      "back": "The host returns ICMP port unreachable; a connected UDP socket reports 'connection refused'.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "ss-listen",
+      "front": "Which ss command lists listening TCP sockets with their processes?",
+      "back": "`ss -ltnp` (listening, TCP, numeric, processes).",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ss-recvq",
+      "front": "For a listening socket in `ss -ltn`, what are Recv-Q and Send-Q?",
+      "back": "Recv-Q: connections waiting to be accepted. Send-Q: the backlog limit.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "wildcard-addr",
+      "front": "What do 0.0.0.0:8080 and :::8080 mean in a socket listing?",
+      "back": "Listening on all IPv4 addresses, and on all IPv6 addresses (usually also accepting IPv4).",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ip-route-get",
+      "front": "Which command shows the route, device and source address for one destination?",
+      "back": "`ip route get DEST_IP`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "ip-neigh-states",
+      "front": "Which `ip neigh` states signal a layer-2 problem?",
+      "back": "`FAILED` and `INCOMPLETE`: the neighbour did not answer ARP. REACHABLE and STALE are fine.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      ]
+    },
+    {
+      "id": "nc-z",
+      "front": "Which nc command tests a TCP handshake with a 3-second timeout?",
+      "back": "`nc -vz -w 3 HOST PORT` (OpenBSD netcat).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "nc-udp",
+      "front": "Why is `nc -zu` a weak UDP test?",
+      "back": "UDP has no handshake; nc reports success unless an ICMP error comes back. Use the real protocol client.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/tcp.7.html"
+      ]
+    },
+    {
+      "id": "curl-timing",
+      "front": "Which curl option prints per-phase timing?",
+      "back": "`-w`, e.g. `-w '%{time_namelookup} %{time_connect} %{time_starttransfer}\\n'` with `-o /dev/null -s`.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "curl-resolve",
+      "front": "How do you make curl use a chosen IP for a name without changing DNS?",
+      "back": "`--resolve HOST:PORT:IP`; SNI and certificate checks still use HOST.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "curl-6-7",
+      "front": "What do curl exit codes 6 and 7 mean?",
+      "back": "6: could not resolve host. 7: failed to connect (refused or no route).",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "curl-28",
+      "front": "What does curl exit code 28 mean?",
+      "back": "Operation timed out, typically dropped packets or a slow server.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "curl-52-56",
+      "front": "What do curl exit codes 52 and 56 mean?",
+      "back": "52: empty reply from server. 56: failure receiving data, such as a reset.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "dig-search",
+      "front": "Does dig apply the resolv.conf search list?",
+      "back": "Not by default; add `+search` or query the fully qualified name.",
+      "references": [
+        "https://bind9.readthedocs.io/en/latest/manpages.html"
+      ]
+    },
+    {
+      "id": "dig-server",
+      "front": "How do you query the cluster DNS directly with dig?",
+      "back": "`dig @10.96.0.10 web.shop.svc.cluster.local` (use your kube-dns IP).",
+      "references": [
+        "https://bind9.readthedocs.io/en/latest/manpages.html"
+      ]
+    },
+    {
+      "id": "dig-nxdomain",
+      "front": "What do NXDOMAIN and SERVFAIL mean in dig's status?",
+      "back": "NXDOMAIN: the name does not exist. SERVFAIL: the server could not obtain an answer.",
+      "references": [
+        "https://bind9.readthedocs.io/en/latest/manpages.html"
+      ]
+    },
+    {
+      "id": "srv-record",
+      "front": "What is the SRV name for named port http (TCP) of Service web in shop?",
+      "back": "`_http._tcp.web.shop.svc.cluster.local`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "getent",
+      "front": "What does `getent hosts NAME` test that dig does not?",
+      "back": "Resolution through the C library and nsswitch, including /etc/hosts and the search list, as applications do.",
+      "references": [
+        "https://bind9.readthedocs.io/en/latest/manpages.html"
+      ]
+    },
+    {
+      "id": "ndots",
+      "front": "What does `options ndots:5` change?",
+      "back": "Names with fewer than five dots go through the search list before being tried as written.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "netfilter-dnat-hook",
+      "front": "In which netfilter hook does kube-proxy DNAT Service traffic from Pods?",
+      "back": "PREROUTING (OUTPUT for host-network processes).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "conntrack-purpose",
+      "front": "Why does Service NAT need conntrack?",
+      "back": "NAT is decided on the first packet; conntrack applies the same translation to later packets and reverses it on replies.",
+      "references": [
+        "https://conntrack-tools.netfilter.org/manual.html"
+      ]
+    },
+    {
+      "id": "conntrack-list",
+      "front": "Which command lists conntrack entries for traffic to ClusterIP 10.96.12.7?",
+      "back": "`conntrack -L -d 10.96.12.7` (`-d` is `--orig-dst`).",
+      "references": [
+        "https://conntrack-tools.netfilter.org/manual.html"
+      ]
+    },
+    {
+      "id": "conntrack-tuples",
+      "front": "How do you read the two tuples of a conntrack entry?",
+      "back": "First: what the client sent (to the ClusterIP). Second: the expected reply, whose source is the chosen backend Pod.",
+      "references": [
+        "https://conntrack-tools.netfilter.org/manual.html"
+      ]
+    },
+    {
+      "id": "conntrack-unreplied",
+      "front": "What does [UNREPLIED] on a conntrack entry mean?",
+      "back": "No reply was seen for that flow, e.g. a DNS query the chosen Pod never answered.",
+      "references": [
+        "https://conntrack-tools.netfilter.org/manual.html"
+      ]
+    },
+    {
+      "id": "conntrack-full-log",
+      "front": "Which kernel message means the conntrack table is full?",
+      "back": "`nf_conntrack: table full, dropping packet` (see `dmesg` or `journalctl -k`).",
+      "references": [
+        "https://conntrack-tools.netfilter.org/manual.html"
+      ]
+    },
+    {
+      "id": "conntrack-sysctls",
+      "front": "Which sysctls show conntrack usage and limit?",
+      "back": "`net.netfilter.nf_conntrack_count` and `net.netfilter.nf_conntrack_max`.",
+      "references": [
+        "https://conntrack-tools.netfilter.org/manual.html"
+      ]
+    },
+    {
+      "id": "kp-conntrack-defaults",
+      "front": "What are kube-proxy's conntrack sizing defaults?",
+      "back": "`maxPerCore` 32768 and `min` 131072.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    },
+    {
+      "id": "kp-established-timeout",
+      "front": "Which established-TCP conntrack timeout does kube-proxy set by default?",
+      "back": "24 hours (86400 s), one fifth of the kernel default of five days.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    },
+    {
+      "id": "stale-udp-delete",
+      "front": "How do you delete stale UDP conntrack entries for the DNS Service by hand?",
+      "back": "`conntrack -D -p udp --orig-dst DNS_SERVICE_IP`.",
+      "references": [
+        "https://conntrack-tools.netfilter.org/manual.html"
+      ]
+    },
+    {
+      "id": "tcpdump-basic",
+      "front": "Why use `-n` with tcpdump?",
+      "back": "It disables name and port resolution, keeping output fast and avoiding extra DNS traffic.",
+      "references": [
+        "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      ]
+    },
+    {
+      "id": "tcpdump-flags",
+      "front": "What do tcpdump flags [S], [S.], [.], [P.], [R.] and [F.] mean?",
+      "back": "SYN, SYN-ACK, ACK, data push, reset, FIN (the dot marks ACK).",
+      "references": [
+        "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      ]
+    },
+    {
+      "id": "tcpdump-synrst",
+      "front": "Which tcpdump filter shows only SYNs and resets?",
+      "back": "`'tcp[tcpflags] & (tcp-syn|tcp-rst) != 0'`",
+      "references": [
+        "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      ]
+    },
+    {
+      "id": "tcpdump-write",
+      "front": "How do you save a capture for Wireshark and read it back?",
+      "back": "`tcpdump -w file.pcap ...` to write; `tcpdump -nr file.pcap` to read.",
+      "references": [
+        "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      ]
+    },
+    {
+      "id": "capture-before-dnat",
+      "front": "Where do you capture to see a Service request still addressed to the ClusterIP?",
+      "back": "Inside the client Pod or on its veth on the node, before PREROUTING DNAT.",
+      "references": [
+        "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      ]
+    },
+    {
+      "id": "nsenter-net",
+      "front": "How do you run a node binary in a container's network namespace?",
+      "back": "`nsenter -t PID -n COMMAND`, with the PID from `crictl inspect`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/nsenter.1.html"
+      ]
+    },
+    {
+      "id": "crictl-pid",
+      "front": "How do you get a container's host PID with crictl?",
+      "back": "`crictl inspect --output go-template --template '{{.info.pid}}' CONTAINER_ID`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "mtu-symptom",
+      "front": "Which symptom suggests an MTU problem?",
+      "back": "Handshakes and small requests work, but large responses, uploads or TLS handshakes hang.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "mtu-ping",
+      "front": "Which ping tests a 1450-byte path without fragmentation?",
+      "back": "`ping -M do -s 1422 DEST` (1422 + 28 header bytes = 1450).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "vxlan-overhead",
+      "front": "How many bytes does VXLAN encapsulation add?",
+      "back": "50 bytes, so a 1500-byte underlay needs a Pod MTU of 1450.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "ip-forward",
+      "front": "Which sysctl must be 1 for a node to forward Pod traffic?",
+      "back": "`net.ipv4.ip_forward`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/networking/"
+      ]
+    },
+    {
+      "id": "cni-paths",
+      "front": "Where are CNI configuration and plugin binaries on a node?",
+      "back": "`/etc/cni/net.d` (config) and `/opt/cni/bin` (binaries).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+      ]
+    }
+  ]
+}
