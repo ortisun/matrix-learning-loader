@@ -1,0 +1,496 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "deck": "storage-1-storage-classes",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "StorageClasses and dynamic provisioning",
+  "cards": [
+    {
+      "id": "dynamic-provisioning",
+      "front": "What is dynamic provisioning?",
+      "back": "The cluster creates a new PersistentVolume on demand for each PersistentVolumeClaim, using the provisioner and parameters of the StorageClass the claim names, instead of an administrator pre-creating volumes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/"
+      ]
+    },
+    {
+      "id": "static-provisioning",
+      "front": "What is static provisioning, and when is it still useful?",
+      "back": "An administrator creates PersistentVolume objects for storage that already exists. It is still useful to hand an existing disk with data to a cluster, or for storage without a provisioner, such as pre-created local volumes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "sc-api-group",
+      "front": "Which API group and version does StorageClass belong to, and what is its short name?",
+      "back": "`storage.k8s.io/v1`, short name `sc`. It is cluster-scoped.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/storage-class-v1/"
+      ]
+    },
+    {
+      "id": "sc-no-spec",
+      "front": "Where do the fields of a StorageClass sit in its manifest?",
+      "back": "At the top level, next to `metadata`: `provisioner`, `parameters`, `reclaimPolicy`, `volumeBindingMode`, `allowVolumeExpansion`, `mountOptions`, `allowedTopologies`. A StorageClass has no `spec`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/storage-class-v1/"
+      ]
+    },
+    {
+      "id": "sc-provisioner-required",
+      "front": "Which StorageClass field is required?",
+      "back": "`provisioner`. It names the volume plugin or external provisioner, for CSI the driver name, that creates volumes for the class.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "reclaim-default",
+      "front": "What is the default `reclaimPolicy` of a StorageClass?",
+      "back": "`Delete`. When the field is omitted, every PV the class provisions gets `Delete`, so deleting the claim deletes the volume and its data.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "reclaim-values",
+      "front": "Which values can `reclaimPolicy` take on a StorageClass?",
+      "back": "`Delete` or `Retain`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "binding-default",
+      "front": "What is the default `volumeBindingMode`?",
+      "back": "`Immediate`: the volume is bound and provisioned as soon as the claim is created.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "binding-values",
+      "front": "Which values can `volumeBindingMode` take?",
+      "back": "`Immediate` and `WaitForFirstConsumer`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "wffc-meaning",
+      "front": "What does `volumeBindingMode: WaitForFirstConsumer` do?",
+      "back": "It delays binding and provisioning until a Pod that uses the claim is created, so the scheduler chooses the node first and the volume is created where that node can reach it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "immediate-risk",
+      "front": "What can go wrong with `Immediate` binding and zonal storage?",
+      "back": "The volume is created in a zone chosen without knowing the Pod's constraints. The Pod can then be unschedulable, with `node(s) had volume node affinity conflict`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "wffc-nodename",
+      "front": "Why must you not set `spec.nodeName` on a Pod whose claim uses `WaitForFirstConsumer`?",
+      "back": "`nodeName` bypasses the scheduler, so no node is recorded on the claim and it stays `Pending`. Use a `nodeSelector` on `kubernetes.io/hostname` instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "selected-node",
+      "front": "Which claim annotation records the node chosen by the scheduler under `WaitForFirstConsumer`?",
+      "back": "`volume.kubernetes.io/selected-node`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "wffc-event",
+      "front": "Which event does a claim show while it waits for a consumer?",
+      "back": "Reason `WaitForFirstConsumer`, message `waiting for first consumer to be created before binding`. It is normal, not an error.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "wait-pod-scheduled",
+      "front": "What does the claim event reason `WaitForPodScheduled` mean?",
+      "back": "A Pod that uses the claim exists but has not been scheduled yet. Look at the Pod's scheduling events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "allow-expansion",
+      "front": "What does `allowVolumeExpansion: true` allow?",
+      "back": "Claims of the class can grow by increasing `spec.resources.requests.storage`. Volumes can only grow, never shrink.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "expansion-default",
+      "front": "What happens if `allowVolumeExpansion` is unset and a team increases a claim's size?",
+      "back": "The API server rejects the change: expansion must be allowed by the claim's class.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "mount-options",
+      "front": "What does the `mountOptions` field of a StorageClass do?",
+      "back": "Its list is copied into each new PV and used when the volume is mounted. Options are not validated; a bad one makes the mount fail later.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "mount-options-unsupported",
+      "front": "What happens if a StorageClass sets `mountOptions` for a plugin that does not support mount options?",
+      "back": "Provisioning fails.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "parameters-opaque",
+      "front": "Who gives meaning to StorageClass `parameters`?",
+      "back": "The provisioner. Kubernetes passes them through; for CSI they arrive in the `CreateVolume` request. Keys and values are driver-specific.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+        "https://kubernetes-csi.github.io/docs/external-provisioner.html"
+      ]
+    },
+    {
+      "id": "parameters-strings",
+      "front": "What type are StorageClass `parameters` values?",
+      "back": "Strings (`map[string]string`). Quote numbers and booleans in YAML, for example `iops: \"6000\"`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/storage-class-v1/"
+      ]
+    },
+    {
+      "id": "parameters-limits",
+      "front": "What are the size limits on StorageClass `parameters`?",
+      "back": "At most 512 entries, and keys plus values may not exceed 256 KiB in total.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "csi-reserved-prefix",
+      "front": "What is special about StorageClass parameter keys starting with `csi.storage.k8s.io/`?",
+      "back": "They are reserved for the CSI sidecars, such as `csi.storage.k8s.io/fstype` or secret references, and are not passed to the driver as opaque parameters.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/external-provisioner.html"
+      ]
+    },
+    {
+      "id": "fstype-param",
+      "front": "Which StorageClass parameter chooses the filesystem type for CSI volumes?",
+      "back": "`csi.storage.k8s.io/fstype`, for example `xfs` or `ext4`.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/external-provisioner.html"
+      ]
+    },
+    {
+      "id": "immutable-fields",
+      "front": "Which StorageClass fields cannot be changed after creation?",
+      "back": "`provisioner`, `parameters`, `reclaimPolicy` and `volumeBindingMode`. To change them, delete and recreate the class.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/storage-class-v1/"
+      ]
+    },
+    {
+      "id": "mutable-fields",
+      "front": "Which StorageClass settings can you update in place?",
+      "back": "Metadata such as the default-class annotation and labels, `allowVolumeExpansion`, `mountOptions` and `allowedTopologies`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/storage-class-v1/"
+      ]
+    },
+    {
+      "id": "recreate-class",
+      "front": "What is a one-step way to change an immutable field of a StorageClass?",
+      "back": "`kubectl replace --force -f class.yaml`, which deletes and recreates the object from the edited manifest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "pv-copies-at-creation",
+      "front": "Which StorageClass values does a provisioned PV copy at creation?",
+      "back": "The class name (`spec.storageClassName`), the reclaim policy (`spec.persistentVolumeReclaimPolicy`) and the mount options (`spec.mountOptions`). Later class changes do not affect it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "patch-pv-reclaim",
+      "front": "How do you change the reclaim policy of one existing PV?",
+      "back": "`kubectl patch pv NAME -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}'`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "default-annotation",
+      "front": "Which annotation marks the default StorageClass?",
+      "back": "`storageclass.kubernetes.io/is-default-class: \"true\"`. Any other value, or no annotation, means not default.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/"
+      ]
+    },
+    {
+      "id": "patch-default",
+      "front": "What command makes the StorageClass `gold` the default?",
+      "back": "`kubectl patch storageclass gold -p '{\"metadata\":{\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"true\"}}}'`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/"
+      ]
+    },
+    {
+      "id": "unmark-default",
+      "front": "How do you stop `standard` from being the default without deleting it?",
+      "back": "Set its annotation to `\"false\"`: `kubectl patch storageclass standard -p '{\"metadata\":{\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"false\"}}}'`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/"
+      ]
+    },
+    {
+      "id": "see-default",
+      "front": "How does `kubectl get storageclass` show the default class?",
+      "back": "It prints `(default)` after the class name.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/"
+      ]
+    },
+    {
+      "id": "multiple-defaults",
+      "front": "Which class does a claim without `storageClassName` get when several classes are default?",
+      "back": "The most recently created default StorageClass.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "why-multiple-defaults",
+      "front": "Why does Kubernetes allow several default StorageClasses?",
+      "back": "To make migrating from one default to another seamless. Normally keep exactly one.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "addon-manager",
+      "front": "Why might a deleted default StorageClass come back?",
+      "back": "An addon manager on some installations recreates it. Remove the default annotation, or disable the addon as the platform documents.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/"
+      ]
+    },
+    {
+      "id": "admission-plugin",
+      "front": "Which admission plugin fills in the default class on new claims?",
+      "back": "`DefaultStorageClass`, enabled by default in kube-apiserver. It acts only when a claim is created with `storageClassName` unset.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "unset-vs-empty",
+      "front": "What is the difference between omitting `storageClassName` and setting it to `\"\"`?",
+      "back": "Omitted: the default class is filled in (now or retroactively). `\"\"`: explicitly no class; the claim binds only to PVs without a class and is never dynamically provisioned.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "empty-disables",
+      "front": "How does a claim opt out of dynamic provisioning while a default class exists?",
+      "back": "Set `spec.storageClassName: \"\"`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "retroactive",
+      "front": "What is retroactive default StorageClass assignment?",
+      "back": "Stable since v1.28: when a default class appears, the PV controller sets it on existing claims whose `storageClassName` is unset. Claims with `\"\"` are not changed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "no-default-event",
+      "front": "Which event does a claim without a class show when no default exists and no PV fits?",
+      "back": "`FailedBinding`: no persistent volumes available for this claim and no storage class is set.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "missing-class-event",
+      "front": "What do you see when a claim names a StorageClass that does not exist and no PV matches?",
+      "back": "The claim stays `Pending` with a Warning `ProvisioningFailed` event such as `storageclass.storage.k8s.io \"fast\" not found`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "class-name-match",
+      "front": "Does a claim need a StorageClass object to bind to a static PV of the same class name?",
+      "back": "No. The class name is matched as a string; an existing PV with the same `storageClassName` that fits binds without any provisioning.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "static-first",
+      "front": "In which order does the PV controller satisfy a claim with a class?",
+      "back": "It first looks for an existing PV that fits (class, size, access modes, selector). Only if none fits does it provision a new one.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "pvc-class-immutable",
+      "front": "Can you change the `storageClassName` of a claim after it is set?",
+      "back": "No. Delete and recreate the claim. The only exception is setting it once on a claim where it was unset.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-claim-v1/"
+      ]
+    },
+    {
+      "id": "deprecated-annotation",
+      "front": "Which old annotation once named a claim's class, and what replaces it?",
+      "back": "`volume.beta.kubernetes.io/storage-class`, deprecated since v1.9. Use `spec.storageClassName`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/"
+      ]
+    },
+    {
+      "id": "storage-provisioner-ann",
+      "front": "Which annotation does the PV controller set on a claim to hand it to an external provisioner?",
+      "back": "`volume.kubernetes.io/storage-provisioner` (and the older `volume.beta.kubernetes.io/storage-provisioner`), set to the provisioner name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "external-provisioning-event",
+      "front": "What does the claim event `ExternalProvisioning` mean?",
+      "back": "The PV controller is waiting for an external provisioner, named in the message, to create the volume. If nothing follows, that provisioner is missing, down or misnamed.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/external-provisioner.html"
+      ]
+    },
+    {
+      "id": "provisioner-match",
+      "front": "How does a CSI external-provisioner pick the claims it provisions?",
+      "back": "It handles claims whose StorageClass `provisioner` equals the driver name returned by `GetPluginInfo`.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/external-provisioner.html"
+      ]
+    },
+    {
+      "id": "pv-name",
+      "front": "How is a dynamically provisioned PV named by default?",
+      "back": "`pvc-` followed by the claim's UID.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "provisioned-by",
+      "front": "Which PV annotation records the provisioner that created it?",
+      "back": "`pv.kubernetes.io/provisioned-by`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "pv-finalizer",
+      "front": "What does the PV finalizer `external-provisioner.volume.kubernetes.io/finalizer` guarantee?",
+      "back": "For CSI volumes with reclaim policy `Delete`, the PV object is removed only after the backend volume is deleted (stable since v1.33).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "allowed-topologies",
+      "front": "What does `allowedTopologies` on a StorageClass do?",
+      "back": "It restricts the topology domains, for example zones listed under `matchLabelExpressions` with key `topology.kubernetes.io/zone`, where the class may create volumes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "no-provisioner",
+      "front": "What is `kubernetes.io/no-provisioner` used for?",
+      "back": "For classes of pre-created local PVs. It never provisions; combined with `WaitForFirstConsumer` it delays binding so the scheduler picks a PV on a suitable node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "id": "kind-default",
+      "front": "What is the default StorageClass of a kind cluster?",
+      "back": "`standard`, provisioner `rancher.io/local-path`, `WaitForFirstConsumer`, `Delete`. The provisioner runs in the `local-path-storage` namespace.",
+      "references": [
+        "https://github.com/rancher/local-path-provisioner"
+      ]
+    },
+    {
+      "id": "sts-claim-name",
+      "front": "How are StatefulSet claims from `volumeClaimTemplates` named?",
+      "back": "`<template>-<statefulset>-<ordinal>`, for example `data-db-0`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "sts-retention",
+      "front": "What is the default `persistentVolumeClaimRetentionPolicy` of a StatefulSet?",
+      "back": "`whenDeleted: Retain` and `whenScaled: Retain`: claims, and so data, are kept when the StatefulSet is deleted or scaled down.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "ephemeral-volume",
+      "front": "What is a generic ephemeral volume?",
+      "back": "A volume declared in the Pod with `ephemeral.volumeClaimTemplate`. A claim named `<pod>-<volume>` is created, owned by the Pod, provisioned through a class, and deleted with the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/"
+      ]
+    },
+    {
+      "id": "quota-per-class",
+      "front": "Which ResourceQuota keys limit storage per StorageClass?",
+      "back": "`<class>.storageclass.storage.k8s.io/requests.storage` and `<class>.storageclass.storage.k8s.io/persistentvolumeclaims`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "vac",
+      "front": "What is a VolumeAttributesClass?",
+      "back": "A `storage.k8s.io/v1` object, stable since v1.34, naming a CSI `driverName` and immutable `parameters` for attributes such as IOPS. Changing a claim's `spec.volumeAttributesClassName` asks the driver to modify the live volume through `ModifyVolume`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volume-attributes-classes/"
+      ]
+    }
+  ]
+}

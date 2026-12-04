@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-3-pvc-terminating",
+    "stem": "kubectl get pvc shows a claim Terminating for an hour. kubectl describe shows Finalizers: [kubernetes.io/pvc-protection] and Used By: report-0. What is the correct next step?",
+    "options": [
+      {
+        "id": "delete-pv",
+        "text": "Delete the PV first so the claim can be released"
+      },
+      {
+        "id": "delete-user",
+        "text": "Stop the workload that runs report-0; the claim is removed once no Pod uses it"
+      },
+      {
+        "id": "remove-finalizer",
+        "text": "Remove the finalizer with kubectl patch, since it only exists to slow deletion"
+      },
+      {
+        "id": "restart-kubelet",
+        "text": "Restart the kubelet on the node running report-0"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "delete-user",
+    "correct_feedback": "Storage object in use protection keeps a claim while a Pod object that uses it exists. Removing the user, for example scaling the StatefulSet down or deleting the Pod, lets the deletion finish.",
+    "incorrect_feedback": "Removing the finalizer by hand lets the volume be reclaimed while a Pod may still write to it. The kubelet is not involved in this protection. Deleting the PV leaves it Terminating too, because pv-protection waits for the claim."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

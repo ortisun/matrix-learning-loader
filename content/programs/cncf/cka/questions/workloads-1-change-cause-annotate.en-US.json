@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-change-cause-annotate",
+    "stem": "An exam task says: update deployment/web to image web:2.1 and make the rollout history show \"upgrade to 2.1\" for the new revision. Which approach does that without deprecated flags?",
+    "options": [
+      {
+        "id": "label",
+        "text": "kubectl label deployment/web change-cause=upgrade-to-2.1 after the image change"
+      },
+      {
+        "id": "record",
+        "text": "kubectl set image deployment/web web=web:2.1 --record"
+      },
+      {
+        "id": "annotate",
+        "text": "kubectl set image deployment/web web=web:2.1, then kubectl annotate deployment/web kubernetes.io/change-cause=\"upgrade to 2.1\" --overwrite"
+      },
+      {
+        "id": "template-annotation",
+        "text": "Add the text as an annotation inside spec.template.metadata.annotations"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "annotate",
+    "correct_feedback": "CHANGE-CAUSE comes from the kubernetes.io/change-cause annotation. The controller copies the Deployment's annotations to the newest ReplicaSet, so annotating right after the change labels the new revision.",
+    "incorrect_feedback": "--record is deprecated and stores the command line, not your text. A label is a different field that history does not read, and an annotation inside the Pod template would change the template and start yet another rollout without filling CHANGE-CAUSE."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-zombie-reaping",
+    "stem": "A container's process table fills up with <defunct> processes until new processes cannot be created. The main program spawns helper processes but never waits for them, and it runs as PID 1. What is a correct fix?",
+    "options": [
+      {
+        "id": "limits",
+        "text": "Raise the container's memory limit"
+      },
+      {
+        "id": "liveness",
+        "text": "Add a liveness probe that checks the process count"
+      },
+      {
+        "id": "init",
+        "text": "Run a minimal init such as tini as PID 1, or set shareProcessNamespace: true so the pause container reaps orphans"
+      },
+      {
+        "id": "restart-never",
+        "text": "Set restartPolicy: Never"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "init",
+    "correct_feedback": "Orphaned children are reparented to PID 1, which must reap them with wait. A small init process, or the pause container as PID 1 with a shared process namespace, reaps zombies and forwards signals.",
+    "incorrect_feedback": "Zombies hold PIDs, not memory, so raising limits does not help; a liveness probe would only restart the container periodically; and restartPolicy does not change how PID 1 treats orphans."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+  ]
+}

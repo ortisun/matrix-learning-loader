@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-probe-timeout-gc",
+    "stem": "A JVM service is restarted a few times per hour. Events show `Liveness probe failed: Get \"http://10.244.1.7:8080/healthz\": context deadline exceeded`. Garbage-collection pauses of about 1.5 seconds coincide with the failures. The probe uses defaults except path and port. What is the most likely fix?",
+    "options": [
+      {
+        "id": "grace",
+        "text": "Raise terminationGracePeriodSeconds to 60"
+      },
+      {
+        "id": "port",
+        "text": "Change the probe port, because the deadline error means the port is closed"
+      },
+      {
+        "id": "timeout",
+        "text": "Increase timeoutSeconds (and possibly failureThreshold) so that a short pause is not counted as a failure"
+      },
+      {
+        "id": "readiness",
+        "text": "Convert the liveness probe into a startup probe"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "timeout",
+    "correct_feedback": "timeoutSeconds defaults to 1 second, so a 1.5-second pause makes the request time out. Raising it, and requiring more consecutive failures, stops false positives while still detecting real hangs.",
+    "incorrect_feedback": "A closed port produces connection refused, not a deadline error. A startup probe stops running after the first success, and the grace period only controls how long shutdown may take, not when the probe fails."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+  ]
+}

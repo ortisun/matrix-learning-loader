@@ -1,0 +1,214 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "deck": "storage-2-storage-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Storage foundations: block, file, mounts and CSI",
+  "cards": [
+    {
+      "id": "block-vs-file-vs-object",
+      "front": "How do block, file and object storage differ in what you address?",
+      "back": "Block: numbered blocks on a device. File: paths and byte ranges, served over a protocol such as NFS. Object: whole objects by key through an HTTP API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "why-rwo",
+      "front": "Why must an ext4 or XFS filesystem on a block device have a single read-write node?",
+      "back": "Each kernel caches data and metadata and assumes it owns the device. Two writers make conflicting allocations and corrupt the filesystem.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "why-rox-safe",
+      "front": "Why can a block LUN be shared read-only by many nodes?",
+      "back": "If nobody writes, the kernels' caches cannot disagree, so concurrent readers are safe.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "why-rwx-file",
+      "front": "Why can a network filesystem offer ReadWriteMany?",
+      "back": "The file server owns the on-disk filesystem and arbitrates every client operation, so many clients can write without corrupting it.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/nfs.5.html"
+      ]
+    },
+    {
+      "id": "object-not-volume",
+      "front": "Why is object storage not a good general-purpose Kubernetes volume?",
+      "back": "It is not a POSIX filesystem: no in-place partial writes, atomic directory renames or file locks. FUSE adapters cannot fully hide that.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "page-cache-fsync",
+      "front": "When does a write reach stable storage on Linux?",
+      "back": "A write normally returns once data is in the page cache; `fsync` forces the file's data and metadata to the storage device.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/fsync.2.html"
+      ]
+    },
+    {
+      "id": "bind-mount",
+      "front": "What is a bind mount?",
+      "back": "A mount that makes an existing directory or file appear at another path. Nothing is copied; both paths show the same tree.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "readonly-bind",
+      "front": "How do you make an existing bind mount read-only on Linux?",
+      "back": "Remount it with `mount -o remount,bind,ro TARGET`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "mount-namespace",
+      "front": "Why does a container see its volume at /data but not the node's other mounts?",
+      "back": "Each container has its own mount namespace, a private mount table prepared by the runtime.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/mount_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "mount-propagation",
+      "front": "What does `mountPropagation: Bidirectional` allow, and who typically needs it?",
+      "back": "Mounts created inside the container propagate to the host and back. CSI node plugins use it so the mounts they make reach the kubelet's directories.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "tmpfs-accounting",
+      "front": "Why do files in a tmpfs count toward a container's memory limit?",
+      "back": "tmpfs pages live in memory and Linux charges them to the memory cgroup of the process that wrote them.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/tmpfs.5.html",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "secret-tmpfs",
+      "front": "Where are Secret volume files stored on the node?",
+      "back": "On a tmpfs, so they are never written to the node's non-volatile storage.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "nfs-ports",
+      "front": "Which port does NFSv4 use, and what extra services does NFSv3 need?",
+      "back": "NFSv4 uses TCP port 2049. NFSv3 also needs rpcbind (port 111) and the mountd service.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/nfs.5.html",
+        "https://www.rfc-editor.org/rfc/rfc7530"
+      ]
+    },
+    {
+      "id": "nfs-helper",
+      "front": "What must be installed on a node to mount NFS volumes?",
+      "back": "The NFS client helper (`/sbin/mount.nfs`, from a package such as nfs-common or nfs-utils). Without it the mount fails.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "nfs-hard-soft",
+      "front": "What is the difference between hard and soft NFS mounts?",
+      "back": "Hard (the default) retries indefinitely, so processes hang while the server is away; soft returns errors after retries and can lose data.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/nfs.5.html"
+      ]
+    },
+    {
+      "id": "nfs-close-to-open",
+      "front": "What consistency do NFS clients guarantee between machines?",
+      "back": "Close-to-open: after one client closes a file, another client that opens it afterwards sees the changes.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/nfs.5.html"
+      ]
+    },
+    {
+      "id": "root-squash",
+      "front": "Why can root in a container get Permission denied on an NFS export?",
+      "back": "The export uses root_squash, which maps requests from UID 0 to an anonymous unprivileged user.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/nfs.5.html"
+      ]
+    },
+    {
+      "id": "csi-parts",
+      "front": "What are the two parts of a CSI driver deployment?",
+      "back": "A controller plugin (with sidecars such as external-provisioner and external-attacher) and a node plugin running as a DaemonSet on each node.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/"
+      ]
+    },
+    {
+      "id": "csi-create",
+      "front": "Which CSI call creates a new volume in the backend?",
+      "back": "`CreateVolume`, triggered by the external-provisioner sidecar for a claim.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "csi-controller-publish",
+      "front": "Which CSI call attaches a volume to a node, and which object represents it?",
+      "back": "`ControllerPublishVolume`, driven by a `VolumeAttachment` object that the attach/detach controller creates.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md",
+        "https://kubernetes-csi.github.io/docs/"
+      ]
+    },
+    {
+      "id": "csi-node-stage",
+      "front": "What does `NodeStageVolume` do?",
+      "back": "Prepares the volume on the node once: formats an empty device if needed and mounts it at a per-node staging path.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "csi-node-publish",
+      "front": "What does `NodePublishVolume` do?",
+      "back": "Makes the staged volume available at the Pod's volume directory under /var/lib/kubelet/pods/UID/volumes, usually with a bind mount.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "attach-required",
+      "front": "Why might a CSI volume have no VolumeAttachment?",
+      "back": "Its `CSIDriver` object sets `attachRequired: false` (typical for file drivers), so the attach step is skipped.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/"
+      ]
+    },
+    {
+      "id": "emptydir-path",
+      "front": "Where does the kubelet create an emptyDir on the node?",
+      "back": "Under `/var/lib/kubelet/pods/<pod-uid>/volumes/kubernetes.io~empty-dir/<name>`, on the filesystem that holds the kubelet's root directory.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "inode-exhaustion",
+      "front": "A volume reports No space left on device but `df -h` shows free space. What should you check?",
+      "back": "Inodes with `df -i`. A filesystem can run out of inodes when it holds many small files.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/df.1.html"
+      ]
+    }
+  ]
+}

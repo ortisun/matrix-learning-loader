@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-exec-entrypoint",
+    "stem": "An image's entrypoint is a shell script that sets environment variables and then runs `/app/server`. The server never receives SIGTERM. Which change fixes it?",
+    "options": [
+      {
+        "id": "nohup",
+        "text": "Start the server with nohup"
+      },
+      {
+        "id": "grace",
+        "text": "Increase terminationGracePeriodSeconds"
+      },
+      {
+        "id": "exec",
+        "text": "End the script with `exec /app/server \"$@\"` so the server replaces the shell as PID 1"
+      },
+      {
+        "id": "background",
+        "text": "Run the server in the background with &"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exec",
+    "correct_feedback": "exec replaces the shell process with the server, so the server becomes PID 1 and receives the stop signal directly. Without it, the shell is PID 1 and may not forward the signal.",
+    "incorrect_feedback": "nohup makes a process ignore SIGHUP, backgrounding leaves the shell as PID 1, and a longer grace period only delays the SIGKILL; none of them deliver SIGTERM to the server."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html",
+    "https://man7.org/linux/man-pages/man7/signal.7.html"
+  ]
+}

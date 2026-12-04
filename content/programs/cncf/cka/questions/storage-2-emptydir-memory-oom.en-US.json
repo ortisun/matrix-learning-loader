@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-emptydir-memory-oom",
+    "stem": "A container with a 256Mi memory limit writes 300Mi of temporary files to an emptyDir with medium: Memory. What is the likely result?",
+    "options": [
+      {
+        "id": "enospc",
+        "text": "The writes fail with No space left on device and the container keeps running"
+      },
+      {
+        "id": "oom",
+        "text": "The container is OOM-killed, because files in a memory-backed emptyDir count against its memory limit"
+      },
+      {
+        "id": "disk",
+        "text": "The kubelet transparently spills the excess to disk"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing; tmpfs usage is accounted to the node, not the container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "oom",
+    "correct_feedback": "A memory-backed emptyDir is a tmpfs, and files written there count against the memory limit of the container that wrote them.",
+    "incorrect_feedback": "There is no spill to disk and the usage is charged to the writer's memory cgroup, not to the node. With no sizeLimit the tmpfs is sized to the node's allocatable memory, so the container's limit is reached before the filesystem fills up."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

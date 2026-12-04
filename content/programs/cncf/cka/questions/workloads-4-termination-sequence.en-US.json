@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-termination-sequence",
+    "stem": "A Pod with a preStop hook and default settings is deleted. In what order does the kubelet act?",
+    "options": [
+      {
+        "id": "term-wait",
+        "text": "Sends SIGTERM and waits as long as the process needs"
+      },
+      {
+        "id": "kill-only",
+        "text": "Sends SIGKILL immediately, then runs the preStop hook"
+      },
+      {
+        "id": "term-prestop-kill",
+        "text": "Sends SIGTERM, then runs the preStop hook, then SIGKILL after 30 seconds"
+      },
+      {
+        "id": "prestop-term-kill",
+        "text": "Runs the preStop hook, then sends SIGTERM to PID 1, then SIGKILL to anything still running when the 30-second grace period ends"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "prestop-term-kill",
+    "correct_feedback": "The preStop hook runs first and its time counts against terminationGracePeriodSeconds (30 by default); then the stop signal goes to PID 1, and SIGKILL follows when the grace period expires.",
+    "incorrect_feedback": "The hook runs before the stop signal, not after; SIGKILL is the last resort, not the first; and the kubelet never waits indefinitely: the grace period bounds the whole shutdown."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+    "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+  ]
+}

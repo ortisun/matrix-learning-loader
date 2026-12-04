@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-status-report-interval",
+    "stem": "On a healthy node, kubectl describe node shows lastHeartbeatTime values about four minutes old on every condition. Is that a problem?",
+    "options": [
+      {
+        "id": "dead-kubelet",
+        "text": "Yes. The kubelet should refresh conditions every 10 seconds, so it is hung"
+      },
+      {
+        "id": "controller-down",
+        "text": "Yes. The node lifecycle controller has stopped updating heartbeats"
+      },
+      {
+        "id": "clock",
+        "text": "Yes. It means the node's clock is four minutes behind the control plane"
+      },
+      {
+        "id": "normal",
+        "text": "No. The kubelet posts status only on change or every 5 minutes; the Lease shows liveness"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "normal",
+    "correct_feedback": "nodeStatusUpdateFrequency (10s) is how often the kubelet computes status, but it only posts when something changed or nodeStatusReportFrequency (5m) has passed. The Lease is renewed every 10 seconds and is the liveness check.",
+    "incorrect_feedback": "Old lastHeartbeatTime values are expected with the default 5-minute report frequency. The node lifecycle controller does not write heartbeats; the kubelet does. To check liveness, look at the Lease RenewTime, not the condition timestamps."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/node/node-status/",
+    "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+  ]
+}

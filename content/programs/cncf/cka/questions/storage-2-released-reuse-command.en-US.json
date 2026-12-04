@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-released-reuse-command",
+    "stem": "You decide to let a Released PV named archive-pv be bound again. Which command makes it Available?",
+    "options": [
+      {
+        "id": "phase",
+        "text": "kubectl patch pv archive-pv -p '{\"status\":{\"phase\":\"Available\"}}'"
+      },
+      {
+        "id": "remove-claimref",
+        "text": "kubectl patch pv archive-pv --type json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'"
+      },
+      {
+        "id": "policy",
+        "text": "kubectl patch pv archive-pv -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Delete\"}}'"
+      },
+      {
+        "id": "rollout",
+        "text": "kubectl rollout restart pv/archive-pv"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "remove-claimref",
+    "correct_feedback": "Removing spec.claimRef drops the reservation; the PV controller then moves the PV to Available. Alternatively, delete the PV and create it again for the same storage.",
+    "incorrect_feedback": "Status is owned by the controller and is not changed through the main resource, switching to Delete would destroy the storage, and rollout only applies to workloads."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/"
+  ]
+}

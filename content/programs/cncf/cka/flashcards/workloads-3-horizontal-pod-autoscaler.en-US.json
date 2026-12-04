@@ -1,0 +1,509 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "deck": "workloads-3-horizontal-pod-autoscaler",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Scaling workloads automatically: the HorizontalPodAutoscaler",
+  "cards": [
+    {
+      "id": "hpa-what",
+      "front": "What does a HorizontalPodAutoscaler change on its target?",
+      "back": "Only the desired replica count, `spec.replicas`, through the target's scale subresource. It never edits the Pod template, requests or strategy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "hpa-api-group",
+      "front": "Which apiVersion should a new HorizontalPodAutoscaler use?",
+      "back": "`autoscaling/v2`, stable since Kubernetes 1.23. `autoscaling/v1` supports only a single CPU utilization target; `v2beta1` and `v2beta2` were removed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "hpa-controller-location",
+      "front": "Which component runs the HPA control loop?",
+      "back": "kube-controller-manager. The HPA object is stored by the API server; the horizontal pod autoscaler controller inside kube-controller-manager evaluates it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "sync-period",
+      "front": "How often is each HPA evaluated by default, and which flag changes it?",
+      "back": "Every 15 seconds, set by `--horizontal-pod-autoscaler-sync-period` on kube-controller-manager. It is cluster-wide, not per HPA.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "formula",
+      "front": "State the core HPA replica formula.",
+      "back": "`desiredReplicas = ceil(currentReplicas × currentMetricValue ÷ desiredMetricValue)`. The result is always rounded up.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "formula-example",
+      "front": "An HPA sees 4 Pods at 90% CPU utilization with a 60% target. What does the formula give?",
+      "back": "`ceil(4 × 90 ÷ 60) = 6` replicas.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "tolerance-default",
+      "front": "What is the default HPA tolerance and what does it do?",
+      "back": "0.1 (10%). If current ÷ target is within 0.1 of 1.0, the HPA does not change the replica count. It is a dead band against metric noise.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "tolerance-flag",
+      "front": "Which flag sets the cluster-wide HPA tolerance?",
+      "back": "`--horizontal-pod-autoscaler-tolerance` on kube-controller-manager. It cannot be set through the API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "tolerance-field",
+      "front": "Where do you set a tolerance for one HPA only, and what is its status in 1.37?",
+      "back": "`spec.behavior.scaleUp.tolerance` and `spec.behavior.scaleDown.tolerance`, for example `0.05`. The `HPAConfigurableTolerance` feature is stable in Kubernetes 1.37.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "min-default",
+      "front": "What is the default of `minReplicas`?",
+      "back": "1. It may be 0 only with at least one Object or External metric (HPAScaleToZero).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "max-required",
+      "front": "Which HPA spec field is required besides `scaleTargetRef`?",
+      "back": "`maxReplicas`. It must be at least `minReplicas`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "default-metric",
+      "front": "What metric does an HPA use if `spec.metrics` is empty?",
+      "back": "A single CPU Resource metric with an 80% average utilization target, set by API defaulting.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "utilization-denominator",
+      "front": "HPA CPU utilization is a percentage of what?",
+      "back": "Of the Pod's CPU request: the sum of the containers' usage divided by the sum of their requests, averaged over the Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "missing-request",
+      "front": "What happens if one container in the Pod has no CPU request and the HPA scales on CPU utilization?",
+      "back": "The Pod's utilization is undefined and the HPA takes no action for that metric. describe shows `FailedGetResourceMetric` with \"missing request for cpu in container ...\".",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "over-100",
+      "front": "Can `kubectl get hpa` show `cpu: 250%/60%`? Why?",
+      "back": "Yes. Utilization is usage ÷ request, and a container may use more than its request when its limit is higher or absent.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "multiple-metrics",
+      "front": "How does an HPA combine several metrics?",
+      "back": "It computes a replica count for each metric and uses the highest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "missing-metric",
+      "front": "One of an HPA's metrics cannot be fetched. Can it still scale?",
+      "back": "It can scale up if an available metric asks for more replicas, but it skips any scale-down, since the missing metric might disagree.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "not-ready-cpu",
+      "front": "How are not-yet-ready Pods treated for a CPU scale-up?",
+      "back": "They are set aside; if a scale-up still happens, the HPA assumes they use 0% of the target, which dampens the scale-up.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "missing-metrics-assumption",
+      "front": "How does the HPA treat Pods with missing metrics?",
+      "back": "It assumes they use 100% of the target when scaling down and 0% when scaling up, then recomputes. If the direction flips or the ratio falls within tolerance, it does not scale.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "initial-readiness-delay",
+      "front": "What does `--horizontal-pod-autoscaler-initial-readiness-delay` control, and what is its default?",
+      "back": "30 seconds. During this time after start, an Unready Pod is treated as still initializing even if it was briefly Ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "cpu-initialization-period",
+      "front": "What does `--horizontal-pod-autoscaler-cpu-initialization-period` control, and what is its default?",
+      "back": "5 minutes. After a Pod starts, its CPU samples are used only if the Pod is Ready and the sample was taken entirely while Ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "downscale-stabilization-flag",
+      "front": "Which flag sets the cluster-wide default scale-down stabilization window, and what is the default?",
+      "back": "`--horizontal-pod-autoscaler-downscale-stabilization`, default 5 minutes (300 s). `behavior.scaleDown.stabilizationWindowSeconds` overrides it per HPA.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "window-scaledown",
+      "front": "Which recommendation does the HPA apply when scaling down with a stabilization window?",
+      "back": "The highest recommendation within the window, a rolling maximum.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "window-scaleup",
+      "front": "Which recommendation does the HPA apply when scaling up with a stabilization window?",
+      "back": "The lowest recommendation within the window. The default scale-up window is 0, so scale-up is immediate.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "window-range",
+      "front": "What is the allowed range of `stabilizationWindowSeconds`?",
+      "back": "0 to 3600 seconds.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "period-range",
+      "front": "What is the allowed range of `periodSeconds` in a scaling policy?",
+      "back": "Greater than 0 and at most 1800 seconds (30 minutes).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "default-scaleup",
+      "front": "What is the default scale-up behavior?",
+      "back": "No stabilization window; policies of 100% and 4 Pods per 15 seconds with `selectPolicy: Max`, so the larger of doubling or adding 4 Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "default-scaledown",
+      "front": "What is the default scale-down behavior?",
+      "back": "A 300-second stabilization window and one policy of 100% per 15 seconds, so it may go straight to the recommendation (and `minReplicas`) once the window allows.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "policy-types",
+      "front": "What policy types exist in `behavior.*.policies`?",
+      "back": "`Pods` (an absolute number of Pods per period) and `Percent` (a percentage of current replicas per period).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "selectpolicy-values",
+      "front": "What values can `selectPolicy` take, and what is the default?",
+      "back": "`Max` (default, the policy allowing the largest change), `Min` (the smallest change) and `Disabled` (no scaling in that direction).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "disable-scaledown",
+      "front": "How do you stop an HPA from ever scaling down while still allowing scale-up?",
+      "back": "Set `spec.behavior.scaleDown.selectPolicy: Disabled`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "behavior-defaults-merge",
+      "front": "If you set only `behavior.scaleDown`, what happens to scale-up?",
+      "back": "Unspecified fields are filled with defaults, so scale-up keeps the default rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "resource-targets",
+      "front": "Which `target.type` values does a `Resource` metric accept?",
+      "back": "`Utilization` (with `averageUtilization`, a percentage of request) and `AverageValue` (with `averageValue`, a quantity per Pod).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    },
+    {
+      "id": "pods-metric",
+      "front": "What is a `Pods` metric and which target type does it support?",
+      "back": "A per-Pod custom metric from `custom.metrics.k8s.io`, such as packets per second, averaged across Pods. It supports only `AverageValue`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    },
+    {
+      "id": "object-metric",
+      "front": "What does an `Object` metric describe?",
+      "back": "A single metric about another object in the namespace, such as requests per second on an Ingress. Targets: `Value` or `AverageValue`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    },
+    {
+      "id": "external-metric",
+      "front": "What is an `External` metric?",
+      "back": "A metric from outside the cluster, such as a cloud queue length, served by `external.metrics.k8s.io`. Targets: `Value` or `AverageValue`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    },
+    {
+      "id": "value-vs-average",
+      "front": "For an External metric, how does `AverageValue` differ from `Value`?",
+      "back": "`AverageValue` divides the metric by the number of Pods before comparing with the target; `Value` compares the raw metric directly.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    },
+    {
+      "id": "container-resource",
+      "front": "What does the `ContainerResource` metric type do, and since when is it stable?",
+      "back": "It scales on CPU or memory of one named container across the Pods, ignoring sidecars. Stable since Kubernetes 1.30.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "autoscale-basic",
+      "front": "Write the kubectl command for an HPA on Deployment web, 2 to 10 replicas, 60% CPU, in namespace shop.",
+      "back": "`kubectl -n shop autoscale deployment web --min=2 --max=10 --cpu=60%`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/"
+      ]
+    },
+    {
+      "id": "autoscale-cpu-flag",
+      "front": "In kubectl v1.37, how does `--cpu=70%` differ from `--cpu=500m` in `kubectl autoscale`?",
+      "back": "A value with `%` creates a Utilization target; a quantity such as `500m` creates an AverageValue target. A bare number is read as millicores.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/"
+      ]
+    },
+    {
+      "id": "autoscale-cpu-percent",
+      "front": "What happened to `kubectl autoscale --cpu-percent`?",
+      "back": "It is deprecated in favor of `--cpu` (added in kubectl v1.34) but still accepted.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/"
+      ]
+    },
+    {
+      "id": "autoscale-memory",
+      "front": "Which flag sets a memory target in `kubectl autoscale`?",
+      "back": "`--memory`, for example `--memory=70%` (utilization) or `--memory=300Mi` (average value).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/"
+      ]
+    },
+    {
+      "id": "autoscale-name",
+      "front": "What name does `kubectl autoscale` give the HPA?",
+      "back": "The target's name, unless you pass `--name`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/"
+      ]
+    },
+    {
+      "id": "autoscale-behavior",
+      "front": "How do you add `behavior` when creating an HPA imperatively?",
+      "back": "`kubectl autoscale` has no behavior flags. Generate YAML with `--dry-run=client -o yaml` and edit it, or `kubectl patch hpa NAME --type=merge -p ...` afterwards.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_patch/"
+      ]
+    },
+    {
+      "id": "get-hpa-unknown",
+      "front": "What does `<unknown>` in the TARGETS column of `kubectl get hpa` mean?",
+      "back": "The HPA could not compute that metric. Normal for the first sync of a new HPA; otherwise check metrics-server, requests and the target.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    },
+    {
+      "id": "cond-abletoscale",
+      "front": "What does the HPA condition `AbleToScale` report?",
+      "back": "Whether the HPA can read and update the target's scale and whether backoff prevents scaling. False with `FailedGetScale` usually means a wrong `scaleTargetRef`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    },
+    {
+      "id": "cond-scalingactive",
+      "front": "What does `ScalingActive=False` mean?",
+      "back": "The HPA cannot compute a replica count, usually because metrics are missing (`FailedGetResourceMetric`), or it is deactivated because the target was set to 0 (`ScalingDisabled`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/",
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "cond-scalinglimited",
+      "front": "What does `ScalingLimited=True` with reason `TooManyReplicas` mean?",
+      "back": "The desired count was capped at `maxReplicas`. `TooFewReplicas` means capped at `minReplicas`; `ScaleUpLimit`/`ScaleDownLimit` mean a policy slowed it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    },
+    {
+      "id": "scaledownstabilized",
+      "front": "What does `AbleToScale=True` with reason `ScaleDownStabilized` indicate?",
+      "back": "A scale-down is being held back because a higher recommendation is still within the stabilization window.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "implicit-maintenance",
+      "front": "What happens to an HPA with `minReplicas: 1` when someone scales its target to 0?",
+      "back": "The HPA stops adjusting the target and sets `ScalingActive=False` (`ScalingDisabled`) until the target or `minReplicas` is changed: an implicit maintenance mode.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "apply-replicas",
+      "front": "Why should `spec.replicas` be removed from the manifest of an autoscaled Deployment?",
+      "back": "Each `kubectl apply` would reset the count to the file's value, fighting the HPA and causing sudden capacity drops.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "edit-last-applied",
+      "front": "Which command avoids a drop to 1 replica when removing `spec.replicas` from a client-side applied Deployment?",
+      "back": "`kubectl apply edit-last-applied deployment/NAME`, then delete `replicas` from the stored configuration before applying the edited file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "rollout-and-hpa",
+      "front": "How does an HPA interact with a Deployment rolling update?",
+      "back": "The HPA keeps writing the Deployment's replicas; the Deployment controller spreads the count over the old and new ReplicaSets proportionally.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "scale-to-zero",
+      "front": "What does an HPA need to scale a workload to zero in 1.37?",
+      "back": "`minReplicas: 0`, at least one Object or External metric, and the `HPAScaleToZero` feature gate, which is beta and enabled by default in 1.37.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "scaledtozero-condition",
+      "front": "Which HPA condition marks a workload the HPA itself scaled to zero?",
+      "back": "`ScaledToZero=True`. It becomes `False` with reason `NotScaledToZero` once the workload is scaled back up.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "scale-cmd",
+      "front": "Which command scales StatefulSet db in namespace data to 3 replicas?",
+      "back": "`kubectl -n data scale statefulset/db --replicas=3`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/"
+      ]
+    },
+    {
+      "id": "scale-precondition",
+      "front": "What does `kubectl scale --current-replicas=4 --replicas=6` do?",
+      "back": "It scales to 6 only if the current size is exactly 4; otherwise it fails. A precondition against concurrent changes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/"
+      ]
+    },
+    {
+      "id": "scale-subresource",
+      "front": "Which fields does the scale subresource expose?",
+      "back": "`spec.replicas`, `status.replicas` and `status.selector`. It is served at `.../deployments/NAME/scale`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/definitions/scale-v1-autoscaling/",
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "daemonset-hpa",
+      "front": "Can an HPA target a DaemonSet?",
+      "back": "No. A DaemonSet has no scale subresource; its size follows the set of eligible nodes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "explain-behavior",
+      "front": "How do you read the HPA behavior fields and defaults from the cluster during the exam?",
+      "back": "`kubectl explain hpa.spec.behavior.scaleDown --recursive` (or `--recursive` on any HPA path).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/"
+      ]
+    }
+  ]
+}

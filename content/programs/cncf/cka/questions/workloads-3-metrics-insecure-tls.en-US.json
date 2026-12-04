@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-metrics-insecure-tls",
+    "stem": "In a fresh kind cluster you installed metrics-server from components.yaml, but its Pod never becomes Ready and the logs show x509 errors when scraping the nodes. What is the usual lab fix?",
+    "options": [
+      {
+        "id": "hpa-v1",
+        "text": "Use autoscaling/v1 HPAs, which do not need metrics-server"
+      },
+      {
+        "id": "kubelet-readonly",
+        "text": "Enable the kubelet read-only port 10255 on every node"
+      },
+      {
+        "id": "insecure-tls",
+        "text": "Add the --kubelet-insecure-tls argument to the metrics-server container"
+      },
+      {
+        "id": "cluster-admin",
+        "text": "Bind cluster-admin to the metrics-server ServiceAccount"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "insecure-tls",
+    "correct_feedback": "kind nodes serve the kubelet API with certificates that metrics-server cannot verify. --kubelet-insecure-tls skips that verification, which is acceptable in a disposable lab but not in production, where kubelet serving certificates should be signed by the cluster CA.",
+    "incorrect_feedback": "autoscaling/v1 HPAs also read metrics.k8s.io. metrics-server does not use the deprecated read-only port, and the error is about TLS verification, not RBAC permissions."
+  },
+  "references": [
+    "https://github.com/kubernetes-sigs/metrics-server"
+  ]
+}

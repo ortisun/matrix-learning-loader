@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "troubleshooting-1-pid-namespace-ids",
+    "stem": "Why can a single runaway Pod that creates thousands of threads stop the kubelet from starting new processes on the same node?",
+    "options": [
+      {
+        "id": "cgroup-cpu",
+        "text": "Threads consume all CPU shares, and the kubelet is starved of CPU time"
+      },
+      {
+        "id": "shared-pool",
+        "text": "Process IDs come from one kernel-wide pool limited by kernel.pid_max, and threads consume IDs too"
+      },
+      {
+        "id": "ports",
+        "text": "Each thread opens a network port, exhausting the port range"
+      },
+      {
+        "id": "memory",
+        "text": "Each thread reserves 1 GiB of memory"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shared-pool",
+    "correct_feedback": "PID namespaces give containers their own numbering, but every process and thread still takes an ID from the host's single pool. When it is exhausted, fork fails for everyone, including the kubelet.",
+    "incorrect_feedback": "CPU starvation slows processes but does not make fork fail. Threads do not reserve 1 GiB each or open ports. The shared PID space is the resource that runs out."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/pid-limiting/",
+    "https://docs.kernel.org/admin-guide/sysctl/kernel.html"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-1-switch-to-recreate-rejected",
+    "stem": "You run `kubectl patch deployment web -p '{\"spec\":{\"strategy\":{\"type\":\"Recreate\"}}}'` and the API answers that spec.strategy.rollingUpdate may not be specified when the strategy type is Recreate. What is the fix?",
+    "options": [
+      {
+        "id": "null-rolling",
+        "text": "Patch the type to Recreate and set rollingUpdate to null in the same patch"
+      },
+      {
+        "id": "delete-first",
+        "text": "Delete the Deployment and recreate it, because the strategy type is immutable"
+      },
+      {
+        "id": "zero-values",
+        "text": "Set maxSurge and maxUnavailable to 0 before changing the type"
+      },
+      {
+        "id": "pause",
+        "text": "Pause the Deployment, patch the type, then resume it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "null-rolling",
+    "correct_feedback": "The existing object still carries the defaulted rollingUpdate block, and a Recreate strategy may not have one. Removing it in the same change, for example with a merge patch that sets rollingUpdate to null, makes the object valid.",
+    "incorrect_feedback": "The strategy type is mutable, so recreating the Deployment is unnecessary. Setting both limits to 0 is itself invalid, and pausing affects only whether template changes start rollouts, not validation of the strategy."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/apps/deployment-v1/"
+  ]
+}

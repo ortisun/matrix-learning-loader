@@ -1,0 +1,499 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "deck": "workloads-5-admission-and-scheduling",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Pod admission and scheduling: resources, quotas, affinity and taints",
+  "cards": [
+    {
+      "id": "three-gates",
+      "front": "Which three components can stop a new Pod from running, in order?",
+      "back": "The API server's admission plug-ins (reject before storage), kube-scheduler (leaves it Pending), and the kubelet on the chosen node (node admission, then kernel enforcement and eviction).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "admission-mutate-validate",
+      "front": "In which order do admission plug-ins run?",
+      "back": "Mutating admission first (it may change the object, for example LimitRanger defaults), then validating admission (it may only accept or reject, for example ResourceQuota).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "admission-failure-signal",
+      "front": "Where do you see that admission rejected Pods created by a Deployment?",
+      "back": "As FailedCreate events on the ReplicaSet (`kubectl describe rs`). The rejected Pods never exist, so they have no events of their own.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "request-purpose",
+      "front": "What does a container's resource request control?",
+      "back": "Placement: the scheduler reserves it on a node against allocatable. For CPU it also becomes the cgroup weight used under contention.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "limit-purpose",
+      "front": "What does a container's resource limit control?",
+      "back": "Enforcement: the kubelet passes it to the runtime, which writes it into the cgroup. The kernel throttles CPU at the limit and OOM-kills on memory over the limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "limit-only-request",
+      "front": "A container sets a limit but no request and no default applies. What is its request?",
+      "back": "The limit is copied into the request, so request = limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/"
+      ]
+    },
+    {
+      "id": "request-only-limit",
+      "front": "A container sets a request but no limit, and there is no LimitRange. What is its limit?",
+      "back": "None. The container may use whatever the node has free for that resource.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "cpu-units",
+      "front": "What do `1`, `0.5` and `250m` mean for CPU?",
+      "back": "One core (vCPU), half a core and a quarter core. CPU precision stops at `1m`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "memory-suffixes",
+      "front": "What is the difference between `128Mi`, `128M` and `128m` of memory?",
+      "back": "128Mi = 128 × 2^20 bytes; 128M = 128 × 10^6 bytes; 128m = 0.128 bytes (milli), almost certainly a typo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "set-resources",
+      "front": "Imperative command to set requests and limits on container `web` of Deployment `web`?",
+      "back": "`kubectl set resources deployment/web -c web --requests=cpu=100m,memory=128Mi --limits=cpu=500m,memory=256Mi`. It changes the template, so it starts a rollout.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_resources/"
+      ]
+    },
+    {
+      "id": "allocatable",
+      "front": "How is a node's allocatable capacity computed?",
+      "back": "Capacity − kube-reserved − system-reserved − hard eviction threshold. The scheduler fits requests into allocatable, not capacity.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/"
+      ]
+    },
+    {
+      "id": "init-effective-request",
+      "front": "How are init container requests combined into a Pod's effective request?",
+      "back": "Max(largest regular init container, sum of app containers plus sidecars), plus any Pod overhead. Regular init containers run one at a time, so they are not summed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "sidecar-request",
+      "front": "Are sidecar (restartPolicy: Always init) container requests added to the app containers?",
+      "back": "Yes. Sidecars keep running next to the app, so their requests are added to the app containers' sum.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "pod-level-resources",
+      "front": "What is `spec.resources` on a Pod?",
+      "back": "Pod-level resources: one shared CPU, memory or hugepages budget for all containers. Beta and enabled by default since v1.34; takes precedence over container values for scheduling and QoS.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-pod-level-resources/"
+      ]
+    },
+    {
+      "id": "resize-subresource",
+      "front": "How do you change a running Pod's container CPU in place (v1.35+)?",
+      "back": "Through the resize subresource: `kubectl patch pod NAME --subresource resize --patch '{...}'`. A normal Pod update cannot change resources.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-policy",
+      "front": "What does a container's `resizePolicy` choose?",
+      "back": "Per resource (cpu, memory): `NotRequired` (default, applied live) or `RestartContainer` (container restarts to apply the resize).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-conditions",
+      "front": "Which Pod conditions report an in-place resize?",
+      "back": "`PodResizePending` (reason `Infeasible` or `Deferred`) and `PodResizeInProgress`. Applied values appear in `status.containerStatuses[*].resources`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "qos-guaranteed",
+      "front": "When is a Pod Guaranteed?",
+      "back": "Every container has CPU and memory requests and limits, with request = limit for both (or Pod-level CPU and memory with request = limit).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-burstable",
+      "front": "When is a Pod Burstable?",
+      "back": "It is not Guaranteed but at least one container (or the Pod level) has a CPU or memory request or limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-besteffort",
+      "front": "When is a Pod BestEffort?",
+      "back": "No container and no Pod-level resources set any CPU or memory request or limit. Other resources such as ephemeral-storage do not count.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-field",
+      "front": "Where do you read a Pod's QoS class?",
+      "back": "`status.qosClass`, for example `kubectl get pod NAME -o jsonpath='{.status.qosClass}'`, or the QoS Class line of `kubectl describe pod`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "qos-immutable",
+      "front": "Can a Pod's QoS class change?",
+      "back": "No. It is set at creation; an in-place resize that would change it is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "lr-default-field",
+      "front": "In a LimitRange, which field sets the default limit and which the default request?",
+      "back": "`default` = default limit; `defaultRequest` = default request.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-fallbacks",
+      "front": "In a Container LimitRange item, what are the fallbacks when `default` or `defaultRequest` is missing?",
+      "back": "Missing `default` falls back to `max`; missing `defaultRequest` falls back to `default`, then to `min`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/"
+      ]
+    },
+    {
+      "id": "lr-types",
+      "front": "Which `type` values can a LimitRange item have?",
+      "back": "`Container`, `Pod` (constrains the sum over containers, no defaults) and `PersistentVolumeClaim` (storage size).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-ratio",
+      "front": "What does `maxLimitRequestRatio` enforce?",
+      "back": "The limit divided by the request for a resource may not exceed the given value.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-retroactive",
+      "front": "Does creating a LimitRange change running Pods?",
+      "back": "No. It is enforced at admission only; existing Pods are unchanged, but new Pods must comply.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-conflict",
+      "front": "Request 700m, no limit, LimitRange default limit 500m: result?",
+      "back": "Rejected: the injected limit is lower than the request (`must be less than or equal to cpu limit`). LimitRanger does not reconcile defaults with supplied values.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "lr-no-imperative",
+      "front": "Is there a `kubectl create limitrange` command?",
+      "back": "No. Write the LimitRange YAML (or copy it from the docs) and apply it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "rq-compute-keys",
+      "front": "Which ResourceQuota keys cap compute totals?",
+      "back": "`requests.cpu`, `requests.memory`, `limits.cpu`, `limits.memory` (`cpu` and `memory` alone mean the request keys).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-must-specify",
+      "front": "What does a compute quota require from every new Pod?",
+      "back": "The tracked value: a quota on `limits.memory` means every new Pod must set a memory limit (or get one from a LimitRange), otherwise it is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-count-syntax",
+      "front": "Syntax for an object-count quota on Deployments?",
+      "back": "`count/deployments.apps`. Core resources omit the group, for example `count/secrets`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-pods-terminal",
+      "front": "Which Pods count against the `pods` quota?",
+      "back": "Only non-terminal Pods; Pods in phase Succeeded or Failed are not counted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-create",
+      "front": "Imperative command for a quota of 2 CPU requests and 10 Pods in namespace dev?",
+      "back": "`kubectl -n dev create quota dev-quota --hard=requests.cpu=2,pods=10` (add `--scopes=...` if needed).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_quota/"
+      ]
+    },
+    {
+      "id": "rq-scopes",
+      "front": "Which ResourceQuota scopes exist?",
+      "back": "BestEffort, NotBestEffort, Terminating, NotTerminating, PriorityClass, CrossNamespacePodAffinity (and VolumeAttributesClass for storage).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "rq-priority-scope",
+      "front": "How do you budget Pods of one PriorityClass per namespace?",
+      "back": "A ResourceQuota with `scopeSelector.matchExpressions: [{scopeName: PriorityClass, operator: In, values: [NAME]}]`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "rq-surge",
+      "front": "Why can a full quota stall a rolling update?",
+      "back": "maxSurge needs extra Pods; with no headroom the surge Pod is rejected (FailedCreate) and, with maxUnavailable 0, no old Pod may leave.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "sched-filter-score",
+      "front": "What are the scheduler's two main phases per Pod?",
+      "back": "Filter (remove infeasible nodes by hard rules) and Score (rank the feasible ones by soft rules); then bind to the best node, or try preemption if none is feasible.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "sched-uses-requests",
+      "front": "Does the scheduler look at actual CPU or memory usage?",
+      "back": "No. NodeResourcesFit compares requests with allocatable minus requests already bound.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "nodename",
+      "front": "What does setting `spec.nodeName` skip?",
+      "back": "The scheduler entirely: no taint (NoSchedule), affinity or spread checks. The kubelet still admits or fails the Pod (for example OutOfcpu).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "nodeselector",
+      "front": "What does `nodeSelector` require?",
+      "back": "The node must carry every listed label with exactly the given value.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "affinity-or-and",
+      "front": "How are `nodeSelectorTerms` and `matchExpressions` combined?",
+      "back": "Terms are ORed; expressions inside one term are ANDed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "affinity-operators",
+      "front": "Which operators does node affinity support?",
+      "back": "`In`, `NotIn`, `Exists`, `DoesNotExist`, `Gt`, `Lt`. Pod affinity supports only the first four.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "affinity-weight",
+      "front": "Range of `weight` in preferred affinity terms?",
+      "back": "1 to 100. Matching terms' weights are summed into the node's score.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "ignored-during-execution",
+      "front": "What does IgnoredDuringExecution mean?",
+      "back": "The rule is checked only at scheduling; label changes later do not evict running Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "pod-affinity-topologykey",
+      "front": "What does `topologyKey` mean in Pod (anti-)affinity?",
+      "back": "The node label that defines a domain: nodes with the same value form one domain (hostname = per node, zone = per zone). It must not be empty.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "pod-affinity-namespaces",
+      "front": "Which namespaces does a Pod affinity term look at by default?",
+      "back": "Only the Pod's own namespace. Use `namespaces` or `namespaceSelector` (`{}` = all namespaces).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "match-label-keys",
+      "front": "What does `matchLabelKeys: [pod-template-hash]` do in affinity or spread rules?",
+      "back": "Adds the incoming Pod's own value of that label to the selector, so only Pods of the same revision count during rollouts. Stable in Pod affinity since v1.33.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+      ]
+    },
+    {
+      "id": "spread-skew",
+      "front": "How is skew computed for a candidate domain?",
+      "back": "Matching Pods in that domain + 1 (the new Pod) − global minimum over eligible domains; it must be ≤ maxSkew.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+      ]
+    },
+    {
+      "id": "spread-defaults",
+      "front": "Defaults of `whenUnsatisfiable`, `nodeAffinityPolicy`, `nodeTaintsPolicy`?",
+      "back": "`DoNotSchedule`, `Honor`, `Ignore`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+      ]
+    },
+    {
+      "id": "spread-min-domains",
+      "front": "What does `minDomains` do?",
+      "back": "While fewer eligible domains exist, the global minimum counts as 0. Only valid with DoNotSchedule.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+      ]
+    },
+    {
+      "id": "spread-cluster-defaults",
+      "front": "Built-in default spread constraints?",
+      "back": "maxSkew 3 on `kubernetes.io/hostname` and 5 on `topology.kubernetes.io/zone`, both ScheduleAnyway, for Pods without their own constraints.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+      ]
+    },
+    {
+      "id": "taint-effects",
+      "front": "What are the three taint effects?",
+      "back": "NoSchedule (no new Pods), PreferNoSchedule (avoid if possible), NoExecute (no new Pods and evict running ones that do not tolerate it).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "taint-command",
+      "front": "Add and remove the taint `dedicated=db:NoSchedule` on node n1?",
+      "back": "Add: `kubectl taint nodes n1 dedicated=db:NoSchedule`. Remove: same with a trailing `-`, or `kubectl taint nodes n1 dedicated-` for every effect of that key.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_taint/"
+      ]
+    },
+    {
+      "id": "toleration-match",
+      "front": "When does a toleration match a taint?",
+      "back": "Same key and effect (an empty effect matches all), and either operator Exists or operator Equal (the default) with the same value.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "toleration-seconds",
+      "front": "What does `tolerationSeconds` do?",
+      "back": "For a NoExecute taint, the Pod stays bound that long after the taint appears, then is evicted (unless the taint is removed first).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "control-plane-taint",
+      "front": "Which taint does kubeadm put on control-plane nodes?",
+      "back": "`node-role.kubernetes.io/control-plane:NoSchedule`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "default-toleration-300",
+      "front": "Why do Pods survive 5 minutes on a NotReady or unreachable node?",
+      "back": "DefaultTolerationSeconds admission adds NoExecute tolerations for `node.kubernetes.io/not-ready` and `node.kubernetes.io/unreachable` with tolerationSeconds 300.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "priorityclass-basics",
+      "front": "What is a PriorityClass and how does a Pod use it?",
+      "back": "A cluster-scoped name-to-integer mapping (scheduling.k8s.io/v1). Pods set `priorityClassName`; the Priority admission plug-in fills `spec.priority`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    },
+    {
+      "id": "preemption-never",
+      "front": "What does `preemptionPolicy: Never` change?",
+      "back": "Pods are queued ahead of lower priorities but never evict other Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/"
+      ]
+    }
+  ]
+}

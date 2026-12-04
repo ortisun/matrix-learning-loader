@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-resize-in-place-command",
+    "stem": "On a v1.37 cluster you must raise the CPU limit of the running standalone Pod `report` (container `app`) to 1 without recreating it. Which command does it?",
+    "options": [
+      {
+        "id": "set",
+        "text": "kubectl set resources pod report --limits=cpu=1 --in-place"
+      },
+      {
+        "id": "edit",
+        "text": "kubectl edit pod report and change the limit; a normal update allows it"
+      },
+      {
+        "id": "replace",
+        "text": "kubectl replace --force -f report.yaml with the new limit"
+      },
+      {
+        "id": "resize",
+        "text": "kubectl patch pod report --subresource resize --patch '{\"spec\":{\"containers\":[{\"name\":\"app\",\"resources\":{\"limits\":{\"cpu\":\"1\"}}}]}}'"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "resize",
+    "correct_feedback": "In-place resize is stable since v1.35 and goes through the Pod's resize subresource, for example with kubectl patch --subresource resize. The kubelet applies it and reports progress through the PodResizePending and PodResizeInProgress conditions.",
+    "incorrect_feedback": "Container resources of a running Pod can only change through the resize subresource. A plain edit or patch of the Pod is rejected for resources, set resources has no --in-place flag, and replace --force deletes and recreates the Pod, which the task forbids."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+  ]
+}

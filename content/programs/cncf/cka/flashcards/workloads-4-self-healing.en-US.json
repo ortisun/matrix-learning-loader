@@ -1,0 +1,497 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "deck": "workloads-4-self-healing",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Self-healing deployments",
+  "cards": [
+    {
+      "id": "restart-policy-values",
+      "front": "What are the three values of a Pod's `spec.restartPolicy`, and which is the default?",
+      "back": "`Always` (default), `OnFailure` and `Never`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "restart-policy-deployment",
+      "front": "Which `restartPolicy` does a Deployment's Pod template accept?",
+      "back": "Only `Always`. The API server rejects `OnFailure` and `Never` in Deployment, ReplicaSet, StatefulSet and DaemonSet templates.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "restart-policy-job",
+      "front": "Which restart policies may a Job's Pod template use?",
+      "back": "`OnFailure` or `Never`. `Always` is not allowed for Jobs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "backoff-sequence",
+      "front": "What is the kubelet's default restart back-off sequence for a crashing container?",
+      "back": "10 s, 20 s, 40 s and so on, doubling each time, capped at 300 s (5 minutes).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "backoff-reset",
+      "front": "When does the kubelet reset a container's restart back-off?",
+      "back": "After the container has run for 10 minutes without problems.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "crashloopbackoff-meaning",
+      "front": "What is `CrashLoopBackOff`?",
+      "back": "The reason of a Waiting container state: the container keeps exiting and the kubelet is waiting out the back-off before the next restart. It is not a Pod phase and not a cause.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "crashloop-max-config",
+      "front": "Which kubelet configuration field lowers the maximum crash-loop back-off on a node (KubeletCrashLoopBackOffMax, beta since v1.35)?",
+      "back": "`crashLoopBackOff.maxContainerRestartPeriod` in the KubeletConfiguration, between `1s` and `300s`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "restart-in-place",
+      "front": "What stays the same when the kubelet restarts a container?",
+      "back": "The Pod object, name, UID, node, IP address and volumes (including `emptyDir`). Only the container's writable layer is new; `restartCount` increases.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "logs-previous",
+      "front": "Which command shows the logs of the container instance that just crashed?",
+      "back": "`kubectl logs POD --previous` (or `-p`), with `-c CONTAINER` for multi-container Pods.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "last-state-path",
+      "front": "Which field holds the exit code of a container's previous instance?",
+      "back": "`status.containerStatuses[].lastState.terminated.exitCode`, next to `reason`, `startedAt` and `finishedAt`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "container-restart-rules",
+      "front": "In v1.37 (ContainerRestartRules beta, on by default), how do you restart one container only for exit code 42?",
+      "back": "Set a container-level `restartPolicy` (required) and `restartPolicyRules: [{action: Restart, exitCodes: {operator: In, values: [42]}}]`. Rules are evaluated in order; unmatched exits fall back to the container policy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "probe-kinds",
+      "front": "Name the three probe kinds and the action each takes on failure.",
+      "back": "Startup: kill and restart per policy. Liveness: kill and restart per policy. Readiness: mark the container not ready and remove the Pod from Service endpoints, no restart.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "startup-gates",
+      "front": "What does a startup probe do to the other probes?",
+      "back": "Liveness and readiness probes do not run until the startup probe succeeds. The startup probe stops after its first success.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-mechanisms",
+      "front": "Which four mechanisms can a probe use?",
+      "back": "`exec`, `httpGet`, `tcpSocket` and `grpc`. Each probe uses exactly one.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "httpget-success",
+      "front": "Which HTTP status codes make an `httpGet` probe succeed?",
+      "back": "Any code greater than or equal to 200 and less than 400.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "tcp-success",
+      "front": "When does a `tcpSocket` probe succeed?",
+      "back": "When a TCP connection to the port opens. No application data is exchanged.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "grpc-success",
+      "front": "When does a `grpc` probe succeed, and what port form does it need?",
+      "back": "When the gRPC Health Checking response status is `SERVING`. The port must be a number; named ports are not supported.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "exec-success",
+      "front": "When does an `exec` probe succeed?",
+      "back": "When the command exits with status 0.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-default-period",
+      "front": "Default `periodSeconds` of a probe?",
+      "back": "10 seconds (minimum 1).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-default-timeout",
+      "front": "Default `timeoutSeconds` of a probe?",
+      "back": "1 second (minimum 1). A slower answer counts as a failure.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-default-failure",
+      "front": "Default `failureThreshold` of a probe?",
+      "back": "3 consecutive failures.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-default-initial",
+      "front": "Default `initialDelaySeconds` of a probe?",
+      "back": "0 seconds.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-success-threshold",
+      "front": "What constraint applies to `successThreshold`?",
+      "back": "Default 1, and it must be 1 for liveness and startup probes. Only readiness may require more consecutive successes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "startup-budget",
+      "front": "How long does a startup probe allow for start-up?",
+      "back": "Roughly `failureThreshold × periodSeconds` (plus `initialDelaySeconds`), for example 30 × 10 s = 300 s.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-level-grace",
+      "front": "What does `terminationGracePeriodSeconds` inside a liveness probe do?",
+      "back": "It overrides the Pod's grace period when a liveness or startup failure kills the container. It is not allowed on readiness probes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "no-probe-default",
+      "front": "How does the kubelet treat a probe kind that a container does not define?",
+      "back": "As always successful. Without a readiness probe, a container is Ready as soon as it starts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "liveness-shallow",
+      "front": "Why should a liveness probe not check a shared database?",
+      "back": "A database outage would fail liveness on every replica at once and restart them all: a cascading failure. Keep liveness local; check dependencies in readiness.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "probe-origin",
+      "front": "From where does the kubelet send `httpGet` and `tcpSocket` probes?",
+      "back": "From the node to the Pod IP. It does not use cluster DNS, and NetworkPolicy always allows traffic from the Pod's own node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+      ]
+    },
+    {
+      "id": "kubectl-explain-probe",
+      "front": "Fastest way to list every probe field and its description in the exam?",
+      "back": "`kubectl explain pod.spec.containers.livenessProbe --recursive` (or without `--recursive` for descriptions).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "readiness-endpoints",
+      "front": "What happens to a Pod's endpoint when its readiness probe fails?",
+      "back": "The Pod's `Ready` condition becomes False and the EndpointSlice controller marks its endpoint not ready, so Services stop sending it new traffic.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+      ]
+    },
+    {
+      "id": "readiness-gates",
+      "front": "What is `spec.readinessGates` for?",
+      "back": "It lists extra Pod condition types, set by external controllers, that must be True before the Pod counts as Ready.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "sidecar-definition",
+      "front": "How do you declare a native sidecar container?",
+      "back": "As an entry in `initContainers` with `restartPolicy: Always`. Stable since v1.33.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+      ]
+    },
+    {
+      "id": "rs-healing",
+      "front": "What does a ReplicaSet do when one of its Pods is deleted?",
+      "back": "It creates a new Pod from its template, with a new name and UID, wherever the scheduler places it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "bare-pod",
+      "front": "Who recreates a bare Pod (no controller) if its node dies?",
+      "back": "Nobody. A Pod is never rescheduled; only a workload controller creates a replacement.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "owner-references",
+      "front": "How does a ReplicaSet record which Pods it owns?",
+      "back": "Each Pod's `metadata.ownerReferences` names the ReplicaSet with `controller: true`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/",
+        "https://kubernetes.io/docs/concepts/architecture/garbage-collection/"
+      ]
+    },
+    {
+      "id": "relabel-quarantine",
+      "front": "How do you take a misbehaving replica out of service but keep it running for debugging?",
+      "back": "Change its selector label (for example `app=api-debug`). The ReplicaSet releases it and creates a replacement; the Service stops routing to it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "scale-down-order",
+      "front": "Which Pods does a ReplicaSet delete first when scaling down?",
+      "back": "Pending or unschedulable Pods, then lower `controller.kubernetes.io/pod-deletion-cost`, then Pods on nodes with more replicas, then the newest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "cascade-orphan",
+      "front": "What does `kubectl delete deployment web --cascade=orphan` leave behind?",
+      "back": "The ReplicaSets and their Pods, without an owner. The default `background` cascade would delete them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/garbage-collection/"
+      ]
+    },
+    {
+      "id": "static-pods",
+      "front": "How do you stop a static Pod such as kube-scheduler on a kubeadm node?",
+      "back": "Move its manifest out of `/etc/kubernetes/manifests`. Deleting the mirror Pod with kubectl has no lasting effect.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "job-backofflimit",
+      "front": "Default `backoffLimit` of a Job?",
+      "back": "6 retries (unless `backoffLimitPerIndex` is set).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+      ]
+    },
+    {
+      "id": "node-lease",
+      "front": "How often does the kubelet renew its node Lease, and where?",
+      "back": "About every 10 seconds, on a Lease named after the node in the `kube-node-lease` namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/",
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "node-monitor-grace",
+      "front": "Default `--node-monitor-grace-period` of the kube-controller-manager?",
+      "back": "50 seconds. After that much silence the node's Ready condition becomes Unknown.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "taint-unreachable",
+      "front": "Which taint does a node with Ready=Unknown get?",
+      "back": "`node.kubernetes.io/unreachable` with NoSchedule and NoExecute effects. Ready=False gives `node.kubernetes.io/not-ready`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "default-toleration",
+      "front": "Which tolerations does the DefaultTolerationSeconds admission plugin add?",
+      "back": "NoExecute tolerations for `node.kubernetes.io/not-ready` and `node.kubernetes.io/unreachable` with `tolerationSeconds: 300`, unless the Pod sets them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "node-loss-total",
+      "front": "With defaults, about how long after a node goes silent are its Deployment Pods replaced?",
+      "back": "About 50 s (grace period) + 300 s (toleration), so roughly six minutes, plus scheduling and start-up time.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "daemonset-tolerations",
+      "front": "Why are DaemonSet Pods not evicted from an unreachable node?",
+      "back": "They get NoExecute tolerations for `unreachable` and `not-ready` without `tolerationSeconds`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "terminating-unreachable",
+      "front": "Why do Pods on an unreachable node stay `Terminating`?",
+      "back": "Deletion completes only when the kubelet confirms the stop or the Node object is deleted. ReplicaSets ignore terminating Pods and create replacements.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/"
+      ]
+    },
+    {
+      "id": "statefulset-at-most-one",
+      "front": "What guarantee makes a StatefulSet wait before recreating a member on a lost node?",
+      "back": "At-most-one semantics: never two Pods with the same identity. The new `db-0` is created only after the old Pod object is gone.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/"
+      ]
+    },
+    {
+      "id": "out-of-service-taint",
+      "front": "What does the `node.kubernetes.io/out-of-service` taint do?",
+      "back": "Applied manually to a confirmed shut-down node, it force deletes Pods without a matching toleration and detaches their volumes immediately.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/"
+      ]
+    },
+    {
+      "id": "pdb-fields",
+      "front": "Which fields define a PodDisruptionBudget?",
+      "back": "`spec.selector` and exactly one of `spec.minAvailable` or `spec.maxUnavailable` (integer or percentage). Optional `spec.unhealthyPodEvictionPolicy`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/configure-pdb/"
+      ]
+    },
+    {
+      "id": "pdb-create",
+      "front": "Imperative command to create a PDB allowing one disruption for `app=web`?",
+      "back": "`kubectl create pdb web --selector=app=web --max-unavailable=1`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_poddisruptionbudget/"
+      ]
+    },
+    {
+      "id": "pdb-healthy",
+      "front": "Which Pods does a PDB count as healthy?",
+      "back": "Pods whose `Ready` condition is True (`status.currentHealthy`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/configure-pdb/"
+      ]
+    },
+    {
+      "id": "pdb-rounding",
+      "front": "How are PDB percentages rounded?",
+      "back": "Up. `minAvailable: \"50%\"` of 7 Pods requires 4; a `maxUnavailable` percentage also rounds up.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/configure-pdb/"
+      ]
+    },
+    {
+      "id": "pdb-unhealthy-policy",
+      "front": "What does `unhealthyPodEvictionPolicy: AlwaysAllow` change?",
+      "back": "Running but not-Ready Pods can be evicted regardless of the budget, so crash-looping apps cannot block drains. The default is `IfHealthyBudget`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/configure-pdb/"
+      ]
+    },
+    {
+      "id": "eviction-codes",
+      "front": "What do 200, 429 and 500 mean from the Eviction API?",
+      "back": "200: evicted. 429: the PDB does not allow it now (or rate limiting). 500: misconfiguration, such as a Pod covered by several PDBs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/"
+      ]
+    },
+    {
+      "id": "pdb-not-covered",
+      "front": "Name three things a PDB does not limit.",
+      "back": "Involuntary disruptions (node failure), direct `kubectl delete pod` or scaling down, and Deployment rolling updates.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/"
+      ]
+    },
+    {
+      "id": "drain-flags",
+      "front": "Which `kubectl drain` flags are usually needed on a node with DaemonSets and emptyDir volumes?",
+      "back": "`--ignore-daemonsets` and `--delete-emptydir-data`. Run `kubectl uncordon NODE` afterwards.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+      ]
+    },
+    {
+      "id": "termination-order",
+      "front": "In what order does the kubelet stop a container on Pod deletion?",
+      "back": "Run `preStop` (if any), send SIGTERM or the image STOPSIGNAL to PID 1, then SIGKILL whatever still runs when `terminationGracePeriodSeconds` (default 30) ends.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "prestop-sleep",
+      "front": "How do you pause 10 seconds before SIGTERM without a sleep binary in the image?",
+      "back": "`lifecycle.preStop.sleep.seconds: 10` (stable since v1.34). The pause counts against the grace period.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/"
+      ]
+    },
+    {
+      "id": "spread-hostname",
+      "front": "Which topology spread constraint spreads replicas across nodes as a hard rule?",
+      "back": "`maxSkew: 1`, `topologyKey: kubernetes.io/hostname`, `whenUnsatisfiable: DoNotSchedule`, plus a `labelSelector` for the Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+      ]
+    }
+  ]
+}

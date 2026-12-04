@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-terminating-on-dead-node",
+    "stem": "A node has been unreachable for ten minutes. Its Deployment Pods show Terminating, and replacement Pods are already Running on other nodes. Why are the old Pods still listed?",
+    "options": [
+      {
+        "id": "unconfirmed",
+        "text": "The deletion was requested, but no kubelet can confirm the containers stopped, so the objects stay Terminating until the node returns or the Node object is deleted"
+      },
+      {
+        "id": "grace",
+        "text": "Their terminationGracePeriodSeconds is longer than ten minutes"
+      },
+      {
+        "id": "pdb-block",
+        "text": "A PodDisruptionBudget is blocking their deletion"
+      },
+      {
+        "id": "finalizer-bug",
+        "text": "A finalizer bug in the ReplicaSet controller"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "unconfirmed",
+    "correct_feedback": "Graceful deletion completes only when the kubelet confirms the stop or the Pod garbage collector removes Pods bound to a deleted Node. The ReplicaSet ignores terminating Pods, so it has already created replacements.",
+    "incorrect_feedback": "This is expected behaviour, not a bug. PDBs only govern the Eviction API, and the taint eviction controller deletes Pods directly; the grace period cannot complete because nothing on the node is answering."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+  ]
+}

@@ -1,0 +1,337 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "deck": "workloads-3-scaling-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Scaling workloads: foundations, metrics and other autoscalers",
+  "cards": [
+    {
+      "id": "feedback-loop",
+      "front": "What defines a closed feedback loop?",
+      "back": "The controller measures the effect of its own action and adjusts: measure, compare with the setpoint, act, measure again.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "loop-parts",
+      "front": "Name the setpoint, sensor, controller and actuator of a CPU-based HPA.",
+      "back": "Setpoint: the utilization target. Sensor: cgroups, kubelet and metrics-server. Controller: the HPA algorithm. Actuator: the scale subresource and the ReplicaSet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/concepts/architecture/controller/"
+      ]
+    },
+    {
+      "id": "dead-band",
+      "front": "Which control technique does the HPA tolerance implement?",
+      "back": "A dead band: errors smaller than the threshold are ignored to avoid reacting to noise.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "hysteresis",
+      "front": "Which HPA feature implements hysteresis?",
+      "back": "The stabilization window, which needs consistent recommendations over time before reversing direction.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "rate-limit",
+      "front": "Which HPA feature implements rate limiting?",
+      "back": "Scaling policies in `behavior`: a maximum number or percentage of Pods per `periodSeconds`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "asymmetry",
+      "front": "Why are default scale-up and scale-down behaviors asymmetric?",
+      "back": "Scaling up late costs errors and latency immediately, so it is fast; scaling down early risks scaling up again, so it waits 300 s.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "flapping",
+      "front": "What is flapping (thrashing) in autoscaling?",
+      "back": "The replica count oscillating because metrics fluctuate or the loop reacts to its own delayed effects.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "loop-delays",
+      "front": "List the main delays in the HPA loop.",
+      "back": "Metric window and scrape interval, the 15 s sync period, scheduling, image pull, container start, readiness and traffic shifting to new Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "littles-law",
+      "front": "State Little's law.",
+      "back": "L = λ × W: average items in a system equal the arrival rate times the average time each spends there.",
+      "references": [
+        "https://doi.org/10.1287/opre.9.3.383"
+      ]
+    },
+    {
+      "id": "littles-example",
+      "front": "Using Little's law, how many requests are in flight at 500 req/s and 40 ms each?",
+      "back": "500 × 0.04 = 20 requests on average.",
+      "references": [
+        "https://doi.org/10.1287/opre.9.3.383"
+      ]
+    },
+    {
+      "id": "utilization-def",
+      "front": "In queueing terms, what is utilization ρ?",
+      "back": "Arrival rate divided by service capacity (λ ÷ μ): the fraction of time the server is busy.",
+      "references": []
+    },
+    {
+      "id": "mm1-latency",
+      "front": "In the M/M/1 model, how does time in system compare with service time at 50% and 90% utilization?",
+      "back": "It is 1 ÷ (1 − ρ) times the service time: 2× at 50% and 10× at 90%.",
+      "references": []
+    },
+    {
+      "id": "cpu-rate",
+      "front": "Why is container CPU usage a rate?",
+      "back": "The kernel keeps a cumulative CPU-time counter (`usage_usec` in `cpu.stat`); usage is its change per second over a window, in cores.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "millicores",
+      "front": "What does 250m CPU mean?",
+      "back": "A quarter of one CPU (core or hyper-thread): 0.25 CPU seconds per second.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "request-cgroup",
+      "front": "Which cgroup v2 setting does a CPU request influence?",
+      "back": "`cpu.weight`, the container's relative share of CPU when the node is contended.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "limit-cgroup",
+      "front": "Which cgroup v2 file enforces a CPU limit, and what does 500m look like?",
+      "back": "`cpu.max`, as quota and period: `50000 100000`, 50 ms of CPU per 100 ms.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "throttling-counters",
+      "front": "Which cgroup v2 counters show CPU throttling?",
+      "back": "`nr_throttled` and `throttled_usec` in `cpu.stat`.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "working-set",
+      "front": "How is a container's memory working set roughly computed?",
+      "back": "Memory charged to the cgroup minus reclaimable inactive file cache, measured at the scrape instant.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "memory-limit",
+      "front": "What happens when a container exceeds its memory limit (`memory.max`)?",
+      "back": "The kernel OOM-kills a process in the container; memory cannot be throttled like CPU.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "metrics-path",
+      "front": "Trace resource metrics from the kernel to an HPA.",
+      "back": "cgroups → kubelet `/metrics/resource` → metrics-server (about every 15 s) → APIService `v1beta1.metrics.k8s.io` → kube-apiserver → HPA controller and kubectl top.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "apiservice-check",
+      "front": "Which command first tells you whether the Metrics API is served?",
+      "back": "`kubectl get apiservice v1beta1.metrics.k8s.io`; AVAILABLE must be True. describe shows reasons such as `MissingEndpoints` or `FailedDiscoveryCheck`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/"
+      ]
+    },
+    {
+      "id": "metrics-server-scope",
+      "front": "Should metrics-server feed dashboards and alerting?",
+      "back": "No. It keeps only the latest samples for autoscaling and kubectl top; use a monitoring system such as Prometheus for history.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "insecure-tls",
+      "front": "What does metrics-server `--kubelet-insecure-tls` do, and when is it acceptable?",
+      "back": "It skips verification of kubelet serving certificates. Acceptable only in disposable labs such as kind.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "top-containers",
+      "front": "Which command shows per-container CPU and memory in a namespace, sorted by memory?",
+      "back": "`kubectl -n NS top pods --containers --sort-by=memory`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "custom-metrics-apis",
+      "front": "Which API groups serve custom and external metrics to the HPA?",
+      "back": "`custom.metrics.k8s.io` (Pods and Object metrics) and `external.metrics.k8s.io` (External metrics), provided by adapters.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "rs-scale-down-order",
+      "front": "In which order does a ReplicaSet pick Pods to delete on scale-down?",
+      "back": "Pending/unscheduled first, then lower `pod-deletion-cost`, then Pods on nodes with more replicas, then newer Pods; ties are random.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "pdb-not-scale",
+      "front": "Does a PodDisruptionBudget limit HPA scale-down?",
+      "back": "No. Scale-down deletes Pods through the ReplicaSet; PDBs only constrain evictions, such as node drains.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/"
+      ]
+    },
+    {
+      "id": "statefulset-order",
+      "front": "How does a StatefulSet with OrderedReady scale down?",
+      "back": "From the highest ordinal down, one Pod at a time; PVCs are retained by default (`whenScaled: Retain`).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+        "https://kubernetes.io/docs/tasks/run-application/scale-stateful-set/"
+      ]
+    },
+    {
+      "id": "crd-scale",
+      "front": "What lets an HPA scale a custom resource?",
+      "back": "A `subresources.scale` block in its CRD with `specReplicasPath`, `statusReplicasPath` and `labelSelectorPath`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/"
+      ]
+    },
+    {
+      "id": "vpa-addon",
+      "front": "Is the VerticalPodAutoscaler built into Kubernetes?",
+      "back": "No. It is an add-on from kubernetes/autoscaler: a CRD (`autoscaling.k8s.io/v1`), a recommender, an updater and an admission webhook.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/",
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/"
+      ]
+    },
+    {
+      "id": "vpa-modes",
+      "front": "Name the VPA update modes.",
+      "back": "`Off` (recommend only), `Initial` (at Pod creation), `Recreate` (evict and recreate), `InPlaceOrRecreate` (resize, fall back to eviction); `Auto` is a deprecated alias for `Recreate`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "vpa-hpa-conflict",
+      "front": "Why should a VPA and an HPA not both act on CPU for one workload?",
+      "back": "The VPA changes the request that the HPA uses as the denominator of utilization, so each controller disturbs the other.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/",
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "inplace-resize",
+      "front": "How do you resize a running Pod's CPU in place, and since when is it stable?",
+      "back": "`kubectl patch pod NAME --subresource resize --patch ...`; stable since Kubernetes 1.35.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-policy",
+      "front": "What does a container's `resizePolicy` decide?",
+      "back": "Per resource, whether a resize is applied live (`NotRequired`, default) or needs a container restart (`RestartContainer`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-qos",
+      "front": "Can an in-place resize change a Pod's QoS class?",
+      "back": "No. The QoS class is fixed at creation and the new values must respect it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "node-autoscaling",
+      "front": "What triggers node provisioning by Cluster Autoscaler or Karpenter?",
+      "back": "Pods that cannot be scheduled because no node satisfies their requests and constraints.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/"
+      ]
+    },
+    {
+      "id": "keda",
+      "front": "What does KEDA add to Kubernetes autoscaling?",
+      "back": "Event-driven scaling from sources such as queues or schedules. It serves external metrics, manages an HPA and activates workloads from zero.",
+      "references": [
+        "https://keda.sh/docs/latest/concepts/",
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/"
+      ]
+    },
+    {
+      "id": "cluster-proportional",
+      "front": "What does the Cluster Proportional Autoscaler scale on?",
+      "back": "The number of schedulable nodes and cores, for workloads such as cluster DNS.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/"
+      ]
+    },
+    {
+      "id": "prescale",
+      "front": "How do you prepare an autoscaled service for a known traffic step?",
+      "back": "Raise `minReplicas` ahead of time and lower it afterwards, because the loop reacts only after load arrives.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "alert-limited",
+      "front": "Which HPA condition should page you when sustained?",
+      "back": "`ScalingLimited=True` with `TooManyReplicas`: demand exceeds `maxReplicas`. Also `ScalingActive=False`: autoscaling is not working.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+      ]
+    }
+  ]
+}

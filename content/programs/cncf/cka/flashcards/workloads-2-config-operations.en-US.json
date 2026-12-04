@@ -1,0 +1,375 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-2",
+  "deck": "workloads-2-config-operations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "ConfigMaps and Secrets: operations, security and foundations",
+  "cards": [
+    {
+      "id": "createcontainerconfigerror",
+      "front": "What does Pod status `CreateContainerConfigError` usually mean?",
+      "back": "A required ConfigMap, Secret or key referenced by `env` or `envFrom` is missing in the Pod's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "failedmount",
+      "front": "A Pod sits in ContainerCreating with a FailedMount event naming a ConfigMap. What is wrong?",
+      "back": "The volume's ConfigMap (or a listed key) does not exist. Create it; the kubelet retries automatically.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "missing-key-message",
+      "front": "Which event message indicates a misspelled ConfigMap key in env?",
+      "back": "`couldn't find key KEY in ConfigMap NAMESPACE/NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "static-pods",
+      "front": "Can static Pods use ConfigMaps or Secrets?",
+      "back": "No. The kubelet runs them without API objects; use hostPath files instead.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "pod-env-immutable",
+      "front": "Can you edit `env` of a running Pod?",
+      "back": "No. Recreate it, for example with `kubectl replace --force -f pod.yaml`, or change the controller's template.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "verify-env",
+      "front": "How do you check the environment a container actually has?",
+      "back": "`kubectl exec POD -- env` (or `printenv`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "describe-env-source",
+      "front": "What does `kubectl describe pod` show for a variable from a Secret?",
+      "back": "Its source, such as `<set to the key 'password' in secret 'db-cred'>`, not the value.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "etcd-plaintext",
+      "front": "How are Secrets stored in etcd by default?",
+      "back": "Unencrypted. Encryption at rest must be configured on kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "encryption-flag",
+      "front": "Which kube-apiserver flag enables encryption at rest?",
+      "back": "`--encryption-provider-config`, pointing at an `EncryptionConfiguration` file.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "first-provider",
+      "front": "In an EncryptionConfiguration, which provider encrypts new writes?",
+      "back": "The first one in the list. Others are tried in order on reads.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "rewrite-secrets",
+      "front": "How do you encrypt Secrets that existed before encryption at rest was enabled?",
+      "back": "Rewrite them: `kubectl get secrets -A -o json | kubectl replace -f -`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "kms-v2",
+      "front": "Why prefer the `kms` provider over `aescbc` in production?",
+      "back": "Envelope encryption: data keys are encrypted by a key that stays in an external KMS, not in a file on the control plane.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "list-secrets-risk",
+      "front": "What does `list` on secrets grant?",
+      "back": "Every Secret's full content in scope, not just names. The same applies to `watch`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/",
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "create-pod-risk",
+      "front": "Why can anyone who creates Pods in a namespace read its Secrets?",
+      "back": "A Pod can mount or export any Secret in its namespace, and the creator controls the container.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "node-scope",
+      "front": "Which Secrets does a kubelet receive?",
+      "back": "Only those needed by Pods on its node; the Node authorizer enforces it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "tmpfs-secret",
+      "front": "Where does the kubelet store Secret volume data on the node?",
+      "back": "On tmpfs, in memory, so it is not written to durable storage; it is deleted when the Pod goes away.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "privileged-risk",
+      "front": "What can a `privileged: true` container read regarding Secrets?",
+      "back": "Every Secret used by any Pod on its node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "resource-names",
+      "front": "How do you restrict a Role to one Secret?",
+      "back": "Use `resourceNames: [NAME]` with the `get` verb.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "quota-count",
+      "front": "Which object limits how many Secrets a namespace can hold?",
+      "back": "A ResourceQuota with an object count such as `secrets: \"100\"` or `count/secrets`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "sa-token-no-auto",
+      "front": "Does Kubernetes v1.37 create a token Secret for each ServiceAccount?",
+      "back": "No, not since v1.24. Pods get short-lived tokens through a projected `serviceAccountToken` volume.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/",
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "kube-root-ca",
+      "front": "What is the `kube-root-ca.crt` ConfigMap found in every namespace?",
+      "back": "The cluster CA certificate under key `ca.crt`, published so workloads can verify the API server.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "dotfile",
+      "front": "What happens with a Secret key such as `.htpasswd` in a volume?",
+      "back": "It becomes a hidden dotfile; list it with `ls -a`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "How do you look up volume or env fields during the exam?",
+      "back": "`kubectl explain pod.spec.volumes.secret` or `kubectl explain pod.spec.containers.env.valueFrom`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "twelve-factor",
+      "front": "What does the Twelve-Factor App say about configuration?",
+      "back": "Store config, everything that varies between deploys, in the environment, strictly separated from code, so the same build runs everywhere.",
+      "references": [
+        "https://12factor.net/config"
+      ]
+    },
+    {
+      "id": "execve-envp",
+      "front": "Which system call hands a new program its arguments and environment?",
+      "back": "`execve(pathname, argv, envp)`. The environment is copied in at that moment.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/execve.2.html"
+      ]
+    },
+    {
+      "id": "env-copy",
+      "front": "Can a parent process change a running child's environment?",
+      "back": "No. Each process holds its own copy; only the process itself can change it.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/environ.7.html",
+        "https://man7.org/linux/man-pages/man2/execve.2.html"
+      ]
+    },
+    {
+      "id": "proc-environ",
+      "front": "What does `/proc/PID/environ` show?",
+      "back": "The process's initial environment as NUL-separated `NAME=value` strings; it does not reflect later changes made by the process.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc.5.html"
+      ]
+    },
+    {
+      "id": "env-name-equals",
+      "front": "Which character can never appear in an environment variable name?",
+      "back": "`=`, because the C library splits `NAME=value` at the first `=`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/environ.7.html"
+      ]
+    },
+    {
+      "id": "shell-names",
+      "front": "Which variable names can a POSIX shell expand with `$NAME`?",
+      "back": "Names made of letters, digits and underscores that do not start with a digit.",
+      "references": [
+        "https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap08.html"
+      ]
+    },
+    {
+      "id": "reload-models",
+      "front": "Name three ways a program can pick up a changed config file.",
+      "back": "Reread at restart, reload on a signal such as SIGHUP, or watch the file (inotify or polling).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/inotify.7.html"
+      ]
+    },
+    {
+      "id": "inotify-dir",
+      "front": "Why should a hot-reloading program watch the directory, not the config file?",
+      "back": "Kubernetes swaps a symlink to a new inode; a watch on the old file inode misses later updates.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/inotify.7.html"
+      ]
+    },
+    {
+      "id": "rename-atomic",
+      "front": "What does rename(2) guarantee when replacing an existing name on one filesystem?",
+      "back": "Atomic replacement: lookups see the old target or the new one, never neither or a partial file.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/rename.2.html"
+      ]
+    },
+    {
+      "id": "data-symlink",
+      "front": "What is `..data` in a ConfigMap volume?",
+      "back": "A symlink to the current timestamped directory. Each key is a symlink through `..data`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "swap-steps",
+      "front": "What are the four steps of the kubelet's atomic volume update?",
+      "back": "Write a new timestamped directory, point `..data_tmp` at it, rename it over `..data`, delete the old directory.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/rename.2.html",
+        "https://man7.org/linux/man-pages/man7/symlink.7.html"
+      ]
+    },
+    {
+      "id": "bind-mount-subpath",
+      "front": "Why does a subPath mount stay stale?",
+      "back": "It bind-mounts the single file resolved at container start; later symlink swaps do not affect that bound file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#using-subpath"
+      ]
+    },
+    {
+      "id": "tmpfs-def",
+      "front": "What is tmpfs?",
+      "back": "A memory-backed filesystem; its contents never reach a block device and vanish when it is unmounted.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/tmpfs.5.html"
+      ]
+    },
+    {
+      "id": "base64-mechanics",
+      "front": "How does base64 encode data?",
+      "back": "Every 3 bytes (24 bits) become 4 characters from a 64-character alphabet; `=` pads the last group.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4648"
+      ]
+    },
+    {
+      "id": "base64-overhead",
+      "front": "How much larger is base64 output than its input?",
+      "back": "About one third larger: 4 characters per 3 bytes.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4648"
+      ]
+    },
+    {
+      "id": "base64-example",
+      "front": "What is `admin` in base64, and with a trailing newline?",
+      "back": "`YWRtaW4=` and `YWRtaW4K`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4648"
+      ]
+    },
+    {
+      "id": "encoding-vs-encryption",
+      "front": "What is the difference between encoding and encryption?",
+      "back": "Encoding is reversible by anyone; encryption needs a key. Base64 is only encoding.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4648",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "envelope-encryption",
+      "front": "What is envelope encryption?",
+      "back": "Data is encrypted with a data key (DEK), and the DEK is encrypted with a key-encryption key (KEK) held by a KMS.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "echo-n",
+      "front": "How do you encode a value without a trailing newline?",
+      "back": "`echo -n 'value' | base64` or `printf '%s' 'value' | base64`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configmap-secret/managing-secret-using-kubectl/"
+      ]
+    },
+    {
+      "id": "ln-sfn",
+      "front": "Why is the safe symlink swap `ln -s new tmp && mv -T tmp current` rather than `ln -sfn new current`?",
+      "back": "`mv -T` renames atomically; `ln -sfn` may remove the old link before creating the new one.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/rename.2.html",
+        "https://man7.org/linux/man-pages/man7/symlink.7.html"
+      ]
+    },
+    {
+      "id": "env-leak",
+      "front": "Why are environment variables a risky channel for secrets?",
+      "back": "They are inherited by child processes and often appear in logs, crash reports and debug pages.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    }
+  ]
+}

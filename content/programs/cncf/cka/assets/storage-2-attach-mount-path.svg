@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 430" role="img" aria-labelledby="title desc">
+  <title id="title">How a block volume and a network filesystem reach a container</title>
+  <desc id="desc">A block volume is attached to one node, formatted and mounted once at a global path, then bind mounted into the Pod directory and the container. A network filesystem has no attach step: the kubelet mounts the export over the network directly into each Pod's volume directory, so many nodes can write while the server coordinates access.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="10" y="40" font-weight="700">Block storage: one kernel owns the filesystem, so ReadWriteOnce</text>
+
+    <rect x="10" y="60" width="160" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="22" y="84" font-weight="700">Backend disk</text>
+    <text x="22" y="106" font-size="13" fill="#6b7280">a raw block device</text>
+    <text x="22" y="124" font-size="13" fill="#6b7280">in a SAN or cloud</text>
+
+    <rect x="195" y="60" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="207" y="84" font-weight="700">1. Attach</text>
+    <text x="207" y="106" font-size="13" fill="#6b7280">disk appears on one</text>
+    <text x="207" y="124" font-size="13" fill="#6b7280">node as /dev/sdb</text>
+    <text x="207" y="142" font-size="13" fill="#6b7280">(VolumeAttachment)</text>
+
+    <rect x="380" y="60" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="392" y="84" font-weight="700">2. Stage</text>
+    <text x="392" y="106" font-size="13" fill="#6b7280">mkfs if empty, then</text>
+    <text x="392" y="124" font-size="13" fill="#6b7280">mount once per node</text>
+    <text x="392" y="142" font-size="13" fill="#6b7280">at a global path</text>
+
+    <rect x="565" y="60" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="577" y="84" font-weight="700">3. Publish</text>
+    <text x="577" y="106" font-size="13" fill="#6b7280">bind mount into</text>
+    <text x="577" y="124" font-size="13" fill="#6b7280">/var/lib/kubelet/</text>
+    <text x="577" y="142" font-size="13" fill="#6b7280">pods/UID/volumes</text>
+
+    <rect x="750" y="60" width="160" height="96" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="762" y="84" font-weight="700">Container</text>
+    <text x="762" y="106" font-size="13" fill="#6b7280">runtime mounts the</text>
+    <text x="762" y="124" font-size="13" fill="#6b7280">Pod dir at /data in</text>
+    <text x="762" y="142" font-size="13" fill="#6b7280">its mount namespace</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M171 108 L192 108" marker-end="url(#arrow)"/>
+      <path d="M356 108 L377 108" marker-end="url(#arrow)"/>
+      <path d="M541 108 L562 108" marker-end="url(#arrow)"/>
+      <path d="M726 108 L747 108" marker-end="url(#arrow)"/>
+    </g>
+
+    <text x="10" y="222" font-weight="700">Network filesystem: the server arbitrates access, so ReadWriteMany is possible</text>
+
+    <rect x="10" y="242" width="160" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="22" y="266" font-weight="700">NFS server</text>
+    <text x="22" y="288" font-size="13" fill="#6b7280">exports a directory</text>
+    <text x="22" y="306" font-size="13" fill="#6b7280">over TCP 2049</text>
+
+    <rect x="195" y="242" width="160" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="207" y="266" font-weight="700" fill="#6b7280">No attach</text>
+    <text x="207" y="288" font-size="13" fill="#6b7280">nothing is handed</text>
+    <text x="207" y="306" font-size="13" fill="#6b7280">to a single node</text>
+
+    <rect x="380" y="242" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="392" y="266" font-weight="700">Mount</text>
+    <text x="392" y="288" font-size="13" fill="#6b7280">kubelet mounts the</text>
+    <text x="392" y="306" font-size="13" fill="#6b7280">export straight into</text>
+    <text x="392" y="324" font-size="13" fill="#6b7280">the Pod volume dir</text>
+
+    <rect x="565" y="242" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="577" y="266" font-weight="700">Repeat per Pod</text>
+    <text x="577" y="288" font-size="13" fill="#6b7280">on any node; every</text>
+    <text x="577" y="306" font-size="13" fill="#6b7280">mount shows the same</text>
+    <text x="577" y="324" font-size="13" fill="#6b7280">server-side tree</text>
+
+    <rect x="750" y="242" width="160" height="96" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="762" y="266" font-weight="700">Containers</text>
+    <text x="762" y="288" font-size="13" fill="#6b7280">on many nodes read</text>
+    <text x="762" y="306" font-size="13" fill="#6b7280">and write the same</text>
+    <text x="762" y="324" font-size="13" fill="#6b7280">files</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M171 290 L192 290" marker-end="url(#arrow)"/>
+      <path d="M356 290 L377 290" marker-end="url(#arrow)"/>
+      <path d="M541 290 L562 290" marker-end="url(#arrow)"/>
+      <path d="M726 290 L747 290" marker-end="url(#arrow)"/>
+    </g>
+
+    <text x="470" y="380" text-anchor="middle" font-size="13" fill="#c2410c">Two nodes mounting one ext4 or XFS device read-write corrupt it: each kernel caches metadata the other cannot see.</text>
+    <text x="470" y="404" text-anchor="middle" font-size="13" fill="#6b7280">The attach step is where Kubernetes refuses a second node for a ReadWriteOnce block volume (Multi-Attach error).</text>
+  </g>
+</svg>

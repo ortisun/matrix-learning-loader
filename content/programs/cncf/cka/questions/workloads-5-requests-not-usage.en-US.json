@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-requests-not-usage",
+    "stem": "`kubectl top node worker-1` shows 8% CPU usage, yet a new Pod requesting 500m CPU is Pending with `Insufficient cpu` for that node. Why?",
+    "options": [
+      {
+        "id": "requests",
+        "text": "The scheduler compares the sum of requests already on the node with its allocatable CPU, not live usage"
+      },
+      {
+        "id": "metrics",
+        "text": "kubectl top is stale; the scheduler sees real usage near 100%"
+      },
+      {
+        "id": "limits",
+        "text": "The scheduler adds up the CPU limits of the Pods on the node"
+      },
+      {
+        "id": "throttle",
+        "text": "The node is being throttled by its cgroup"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "requests",
+    "correct_feedback": "Placement is bookkeeping: NodeResourcesFit checks that the new Pod's requests fit into allocatable minus the requests of Pods already bound. Idle Pods with large requests make a node full.",
+    "incorrect_feedback": "The scheduler never uses live metrics or limits for fit; it sums requests against allocatable. That is why an idle node can be full. Lower over-sized requests or add capacity."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+  ]
+}

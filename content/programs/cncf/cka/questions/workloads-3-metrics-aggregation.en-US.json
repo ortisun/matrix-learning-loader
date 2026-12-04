@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-metrics-aggregation",
+    "stem": "Why can kubectl get --raw /apis/metrics.k8s.io/v1beta1/pods work even though metrics-server is just a Deployment in kube-system?",
+    "options": [
+      {
+        "id": "crd",
+        "text": "metrics-server installs a CustomResourceDefinition named pods.metrics.k8s.io and stores samples in etcd"
+      },
+      {
+        "id": "builtin",
+        "text": "The metrics.k8s.io group is compiled into the kube-apiserver and served from memory"
+      },
+      {
+        "id": "aggregation",
+        "text": "An APIService registers metrics-server with the API aggregation layer, so the kube-apiserver proxies that group to it"
+      },
+      {
+        "id": "ingress",
+        "text": "An Ingress rule routes /apis/metrics.k8s.io to the metrics-server Service"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "aggregation",
+    "correct_feedback": "The aggregation layer lets an extension API server own an API group. The APIService v1beta1.metrics.k8s.io points the kube-apiserver at the metrics-server Service, and the kube-apiserver proxies authenticated requests to it.",
+    "incorrect_feedback": "Metrics are not a CRD and are not written to etcd; that would overload it. The kube-apiserver does not compute usage itself, and API requests never pass through an Ingress."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+  ]
+}

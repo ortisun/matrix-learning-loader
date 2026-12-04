@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-leader-election-renew",
+    "stem": "On a highly available control plane, why is --leader-elect-renew-deadline (10s) shorter than --leader-elect-lease-duration (15s) for kube-controller-manager?",
+    "options": [
+      {
+        "id": "etcd",
+        "text": "Because etcd only accepts writes every 10 seconds"
+      },
+      {
+        "id": "faster",
+        "text": "So that leaders change every 10 seconds to balance load"
+      },
+      {
+        "id": "random",
+        "text": "It is arbitrary; the values could be swapped without effect"
+      },
+      {
+        "id": "fence",
+        "text": "So that a leader that cannot renew stops acting before any standby is allowed to take over, avoiding two active leaders"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fence",
+    "correct_feedback": "A leader that cannot renew its Lease within the renew deadline gives up leadership before the lease duration has passed, which is the earliest moment another candidate may acquire it. The gap prevents overlapping leaders.",
+    "incorrect_feedback": "Leaders do not rotate on a schedule, etcd has no such write interval, and swapping the values would allow a stalled leader to keep acting after a new one has started."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/architecture/leases/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+  ]
+}

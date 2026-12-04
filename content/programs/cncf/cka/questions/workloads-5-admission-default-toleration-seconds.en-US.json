@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-5-admission-default-toleration-seconds",
+    "stem": "A worker node loses power. Its Pods are only replaced on other nodes about five minutes later, although none of the manifests mention tolerations. Why?",
+    "options": [
+      {
+        "id": "node-monitor",
+        "text": "The node controller waits five minutes before marking the node NotReady"
+      },
+      {
+        "id": "pdb",
+        "text": "PodDisruptionBudgets delay the eviction by five minutes"
+      },
+      {
+        "id": "kubelet-grace",
+        "text": "The kubelet on the dead node needs five minutes to stop the containers"
+      },
+      {
+        "id": "default-toleration",
+        "text": "Admission added NoExecute tolerations for not-ready and unreachable with tolerationSeconds 300 to every Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "default-toleration",
+    "correct_feedback": "The DefaultTolerationSeconds admission plug-in adds tolerations for node.kubernetes.io/not-ready and node.kubernetes.io/unreachable with tolerationSeconds 300 to Pods that do not set their own, so the Pods stay bound for five minutes after the taint appears.",
+    "incorrect_feedback": "The delay comes from tolerations that admission added: DefaultTolerationSeconds gives Pods 300-second NoExecute tolerations for the not-ready and unreachable taints. The node is marked unreachable much sooner, PDBs do not govern taint-based eviction, and a powered-off kubelet cannot do anything."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}

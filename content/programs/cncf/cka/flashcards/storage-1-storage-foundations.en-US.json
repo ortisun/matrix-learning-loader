@@ -1,0 +1,205 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "deck": "storage-1-storage-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Storage foundations: devices, mounts and CSI",
+  "cards": [
+    {
+      "id": "block-vs-file",
+      "front": "What is the difference between block and file storage?",
+      "back": "Block storage gives a node a raw device of numbered blocks that it must format with a filesystem. File storage gives nodes a shared filesystem served over a protocol such as NFS or SMB.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "single-writer-fs",
+      "front": "Why can an ext4 or XFS block volume be mounted read-write by only one node?",
+      "back": "These filesystems assume a single host. Two nodes would cache and update metadata independently, allocate the same blocks and corrupt the filesystem.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "bind-mount",
+      "front": "What is a bind mount?",
+      "back": "Making an existing directory visible at a second path (`mount --bind`). No data is copied; both paths are the same directory. CSI publishes volumes into Pods this way.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/mount_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "mount-namespace",
+      "front": "Why does a container not see the node's mounts?",
+      "back": "Each container runs in its own mount namespace with its own mount table. Volumes are mounted into that namespace at `mountPath`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/mount_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "mount-propagation",
+      "front": "Which `mountPropagation` values does a volume mount support?",
+      "back": "`None` (default), `HostToContainer` and `Bidirectional`. CSI node plugins need `Bidirectional` on the kubelet directory.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "throughput-formula",
+      "front": "How are throughput and IOPS related?",
+      "back": "Throughput = IOPS x I/O size. For example 16,000 IOPS of 4 KiB is 64,000 KiB/s, about 62.5 MiB/s.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "littles-law",
+      "front": "What does Little's law say about storage performance?",
+      "back": "IOPS is roughly queue depth divided by latency. One request in flight at 1 ms latency gives at most about 1,000 IOPS.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "zonal-disk",
+      "front": "Why does a zonal disk constrain where its Pod runs?",
+      "back": "It can only be attached to machines in its zone. The PV records this in `spec.nodeAffinity`, and the scheduler places Pods accordingly.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes-csi.github.io/docs/topology.html"
+      ]
+    },
+    {
+      "id": "topology-labels",
+      "front": "Which well-known node labels describe topology for storage?",
+      "back": "`topology.kubernetes.io/region` and `topology.kubernetes.io/zone`. CSI drivers may also report their own topology keys.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/",
+        "https://kubernetes-csi.github.io/docs/topology.html"
+      ]
+    },
+    {
+      "id": "csi-services",
+      "front": "Which three gRPC services does the CSI specification define?",
+      "back": "Identity (`GetPluginInfo`, `Probe`), Controller (`CreateVolume`, `ControllerPublishVolume`, ...) and Node (`NodeStageVolume`, `NodePublishVolume`, ...).",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "csi-call-order",
+      "front": "In which order are CSI calls made to bring a new volume to a Pod?",
+      "back": "`CreateVolume`, `ControllerPublishVolume` (attach), `NodeStageVolume` (format and mount once per node), `NodePublishVolume` (bind mount into the Pod). Teardown reverses them.",
+      "references": [
+        "https://github.com/container-storage-interface/spec/blob/master/spec.md"
+      ]
+    },
+    {
+      "id": "external-provisioner",
+      "front": "What does the external-provisioner sidecar do?",
+      "back": "Watches claims whose class names its driver, calls `CreateVolume` and `DeleteVolume`, and creates or deletes the PV objects.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/external-provisioner.html"
+      ]
+    },
+    {
+      "id": "external-attacher",
+      "front": "What does the external-attacher sidecar do?",
+      "back": "Watches `VolumeAttachment` objects and calls `ControllerPublishVolume` or `ControllerUnpublishVolume` to attach or detach volumes.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/external-attacher.html"
+      ]
+    },
+    {
+      "id": "external-resizer",
+      "front": "Which sidecar handles claim expansion on the controller side?",
+      "back": "The external-resizer, which calls `ControllerExpandVolume` when a claim's requested size grows.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/sidecar-containers.html"
+      ]
+    },
+    {
+      "id": "node-driver-registrar",
+      "front": "What does node-driver-registrar do?",
+      "back": "It registers the CSI node plugin's socket with the kubelet through the plugin registration directory, so the kubelet can call the node service.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/node-driver-registrar.html"
+      ]
+    },
+    {
+      "id": "volumeattachment",
+      "front": "Who creates `VolumeAttachment` objects?",
+      "back": "The attach/detach controller in kube-controller-manager, for drivers that require attachment.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/external-attacher.html"
+      ]
+    },
+    {
+      "id": "attach-required",
+      "front": "What does `attachRequired: false` in a CSIDriver object mean?",
+      "back": "The driver has no attach step (typical for NFS), so Kubernetes skips `ControllerPublishVolume` and creates no `VolumeAttachment`.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/csi-driver-object.html"
+      ]
+    },
+    {
+      "id": "csinode",
+      "front": "What does a CSINode object show?",
+      "back": "Which CSI drivers are registered on a node, their node ID, `topologyKeys`, and the per-node volume limit in `allocatable.count`. The kubelet creates it.",
+      "references": [
+        "https://kubernetes-csi.github.io/docs/csi-node-object.html"
+      ]
+    },
+    {
+      "id": "max-volume-count",
+      "front": "What does the scheduler message `node(s) exceed max volume count` mean?",
+      "back": "The node has reached the number of volumes its driver can attach, as reported in `CSINode` `allocatable.count`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-limits/"
+      ]
+    },
+    {
+      "id": "multi-attach",
+      "front": "What does `Multi-Attach error ... Volume is already exclusively attached to one node` mean?",
+      "back": "A single-node volume is still attached to another node, often after a node failure. It must be detached before the new Pod can use it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+      ]
+    },
+    {
+      "id": "capacity-tracking",
+      "front": "What is storage capacity tracking?",
+      "back": "With `storageCapacity: true` in the CSIDriver, the external-provisioner publishes `CSIStorageCapacity` objects, and the scheduler avoids nodes whose topology lacks space for a claim.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/storage-capacity/"
+      ]
+    },
+    {
+      "id": "local-path-capacity",
+      "front": "Does the local-path-provisioner enforce the requested size?",
+      "back": "No. It creates a directory on the node; the claim size is ignored, and `df` shows the node's filesystem.",
+      "references": [
+        "https://github.com/rancher/local-path-provisioner"
+      ]
+    },
+    {
+      "id": "volume-stats-metrics",
+      "front": "Which kubelet metrics show how full a mounted volume is?",
+      "back": "`kubelet_volume_stats_used_bytes` and `kubelet_volume_stats_capacity_bytes`, labelled by namespace and claim.",
+      "references": [
+        "https://kubernetes.io/docs/reference/instrumentation/metrics/"
+      ]
+    },
+    {
+      "id": "crash-consistent",
+      "front": "What is a crash-consistent snapshot?",
+      "back": "A point-in-time copy taken without coordinating with the application, equivalent to a power loss. Application-consistent snapshots need the application to flush and pause first.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volume-snapshots/"
+      ]
+    }
+  ]
+}

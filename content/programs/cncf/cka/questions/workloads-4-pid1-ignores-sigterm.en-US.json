@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-4-pid1-ignores-sigterm",
+    "stem": "Every deletion of a Pod takes exactly 30 seconds, and the container's last exit code is 137 without OOMKilled. The image starts the server from a shell script without exec, and neither the shell nor the script installs a signal handler. What is the most likely cause?",
+    "options": [
+      {
+        "id": "network",
+        "text": "The API server takes 30 seconds to update EndpointSlices"
+      },
+      {
+        "id": "pid1",
+        "text": "PID 1 in the container has no SIGTERM handler, so the signal is ignored and the runtime sends SIGKILL when the grace period ends"
+      },
+      {
+        "id": "probe",
+        "text": "The liveness probe kills the container during termination"
+      },
+      {
+        "id": "oom",
+        "text": "The container exceeds its memory limit during shutdown"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pid1",
+    "correct_feedback": "The kernel delivers signals to a namespace's PID 1 only if it installed a handler. A process that ignores SIGTERM can only be stopped by SIGKILL at the end of the grace period, which produces exit code 137 and slow deletions.",
+    "incorrect_feedback": "An OOM kill would set the OOMKilled reason, probes are not what ends a deleted Pod, and EndpointSlice updates run in parallel with shutdown and do not delay the container's exit."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+  ]
+}

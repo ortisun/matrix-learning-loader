@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "workloads-3-metrics-apiservice-check",
+    "stem": "An HPA shows cpu: <unknown>/60% and kubectl top pods fails with \"Metrics API not available\". What is the most direct next check?",
+    "options": [
+      {
+        "id": "kcm-restart",
+        "text": "Restart kube-controller-manager to reset the HPA controller"
+      },
+      {
+        "id": "apiservice",
+        "text": "kubectl get apiservice v1beta1.metrics.k8s.io, then the metrics-server Pod and its logs"
+      },
+      {
+        "id": "recreate-hpa",
+        "text": "Delete and recreate the HPA"
+      },
+      {
+        "id": "kubelet-logs",
+        "text": "Read the kubelet logs on the control plane node only"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "apiservice",
+    "correct_feedback": "Both kubectl top and the HPA read the metrics.k8s.io API, which the aggregation layer forwards to metrics-server. The APIService status shows whether that backend is available and why not, for example MissingEndpoints or FailedDiscoveryCheck.",
+    "incorrect_feedback": "The HPA itself is fine; it simply has no data. Restarting the controller or recreating the HPA changes nothing while the Metrics API is unavailable, and a single kubelet log does not explain a cluster-wide API failure."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+    "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+  ]
+}

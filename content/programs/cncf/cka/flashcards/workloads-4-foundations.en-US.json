@@ -1,0 +1,240 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "deck": "workloads-4-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Processes, signals and failure detection",
+  "cards": [
+    {
+      "id": "exit-status",
+      "front": "What exit status means success for a Linux process?",
+      "back": "0. Any non-zero value (1–255) means failure by convention.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/wait.2.html"
+      ]
+    },
+    {
+      "id": "signal-exit-code",
+      "front": "How do shells and container runtimes encode death by signal n in an exit code?",
+      "back": "128 + n. For example 137 = SIGKILL (9) and 143 = SIGTERM (15).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "exit-137",
+      "front": "Two common causes of exit code 137 in Kubernetes?",
+      "back": "An OOM kill (`reason: OOMKilled`) or SIGKILL after the grace period because SIGTERM was ignored.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "exit-127",
+      "front": "What does exit code 127 usually mean?",
+      "back": "Command not found: a typo in `command`, a missing binary, or a wrong `PATH`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "sigkill-uncatchable",
+      "front": "Which two signals cannot be caught, blocked or ignored?",
+      "back": "SIGKILL and SIGSTOP.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "sigterm-meaning",
+      "front": "What is SIGTERM for?",
+      "back": "A polite request to terminate. A process can handle it to drain work and exit cleanly. Default action: terminate.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/signal.7.html"
+      ]
+    },
+    {
+      "id": "pid1-signals",
+      "front": "Why may a container's PID 1 ignore SIGTERM?",
+      "back": "The kernel delivers signals to a PID namespace's init only if it installed a handler (except SIGKILL and SIGSTOP from an ancestor namespace).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "pid1-orphans",
+      "front": "Who adopts orphaned processes in a container, and what must it do?",
+      "back": "PID 1 of the container's PID namespace. It must reap them with `wait`, or they remain zombies.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html",
+        "https://man7.org/linux/man-pages/man2/wait.2.html"
+      ]
+    },
+    {
+      "id": "pid1-exit",
+      "front": "What happens to other processes when a container's PID 1 exits?",
+      "back": "The kernel kills all remaining processes in the PID namespace with SIGKILL, so the container ends.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "exec-in-entrypoint",
+      "front": "Why end an entrypoint script with `exec /app/server`?",
+      "back": "`exec` replaces the shell with the server, which becomes PID 1 and receives stop signals directly.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "share-process-namespace",
+      "front": "What does `spec.shareProcessNamespace: true` change for PID 1?",
+      "back": "All containers share one PID namespace whose PID 1 is the pause container, which reaps zombies. Containers can see each other's processes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+      ]
+    },
+    {
+      "id": "stopsignal",
+      "front": "How can an image change the signal used to stop it?",
+      "back": "With the `STOPSIGNAL` instruction. Runtimes send it instead of SIGTERM. The Pod-level `lifecycle.stopSignal` field is still alpha (ContainerStopSignals) in v1.37.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      ]
+    },
+    {
+      "id": "oom-group",
+      "front": "On cgroup v2 nodes, how does the kubelet configure OOM kills by default?",
+      "back": "It sets `memory.oom.group`, so the whole container is OOM killed as a group. `singleProcessOOMKill: true` restores per-process kills.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "systemd-restart",
+      "front": "Which systemd unit settings correspond to `restartPolicy` and `terminationGracePeriodSeconds`?",
+      "back": "`Restart=` (for example `always`, `on-failure`) and `TimeoutStopSec=`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"
+      ]
+    },
+    {
+      "id": "systemd-watchdog",
+      "front": "Which systemd feature is the closest analogue of a liveness probe?",
+      "back": "`WatchdogSec=`: the service must send keep-alive notifications, or systemd treats it as failed.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"
+      ]
+    },
+    {
+      "id": "failure-detector",
+      "front": "What trade-off does every timeout-based failure detector make?",
+      "back": "Short timeouts detect failures fast but declare slow components dead (false positives); long timeouts avoid false positives but delay repair.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "silence-ambiguity",
+      "front": "What can a silent node be, from the control plane's point of view?",
+      "back": "Crashed, slow or partitioned. The cases look identical, which is why the control plane relies on timeouts.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "ready-false-unknown",
+      "front": "Node Ready `False` versus `Unknown`?",
+      "back": "False: the kubelet reports a problem (not-ready taint). Unknown: no report within the grace period (unreachable taint).",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "node-status-interval",
+      "front": "How often does the kubelet update the Node `.status` when nothing changes?",
+      "back": "At least every 5 minutes (`nodeStatusReportFrequency`); the Lease carries the 10-second heartbeat.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/node-status/"
+      ]
+    },
+    {
+      "id": "leader-election-leases",
+      "front": "Where are the leader election Leases of kube-controller-manager and kube-scheduler?",
+      "back": "In the `kube-system` namespace, named `kube-controller-manager` and `kube-scheduler`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/leases/"
+      ]
+    },
+    {
+      "id": "leader-elect-defaults",
+      "front": "Default leader election timings of kube-controller-manager?",
+      "back": "`--leader-elect-lease-duration` 15s, `--leader-elect-renew-deadline` 10s, `--leader-elect-retry-period` 2s.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "split-brain",
+      "front": "What is split brain?",
+      "back": "Two instances acting as the same member at once, for example after a partition, which can corrupt data in quorum or single-writer systems.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/"
+      ]
+    },
+    {
+      "id": "fencing",
+      "front": "What is fencing?",
+      "back": "Making sure the old instance can no longer act (power off, revoke storage, tokens) before a replacement starts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/",
+        "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/"
+      ]
+    },
+    {
+      "id": "force-delete-rule",
+      "front": "When is `kubectl delete pod --grace-period=0 --force` safe for a StatefulSet Pod on a NotReady node?",
+      "back": "Only after you have confirmed that the node or process is really down; otherwise two members may run with one identity.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/"
+      ]
+    },
+    {
+      "id": "etcd-lease",
+      "front": "How do etcd leases expire?",
+      "back": "A lease has a TTL; keys attached to it are deleted when it expires unless the holder keeps it alive with keep-alive requests.",
+      "references": [
+        "https://etcd.io/docs/v3.5/learning/api/"
+      ]
+    },
+    {
+      "id": "init-failure-always",
+      "front": "What happens when an init container fails in a Pod with `restartPolicy: Always`?",
+      "back": "The kubelet restarts the init container (OnFailure behaviour) until it succeeds; app containers wait. With `Never`, the Pod fails.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/"
+      ]
+    },
+    {
+      "id": "qos-eviction",
+      "front": "Which Pods does the kubelet evict first under node memory pressure?",
+      "back": "Pods whose usage exceeds their requests (BestEffort and over-request Burstable), then by priority and usage relative to requests.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "oom-score-adj",
+      "front": "`oom_score_adj` for Guaranteed and BestEffort containers?",
+      "back": "Guaranteed: -997. BestEffort: 1000. Burstable is computed from the memory request.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    }
+  ]
+}

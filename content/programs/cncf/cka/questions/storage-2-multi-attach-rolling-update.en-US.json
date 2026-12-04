@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-multi-attach-rolling-update",
+    "stem": "A one-replica Deployment uses a ReadWriteOnce claim on a cloud block disk. After an image change, the new Pod lands on another node and stays ContainerCreating with a Multi-Attach error while the old Pod is still running. What is the most appropriate fix?",
+    "options": [
+      {
+        "id": "recreate",
+        "text": "Set the Deployment strategy to Recreate so the old Pod releases the volume before the new one starts"
+      },
+      {
+        "id": "rwx",
+        "text": "Edit the claim to ReadWriteMany so both Pods can mount it"
+      },
+      {
+        "id": "delete-va",
+        "text": "Delete the VolumeAttachment object of the old node by hand"
+      },
+      {
+        "id": "surge",
+        "text": "Raise maxSurge so the rollout can create more Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "recreate",
+    "correct_feedback": "With RollingUpdate the new Pod needs the disk while the old one still holds it on another node. Recreate stops the old Pod first, so the disk can detach and reattach.",
+    "incorrect_feedback": "A claim's access modes are immutable and a block disk cannot offer RWX anyway; deleting a VolumeAttachment by hand risks two writers; more surge makes the overlap worse."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}
