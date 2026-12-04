@@ -86,15 +86,15 @@ fn state_label(locale: Locale, state: &str) -> &'static str {
 pub fn essay_list_screen(locale: Locale, list: EssayList) -> AnyView {
     let code = locale.code();
     view! {
-        <article class="essays">
-            <header class="essays-heading">
+        <article class="essays page">
+            <header class="page-heading">
                 <h1>{locale.text("Essay questions", "Discursivas")}</h1>
                 <p>{locale.text(
                     "Write within the line limit and get a grade per criterion of the examining board.",
                     "Escreva dentro do limite de linhas e receba a nota por critério da banca.")}</p>
             </header>
             {if list.essays.is_empty() {
-                view! { <p>{locale.text("No essay questions in this language yet.",
+                view! { <p class="muted">{locale.text("No essay questions in this language yet.",
                     "Ainda não há discursivas neste idioma.")}</p> }.into_any()
             } else {
                 view! { <ul class="essay-list">{list.essays.into_iter().map(|essay| {
@@ -104,9 +104,9 @@ pub fn essay_list_screen(locale: Locale, list: EssayList) -> AnyView {
                         _ => state_label(locale, &last.state).to_owned(),
                     });
                     view! {
-                        <li class="essay-card">
+                        <li class="essay-card card">
                             <a href=format!("/{code}/essays/{}", essay.prompt)><h2>{essay.title}</h2></a>
-                            <p>{format!("{} · {} {} · {} {}", essay.program, essay.max_lines,
+                            <p class="eyebrow">{format!("{} · {} {} · {} {}", essay.program, essay.max_lines,
                                 locale.text("lines", "linhas"), essay.maximum, locale.text("points", "pontos"))}</p>
                             {status.map(|status| view! { <p class="essay-status">{status}</p> })}
                         </li>
@@ -153,7 +153,7 @@ fn graded(locale: Locale, criteria: &[Criterion], answer: EssayAnswer) -> AnyVie
         .into_any(),
     };
     view! {
-        <li class="essay-answer">
+        <li class="essay-answer card">
             <details open=answer.state != "completed">
                 <summary>{format!("{} · {}", answer.created_at.chars().take(10).collect::<String>(),
                     state_label(locale, &answer.state))}</summary>
@@ -204,19 +204,33 @@ pub fn essay_screen(locale: Locale, page: EssayPage) -> AnyView {
                     {format!("{} {model}.", locale.text(
                         "I agree to send this text to the grading model", "Concordo em enviar este texto ao modelo de correção"))}
                 </label>
-                <button type="submit">{locale.text("Submit for grading", "Enviar para correção")}</button>
+                <button type="submit" class="primary">{locale.text("Submit for grading", "Enviar para correção")}</button>
             </form>
         }
         .into_any(),
     };
     view! {
-        <article class="essay">
-            <p><a href=format!("/{code}/essays")>{locale.text("Essay questions", "Discursivas")}</a></p>
-            <h1>{title}</h1>
-            <section class="essay-statement">
+        <article class="essay page">
+            <header class="page-heading">
+                <p class="eyebrow"><a href=format!("/{code}/essays")>{locale.text("Essay questions", "Discursivas")}</a></p>
+                <h1>{title}</h1>
+            </header>
+            <div class="essay-layout">
+            {view! { <div class="essay-main">
+            <section class="essay-statement card">
                 {statement.split('\n').map(|line| view! { <p>{line.to_owned()}</p> }).collect_view()}
             </section>
-            <section aria-labelledby="essay-criteria-title">
+            {form}
+            {(!answers.is_empty()).then(|| view! {
+                <section class="essay-answers-section" aria-labelledby="essay-answers-title">
+                    <h2 id="essay-answers-title">{locale.text("Your answers", "Suas respostas")}</h2>
+                    <ol class="essay-answers">{answers.into_iter()
+                        .map(|answer| graded(locale, &criteria, answer)).collect_view()}</ol>
+                </section>
+            })}
+            </div> }.into_any()}
+            <aside class="essay-side">
+            <section class="essay-rubric-card card" aria-labelledby="essay-criteria-title">
                 <h2 id="essay-criteria-title">{locale.text("Criteria", "Critérios")}</h2>
                 <ul class="essay-rubric">{criteria.iter().map(|criterion| view! {
                     <li><strong>{format!("{} {}", criterion.points, locale.text("pts", "pts"))}</strong>
@@ -227,14 +241,8 @@ pub fn essay_screen(locale: Locale, page: EssayPage) -> AnyView {
                     view! { <li><a href=href rel="noreferrer">{reference}</a></li> }
                 }).collect_view()}</ul>
             </section>
-            {form}
-            {(!answers.is_empty()).then(|| view! {
-                <section aria-labelledby="essay-answers-title">
-                    <h2 id="essay-answers-title">{locale.text("Your answers", "Suas respostas")}</h2>
-                    <ol class="essay-answers">{answers.into_iter()
-                        .map(|answer| graded(locale, &criteria, answer)).collect_view()}</ol>
-                </section>
-            })}
+            </aside>
+            </div>
         </article>
     }
     .into_any()

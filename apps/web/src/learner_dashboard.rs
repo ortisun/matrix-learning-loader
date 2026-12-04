@@ -951,7 +951,7 @@ pub fn DashboardScreen(locale: Locale, dashboard: Dashboard) -> AnyView {
     let recurring = recurring_view(locale, recurring);
 
     view! {
-        <article class="dashboard-sheet">
+        <article class="dashboard-sheet page">
             <nav class="lab-path" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
                 <a href=format!("/{}", locale.code())>{locale.text("Catalog", "Catálogo")}</a>
                 <span aria-hidden="true">"/"</span>
@@ -987,7 +987,7 @@ pub fn DashboardScreen(locale: Locale, dashboard: Dashboard) -> AnyView {
                         <option value="90" selected=days == 90>{locale.text("90 days", "90 dias")}</option>
                     </select>
                 </div>
-                <button type="submit">{locale.text("Apply filters", "Aplicar filtros")}</button>
+                <button type="submit" class="primary">{locale.text("Apply filters", "Aplicar filtros")}</button>
             </form>
             {statistics}
             <section class="dashboard-evidence" aria-labelledby="dashboard-evidence-title">
