@@ -398,9 +398,76 @@ impl Task {
     }
 }
 
+/// Quote one shell word only when it needs quoting.
+fn shell_word(word: &str) -> String {
+    let plain = !word.is_empty()
+        && word.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '-' | '_' | '.' | '/' | '=' | ':' | ',' | '@' | '%' | '+')
+        });
+    if plain {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
+    }
+}
+
+/// A solution as a script the learner can read and type, shown after an
+/// attempt is graded.
+pub fn solution_script(steps: &[Step]) -> String {
+    steps
+        .iter()
+        .map(|step| match step {
+            Step::Kubectl(arguments) => std::iter::once("kubectl".to_owned())
+                .chain(arguments.iter().map(|argument| shell_word(argument)))
+                .collect::<Vec<_>>()
+                .join(" "),
+            Step::Apply(manifest) => {
+                format!("kubectl apply -f - <<'EOF'\n{}\nEOF", manifest.trim_end())
+            }
+            Step::NodeShell(shell) => format!(
+                "# {} node\n{}",
+                match shell.node {
+                    Node::ControlPlane => "control-plane",
+                    Node::Worker => "worker",
+                },
+                shell.script.trim_end()
+            ),
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn solutions_render_as_a_readable_script() {
+        let script = solution_script(&[
+            Step::Kubectl(vec![
+                "-n".into(),
+                "rollout-lab".into(),
+                "patch".into(),
+                "deployment".into(),
+                "web".into(),
+                "-p".into(),
+                "{\"spec\":{\"replicas\":2}}".into(),
+            ]),
+            Step::Apply("apiVersion: v1\nkind: Namespace\nmetadata:\n  name: shop\n".into()),
+            Step::NodeShell(NodeShell {
+                node: Node::ControlPlane,
+                script: "echo it's done".into(),
+            }),
+        ]);
+        assert_eq!(
+            script,
+            "kubectl -n rollout-lab patch deployment web -p '{\"spec\":{\"replicas\":2}}'\n\n\
+             kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: shop\nEOF\n\n\
+             # control-plane node\necho it's done"
+        );
+        assert_eq!(shell_word("it's"), "'it'\\''s'");
+    }
 
     #[test]
     fn a_task_names_the_namespaces_it_uses() {

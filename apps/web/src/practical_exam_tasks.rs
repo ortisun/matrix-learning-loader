@@ -38,6 +38,39 @@ pub struct ExamTask {
     /// The key of this task's draft form while the attempt is open.
     #[serde(default)]
     pub csrf: Option<String>,
+    /// The solution script, shown only after grading.
+    #[serde(default)]
+    pub solution: Option<String>,
+    /// The lesson on the task's objective, shown only after grading.
+    #[serde(default)]
+    pub lesson: Option<LessonLink>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LessonLink {
+    pub edition: String,
+    pub title: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct AttemptScore {
+    pub at: String,
+    pub score: u32,
+    pub maximum: u32,
+    /// The attempt on screen.
+    pub current: bool,
+}
+
+/// What the graded exam offers next: review cards from missed checks and
+/// the learner's attempts at the same exam.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ExamReview {
+    pub attempts: Vec<AttemptScore>,
+    /// Missed checks whose task has a lesson, so a card can be made.
+    pub missed: u32,
+    /// Review cards already made from this attempt.
+    pub cards: u32,
+    pub csrf: String,
 }
 
 fn minutes(seconds: u32) -> String {
@@ -131,7 +164,75 @@ fn outcome_label(locale: Locale, outcome: TaskOutcome) -> &'static str {
 }
 
 /// Points, time and checks per task, and the result per domain.
-pub fn results(locale: Locale, tasks: &[ExamTask], criteria: &[LabCriterionResult]) -> AnyView {
+/// The question and answer of a review card made from a missed check.
+pub fn review_card_text(
+    locale: Locale,
+    check: &learning_domain::kubernetes_exam::FailedCheck,
+) -> (String, String) {
+    let question = format!(
+        "{} {}\n{} {}\n{}",
+        locale.text("Mock exam:", "Simulado:"),
+        check.task_title,
+        locale.text("Check:", "Critério:"),
+        check.description,
+        locale.text("Which commands get it done?", "Quais comandos resolvem?")
+    );
+    (question, check.solution.clone())
+}
+
+fn attempt_percent(score: u32, maximum: u32) -> u32 {
+    (score * 100 + maximum / 2)
+        .checked_div(maximum)
+        .unwrap_or(0)
+}
+
+fn review_section(locale: Locale, route: &str, review: ExamReview) -> AnyView {
+    let code = locale.code();
+    let cards = if review.cards > 0 {
+        view! {
+            <p class="exam-review-cards">{format!("{} {}", review.cards,
+                locale.text("review cards made from your mistakes.", "cartões de revisão criados a partir dos seus erros."))}" "
+                <a href=format!("/{code}/reviews")>{locale.text("Open spaced review", "Abrir a revisão espaçada")}</a></p>
+        }
+        .into_any()
+    } else if review.missed > 0 {
+        view! {
+            <form method="post" action=format!("{route}/cards") class="exam-review-cards">
+                <input type="hidden" name="csrf" value=review.csrf/>
+                <button type="submit">{format!("{} ({})",
+                    locale.text("Make flashcards from mistakes", "Gerar flashcards dos erros"), review.missed)}</button>
+            </form>
+        }
+        .into_any()
+    } else {
+        ().into_any()
+    };
+    view! {
+        <section class="exam-review" aria-labelledby="exam-review-title">
+            <h3 id="exam-review-title">{locale.text("Next steps", "O que fazer agora")}</h3>
+            {cards}
+            {(review.attempts.len() > 1).then(|| view! {
+                <h4>{locale.text("Your attempts", "Suas tentativas")}</h4>
+                <ol class="exam-attempts">{review.attempts.into_iter().map(|attempt| view! {
+                    <li aria-current=attempt.current.then_some("true")>
+                        <time datetime=attempt.at.clone()>{attempt.at.chars().take(10).collect::<String>()}</time>
+                        <strong>{format!("{}%", attempt_percent(attempt.score, attempt.maximum))}</strong>
+                    </li>
+                }).collect_view()}</ol>
+            })}
+        </section>
+    }
+    .into_any()
+}
+
+pub fn results(
+    locale: Locale,
+    route: &str,
+    tasks: &[ExamTask],
+    criteria: &[LabCriterionResult],
+    review: Option<ExamReview>,
+) -> AnyView {
+    let code = locale.code();
     let criteria: Vec<WeightedCriterion> = criteria
         .iter()
         .map(|criterion| WeightedCriterion {
@@ -201,6 +302,16 @@ pub fn results(locale: Locale, tasks: &[ExamTask], criteria: &[LabCriterionResul
                                     </li>
                                 }
                             }).collect_view()}</ul>
+                            {task.lesson.clone().map(|lesson| view! {
+                                <p class="exam-task-lesson">{locale.text("Lesson:", "Aula:")}" "
+                                    <a href=format!("/{code}/lessons/{}", lesson.edition)>{lesson.title}</a></p>
+                            })}
+                            {task.solution.clone().map(|solution| view! {
+                                <details class="exam-solution">
+                                    <summary>{locale.text("Solution", "Solução")}</summary>
+                                    <pre><code>{solution}</code></pre>
+                                </details>
+                            })}
                         </details>
                     </li>
                 }
@@ -209,6 +320,7 @@ pub fn results(locale: Locale, tasks: &[ExamTask], criteria: &[LabCriterionResul
             <ul class="exam-result-domains">{domains.into_iter().map(|(domain, earned, possible)| view! {
                 <li><span>{domain}</span><strong>{format!("{} / {}", points(earned), points(possible))}</strong></li>
             }).collect_view()}</ul>
+            {review.map(|review| review_section(locale, route, review))}
         </section>
     }
     .into_any()
@@ -217,6 +329,24 @@ pub fn results(locale: Locale, tasks: &[ExamTask], criteria: &[LabCriterionResul
 #[cfg(all(test, feature = "ssr"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn review_cards_ask_for_the_commands_behind_a_missed_check() {
+        let check = learning_domain::kubernetes_exam::FailedCheck {
+            task: "scale-web".into(),
+            task_title: "Scale web".into(),
+            objective: "workloads-1".into(),
+            check: "ready".into(),
+            description: "web is ready".into(),
+            solution: "kubectl scale deployment/web --replicas=3".into(),
+        };
+        let (question, answer) = review_card_text(Locale::Portuguese, &check);
+        assert_eq!(
+            question,
+            "Simulado: Scale web\nCritério: web is ready\nQuais comandos resolvem?"
+        );
+        assert_eq!(answer, "kubectl scale deployment/web --replicas=3");
+    }
 
     fn tasks(graded: bool) -> Vec<ExamTask> {
         let task = |ordinal: u32, id: &str, weight: u32, flagged: bool| ExamTask {
@@ -246,6 +376,11 @@ mod tests {
                 ]
             }),
             csrf: (!graded).then(|| "key".into()),
+            solution: graded.then(|| format!("kubectl scale deployment/{id} --replicas=3")),
+            lesson: (graded && ordinal == 1).then(|| LessonLink {
+                edition: "e1".into(),
+                title: "Rolling updates".into(),
+            }),
         };
         vec![task(1, "one", 60, false), task(2, "two", 40, true)]
     }
@@ -273,6 +408,61 @@ mod tests {
     }
 
     #[test]
+    fn graded_results_offer_solutions_lessons_cards_and_history() {
+        let criteria = vec![LabCriterionResult {
+            path: "one/a".into(),
+            earned: 0,
+            possible: 3_600,
+        }];
+        let review = ExamReview {
+            attempts: vec![
+                AttemptScore {
+                    at: "2026-11-14T10:00:00+00:00".into(),
+                    score: 64,
+                    maximum: 100,
+                    current: false,
+                },
+                AttemptScore {
+                    at: "2026-11-29T10:00:00+00:00".into(),
+                    score: 74,
+                    maximum: 100,
+                    current: true,
+                },
+            ],
+            missed: 3,
+            cards: 0,
+            csrf: "cards-key".into(),
+        };
+        let route = "/pt-BR/exams/practical/a1";
+        let html = results(
+            Locale::Portuguese,
+            route,
+            &tasks(true),
+            &criteria,
+            Some(review.clone()),
+        )
+        .to_html();
+        assert!(html.contains("Aula:") && html.contains("href=\"/pt-BR/lessons/e1\""));
+        assert!(html.contains("<summary>Solução</summary>"));
+        assert!(html.contains("kubectl scale deployment/one --replicas=3"));
+        assert!(html.contains("action=\"/pt-BR/exams/practical/a1/cards\""));
+        assert!(html.contains("Gerar flashcards dos erros (3)"));
+        assert!(
+            html.contains("Suas tentativas") && html.contains(">64%<") && html.contains(">74%<")
+        );
+        let made = results(
+            Locale::Portuguese,
+            route,
+            &tasks(true),
+            &criteria,
+            Some(ExamReview { cards: 3, ..review }),
+        )
+        .to_html();
+        assert!(made.contains("3 cartões de revisão criados"));
+        assert!(!made.contains("/cards\""));
+    }
+
+    #[test]
     fn results_show_points_time_checks_and_domains() {
         let criteria = vec![
             LabCriterionResult {
@@ -296,7 +486,14 @@ mod tests {
                 possible: 1_600,
             },
         ];
-        let html = results(Locale::Portuguese, &tasks(true), &criteria).to_html();
+        let html = results(
+            Locale::Portuguese,
+            "/pt-BR/exams/practical/a1",
+            &tasks(true),
+            &criteria,
+            None,
+        )
+        .to_html();
         assert!(html.contains("60.0 / 60.0") && html.contains("24.0 / 40.0"));
         assert!(html.contains(">Completa<") && html.contains(">Parcial<"));
         assert!(html.contains("2m 05s") && html.contains("4m 10s"));

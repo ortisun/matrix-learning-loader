@@ -50,3 +50,11 @@ Start takes the learner policy lock exclusively, like a closed-book theoretical 
 A Chromium drill starts a closed-book attempt for a dedicated learner with two memberships. It checks the lock notice and its return link, the hidden attempt in the other membership, the denied ticket for another laboratory, a working terminal, and release of the restriction at submission before grading reaches 100/100. [SQL fixture](../../tests/sql/strict-practical-examination.sql) · [Studio fixture](../../tests/sql/practical-blueprint-studio.sql) · [Browser drill](../../tests/browser/strict-practical-examination.mjs)
 
 The current mode supports one task. Multi-task or mixed exams and Kubernetes or VM execution remain separate work.
+
+## Review after grading
+
+A graded Kubernetes mock exam shows each task's solution and lesson, the learner's attempts at the same exam, and a button that turns missed checks into `command` review cards ([ADR 0023](../adr/0023-practical-exam-review.md)).
+- The rules for the solution script and for missed checks live in `learning_domain::kubernetes_task::solution_script` and `kubernetes_exam::failed_checks`.
+- The data comes from `examination.practical_exam_review` and `examination.create_practical_review_cards`.
+- `POST /{locale}/exams/practical/{attempt}/cards` creates the cards.
+- Deployment: apply migration 0111 and grant the web login `EXECUTE` on both functions.

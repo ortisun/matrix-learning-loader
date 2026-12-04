@@ -33,6 +33,7 @@ mod notebook;
 mod personal_graph;
 mod practical;
 mod practical_blueprint_studio;
+mod practical_exam_review;
 mod practical_examination;
 mod question_bank;
 mod question_studio;
@@ -382,6 +383,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(tracks::router())
         .merge(question_bank::router())
         .merge(agents::router())
+        .merge(practical_exam_review::router())
         .merge(generated_flashcards::router())
         .merge(generated_lessons::router())
         .route(

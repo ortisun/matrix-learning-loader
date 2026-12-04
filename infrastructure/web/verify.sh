@@ -311,6 +311,8 @@ GRANT EXECUTE ON FUNCTION examination.list_practical_blueprints(text,text),
     examination.start_practical_attempt(text,uuid),examination.read_practical_attempt(text,uuid),
     examination.read_practical_attempt_with_profile(text,uuid),
     examination.submit_practical_attempt(text,uuid),
+    examination.practical_exam_review(text,uuid,text),
+    examination.create_practical_review_cards(text,uuid,jsonb),
     examination.read_practical_exam_tasks(text,uuid),
     examination.view_practical_exam_task(text,uuid,integer),
     examination.save_practical_exam_task(text,uuid,integer,integer,boolean,text) TO web_test;
@@ -441,7 +443,7 @@ SQL
         -v reviewer_token="$review_token" -f - < tests/sql/scenario-studio.sql
     db -v manager_token="$catalog_token" -v reviewer_token="$review_token" \
         -v learner_token="$other_token" -f - < tests/sql/scenario-qualification-queue.sql
-    db -v manager_token="$catalog_token" -v reviewer_token="$review_token" \
+    db -v manager_token="$catalog_token" -v reviewer_token="$review_token" -v learner_token="$other_token" \
         -f - < tests/sql/kubernetes-task-scenarios.sql
     echo 'Scenario studio PostgreSQL checks passed.'
     cargo build --locked -p lab-worker
