@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-cap-nonroot-nbs",
+    "stem": "A container runs as UID 1000 with `drop: [\"ALL\"]` and `add: [\"NET_BIND_SERVICE\"]`, on a node where port 80 needs the capability. `nc -l -p 80` fails with `bind: permission denied`. `/proc/1/status` shows `CapBnd: 0000000000000400` and `CapEff: 0`. Why?",
+    "options": [
+      {
+        "id": "typo",
+        "text": "The capability name needs the CAP_ prefix to reach the effective set"
+      },
+      {
+        "id": "seccomp",
+        "text": "The runtime's default seccomp profile blocks bind() on low ports"
+      },
+      {
+        "id": "nonroot",
+        "text": "A non-root process gets no capabilities without ambient or file caps"
+      },
+      {
+        "id": "restricted",
+        "text": "Pod Security strips the capability before the container is created"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nonroot",
+    "correct_feedback": "For a non-root user, permitted and effective sets start empty. The added capability only reaches the bounding set, and Kubernetes does not set ambient capabilities. Listen on a port above 1023 instead.",
+    "incorrect_feedback": "The bounding mask 0x400 proves the name was understood. Seccomp does not filter bind by port number. Pod Security admission only accepts or rejects Pods; it never edits capabilities."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

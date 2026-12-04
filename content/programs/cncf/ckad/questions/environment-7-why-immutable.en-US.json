@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-7-why-immutable",
+    "stem": "Why does Kubernetes forbid changing `spec.serviceAccountName` on an existing Pod?",
+    "options": [
+      {
+        "id": "perf",
+        "text": "Re-evaluating RBAC for a running Pod would be too expensive for the API server"
+      },
+      {
+        "id": "etcd",
+        "text": "The field is part of the Pod's etcd key, so changing it would rename the object"
+      },
+      {
+        "id": "sched",
+        "text": "The scheduler places Pods by ServiceAccount, so a change would require a new node"
+      },
+      {
+        "id": "admission",
+        "text": "Admission picked the token volume and pull secrets for it, and the token is bound"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "admission",
+    "correct_feedback": "At creation, admission adds the token volume and copies `imagePullSecrets` for that ServiceAccount, and the kubelet requests a token bound to this Pod and ServiceAccount. Changing the identity later would leave mismatched credentials and bypass checks done at creation.",
+    "incorrect_feedback": "Etcd keys use namespace and name, not the ServiceAccount. The scheduler ignores ServiceAccounts. RBAC is evaluated on every request anyway, so cost is not the reason."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-runasnonroot-root-image",
+    "stem": "A Pod has `runAsNonRoot: true` and no `runAsUser`. It stays in `CreateContainerConfigError` and the events say `container has runAsNonRoot and image will run as root`. What fixes it with the least change?",
+    "options": [
+      {
+        "id": "remove",
+        "text": "Remove runAsNonRoot so that the image's default root user is accepted"
+      },
+      {
+        "id": "ape",
+        "text": "Set allowPrivilegeEscalation: false so root has no extra powers"
+      },
+      {
+        "id": "drop",
+        "text": "Add capabilities.drop: [\"ALL\"] so that root is treated as non-root"
+      },
+      {
+        "id": "runasuser",
+        "text": "Set a non-zero runAsUser, such as 10001, in the securityContext"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "runasuser",
+    "correct_feedback": "The kubelet found that the image's user is UID 0. Giving the container an explicit non-zero UID satisfies the check; then make sure the app can run as that UID.",
+    "incorrect_feedback": "Removing runAsNonRoot hides the problem and fails any restricted namespace. Neither no_new_privs nor dropping capabilities changes the UID, and the kubelet's check looks only at the UID."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+  ]
+}

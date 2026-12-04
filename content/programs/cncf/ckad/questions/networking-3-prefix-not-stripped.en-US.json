@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-3-prefix-not-stripped",
+    "stem": "Your API Service serves /orders. The Ingress routes /api (Prefix) to it. curl -H 'Host: shop.example.com' http://ADDR/api/orders returns your application's own 404 page. Why?",
+    "options": [
+      {
+        "id": "port",
+        "text": "The Ingress used the container port, so a different process answered it"
+      },
+      {
+        "id": "strip",
+        "text": "The controller removed /api, and the app has no route for /"
+      },
+      {
+        "id": "prefix",
+        "text": "The request reaches the app as /api/orders, a route it does not serve"
+      },
+      {
+        "id": "host",
+        "text": "The app rejects the request because the Host header is not its own"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "prefix",
+    "correct_feedback": "Ingress forwards the original path; it does not strip the matched prefix. Serve the API under /api, or use a rewrite: a controller annotation with Ingress, or the URLRewrite filter in the Gateway API.",
+    "incorrect_feedback": "Nothing strips the prefix, so the app sees /api/orders, not /. The Host header is forwarded but most apps do not check it. A wrong port would give a proxy error such as 502, not the app's own 404 page."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+    "https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/"
+  ]
+}

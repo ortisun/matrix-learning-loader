@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-6-fsgroup-readable",
+    "stem": "A container runs as UID 1000 and mounts a TLS Secret with defaultMode: 0400. Reading tls.key fails with Permission denied. Which single Pod change fixes it while keeping the key unreadable to other users?",
+    "options": [
+      {
+        "id": "runasroot",
+        "text": "Set runAsUser: 0 so the process owns the file"
+      },
+      {
+        "id": "readonly",
+        "text": "Set readOnly: false on the volumeMount of the Secret"
+      },
+      {
+        "id": "fsgroup",
+        "text": "Set securityContext.fsGroup so the files get a readable group"
+      },
+      {
+        "id": "mode",
+        "text": "Change defaultMode to 0644 so every user can read it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fsgroup",
+    "correct_feedback": "With fsGroup the kubelet makes the volume's files group-owned by that GID and adds group read, so 0400 becomes 0440, and the process gets the GID as a supplementary group. Only owner and group can read the key.",
+    "incorrect_feedback": "Running as root defeats the purpose, readOnly does not change permissions on a secret volume, and 0644 makes the private key readable by every user in the container."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/"
+  ]
+}

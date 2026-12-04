@@ -1,0 +1,498 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "deck": "environment-8-security-contexts",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Security contexts, capabilities and Pod Security",
+  "cards": [
+    {
+      "id": "two-types",
+      "front": "What are the API types of `spec.securityContext` and `spec.containers[*].securityContext`?",
+      "back": "PodSecurityContext for the Pod level and SecurityContext for each container (also initContainers and ephemeralContainers). They share some fields and each has fields the other lacks.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "precedence",
+      "front": "A shared field is set at both Pod and container level. Which value applies to that container?",
+      "back": "The container value. The Pod value is a default for containers that leave the field unset.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "field-by-field",
+      "front": "Does a container securityContext replace the Pod securityContext as a whole?",
+      "back": "No. Resolution is field by field: the container inherits every shared field it does not set itself.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "shared-fields",
+      "front": "Which securityContext fields exist at both Pod and container level?",
+      "back": "`runAsUser`, `runAsGroup`, `runAsNonRoot`, `seccompProfile`, `appArmorProfile`, `seLinuxOptions` and `windowsOptions`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "pod-only-fields",
+      "front": "Which securityContext fields exist only at Pod level?",
+      "back": "`fsGroup`, `fsGroupChangePolicy`, `supplementalGroups`, `supplementalGroupsPolicy`, `sysctls` and `seLinuxChangePolicy`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "container-only-fields",
+      "front": "Which securityContext fields exist only at container level?",
+      "back": "`capabilities`, `privileged`, `procMount`, `allowPrivilegeEscalation` and `readOnlyRootFilesystem`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "hostusers-path",
+      "front": "Where is `hostUsers` set?",
+      "back": "Directly on the Pod spec: `spec.hostUsers: false`. It is not part of either securityContext.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "explain",
+      "front": "Fastest way in the exam to list the fields of a container securityContext?",
+      "back": "`kubectl explain pod.spec.containers.securityContext` (add `--recursive` to see nested fields).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/"
+      ]
+    },
+    {
+      "id": "runasuser-default",
+      "front": "Which UID does a container run as when no securityContext sets `runAsUser`?",
+      "back": "The user from the image's `USER` instruction; if the image has none, root (UID 0).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasgroup-omitted",
+      "front": "What primary GID does a container get when `runAsGroup` is omitted?",
+      "back": "The runtime's choice: the image's group for that user if it defines one, otherwise 0 (root). The task page summarizes it as root(0). Set `runAsGroup` explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-meaning",
+      "front": "Does `runAsNonRoot: true` choose a UID?",
+      "back": "No. It is a check the kubelet makes before starting the container; the UID still comes from `runAsUser` or the image.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-root-msg",
+      "front": "Event: `container has runAsNonRoot and image will run as root`. Cause?",
+      "back": "`runAsNonRoot: true`, no `runAsUser`, and the image's user is UID 0. Set a non-zero `runAsUser` or use a non-root image.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-name-msg",
+      "front": "Event: `image has non-numeric user (app), cannot verify user is non-root`. Fix?",
+      "back": "Use a numeric `USER` in the image (for example `USER 10001`) or set `runAsUser` to the numeric UID in the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-status",
+      "front": "Which Pod status shows when the kubelet's `runAsNonRoot` check fails?",
+      "back": "`CreateContainerConfigError`, with the reason in a `Failed` event from the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+      ]
+    },
+    {
+      "id": "runasuser-zero-nonroot",
+      "front": "`runAsNonRoot: true` plus `runAsUser: 0`, in a namespace without Pod Security labels: what happens?",
+      "back": "The Pod is accepted, then the kubelet refuses the container: `container's runAsUser breaks non-root policy`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "fsgroup-two-effects",
+      "front": "What two things does `fsGroup: 2000` do?",
+      "back": "Adds GID 2000 to every container process's supplementary groups, and makes supported volumes group-owned by 2000 with group write and setgid directories.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "fsgroup-new-files",
+      "front": "Why do new files on an fsGroup volume belong to the fsGroup?",
+      "back": "The kubelet sets the setgid bit on the volume's directories, so new entries inherit the directory's group.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://man7.org/linux/man-pages/man7/inode.7.html"
+      ]
+    },
+    {
+      "id": "fsgroup-ignored",
+      "front": "Which volume types typically ignore `fsGroup` ownership changes?",
+      "back": "`hostPath` and most NFS-backed volumes. For CSI volumes the CSIDriver's `fsGroupPolicy` decides.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "fsgcp-values",
+      "front": "Values and default of `fsGroupChangePolicy`?",
+      "back": "`Always` (default): change ownership recursively on every mount. `OnRootMismatch`: only when the volume root does not already match.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "fsgcp-no-effect",
+      "front": "On which volumes does `fsGroupChangePolicy` have no effect?",
+      "back": "Ephemeral types such as `secret`, `configMap` and `emptyDir`, and CSI volumes whose driver applies the group itself (VOLUME_MOUNT_GROUP).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "supplementalgroups",
+      "front": "What does `supplementalGroups: [4000]` do?",
+      "back": "Adds GID 4000 to the supplementary groups of every process in every container of the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sgp-values",
+      "front": "Values and default of `supplementalGroupsPolicy`?",
+      "back": "`Merge` (default) also adds the user's groups from the image's `/etc/group`. `Strict` uses only `fsGroup`, `supplementalGroups` and `runAsGroup`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sgp-state",
+      "front": "Maturity of `supplementalGroupsPolicy` in v1.37?",
+      "back": "Beta and enabled by default since v1.33 (alpha in v1.31-v1.32). Needs containerd 2.0+ or CRI-O 1.31+.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sgp-node-feature",
+      "front": "Where does a node advertise support for `supplementalGroupsPolicy`?",
+      "back": "In `.status.features.supplementalGroupsPolicy` on the Node object.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sgp-rejection",
+      "front": "What happens to a `Strict` Pod on a node without support (v1.33+)?",
+      "back": "The kubelet rejects it with reason `SupplementalGroupsPolicyNotSupported` instead of silently using Merge.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "status-user",
+      "front": "Where does the API show the UID, GID and groups the kubelet applied?",
+      "back": "`.status.containerStatuses[].user.linux` (`uid`, `gid`, `supplementalGroups`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "rofs",
+      "front": "What does `readOnlyRootFilesystem: true` do?",
+      "back": "Mounts the container's image filesystem read-only. Writes there fail with `Read-only file system` (EROFS, errno 30); volumes stay writable.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "rofs-fix",
+      "front": "Standard fix when an app breaks under `readOnlyRootFilesystem: true`?",
+      "back": "Mount an `emptyDir` on each path the app writes (cache, tmp, run directories), keeping the rest read-only.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "rofs-hide",
+      "front": "Why not mount an emptyDir over a directory that holds image files?",
+      "back": "The mount hides the image's content in that directory; nothing is merged.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "emptydir-memory",
+      "front": "What is the cost of `emptyDir: {medium: Memory}`?",
+      "back": "It is a tmpfs whose contents count toward the container's memory usage, so large writes can lead to an OOM kill.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "ape-meaning",
+      "front": "What does `allowPrivilegeEscalation: false` set in the kernel?",
+      "back": "The `no_new_privs` flag on the container's process; setuid bits and file capabilities then grant nothing.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://man7.org/linux/man-pages/man2/prctl.2.html"
+      ]
+    },
+    {
+      "id": "ape-default",
+      "front": "Effective value when `allowPrivilegeEscalation` is unset?",
+      "back": "Escalation is allowed (no_new_privs stays 0). Set false explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "ape-conflict",
+      "front": "Which combination does API validation reject outright?",
+      "back": "`allowPrivilegeEscalation: false` with `privileged: true` on the same container.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "privileged",
+      "front": "What does `privileged: true` give a container?",
+      "back": "All capabilities, access to host devices, and no seccomp or AppArmor confinement: effectively root on the node. `baseline` forbids it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "cap-naming",
+      "front": "How are capabilities written in a manifest?",
+      "back": "Without the `CAP_` prefix, in upper case: `NET_BIND_SERVICE`, `SYS_TIME`. `ALL` means every capability.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "cap-order",
+      "front": "Result of `drop: [\"ALL\"]` plus `add: [\"NET_ADMIN\"]` for a root process?",
+      "back": "Exactly NET_ADMIN: the runtime removes the dropped set from its defaults, then adds the listed ones.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-default-set",
+      "front": "Which capabilities does containerd give a container by default?",
+      "back": "CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, SETGID, SETUID, SETPCAP, NET_BIND_SERVICE, NET_RAW, SYS_CHROOT, MKNOD, AUDIT_WRITE, SETFCAP (14).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-nonroot",
+      "front": "Why does `add: [\"NET_BIND_SERVICE\"]` often not help a non-root container?",
+      "back": "For a non-root user the effective and permitted sets start empty; the capability only reaches the bounding set, and Kubernetes sets no ambient capabilities.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-nonroot-fix",
+      "front": "Preferred way for a non-root app to serve on port 80?",
+      "back": "Listen on a port above 1023 and map it with a Service: `port: 80`, `targetPort: 8080`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "cap-sysctl-port",
+      "front": "Which safe sysctl lets any user bind low ports in a Pod?",
+      "back": "`net.ipv4.ip_unprivileged_port_start` (set in `spec.securityContext.sysctls`). containerd 2.x already sets it to 0 for Pods by default.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "cap-netraw",
+      "front": "Why drop NET_RAW, which is in the default set?",
+      "back": "It allows raw and packet sockets, which can be used to craft or spoof packets on the node network.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-sysadmin",
+      "front": "Why avoid adding SYS_ADMIN?",
+      "back": "It covers mounts and many kernel operations, close to full root, and is a common path to escaping the container.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "seccomp-types",
+      "front": "Values of `seccompProfile.type`?",
+      "back": "`RuntimeDefault` (runtime's filter), `Localhost` (file on the node, needs `localhostProfile`), `Unconfined` (no filter).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "seccomp-default",
+      "front": "Seccomp profile when the field is unset?",
+      "back": "`Unconfined`, unless the kubelet runs with `seccompDefault: true`, which makes `RuntimeDefault` the default on that node.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "seccomp-localhost",
+      "front": "Where is a `Localhost` seccomp profile looked up?",
+      "back": "Relative to the kubelet's seccomp directory, `/var/lib/kubelet/seccomp/` by default, on each node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "apparmor-field",
+      "front": "How is AppArmor configured since v1.30?",
+      "back": "With `securityContext.appArmorProfile.type` (`RuntimeDefault`, `Localhost` + `localhostProfile`, `Unconfined`) at Pod or container level. The annotation is deprecated.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "apparmor-reject",
+      "front": "What happens to a Pod that explicitly requests AppArmor on a node without it?",
+      "back": "The kubelet rejects it: phase `Failed`, reason `AppArmor`, message `Cannot enforce AppArmor: AppArmor is not enabled on the host`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "selinux-fields",
+      "front": "Which subfields does `seLinuxOptions` have, and which does `baseline` limit?",
+      "back": "`user`, `role`, `type`, `level`. baseline requires user and role unset and limits type to container_t, container_init_t, container_kvm_t, container_engine_t.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "selinux-change-policy",
+      "front": "Values of `seLinuxChangePolicy`?",
+      "back": "`MountOption` (default: label the volume at mount time) and `Recursive` (relabel every file). Stable since v1.36; ignored on nodes without SELinux.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "userns-state",
+      "front": "Status of user namespaces (`hostUsers: false`) in v1.37?",
+      "back": "Stable since v1.36; the UserNamespacesSupport gate is locked on.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-reqs",
+      "front": "Node requirements for `hostUsers: false`?",
+      "back": "Linux 6.3+ with idmap mounts on the filesystems used, containerd 2.0+ or CRI-O 1.25+, and runc 1.2+ or crun 1.9+.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-incompatible",
+      "front": "What cannot be combined with `hostUsers: false`?",
+      "back": "`hostNetwork`, `hostPID`, `hostIPC` set to true, and `volumeDevices` (raw block volumes). NFS volumes do not work.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-psa",
+      "front": "How does Pod Security treat Pods with `hostUsers: false`?",
+      "back": "It skips the runAsNonRoot and runAsUser checks in baseline and restricted; baseline also relaxes procMount.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "procmount",
+      "front": "When may `procMount: Unmasked` be used?",
+      "back": "Only with `hostUsers: false`. baseline allows it then; restricted still requires Default.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "pss-restricted-fields",
+      "front": "Fields every Pod must set for `restricted`?",
+      "back": "`runAsNonRoot: true`, `allowPrivilegeEscalation: false` on every container, `capabilities.drop` including ALL, and seccomp `RuntimeDefault` or `Localhost`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pss-restricted-add",
+      "front": "Which capability may `restricted` add back?",
+      "back": "Only `NET_BIND_SERVICE`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pss-baseline-add",
+      "front": "Which capabilities may `baseline` add?",
+      "back": "AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, MKNOD, NET_BIND_SERVICE, SETFCAP, SETGID, SETPCAP, SETUID, SYS_CHROOT.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pss-not-required",
+      "front": "Common hardening settings `restricted` does not require?",
+      "back": "`readOnlyRootFilesystem`, `runAsGroup` and `fsGroup`: recommended, not enforced.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pss-volumes",
+      "front": "Volume types allowed by `restricted`?",
+      "back": "configMap, csi, downwardAPI, emptyDir, ephemeral, persistentVolumeClaim, projected and secret.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-6-sa-token-prefer",
+    "stem": "A job inside the cluster needs to call the Kubernetes API as its ServiceAccount. A colleague proposes creating a kubernetes.io/service-account-token Secret and mounting it. What is the recommended approach in v1.37?",
+    "options": [
+      {
+        "id": "secret-ok",
+        "text": "Create the token Secret, because Kubernetes no longer issues any other kind of token"
+      },
+      {
+        "id": "static",
+        "text": "Put a static token in an Opaque Secret and also add it to the API server's static token file"
+      },
+      {
+        "id": "projected",
+        "text": "Use the short-lived token the kubelet projects into the Pod, which rotates automatically"
+      },
+      {
+        "id": "kubeconfig",
+        "text": "Copy your own kubeconfig into an Opaque Secret and mount it into the job's Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "projected",
+    "correct_feedback": "Since v1.24 Pods receive short-lived, audience-bound tokens through a projected volume, obtained from the TokenRequest API and refreshed by the kubelet. A long-lived token Secret is only for clients that cannot use TokenRequest, because it never expires.",
+    "incorrect_feedback": "Kubernetes still issues tokens, just short-lived ones. Static token files are a control plane setting and a poor practice, and shipping a human's kubeconfig gives the job your identity instead of its own."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/secret/",
+    "https://kubernetes.io/docs/concepts/security/service-accounts/"
+  ]
+}

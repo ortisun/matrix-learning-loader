@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-runasgroup-omitted",
+    "stem": "A Pod sets only `runAsUser: 1000`. In the container, `id` prints `uid=1000 gid=0(root) groups=0(root)`. Why is the primary group 0?",
+    "options": [
+      {
+        "id": "default",
+        "text": "runAsGroup is unset and UID 1000 has no image entry, so it is 0"
+      },
+      {
+        "id": "image",
+        "text": "The image's /etc/passwd puts every user into the root group by default"
+      },
+      {
+        "id": "fsgroup",
+        "text": "Without fsGroup, Kubernetes resets the primary group to root"
+      },
+      {
+        "id": "bug",
+        "text": "The runtime ignores runAsUser for the group and copies the image's root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "default",
+    "correct_feedback": "When runAsGroup is omitted, the runtime takes the group from the image's entry for that UID if one exists, otherwise 0. Set runAsGroup explicitly whenever you set runAsUser.",
+    "incorrect_feedback": "An image's /etc/passwd only matters if it has a line for UID 1000; this one does not. fsGroup adds a supplementary group and never touches the primary group. The runtime is behaving as documented, not ignoring runAsUser."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://man7.org/linux/man-pages/man7/credentials.7.html"
+  ]
+}

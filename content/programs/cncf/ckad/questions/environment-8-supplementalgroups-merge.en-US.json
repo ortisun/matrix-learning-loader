@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-supplementalgroups-merge",
+    "stem": "A Pod sets `runAsUser: 1000`, `runAsGroup: 3000` and `supplementalGroups: [4000]`. `id` shows `groups=3000,4000,50000`. Where does 50000 come from, and how do you remove it?",
+    "options": [
+      {
+        "id": "etcgroup",
+        "text": "From the image's /etc/group; set supplementalGroupsPolicy: Strict"
+      },
+      {
+        "id": "fsgroup",
+        "text": "From an implicit fsGroup; set fsGroupChangePolicy: OnRootMismatch"
+      },
+      {
+        "id": "node",
+        "text": "From the node's /etc/group; set hostUsers: false to isolate it"
+      },
+      {
+        "id": "runtime",
+        "text": "From the runtime's default groups; drop the SETGID capability"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "etcgroup",
+    "correct_feedback": "By default (Merge) Kubernetes adds the groups that the image's /etc/group assigns to the user. Strict limits supplementary groups to fsGroup, supplementalGroups and runAsGroup.",
+    "incorrect_feedback": "No fsGroup is set and there is no implicit one; the change policy concerns volume ownership. The node's /etc/group is never read for container processes. Dropping SETGID stops the process from changing its own groups but does not remove a group assigned at start."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

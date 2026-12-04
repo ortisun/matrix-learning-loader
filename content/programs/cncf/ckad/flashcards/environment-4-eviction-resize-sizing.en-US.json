@@ -1,0 +1,401 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-4",
+  "deck": "environment-4-eviction-resize-sizing",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Eviction, ephemeral storage, Pod-level resources, in-place resize and sizing",
+  "cards": [
+    {
+      "id": "evict-thresholds",
+      "front": "Default hard eviction thresholds on Linux?",
+      "back": "`memory.available<100Mi`, `nodefs.available<10%`, `imagefs.available<15%`, `nodefs.inodesFree<5%`, `imagefs.inodesFree<5%`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "evict-memory-available",
+      "front": "How is `memory.available` computed on Linux?",
+      "back": "Node memory capacity minus the working set (inactive file cache excluded), read from cgroupfs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "evict-order",
+      "front": "In what order does the kubelet evict Pods under memory pressure?",
+      "back": "First Pods whose usage exceeds their requests, by priority then by how far over the request; last, Pods within their requests (Guaranteed and well-sized Burstable), by priority.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "evict-besteffort",
+      "front": "Why is a BestEffort Pod always in the first eviction group?",
+      "back": "It requests nothing, so any usage exceeds its request.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "evict-pdb",
+      "front": "Does node-pressure eviction respect PodDisruptionBudgets?",
+      "back": "No. It also ignores terminationGracePeriodSeconds for hard thresholds (grace period 0); soft thresholds use evictionMaxPodGracePeriod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "evicted-status",
+      "front": "What status does an evicted Pod have?",
+      "back": "Phase `Failed`, reason `Evicted`, with a message such as `The node was low on resource: memory.` Its controller creates a replacement; a bare Pod is gone.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "pressure-conditions",
+      "front": "Which node conditions match eviction signals?",
+      "back": "`MemoryPressure` (memory.available), `DiskPressure` (nodefs/imagefs/containerfs), `PIDPressure` (pid.available). Each maps to a taint that keeps new Pods away.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "oom-vs-evict",
+      "front": "OOMKilled vs Evicted: who acts and what is the scope?",
+      "back": "OOMKilled: the kernel kills one container at its own memory limit and it restarts in place. Evicted: the kubelet stops the whole Pod to relieve node pressure.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "node-oom-under-limit",
+      "front": "How can a container be OOMKilled while far below its memory limit?",
+      "back": "The node ran out of memory before the kubelet evicted anything; the kernel's global OOM killer chose it by oom_score (BestEffort and low-request Burstable first).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "evict-protection",
+      "front": "What is the best way to protect a Pod from memory eviction?",
+      "back": "Set its memory request close to real usage (and a suitable priority). Pods within their requests are evicted last.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+      ]
+    },
+    {
+      "id": "eph-counts",
+      "front": "What counts as a container's local ephemeral storage?",
+      "back": "Its writable layer, its logs under /var/log/pods, and disk-backed emptyDir volumes (for the Pod).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "eph-fields",
+      "front": "Field names for ephemeral storage request and limit?",
+      "back": "`resources.requests.ephemeral-storage` and `resources.limits.ephemeral-storage`, quantities in bytes such as `2Gi`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "eph-enforce",
+      "front": "How is an ephemeral-storage limit enforced?",
+      "back": "The kubelet measures usage periodically and evicts the whole Pod once a container or the Pod total is over the limit. Writes do not fail at the limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "eph-message",
+      "front": "What message does a Pod evicted for its ephemeral-storage limit show?",
+      "back": "For example `Pod ephemeral local storage usage exceeds the total limit of containers 20Mi.` with phase Failed and reason Evicted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "eph-sizelimit",
+      "front": "What does `emptyDir.sizeLimit` do for a disk-backed volume?",
+      "back": "Caps that volume; if usage exceeds it, the kubelet evicts the Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "tmpfs-memory",
+      "front": "Which budget does a `medium: Memory` emptyDir use?",
+      "back": "Memory: its files are charged to the writing container's memory cgroup and can trigger an OOM kill.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "eph-qos",
+      "front": "Does ephemeral storage affect the QoS class or DiskPressure ranking by QoS?",
+      "back": "No. QoS considers CPU and memory only; under DiskPressure the kubelet ranks by priority and disk usage.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "fsquota",
+      "front": "What is the state of filesystem project quotas for ephemeral storage monitoring?",
+      "back": "`LocalStorageCapacityIsolationFSQuotaMonitoring` is beta since v1.31 and disabled by default. Quotas monitor usage; they do not enforce limits.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "pod-level-state",
+      "front": "State of Pod-level resources (`spec.resources`) in v1.37?",
+      "back": "Beta, enabled by default, since v1.34 (`PodLevelResources` gate). Not GA.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-pod-level-resources/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "pod-level-types",
+      "front": "Which resources can be set at Pod level in v1.37?",
+      "back": "`cpu`, `memory` and `hugepages-<size>`, as requests or limits.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-pod-level-resources/"
+      ]
+    },
+    {
+      "id": "pod-level-precedence",
+      "front": "When Pod-level and container-level resources are both set, which wins?",
+      "back": "Pod-level values take precedence for scheduling and for the QoS class.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-pod-level-resources/"
+      ]
+    },
+    {
+      "id": "pod-level-no-limit",
+      "front": "A container has no limit but the Pod has a Pod-level memory limit. What bounds the container?",
+      "back": "The Pod-level limit, shared with the other containers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "pod-level-windows",
+      "front": "Are Pod-level resources supported on Windows Pods?",
+      "back": "No, not in v1.37.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/assign-pod-level-resources/"
+      ]
+    },
+    {
+      "id": "pod-level-resize",
+      "front": "State of in-place resize for Pod-level resources in v1.37?",
+      "back": "`InPlacePodLevelResourcesVerticalScaling` is beta and enabled by default since v1.36 per the feature-gate reference. New Pod-level requests must be ≥ the sum of container requests.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-pod-resources/"
+      ]
+    },
+    {
+      "id": "resize-state",
+      "front": "State of in-place container resize in v1.37?",
+      "back": "Stable since v1.35; the `InPlacePodVerticalScaling` gate is locked on. CPU and memory only.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-cmd",
+      "front": "How do you resize a running Pod's container in place?",
+      "back": "`kubectl patch pod NAME --subresource resize --patch '{\"spec\":{\"containers\":[{\"name\":\"app\",\"resources\":{...}}]}}'` (or `kubectl edit pod NAME --subresource resize`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-kubectl",
+      "front": "Which kubectl version is needed for `--subresource resize`?",
+      "back": "v1.32 or later; older clients report an invalid subresource error.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resizepolicy",
+      "front": "What are the values of `resizePolicy[].restartPolicy` and the default?",
+      "back": "`NotRequired` (default: apply live) and `RestartContainer` (restart that container to apply). Set per `resourceName`: cpu or memory.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-restart-never",
+      "front": "Which resizePolicy is allowed if the Pod's restartPolicy is Never?",
+      "back": "Only `NotRequired` for every resource.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-restartcount",
+      "front": "What happens to restartCount when memory is resized with RestartContainer?",
+      "back": "It increases by one; only that container restarts, the Pod keeps its name, node and IP. A CPU resize with NotRequired leaves it unchanged.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-status",
+      "front": "Where are the resources actually applied after a resize?",
+      "back": "`status.containerStatuses[*].resources`; `spec.containers[*].resources` holds the desired values.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-deferred",
+      "front": "PodResizePending with reason Deferred vs Infeasible?",
+      "back": "Deferred: not enough free capacity now, the kubelet retries (higher priority first). Infeasible: the node can never fit it or a rule forbids it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-inprogress",
+      "front": "What does the PodResizeInProgress condition mean?",
+      "back": "The kubelet accepted and allocated the resize and is applying it; actuation errors appear in its message with reason Error.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-limits",
+      "front": "Name four things in-place resize cannot do in v1.37.",
+      "back": "Change the QoS class; resize anything but CPU and memory; remove a set request or limit; resize ephemeral containers, Windows Pods or Pods under static CPU/memory manager policies.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-template",
+      "front": "Why is in-place resize of a Deployment's Pod not permanent?",
+      "back": "It changes only that Pod. New Pods come from the template, so a rollout or replacement brings back the template's values. Change the template for lasting changes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/"
+      ]
+    },
+    {
+      "id": "resize-guaranteed-q",
+      "front": "Why can't a Guaranteed Pod be resized to `requests.cpu: 500m, limits.cpu: 1`?",
+      "back": "Requests would differ from limits, making it Burstable; QoS cannot change by resize. Recreate the Pod (or change the template) instead.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "top-pod",
+      "front": "Which command shows CPU and memory per container of a Pod?",
+      "back": "`kubectl top pod NAME --containers`. Other flags: `--sort-by=cpu|memory`, `-l`, `-A`, `--sum`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "top-needs-ms",
+      "front": "What must be installed for `kubectl top` to work?",
+      "back": "metrics-server, which serves the `metrics.k8s.io` Metrics API; without it you get `Metrics API not available`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/"
+      ]
+    },
+    {
+      "id": "top-units",
+      "front": "What do the CPU(cores) and MEMORY(bytes) columns of `kubectl top pod` show?",
+      "back": "Recent average CPU usage in millicores, and memory working set, from the latest metrics-server sample.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/"
+      ]
+    },
+    {
+      "id": "describe-allocated",
+      "front": "Where do you see how much of a node is requested?",
+      "back": "`kubectl describe node` → `Allocated resources` (requests and limits as % of allocatable) and `Non-terminated Pods` (per-Pod values).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "size-memory",
+      "front": "How do you choose a memory request and limit from observations?",
+      "back": "Request near peak steady working set under realistic load; limit = request plus headroom for spikes (or equal for predictability). Recheck after releases.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "size-cpu",
+      "front": "How do you choose a CPU request from observations?",
+      "back": "Around busy-hour usage (e.g. p90–p95), since that share is guaranteed under contention. Limit: none or generous, and monitor throttling.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "vpa",
+      "front": "What does the VerticalPodAutoscaler do?",
+      "back": "An add-on that learns usage and recommends or applies container requests; modes include Off, Initial, Recreate and InPlaceOrRecreate.",
+      "references": [
+        "https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler"
+      ]
+    },
+    {
+      "id": "graph-misses-spikes",
+      "front": "Why can a memory graph at 70% of the limit coexist with OOM kills?",
+      "back": "Metrics are sampled every 15–60 s while allocation spikes last milliseconds; the peak that crossed `memory.max` is never sampled.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "pending-checklist",
+      "front": "Quick checks for a Pod Pending with Insufficient memory?",
+      "back": "Read the FailedScheduling event; check container and init container requests; compare with node allocatable and `Allocated resources`; lower requests, free capacity or add nodes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+      ]
+    },
+    {
+      "id": "quota-not-this",
+      "front": "Deployment has fewer Pods than replicas and no Pending Pods. Likely cause?",
+      "back": "A ResourceQuota or LimitRange rejected Pod creation: check `kubectl describe rs` for FailedCreate events.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "memoryqos-state",
+      "front": "State of the MemoryQoS feature in v1.37?",
+      "back": "Beta and enabled by default since v1.37, but it acts only when the kubelet sets `memoryThrottlingFactor` (memory.high) or `memoryReservationPolicy: TieredReservation` (memory.min/low).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+      ]
+    },
+    {
+      "id": "ephemeral-q",
+      "front": "A Pod is evicted for ephemeral storage though the app writes data to a PV. What else counts?",
+      "back": "Its writable layer (temp files written into the image filesystem) and its container logs, plus any disk-backed emptyDir.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    }
+  ]
+}

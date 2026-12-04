@@ -1,0 +1,256 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "deck": "networking-2-service-dns-and-debugging",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Service DNS, access and troubleshooting",
+  "cards": [
+    {
+      "id": "svc-fqdn",
+      "front": "What is the full DNS name of Service api in namespace checkout with the default cluster domain?",
+      "back": "`api.checkout.svc.cluster.local`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "svc-short-same-ns",
+      "front": "Which short name reaches Service api from a Pod in the same namespace?",
+      "back": "`api`, because the first search suffix is the Pod's own namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "svc-short-other-ns",
+      "front": "Which short name reaches Service api in namespace checkout from any namespace?",
+      "back": "`api.checkout` (or `api.checkout.svc`), completed by the search list.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "pod-resolv-conf",
+      "front": "What does a Pod's /etc/resolv.conf contain with the default DNS policy?",
+      "back": "`nameserver` (the DNS Service IP), `search <ns>.svc.cluster.local svc.cluster.local cluster.local` and `options ndots:5`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+      ]
+    },
+    {
+      "id": "ndots",
+      "front": "What does `ndots:5` change?",
+      "back": "A name with fewer than five dots is tried with each search suffix before being tried as written.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+      ]
+    },
+    {
+      "id": "headless-records",
+      "front": "What does a lookup of a headless Service with a selector return?",
+      "back": "One A or AAAA record per ready endpoint, instead of a single cluster IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "sts-pod-dns",
+      "front": "What is the DNS name of Pod db-0 of StatefulSet db with headless Service db in namespace checkout?",
+      "back": "`db-0.db.checkout.svc.cluster.local`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+      ]
+    },
+    {
+      "id": "srv-records",
+      "front": "Which DNS name holds the SRV record for named port http (TCP) of Service api in checkout?",
+      "back": "`_http._tcp.api.checkout.svc.cluster.local`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "busybox-nslookup",
+      "front": "Why can BusyBox nslookup return NXDOMAIN for api.checkout while wget resolves it?",
+      "back": "BusyBox 1.36 nslookup asks for a dotted name as written instead of applying the search list. Give nslookup the full name.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "dnspolicy-default",
+      "front": "Is dnsPolicy Default the default DNS policy?",
+      "back": "No. `ClusterFirst` is. `Default` inherits the node's resolver and cannot resolve cluster names.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "service-env-vars",
+      "front": "Which environment variables does the kubelet inject for Service api?",
+      "back": "`API_SERVICE_HOST` and `API_SERVICE_PORT` (plus link-style variables), only for Services that existed when the container started.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/containers/container-environment/"
+      ]
+    },
+    {
+      "id": "enable-service-links",
+      "front": "How do you stop Service environment variables in a Pod?",
+      "back": "Set `spec.enableServiceLinks: false`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/container-environment/"
+      ]
+    },
+    {
+      "id": "per-connection",
+      "front": "Does a Service balance requests or connections?",
+      "back": "Connections. kube-proxy chooses an endpoint when a connection opens; keep-alive and gRPC clients stay on one Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "ping-clusterip",
+      "front": "Why does ping to a cluster IP usually fail even when the Service works?",
+      "back": "The virtual IP exists only as rules for the Service's protocols and ports; nothing answers ICMP echo.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "no-endpoints-refused",
+      "front": "What does a client see when a Service has no ready endpoints?",
+      "back": "Connection refused at once, because kube-proxy installs a reject rule.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "undefined-port",
+      "front": "What happens to a connection to a port the Service does not define?",
+      "back": "Nothing translates it. In iptables mode it times out; nftables mode rejects it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "refused-meaning",
+      "front": "What does \"connection refused\" usually mean for a Service?",
+      "back": "Something answered no: no ready endpoints, a targetPort with no listener, or an app bound to 127.0.0.1.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "timeout-meaning",
+      "front": "What does a timeout usually mean for a Service?",
+      "back": "Packets were dropped silently: a NetworkPolicy, `internalTrafficPolicy: Local` without a local Pod, or a broken Pod network.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "loopback-bind",
+      "front": "Why does an app listening on 127.0.0.1 fail behind a Service?",
+      "back": "Loopback accepts connections only from inside the Pod; connections to the Pod IP are reset (connection refused).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "proc-net-tcp",
+      "front": "How do you read 0100007F:1F90 with state 0A in /proc/net/tcp?",
+      "back": "A socket listening (0A) on 127.0.0.1 (little-endian hex 0100007F) port 8080 (hex 1F90).",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_net.5.html"
+      ]
+    },
+    {
+      "id": "triage-order",
+      "front": "In what order do you check a failing Service?",
+      "back": "Name resolution, the Service spec, EndpointSlices, Pod labels, a direct request to podIP:targetPort, the listener, then NetworkPolicies.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "id": "pf-service",
+      "front": "What does `kubectl port-forward service/api 8080:80` connect to?",
+      "back": "Local port 8080 to the targetPort behind Service port 80 on one Pod chosen by kubectl; no load balancing.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    },
+    {
+      "id": "pf-address",
+      "front": "On which address does kubectl port-forward listen by default?",
+      "back": "`localhost` (127.0.0.1 and ::1). Use `--address 0.0.0.0` to accept other machines.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    },
+    {
+      "id": "pf-random",
+      "front": "How do you let port-forward pick a free local port?",
+      "back": "Leave the local side empty: `kubectl port-forward service/api :80`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    },
+    {
+      "id": "pf-bypasses",
+      "front": "What does port-forward bypass?",
+      "back": "The cluster IP, kube-proxy, DNS and NetworkPolicies. It also reaches apps bound to 127.0.0.1, so success does not prove the Service works.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    },
+    {
+      "id": "rst",
+      "front": "What does a host do when a SYN arrives for a port with no listener?",
+      "back": "It answers with a TCP reset (RST); the client's connect() fails with ECONNREFUSED.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "rfc1918",
+      "front": "Which ranges are private IPv4 address space?",
+      "back": "`10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16` (RFC 1918).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1918"
+      ]
+    },
+    {
+      "id": "wildcard-bind",
+      "front": "What does binding to 0.0.0.0 mean?",
+      "back": "Listening on every address of the network namespace, including loopback and the Pod IP.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_net.5.html"
+      ]
+    },
+    {
+      "id": "dnat-location",
+      "front": "On which node is a cluster IP rewritten to a Pod IP?",
+      "back": "On the client's node, before the packet leaves it; connection tracking rewrites the replies back.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "cname-record",
+      "front": "What is a CNAME record?",
+      "back": "An alias from one name to another, which the client then resolves; ExternalName Services return one.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1034"
+      ]
+    }
+  ]
+}

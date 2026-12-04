@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" role="img" aria-labelledby="title desc">
+  <title id="title">The path of one request through a Kubernetes Service</title>
+  <desc id="desc">A client Pod resolves the Service name through cluster DNS, connects to the Service's cluster IP and port, and kube-proxy rules on the client's node rewrite the destination to a ready Pod from the EndpointSlice, on the target port where the container listens. NodePort and LoadBalancer add entry points in front of the same cluster IP.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="13" fill="currentColor">
+    <rect x="20" y="20" width="250" height="120" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="36" y="46" font-size="14" font-weight="700">Client Pod in frontend</text>
+    <text x="36" y="70">GET http://api.checkout/</text>
+    <text x="36" y="92" fill="#6b7280">search list expands the</text>
+    <text x="36" y="110" fill="#6b7280">short name before lookup</text>
+
+    <rect x="315" y="20" width="250" height="120" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="331" y="46" font-size="14" font-weight="700">Cluster DNS</text>
+    <text x="331" y="70">api.checkout.svc.cluster.local</text>
+    <text x="331" y="92">A record: 10.96.45.10</text>
+    <text x="331" y="110" fill="#6b7280">headless: one A per ready Pod</text>
+
+    <rect x="610" y="20" width="250" height="140" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="626" y="46" font-size="14" font-weight="700">Service api (ClusterIP)</text>
+    <text x="626" y="70">clusterIP 10.96.45.10</text>
+    <text x="626" y="92">port 80</text>
+    <text x="626" y="114">targetPort http</text>
+    <text x="626" y="136">selector app=api</text>
+
+    <rect x="20" y="230" width="250" height="150" rx="10" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="36" y="256" font-size="14" font-weight="700">Entry points from outside</text>
+    <text x="36" y="280">NodePort: every nodeIP:30080</text>
+    <text x="36" y="302">LoadBalancer: external IP</text>
+    <text x="36" y="324" fill="#6b7280">both end at the same</text>
+    <text x="36" y="342" fill="#6b7280">Service port and endpoints</text>
+
+    <rect x="315" y="230" width="250" height="150" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="331" y="256" font-size="14" font-weight="700">EndpointSlice (automatic)</text>
+    <text x="331" y="280" fill="#0f8a6a">10.244.1.5:8080 ready</text>
+    <text x="331" y="302" fill="#0f8a6a">10.244.2.7:8080 ready</text>
+    <text x="331" y="324" fill="#c2410c">10.244.2.9:8080 not ready</text>
+    <text x="331" y="350" fill="#6b7280">new connections go to</text>
+    <text x="331" y="368" fill="#6b7280">ready endpoints only</text>
+
+    <rect x="610" y="230" width="250" height="150" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="626" y="256" font-size="14" font-weight="700">Pod api-7d9c-k2l8p</text>
+    <text x="626" y="280">labels app=api</text>
+    <text x="626" y="302">containerPort 8080, name http</text>
+    <text x="626" y="324">process listens 0.0.0.0:8080</text>
+    <text x="626" y="350" fill="#c2410c">127.0.0.1:8080 would refuse</text>
+    <text x="626" y="368" fill="#c2410c">every connection from outside</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M270 70 L311 70" marker-end="url(#arrow)"/>
+      <path d="M145 140 L145 190 L700 190 L700 164" marker-end="url(#arrow)"/>
+      <path d="M630 160 L494 224" marker-end="url(#arrow)"/>
+      <path d="M565 305 L606 305" marker-end="url(#arrow)"/>
+    </g>
+    <g font-size="13" font-weight="700" fill="#2f6fde" stroke-width="2">
+      <circle cx="290" cy="54" r="10" fill="none" stroke="#2f6fde"/>
+      <text x="290" y="59" text-anchor="middle">1</text>
+      <circle cx="300" cy="174" r="10" fill="none" stroke="#2f6fde"/>
+      <text x="300" y="179" text-anchor="middle">2</text>
+      <circle cx="552" cy="212" r="10" fill="none" stroke="#2f6fde"/>
+      <text x="552" y="217" text-anchor="middle">3</text>
+      <circle cx="586" cy="288" r="10" fill="none" stroke="#2f6fde"/>
+      <text x="586" y="293" text-anchor="middle">4</text>
+    </g>
+    <text x="20" y="418"><tspan font-weight="700" fill="#2f6fde">1</tspan> Resolve the name to the cluster IP.  <tspan font-weight="700" fill="#2f6fde">2</tspan> Connect to clusterIP:port (80).</text>
+    <text x="20" y="444"><tspan font-weight="700" fill="#2f6fde">3</tspan> Selector and readiness fill the EndpointSlice.  <tspan font-weight="700" fill="#2f6fde">4</tspan> Rules on the client's node rewrite to podIP:targetPort.</text>
+  </g>
+</svg>

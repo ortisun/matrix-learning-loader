@@ -1,0 +1,472 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "deck": "networking-3-ingress-rules",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Ingress rules, classes and TLS",
+  "cards": [
+    {
+      "id": "ingress-what",
+      "front": "What does an Ingress object store, and what does Kubernetes itself do with it?",
+      "back": "A routing table of hosts, paths, backends and TLS Secrets in `networking.k8s.io/v1`. The API server validates and stores it; an ingress controller must implement it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "no-builtin-controller",
+      "front": "Does kube-controller-manager include an Ingress controller?",
+      "back": "No. You must install an ingress controller. Without one, Ingress objects are accepted and nothing routes their traffic.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://kubernetes.io/docs/concepts/services-networking/ingress-controllers/"
+      ]
+    },
+    {
+      "id": "silent-unclaimed",
+      "front": "What do you observe when no controller claims an Ingress?",
+      "back": "The object exists, `ADDRESS` stays empty, and there are no events or errors.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "address-column",
+      "front": "Where does the `ADDRESS` column of `kubectl get ingress` come from?",
+      "back": "From `status.loadBalancer.ingress[]` (`ip` or `hostname`), written by the controller that claims the Ingress.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "ports-column",
+      "front": "When does `kubectl get ingress` show `80, 443` in the PORTS column?",
+      "back": "When `spec.tls` is set; otherwise it shows `80`. It reflects the spec, not what the controller opened.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "ingressclassname",
+      "front": "Which Ingress field selects the controller?",
+      "back": "`spec.ingressClassName`, the name of an IngressClass object.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "ingressclass-controller",
+      "front": "Which IngressClass field ties the class to a controller implementation?",
+      "back": "`spec.controller`, a domain-prefixed name such as `example.com/edge`. Each controller serves only classes whose `spec.controller` equals its own name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-class-v1/"
+      ]
+    },
+    {
+      "id": "ingressclass-scope",
+      "front": "Is IngressClass namespaced?",
+      "back": "No, IngressClass is cluster-scoped. Ingress is namespaced.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-class-v1/"
+      ]
+    },
+    {
+      "id": "default-class-annotation",
+      "front": "Which annotation marks an IngressClass as the cluster default?",
+      "back": "`ingressclass.kubernetes.io/is-default-class: \"true\"`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "default-class-display",
+      "front": "How does `kubectl get ingressclass` on v1.37 show the default class?",
+      "back": "It appends `(default)` to the name, for example `public (default)`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "default-class-admission",
+      "front": "Which component fills in `ingressClassName` for an Ingress created without one?",
+      "back": "The `DefaultIngressClass` admission plugin, using the class marked as default. It acts only on creation.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "default-class-existing",
+      "front": "You mark a default IngressClass today. What happens to Ingresses created earlier without a class?",
+      "back": "Nothing. Admission only sets the class on creation; set `spec.ingressClassName` on old Ingresses yourself.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "two-defaults",
+      "front": "Two IngressClasses are marked default. What happens to a new Ingress without a class on v1.37?",
+      "back": "It gets the most recently created default class. Keep exactly one default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "legacy-annotation",
+      "front": "What is `kubernetes.io/ingress.class`?",
+      "back": "The deprecated annotation used before IngressClass existed. Use `spec.ingressClassName` instead; if both are set they must be equal or the API server rejects the Ingress.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "api-version",
+      "front": "Which API version do you use for Ingress on v1.37?",
+      "back": "`networking.k8s.io/v1`. `extensions/v1beta1` and `networking.k8s.io/v1beta1` were removed in v1.22.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+      ]
+    },
+    {
+      "id": "v1-backend-shape",
+      "front": "How did the backend fields change from v1beta1 to v1?",
+      "back": "`serviceName`/`servicePort` became `service.name` and `service.port.number` or `service.port.name`, and `pathType` became required.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/deprecation-guide/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "frozen",
+      "front": "Is the Ingress API deprecated?",
+      "back": "No. It is GA and frozen: no new features and no planned removal. The project recommends the Gateway API for new work.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "pathtype-required",
+      "front": "Does `pathType` have a default in `networking.k8s.io/v1`?",
+      "back": "No. Every path must set `Exact`, `Prefix` or `ImplementationSpecific`, or validation fails.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "path-absolute",
+      "front": "What must every Ingress path start with?",
+      "back": "`/`. A path such as `api` is rejected with `must be an absolute path`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "path-forbidden",
+      "front": "Which sequences are rejected in Exact and Prefix paths?",
+      "back": "`//`, `/./`, `/../`, encoded slashes `%2f`/`%2F`, and paths ending in `/.` or `/..`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/",
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "exact",
+      "front": "What does `pathType: Exact` match?",
+      "back": "The URL path exactly and case-sensitively. `/login` does not match `/login/`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "prefix",
+      "front": "How does `pathType: Prefix` match?",
+      "back": "Element by element after splitting on `/`, case-sensitively, ignoring a trailing slash. `/docs` matches `/docs/intro` but not `/docsearch`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "prefix-root",
+      "front": "What does `/` with `pathType: Prefix` match?",
+      "back": "Every path.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "impl-specific",
+      "front": "What does `pathType: ImplementationSpecific` mean?",
+      "back": "Matching is up to the IngressClass: it may behave like Prefix, like Exact, or differently (for example regex). It is not portable.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "longest-wins",
+      "front": "Several paths of one host match a request. Which one wins?",
+      "back": "The longest matching path.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "exact-tie",
+      "front": "Two matching paths have the same length, one Exact and one Prefix. Which wins?",
+      "back": "The Exact path.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "query-ignored",
+      "front": "Does an Ingress path match the query string?",
+      "back": "No. Only the URL path is matched; `/search?q=x` has path `/search`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://www.rfc-editor.org/rfc/rfc9110"
+      ]
+    },
+    {
+      "id": "no-rewrite",
+      "front": "Does Ingress strip the matched prefix before forwarding?",
+      "back": "No. `/api/orders` matched by `/api` reaches the backend as `/api/orders`. Rewrites need a controller annotation or the Gateway API `URLRewrite` filter.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/"
+      ]
+    },
+    {
+      "id": "host-optional",
+      "front": "What does a rule without `host` match?",
+      "back": "Every host, including requests sent to an IP address.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "host-rules",
+      "front": "Which values does validation reject in `spec.rules[].host`?",
+      "back": "IP addresses, ports, uppercase letters, a bare `*`, and a wildcard anywhere but the whole first label.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "wildcard-ingress",
+      "front": "Which hosts does the Ingress host `*.example.com` match?",
+      "back": "Exactly one extra label: `shop.example.com` yes; `eu.shop.example.com` and `example.com` no.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "backend-namespace",
+      "front": "Can an Ingress backend reference a Service in another namespace?",
+      "back": "No. There is no namespace field; the Service must be in the Ingress's namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "backend-port",
+      "front": "Which port does `backend.service.port.number` refer to?",
+      "back": "A port of the Service (`spec.ports[].port`), not the container port. The controller maps it to the `targetPort`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "backend-port-name",
+      "front": "What does `backend.service.port.name: http` refer to?",
+      "back": "The name of a port in the Service's `spec.ports`, not a container port name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "port-name-xor-number",
+      "front": "Can a backend set both `port.name` and `port.number`?",
+      "back": "No. Set exactly one; both together are rejected.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "missing-service",
+      "front": "Does the API server check that a backend Service exists?",
+      "back": "No. A missing Service is accepted; `kubectl describe ingress` shows `<error: services \"x\" not found>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "resource-backend",
+      "front": "What is `backend.resource`?",
+      "back": "A typed reference to a non-Service object, such as a storage bucket. It excludes `service`, and support is controller-specific.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "rules-or-default",
+      "front": "What must an Ingress spec contain at minimum?",
+      "back": "`rules`, a `defaultBackend`, or both. An empty spec is rejected.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "default-backend",
+      "front": "What does `spec.defaultBackend` do?",
+      "back": "Receives requests that match no rule of the Ingress. An Ingress with only a defaultBackend sends all its traffic there.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "default-backend-unset",
+      "front": "What does `Default backend: <default>` in `kubectl describe ingress` mean?",
+      "back": "`spec.defaultBackend` is not set; unmatched requests are handled by the controller, usually with a 404.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "tls-secret-type",
+      "front": "Which Secret type and keys does Ingress TLS use?",
+      "back": "Type `kubernetes.io/tls` with the keys `tls.crt` and `tls.key`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "create-secret-tls",
+      "front": "Which command creates a TLS Secret from files?",
+      "back": "`kubectl create secret tls NAME --cert=tls.crt --key=tls.key -n NAMESPACE`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+      ]
+    },
+    {
+      "id": "create-secret-tls-check",
+      "front": "What does `kubectl create secret tls` check before sending the Secret?",
+      "back": "That the private key matches the certificate; otherwise it fails with `tls: private key does not match public key`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+      ]
+    },
+    {
+      "id": "api-tls-check",
+      "front": "Does the API server parse the certificate in a `kubernetes.io/tls` Secret?",
+      "back": "No. It only requires the `tls.crt` and `tls.key` keys. Bad contents fail later, in the controller.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "tls-namespace",
+      "front": "Where must the TLS Secret named in `spec.tls[].secretName` live?",
+      "back": "In the same namespace as the Ingress.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "tls-hosts-agree",
+      "front": "Which three places must all cover the host for Ingress TLS to work?",
+      "back": "`spec.tls[].hosts`, `spec.rules[].host`, and a SAN in the certificate.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "tls-port",
+      "front": "Which port does Ingress TLS use?",
+      "back": "Only 443. Ingress has no field to change it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "tls-chain",
+      "front": "What goes in `tls.crt` when the CA uses an intermediate?",
+      "back": "The server certificate first, then the intermediate certificates, all PEM-encoded.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "default-cert",
+      "front": "What does a controller usually serve when the TLS Secret is missing or invalid?",
+      "back": "Its own default certificate, often self-signed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "san",
+      "front": "Which certificate field do clients check against the host name?",
+      "back": "The Subject Alternative Name (SAN) extension, not the Common Name.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5280"
+      ]
+    },
+    {
+      "id": "ingress-nginx-retired",
+      "front": "What is the status of the community ingress-nginx controller?",
+      "back": "Retired: announced 11 Nov 2025, maintenance ended March 2026, repository archived. No new releases or security fixes.",
+      "references": [
+        "https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/"
+      ]
+    },
+    {
+      "id": "ingress-nginx-vs-api",
+      "front": "Did the ingress-nginx retirement deprecate the Ingress API?",
+      "back": "No. Only that controller was retired; the Ingress API remains GA.",
+      "references": [
+        "https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/",
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "cve-2025-1974",
+      "front": "Why was CVE-2025-1974 in ingress-nginx so severe?",
+      "back": "Anything on the Pod network could inject configuration through its admission webhook, and the controller could read Secrets cluster-wide.",
+      "references": [
+        "https://kubernetes.io/blog/2025/03/24/ingress-nginx-cve-2025-1974/"
+      ]
+    },
+    {
+      "id": "annotations-role",
+      "front": "How do controllers add features the Ingress API lacks?",
+      "back": "Through annotations with their own prefix, or their own custom resources.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "annotation-typo",
+      "front": "What happens to a misspelled controller annotation?",
+      "back": "It is stored and ignored. The API server does not validate annotation keys.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "annotation-portability",
+      "front": "What happens to annotations when an Ingress moves to another controller?",
+      "back": "The new controller ignores the old controller's keys, so those features silently stop working.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+        "https://kubernetes.io/blog/2026/02/27/ingress-nginx-before-you-migrate/"
+      ]
+    }
+  ]
+}

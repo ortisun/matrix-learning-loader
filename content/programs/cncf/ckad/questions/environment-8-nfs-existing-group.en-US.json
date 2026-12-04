@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-nfs-existing-group",
+    "stem": "A Pod mounts an NFS export whose files are owned by GID 5000 with mode 770. Adding `fsGroup: 5000` did nothing visible to ownership, and the app (UID 1000) is still denied. What is the most direct fix?",
+    "options": [
+      {
+        "id": "onroot",
+        "text": "Set fsGroupChangePolicy: OnRootMismatch so the kubelet re-chowns"
+      },
+      {
+        "id": "supp",
+        "text": "Add 5000 to supplementalGroups so the process joins that group"
+      },
+      {
+        "id": "chown",
+        "text": "Add CHOWN to the container so it can change the files' owner"
+      },
+      {
+        "id": "readonly",
+        "text": "Set readOnlyRootFilesystem: false so the mount becomes writable"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "supp",
+    "correct_feedback": "NFS volumes generally ignore fsGroup ownership changes, so the files keep GID 5000. supplementalGroups makes the process a member of GID 5000, and the group bits rwx then allow access.",
+    "incorrect_feedback": "fsGroupChangePolicy only tunes a change that this volume type does not perform. CHOWN would be ineffective for a non-root process and could not change NFS ownership with root squashing anyway. readOnlyRootFilesystem concerns the image filesystem, not volumes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/"
+  ]
+}

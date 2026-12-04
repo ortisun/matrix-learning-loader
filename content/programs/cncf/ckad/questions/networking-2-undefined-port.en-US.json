@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-undefined-port",
+    "stem": "Service api defines port 80 with targetPort 8080. A client calls http://api:8080/ and the request times out on a cluster whose kube-proxy runs in iptables mode. Why?",
+    "options": [
+      {
+        "id": "reserved",
+        "text": "8080 is reserved on cluster IPs for node port forwarding"
+      },
+      {
+        "id": "noport",
+        "text": "8080 is not a Service port, so no rule translates the packet"
+      },
+      {
+        "id": "throttle",
+        "text": "kube-proxy throttles connections to unnamed Service ports"
+      },
+      {
+        "id": "probe",
+        "text": "The readiness probe holds port 8080, so clients must wait their turn"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "noport",
+    "correct_feedback": "Only the ports a Service defines are translated. Traffic to clusterIP:8080 matches nothing and is not delivered to any Pod; in iptables mode it simply goes unanswered. The client must use port 80.",
+    "incorrect_feedback": "Node ports live on node IPs, not cluster IPs. kube-proxy does not throttle. Probes and clients can use the same port at the same time."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

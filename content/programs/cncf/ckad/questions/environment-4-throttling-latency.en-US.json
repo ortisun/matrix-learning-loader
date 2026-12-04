@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-4-throttling-latency",
+    "stem": "An API with 8 worker threads has limits.cpu: 1 on a 16-core node. Its average CPU is 35% of the limit, yet p99 latency jumps during bursts. What is the most likely cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The CPU request is too high, so the kernel gives it a low cpu.weight"
+      },
+      {
+        "id": "b",
+        "text": "The kubelet evicts the Pod whenever usage exceeds its CPU request"
+      },
+      {
+        "id": "c",
+        "text": "The container is OOM-killed at each spike and restarts within milliseconds"
+      },
+      {
+        "id": "d",
+        "text": "The threads use the 100 ms quota in a few ms and wait for the next period"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "The quota is shared by all threads. Eight threads running in parallel consume 100 ms of CPU in about 12.5 ms of wall-clock time and are throttled for the rest of the period, while the minute-long average stays low.",
+    "incorrect_feedback": "A higher request gives a higher weight, not a lower one. The kubelet never evicts for CPU, and an OOM kill would show restarts and exit code 137, not just latency."
+  },
+  "references": [
+    "https://docs.kernel.org/scheduler/sched-bwc.html",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

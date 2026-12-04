@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-onrootmismatch-slow-start",
+    "stem": "A StatefulSet Pod with `fsGroup: 2000` takes eight minutes to start on a volume with four million files. Events show the volume mount as the slow step. What reduces startup time while keeping the ownership?",
+    "options": [
+      {
+        "id": "remove",
+        "text": "Remove fsGroup and add runAsGroup: 2000 to every container instead"
+      },
+      {
+        "id": "readonly",
+        "text": "Mount the volume with readOnly: true so ownership is never checked"
+      },
+      {
+        "id": "always",
+        "text": "Set fsGroupChangePolicy: Always so the kubelet caches the change"
+      },
+      {
+        "id": "onroot",
+        "text": "Set fsGroupChangePolicy: OnRootMismatch in the Pod securityContext"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "onroot",
+    "correct_feedback": "By default (Always) the kubelet walks the whole volume on each mount. OnRootMismatch skips the walk when the volume root already has the expected group and permissions, which it will after the first mount.",
+    "incorrect_feedback": "runAsGroup does not change ownership of existing files, so the Pod could lose access. A read-only mount stops the app from writing. Always is the slow default, and nothing is cached."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

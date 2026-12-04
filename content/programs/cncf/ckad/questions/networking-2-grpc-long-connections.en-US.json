@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-grpc-long-connections",
+    "stem": "After scaling from 2 to 10 replicas, a gRPC client still sends all its calls to the original 2 Pods. Why?",
+    "options": [
+      {
+        "id": "conn",
+        "text": "The Service balances connections, and gRPC keeps one open"
+      },
+      {
+        "id": "minready",
+        "text": "New Pods are skipped until their minReadySeconds have passed"
+      },
+      {
+        "id": "hash",
+        "text": "kube-proxy hashes client IPs unless sessionAffinity is None"
+      },
+      {
+        "id": "ttl",
+        "text": "EndpointSlices refresh only when the client's DNS TTL expires"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "conn",
+    "correct_feedback": "kube-proxy chooses an endpoint per connection. gRPC multiplexes every call over a long-lived HTTP/2 connection, so new Pods see traffic only from new connections. Recycle connections or balance per request with a headless Service or a proxy.",
+    "incorrect_feedback": "minReadySeconds affects Deployment availability, not routing for minutes. Without affinity, kube-proxy picks endpoints randomly. EndpointSlices update immediately, independent of DNS."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

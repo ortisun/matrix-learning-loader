@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-cap-chown-entrypoint",
+    "stem": "After adding `drop: [\"ALL\"]`, a root container's entrypoint fails with `chown: /data: Operation not permitted`. What is the best long-term fix?",
+    "options": [
+      {
+        "id": "add",
+        "text": "Add CHOWN back so the entrypoint can keep changing ownership at start"
+      },
+      {
+        "id": "privileged",
+        "text": "Make the container privileged only while its entrypoint is running"
+      },
+      {
+        "id": "fsgroup",
+        "text": "Use fsGroup and build-time ownership so nothing chowns at startup"
+      },
+      {
+        "id": "seccomp",
+        "text": "Set the seccomp profile to Unconfined so the chown call is permitted"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fsgroup",
+    "correct_feedback": "Ownership should be settled before the process starts: fsGroup for volumes, and files owned by the app user in the image. Then the container runs non-root with no capabilities at all.",
+    "incorrect_feedback": "Adding CHOWN keeps a root-only startup pattern that fails restricted. Privilege cannot be granted for part of a container's life. The EPERM came from a missing capability, so loosening seccomp would not fix it and removes protection."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-fsgroup-shared-volume",
+    "stem": "In one Pod, the `writer` container (UID 1000) creates files in a shared `emptyDir`, and the `reader` container (UID 2000) gets `Permission denied` reading them. Which change fixes it at the Pod level?",
+    "options": [
+      {
+        "id": "fsgroup",
+        "text": "Set fsGroup so both containers share a group that owns the files"
+      },
+      {
+        "id": "runasgroup",
+        "text": "Set runAsGroup on writer only, so its files become readable"
+      },
+      {
+        "id": "privileged",
+        "text": "Set privileged: true on reader so it can read any file"
+      },
+      {
+        "id": "dac",
+        "text": "Add DAC_OVERRIDE to reader so it ignores the file mode bits"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fsgroup",
+    "correct_feedback": "With fsGroup, both processes belong to the same supplementary group, the volume is group-owned by it with setgid, and files the writer creates are group-readable to the reader.",
+    "incorrect_feedback": "A group on the writer alone does not make the reader a member of it. privileged and DAC_OVERRIDE would bypass file permissions instead of granting the right access, and a non-root reader would not even get DAC_OVERRIDE in its effective set."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

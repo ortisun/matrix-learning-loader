@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "networking-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "networking-2-ndots-external",
+    "stem": "An application in a Pod calls api.github.com heavily, and CoreDNS logs show many NXDOMAIN answers for names ending in cluster.local. Why?",
+    "options": [
+      {
+        "id": "forward",
+        "text": "CoreDNS forwards external names upstream only after three failed internal attempts"
+      },
+      {
+        "id": "ndots",
+        "text": "With ndots:5, the resolver tries the cluster search suffixes before the name as written"
+      },
+      {
+        "id": "default",
+        "text": "The Pod's dnsPolicy Default ignores the search list and queries every zone"
+      },
+      {
+        "id": "externalname",
+        "text": "External names need an ExternalName Service before they can be resolved"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ndots",
+    "correct_feedback": "api.github.com has two dots, fewer than five, so the resolver first asks for api.github.com.<ns>.svc.cluster.local and the other suffixes. A trailing dot or a lower ndots in dnsConfig avoids the extra queries.",
+    "incorrect_feedback": "The extra queries come from the client's resolver, not from CoreDNS. dnsPolicy Default uses the node's resolv.conf and no cluster search list at all. External names resolve without any Service."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://man7.org/linux/man-pages/man5/resolv.conf.5.html"
+  ]
+}

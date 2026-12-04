@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-container-overrides-pod",
+    "stem": "A Pod sets `spec.securityContext.runAsUser: 1000`. Its `api` container sets `securityContext.runAsUser: 2000`. The image's Dockerfile ends with `USER 3000`. Which UID does the `api` process run as?",
+    "options": [
+      {
+        "id": "uid1000",
+        "text": "1000, because the Pod-level value overrides the container"
+      },
+      {
+        "id": "uid2000",
+        "text": "2000, because the container-level value overrides the Pod"
+      },
+      {
+        "id": "uid3000",
+        "text": "3000, because the image USER overrides both manifest values"
+      },
+      {
+        "id": "reject",
+        "text": "None: the API server rejects two conflicting runAsUser values"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "uid2000",
+    "correct_feedback": "Shared fields resolve container first, then Pod, then the image. The container's 2000 wins; the Pod's 1000 would apply only to containers that do not set runAsUser.",
+    "incorrect_feedback": "The Pod value is only a default, so it never beats a container value. The image USER is used only when neither level sets runAsUser. Setting the same field at both levels is normal and valid, not a conflict."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+  ]
+}

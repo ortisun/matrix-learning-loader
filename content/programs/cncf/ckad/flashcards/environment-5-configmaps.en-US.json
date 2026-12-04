@@ -1,0 +1,498 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-5",
+  "deck": "environment-5-configmaps",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "ConfigMaps: creating and consuming configuration",
+  "cards": [
+    {
+      "id": "config-definition",
+      "front": "In twelve-factor terms, what counts as an application's config?",
+      "back": "Everything likely to vary between deploys: backing service addresses, credentials for external services and per-deploy values such as log levels or feature switches.",
+      "references": [
+        "https://12factor.net/config"
+      ]
+    },
+    {
+      "id": "config-test",
+      "front": "What quick test does twelve-factor offer for whether config is properly separated from code?",
+      "back": "Ask whether the codebase could be made open source at any moment without compromising any credentials.",
+      "references": [
+        "https://12factor.net/config"
+      ]
+    },
+    {
+      "id": "build-release-run",
+      "front": "Map the twelve-factor build, release and run stages onto Kubernetes.",
+      "back": "Build: the container image. Release: the image combined with one environment's config through the Pod template and its ConfigMaps and Secrets. Run: the Pods started from that release.",
+      "references": [
+        "https://12factor.net/build-release-run"
+      ]
+    },
+    {
+      "id": "granular-env",
+      "front": "Does twelve-factor recommend grouping config into named environments such as development and production?",
+      "back": "No. It recommends granular, independent variables managed per deploy, because named groups multiply and become unmanageable as deploys grow.",
+      "references": [
+        "https://12factor.net/config"
+      ]
+    },
+    {
+      "id": "env-copied-at-exec",
+      "front": "Why can't a ConfigMap change alter the environment of a running process?",
+      "back": "The environment is passed to a program at `execve` and kept in the process's own memory. Nothing outside the process can rewrite it, so a new container is needed.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/execve.2.html",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "cm-purpose",
+      "front": "What kind of data is a ConfigMap meant for?",
+      "back": "Non-confidential key-value configuration. Passwords, tokens and keys belong in a Secret.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "cm-no-spec",
+      "front": "Where does a ConfigMap keep its content, given that it has no spec?",
+      "back": "In the top-level fields `data` (UTF-8 strings) and `binaryData` (base64-encoded bytes).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/config-map-v1/"
+      ]
+    },
+    {
+      "id": "cm-strings-only",
+      "front": "What type are the values under a ConfigMap's `data`?",
+      "back": "Always strings. Quote numbers and booleans in YAML, such as \"8080\" and \"true\", or the API rejects the object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/config-map-v1/"
+      ]
+    },
+    {
+      "id": "binarydata",
+      "front": "When do you use `binaryData` in a ConfigMap?",
+      "back": "For values that are not valid UTF-8, written as base64. kubectl puts such files there automatically.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/config-map-v1/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "data-binarydata-overlap",
+      "front": "Can the same key appear in both `data` and `binaryData`?",
+      "back": "No. Keys must be unique across the two fields.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/config-map-v1/"
+      ]
+    },
+    {
+      "id": "key-charset",
+      "front": "Which characters may a ConfigMap key contain?",
+      "back": "Letters, digits, `-`, `_` and `.`. A `/` is not allowed; use `items[].path` to place files in subdirectories.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "size-limit",
+      "front": "What is the size limit of one ConfigMap?",
+      "back": "1 MiB for its data in total. Larger data belongs in a volume, an object store or a database.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "namespaced",
+      "front": "Can a Pod reference a ConfigMap in another namespace?",
+      "back": "No. ConfigMap references are always resolved in the Pod's own namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "kube-root-ca",
+      "front": "What is the `kube-root-ca.crt` ConfigMap found in every namespace?",
+      "back": "The cluster CA certificate, published by a controller so that Pods can verify the API server's certificate. Do not edit it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "four-uses",
+      "front": "Name the four ways a Pod can use a ConfigMap.",
+      "back": "As environment variables, in container `command` and `args`, as files in a read-only volume, and by reading it through the Kubernetes API from application code.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "short-name",
+      "front": "What is the short resource name for configmaps in kubectl?",
+      "back": "`cm`, as in `kubectl get cm`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "from-literal",
+      "front": "Which flag adds one key with an inline value to `kubectl create configmap`?",
+      "back": "`--from-literal=KEY=VALUE`, repeatable for several keys.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "from-file-default",
+      "front": "With `--from-file=conf/app.properties`, what key is created?",
+      "back": "`app.properties`, the base name of the file; the value is the whole file content.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "from-file-key",
+      "front": "How do you store a file under a key that differs from its file name?",
+      "back": "`--from-file=KEY=PATH`, for example `--from-file=application.properties=app.properties`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "from-file-dir",
+      "front": "What does `--from-file=DIR/` store?",
+      "back": "One key per regular file in the directory whose name is a valid key. Subdirectories, symlinks, devices and pipes are ignored.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "from-env-file",
+      "front": "What does `--from-env-file=app.env` create?",
+      "back": "One key per `KEY=VALUE` line of the file, which suits consumption with `envFrom`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "env-file-comments",
+      "front": "How does `--from-env-file` treat lines starting with `#` and blank lines?",
+      "back": "It skips them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "env-file-quotes",
+      "front": "What does an env-file line `MODE=\"fast\"` store?",
+      "back": "The value `\"fast\"`, quotes included: the parser gives quotation marks no special meaning.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "env-file-combine",
+      "front": "Can `--from-env-file` be combined with `--from-file` or `--from-literal` in one command?",
+      "back": "No. kubectl fails with `from-env-file cannot be combined with from-file or from-literal`. Repeating `--from-env-file` is allowed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "dry-run-yaml",
+      "front": "How do you get a ConfigMap manifest from kubectl without creating it?",
+      "back": "Append `--dry-run=client -o yaml`, for example `kubectl create cm app --from-file=app.conf --dry-run=client -o yaml > cm.yaml`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "update-pipe",
+      "front": "How do you replace an existing ConfigMap's content from files in one command?",
+      "back": "`kubectl create cm NAME --from-file=... --dry-run=client -o yaml | kubectl apply -f -`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "patch-one-key",
+      "front": "How do you change a single ConfigMap key from the command line?",
+      "back": "A merge patch: `kubectl patch cm NAME --type merge -p '{\"data\":{\"KEY\":\"value\"}}'`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "last-applied-limit",
+      "front": "Why can `kubectl apply` fail on a 400 KiB ConfigMap that the API would accept?",
+      "back": "Client-side apply copies the object into the `last-applied-configuration` annotation, and annotations are capped at 256 KiB in total. Use `--server-side`, `create` or `replace`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/server-side-apply/"
+      ]
+    },
+    {
+      "id": "trailing-newline",
+      "front": "Why might a value created with `--from-file` not equal the text you see in the file?",
+      "back": "The file content is stored byte for byte, including the trailing newline most editors add.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "keyref-field",
+      "front": "Which field copies one ConfigMap key into one environment variable?",
+      "back": "`env[].valueFrom.configMapKeyRef` with `name` (the ConfigMap) and `key`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "keyref-rename",
+      "front": "Must the variable name match the ConfigMap key in `configMapKeyRef`?",
+      "back": "No. `env[].name` sets the variable name freely; `key` selects the value.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "keyref-optional",
+      "front": "What does `optional: true` on a `configMapKeyRef` do?",
+      "back": "If the ConfigMap or key is missing, the variable is left unset and the container starts.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "value-valuefrom",
+      "front": "Can one env entry set both `value` and `valueFrom`?",
+      "back": "No. They are mutually exclusive and the API rejects the object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "envfrom-field",
+      "front": "Which field imports every key of a ConfigMap as variables?",
+      "back": "`envFrom[].configMapRef.name`; each key becomes a variable of the same name.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "envfrom-prefix",
+      "front": "With `envFrom` and `prefix: DB_`, what does key `host` become?",
+      "back": "`DB_host`. The prefix is concatenated as written, with no case conversion.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "envfrom-optional",
+      "front": "Where do you put `optional: true` to tolerate a missing ConfigMap in `envFrom`?",
+      "back": "Inside the `configMapRef`: `envFrom: [{configMapRef: {name: flags, optional: true}}]`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "env-precedence",
+      "front": "A name is defined both in `env` and through `envFrom`. Which wins?",
+      "back": "The `env` entry.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "envfrom-order",
+      "front": "Two `envFrom` sources define the same key. Which value wins?",
+      "back": "The value from the last source listed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "relaxed-names",
+      "front": "In v1.37, does `envFrom` import a key such as `app.properties`?",
+      "back": "Yes. Since v1.34, relaxed validation is stable and variable names may use any printable ASCII except `=`. Older clusters skipped such keys with an `InvalidEnvironmentVariableNames` event.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/"
+      ]
+    },
+    {
+      "id": "set-env-from",
+      "front": "What does `kubectl set env deploy/web --from=configmap/app` write into the template?",
+      "back": "One `env` entry per key, each with a `configMapKeyRef`, not an `envFrom` entry.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_env/"
+      ]
+    },
+    {
+      "id": "set-env-names",
+      "front": "How does `kubectl set env --from` name the variables?",
+      "back": "It upper-cases each key and replaces characters other than letters, digits and `_` with `_`, then adds any `--prefix`. `app.properties` becomes `APP_PROPERTIES`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_env/"
+      ]
+    },
+    {
+      "id": "set-env-keys",
+      "front": "How do you import only some keys with `kubectl set env`?",
+      "back": "`--keys=KEY1,KEY2` together with `--from=configmap/NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_env/"
+      ]
+    },
+    {
+      "id": "set-env-remove",
+      "front": "How do you remove variable `FOO` from a Deployment with kubectl?",
+      "back": "`kubectl set env deployment/NAME FOO-`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_env/"
+      ]
+    },
+    {
+      "id": "var-syntax",
+      "front": "What syntax lets `command` and `args` use a variable's value?",
+      "back": "`$(VAR_NAME)`, expanded by Kubernetes before the container starts, with no shell needed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "var-undefined",
+      "front": "What happens to `$(MISSING)` in `args` when MISSING is not defined?",
+      "back": "It is left unchanged; the program receives the literal text `$(MISSING)`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "var-escape",
+      "front": "How do you pass a literal `$(HOME)` in `args`?",
+      "back": "Write `$$(HOME)`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "env-ref-order",
+      "front": "Which variables can an `env[].value` reference with `$(VAR)`?",
+      "back": "Variables defined earlier in the `env` list and those from `envFrom`; later entries are not yet defined.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "shell-vs-k8s",
+      "front": "What is the difference between `$(PORT)` and `$PORT` in a container command?",
+      "back": "`$(PORT)` is expanded by Kubernetes. `$PORT` is shell syntax and only works when the command runs a shell, such as `sh -c`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "cm-volume-field",
+      "front": "Which volume field mounts a ConfigMap, and how is the object named?",
+      "back": "`volumes[].configMap.name`. (A Secret volume uses `secret.secretName`.)",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "volume-files",
+      "front": "What does a full ConfigMap volume mount contain?",
+      "back": "One file per key, named after the key, with the value as content.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "mount-hides",
+      "front": "What happens to the image's files in a directory where you mount a ConfigMap volume?",
+      "back": "They are hidden for as long as the volume is mounted there; only the volume's files are visible.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "items",
+      "front": "What does `items` do in a configMap volume?",
+      "back": "Projects only the listed keys, each to the relative `path` you give. Unlisted keys are left out.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "items-path-rules",
+      "front": "What rules apply to `items[].path`?",
+      "back": "It must be relative, may include subdirectories, and may not contain `..` elements.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "subpath-purpose",
+      "front": "Why mount a ConfigMap key with `subPath`?",
+      "back": "To place a single file into an existing directory without hiding the directory's other files.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "default-mode",
+      "front": "What is the default permission mode of ConfigMap volume files?",
+      "back": "`0644` (decimal 420).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "mode-json",
+      "front": "Why must `defaultMode: 0440` be written as `288` in JSON?",
+      "back": "JSON has no octal literals, so the mode is given as its decimal value.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "item-mode",
+      "front": "How do you give one projected key a different mode from the rest?",
+      "back": "Set `mode` on that entry in `items`; it overrides `defaultMode`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "read-only",
+      "front": "Can a container write into a ConfigMap volume?",
+      "back": "No. ConfigMap volumes are always mounted read-only, whatever `readOnly` says. Use an emptyDir for writable data.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/"
+      ]
+    },
+    {
+      "id": "volume-optional",
+      "front": "What does `optional: true` on a configMap volume do when the ConfigMap is missing?",
+      "back": "The container starts with an empty directory, and the files appear later if the ConfigMap is created.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/"
+      ]
+    },
+    {
+      "id": "projected",
+      "front": "How do you put ConfigMap and Secret keys into one directory?",
+      "back": "A `projected` volume with `configMap` and `secret` entries under `sources`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    }
+  ]
+}

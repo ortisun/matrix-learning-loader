@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-7-legacy-cleaner",
+    "stem": "An old CI job suddenly gets 401 with a token from an auto-generated ServiceAccount Secret created years ago. The Secret now has the label `kubernetes.io/legacy-token-invalid-since`. What happened?",
+    "options": [
+      {
+        "id": "expired",
+        "text": "The token reached the expiry date written in its `exp` claim at creation"
+      },
+      {
+        "id": "rotated",
+        "text": "The token controller rotated the Secret's token, and the job holds an old copy"
+      },
+      {
+        "id": "cleaner",
+        "text": "The legacy token cleaner invalidated it after a long period without use"
+      },
+      {
+        "id": "rbac",
+        "text": "An RBAC policy blocks Secrets that carry labels from being used for login"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cleaner",
+    "correct_feedback": "Since v1.30 the legacy token cleaner in kube-controller-manager marks auto-generated legacy tokens unused for a year (by default) as invalid with that label, and deletes them after a further unused period. Move the job to TokenRequest tokens.",
+    "incorrect_feedback": "Legacy tokens are not rotated and have no `exp`. RBAC does not look at labels on Secrets when authenticating."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+  ]
+}

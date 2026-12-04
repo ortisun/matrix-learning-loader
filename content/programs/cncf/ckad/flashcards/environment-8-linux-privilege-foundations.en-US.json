@@ -1,0 +1,223 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "deck": "environment-8-linux-privilege-foundations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Linux identity, permissions and capabilities",
+  "cards": [
+    {
+      "id": "uid-numbers",
+      "front": "Does the kernel check user names or numbers?",
+      "back": "Numbers. `/etc/passwd` and `/etc/group` only map names for tools; an unknown UID is valid and shows as a bare number.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/credentials.7.html"
+      ]
+    },
+    {
+      "id": "cred-sets",
+      "front": "Which IDs make up a process's credentials?",
+      "back": "Real, effective and saved UID and GID, plus a list of supplementary group IDs. Permission checks use the effective IDs and the supplementary groups.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/credentials.7.html"
+      ]
+    },
+    {
+      "id": "one-class",
+      "front": "How many permission classes does the kernel apply to one access?",
+      "back": "One: owner bits if the UID matches, else group bits if a GID matches, else other bits. Classes are never combined.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+      ]
+    },
+    {
+      "id": "dir-bits",
+      "front": "What do r, w and x mean on a directory?",
+      "back": "r lists names, w creates, deletes or renames entries (with x), x enters and traverses the directory.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/path_resolution.7.html",
+        "https://man7.org/linux/man-pages/man7/inode.7.html"
+      ]
+    },
+    {
+      "id": "create-needs",
+      "front": "Which permission does a process need to create a file?",
+      "back": "Write and execute on the directory that will contain it, plus execute on every parent directory.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+      ]
+    },
+    {
+      "id": "umask",
+      "front": "With umask 022, what modes do new files and directories usually get?",
+      "back": "644 for files and 755 for directories: group and other lose write.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/umask.2.html"
+      ]
+    },
+    {
+      "id": "setgid-dir",
+      "front": "What does the setgid bit do on a directory?",
+      "back": "New entries inherit the directory's group, and new subdirectories inherit the setgid bit.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/inode.7.html"
+      ]
+    },
+    {
+      "id": "setuid-file",
+      "front": "What does the setuid bit do on an executable?",
+      "back": "The program runs with the file owner's UID, for example root for `passwd`. It is a classic escalation path.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/inode.7.html",
+        "https://man7.org/linux/man-pages/man7/credentials.7.html"
+      ]
+    },
+    {
+      "id": "sticky",
+      "front": "What does the sticky bit do on a directory such as /tmp?",
+      "back": "Only the entry's owner, the directory's owner or a privileged process may delete or rename an entry.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/inode.7.html"
+      ]
+    },
+    {
+      "id": "root-group",
+      "front": "Does membership in group 0 (root) give special power?",
+      "back": "No. Only UID 0 and capabilities bypass checks; group 0 is an ordinary group for permission bits.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/credentials.7.html",
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "capabilities",
+      "front": "What are Linux capabilities?",
+      "back": "About forty separate pieces of root's power, such as CAP_NET_BIND_SERVICE or CAP_SYS_TIME, checked individually instead of UID 0.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-sets",
+      "front": "Name the five capability sets of a thread.",
+      "back": "Effective, permitted, inheritable, bounding and ambient.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-bounding",
+      "front": "What is the bounding set?",
+      "back": "A ceiling: capabilities outside it can never be gained through execve, even from file capabilities.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-root-exec",
+      "front": "Which capabilities does a root process get when it runs a program?",
+      "back": "Its permitted and effective sets are filled from the bounding set.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "cap-nonroot-exec",
+      "front": "Which capabilities does a non-root process get when it runs a program?",
+      "back": "None, unless they come from the ambient set or from file capabilities on the program, limited by the bounding set.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "file-caps",
+      "front": "How are file capabilities set on a binary?",
+      "back": "With `setcap`, for example `setcap cap_net_bind_service=+ep /app/server`. They take effect at execve.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "dac-override",
+      "front": "Which capability lets root ignore file permission bits?",
+      "back": "CAP_DAC_OVERRIDE. Without it, root is checked against the mode bits like any other user.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "proc-status",
+      "front": "Where can you read a process's capability sets?",
+      "back": "`/proc/<pid>/status`, fields CapInh, CapPrm, CapEff, CapBnd and CapAmb, as hex bit masks. `capsh --decode=<mask>` names them.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "mask-400",
+      "front": "Which capability is mask `0x400`?",
+      "back": "Bit 10: CAP_NET_BIND_SERVICE.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "no-new-privs",
+      "front": "What does the no_new_privs flag do?",
+      "back": "Once set (inherited and irreversible), execve grants nothing new: setuid/setgid bits and file capabilities are ignored. Shown as `NoNewPrivs: 1`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/prctl.2.html"
+      ]
+    },
+    {
+      "id": "seccomp",
+      "front": "What is seccomp?",
+      "back": "A per-process system-call filter checked at syscall entry; it can allow, return an error, log or kill. Inherited and irremovable.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "seccomp-status",
+      "front": "What do `Seccomp: 0` and `Seccomp: 2` mean in /proc/<pid>/status?",
+      "back": "0: no filter. 2: filter mode, a BPF filter is installed (mode 1, strict, is not used by runtimes).",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "lsm",
+      "front": "How do AppArmor and SELinux differ in approach?",
+      "back": "AppArmor attaches path-based profiles to programs. SELinux labels every process and file and checks type and MCS category rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "errno-map",
+      "front": "Which error usually comes from which layer?",
+      "back": "EACCES Permission denied: permission bits or an LSM. EPERM Operation not permitted: missing capability or seccomp. EROFS: read-only mount.",
+      "references": [
+        "https://man7.org/linux/man-pages/man3/errno.3.html"
+      ]
+    },
+    {
+      "id": "uid-map",
+      "front": "How do you read `0 2228158464 65536` in /proc/self/uid_map?",
+      "back": "IDs 0-65535 inside the user namespace map to host IDs starting at 2228158464.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/user_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "userns-caps",
+      "front": "What can a capability held inside a user namespace affect?",
+      "back": "Only resources owned by that namespace; CAP_SYS_TIME cannot set the node's clock and CAP_SYS_MODULE cannot load modules.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/user_namespaces.7.html",
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    }
+  ]
+}

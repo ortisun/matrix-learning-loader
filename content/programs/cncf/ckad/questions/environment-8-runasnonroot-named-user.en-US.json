@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-8-runasnonroot-named-user",
+    "stem": "An image's Dockerfile ends with `USER app`. The Pod sets `runAsNonRoot: true` and no `runAsUser`. The container never starts. Why?",
+    "options": [
+      {
+        "id": "missing",
+        "text": "User app does not exist in the node's /etc/passwd"
+      },
+      {
+        "id": "group",
+        "text": "runAsNonRoot also requires a non-zero runAsGroup"
+      },
+      {
+        "id": "name",
+        "text": "The kubelet cannot prove a user name is non-zero"
+      },
+      {
+        "id": "pull",
+        "text": "Named users need imagePullPolicy set to Always"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "name",
+    "correct_feedback": "The kubelet only sees the string from the image config. It cannot translate a name into a UID, so it reports `image has non-numeric user (app), cannot verify user is non-root`. Use `USER 10001` in the image or set runAsUser.",
+    "incorrect_feedback": "The node's /etc/passwd is never consulted; names inside a container come from the image's own files. runAsNonRoot checks only the user, never the group. Pull policy has nothing to do with user verification."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

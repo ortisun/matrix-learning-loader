@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-4-page-cache-counts",
+    "stem": "A log processor reads large files. memory.current shows 950Mi with a 1Gi limit, yet it is never OOM-killed. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "memory.current is measured on the node, not in the container cgroup"
+      },
+      {
+        "id": "b",
+        "text": "The kubelet raises the limit while usage stays below its request"
+      },
+      {
+        "id": "c",
+        "text": "The limit applies only to anonymous heap memory, not to file reads"
+      },
+      {
+        "id": "d",
+        "text": "Page cache is charged, but the kernel reclaims clean cache first"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "Page cache for files the container reads is charged to its cgroup, but clean cache can be dropped. The kernel reclaims it before invoking the OOM killer, so working set, not memory.current, predicts OOM kills.",
+    "incorrect_feedback": "The limit covers every page charged to the cgroup, including cache and tmpfs. The kubelet never raises limits on its own, and memory.current is a per-cgroup file."
+  },
+  "references": [
+    "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

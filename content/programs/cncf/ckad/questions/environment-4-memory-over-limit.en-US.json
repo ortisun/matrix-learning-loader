@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-4-memory-over-limit",
+    "stem": "A container with limits.memory: 256Mi allocates memory steadily until it needs 300Mi. What happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The kernel throttles allocations until usage drops below 256Mi"
+      },
+      {
+        "id": "b",
+        "text": "The kubelet evicts the Pod and the controller reschedules it"
+      },
+      {
+        "id": "c",
+        "text": "Allocation fails with ENOMEM and the process handles it gracefully"
+      },
+      {
+        "id": "d",
+        "text": "The kernel OOM-kills it, exit code 137, reason OOMKilled"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "memory.max is a hard ceiling. When reclaim cannot free enough, the cgroup's OOM killer sends SIGKILL, the container exits with 137 and the kubelet records OOMKilled and restarts it per restartPolicy.",
+    "incorrect_feedback": "Memory is incompressible, so there is no throttling at the limit by default. Eviction is a node-pressure mechanism, not the response to a container limit, and Linux allocations normally succeed and fail later in the OOM killer rather than returning ENOMEM."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+  ]
+}
