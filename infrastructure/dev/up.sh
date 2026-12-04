@@ -137,6 +137,15 @@ seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist
 seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
 seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
 seed_program content/programs/concursos/analista-ti 'Analista de TI (modelo Cebraspe)'
+# Essay prompts (ADR 0025), also for a database seeded before they existed.
+if ! seeded essays:v1; then
+    for essay in content/programs/*/*/essays/*.json; do
+        [[ -e $essay ]] || continue
+        catalog --essay "$essay"
+        review --approve-essay "$essay" "$rationale"
+    done
+    mark essays:v1
+fi
 
 # Container laboratories with terminal access, plus a timed practical exam.
 if ! seeded labs:cks; then
@@ -195,6 +204,25 @@ SQL
     mark openai:laboratory
 fi
 
+# Optional: essay grading through OpenAI (ADR 0025) when a key is present.
+essay_snapshot=${ESSAY_OPENAI_SNAPSHOT:-$openai_snapshot}
+if [[ -n ${MATRIX_AI_API_KEY:-} ]] && ! seeded openai:essays; then
+    db -v model="$essay_snapshot" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES (gen_random_uuid(),:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    'essay-grading/1',repeat('0',64),repeat('0',64),repeat('0',64),repeat('0',64),
+    'Local development - not evaluated');
+INSERT INTO assessment.essay_grading_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+SELECT 'essay-grader','openai',:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    approval.approval_id,true
+FROM retrieval.generation_model_approval AS approval
+WHERE approval.provider_model=:'model' AND approval.prompt_policy='essay-grading/1'
+ORDER BY approval.approved_at DESC LIMIT 1;
+SQL
+    mark openai:essays
+fi
+
 pids=()
 stop() {
     trap - INT TERM EXIT
@@ -224,7 +252,9 @@ start gateway env -u DATABASE_URL LAB_TERMINAL_BROKER_SOCKET="$broker_socket" \
 server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_ADDR="127.0.0.1:$app_port"
     MATRIX_DEV_LOGIN=1 LAB_TERMINAL_TICKETS_ENABLED=true LAB_TERMINAL_BROWSER_ENABLED=true
     LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false)
-if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter); fi
+if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
+    server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter ESSAY_GRADING_MODEL=essay-grader)
+fi
 start server env "${server_env[@]}" target/debug/learning-server
 start lab-worker env DATABASE_URL="$app_url" LAB_TERMINAL_REGISTRATION_ENABLED=true LAB_HOST_ID="$host_id" \
     target/debug/lab-worker
@@ -240,6 +270,7 @@ fi
 start exam-worker env DATABASE_URL="$app_url" target/debug/examination-worker
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     start laboratory-drafts env DATABASE_URL="$app_url" target/debug/laboratory-draft-worker
+    start essay-grading env DATABASE_URL="$app_url" target/debug/essay-grading-worker
 fi
 start proxy node infrastructure/dev/proxy.mjs "$public_port" "$app_port" "$gateway_port"
 

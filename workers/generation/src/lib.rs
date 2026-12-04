@@ -1,3 +1,4 @@
+pub mod essay;
 pub mod laboratory;
 mod ollama;
 pub mod openai;

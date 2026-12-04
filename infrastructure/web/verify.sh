@@ -13,9 +13,10 @@ proxy_pid=
 gateway_pid=
 broker_pid=
 model_pid=
+essay_model_pid=
 cleanup() {
     local child
-    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$model_pid" "$pid"; do
+    for child in "$proxy_pid" "$gateway_pid" "$broker_pid" "$model_pid" "$essay_model_pid" "$pid"; do
         if [[ -n $child ]]; then kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi
     done
     docker rm -fv "$name-excalidraw" >/dev/null 2>&1 || true
@@ -288,6 +289,12 @@ GRANT SELECT ON assessment.item_version,assessment.item_key TO reviewer_test;
 GRANT INSERT(program_id,curriculum_version,objective_id,item_id,revision,locale,rationale)
     ON assessment.approval TO reviewer_test;
 GRANT SELECT,INSERT ON assessment.item_version,assessment.item_key TO author_test;
+GRANT SELECT,INSERT ON assessment.essay_prompt TO author_test;
+GRANT SELECT ON assessment.essay_prompt TO reviewer_test;
+GRANT INSERT(program_id,curriculum_version,essay_id,revision,locale,rationale)
+    ON assessment.essay_approval TO reviewer_test;
+GRANT EXECUTE ON FUNCTION assessment.essay_list(text,text), assessment.read_essay(text,uuid,text),
+    assessment.submit_essay(text,uuid,uuid,text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION assessment.valid_single_choice_options(jsonb),
     assessment.valid_authoritative_references(text[]),
     assessment.store_practice_draft(text,text,text,text,integer,text,jsonb) TO author_test;
@@ -430,6 +437,53 @@ for question in "$concurso_package"/questions/*.json; do
     approve_practice reviewer_test "$question" >/dev/null
 done
 [[ $(db -c "SELECT count(*) FROM assessment.approved_prompt WHERE program_id='concurso-analista-ti'") == 23 ]]
+# ADR 0025: essay prompts follow the author/reviewer split, and a deterministic
+# loopback model grades answers through the essay-grading worker.
+essay_prompt="$concurso_package/essays/governanca-de-dados.pt-BR.json"
+import_essay() {
+    DATABASE_URL="postgres://$1:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check "$2" "$3" ${4:+"$4"}
+}
+import_essay author_test --essay "$essay_prompt"
+import_essay author_test --essay "$essay_prompt"
+jq '.title += " (alterado)"' "$essay_prompt" > "$tmp/essay-changed.json"
+if import_essay author_test --essay "$tmp/essay-changed.json"; then echo "Conflicting essay revision accepted" >&2; exit 1; fi
+if import_essay author_test --approve-essay "$essay_prompt" 'author cannot approve'; then
+    echo "Author approved an essay" >&2; exit 1
+fi
+if import_essay reviewer_test --approve-essay "$tmp/essay-changed.json" 'changed file'; then
+    echo "Reviewer approved an altered essay" >&2; exit 1
+fi
+import_essay reviewer_test --approve-essay "$essay_prompt" 'Synthetic essay fixture'
+[[ $(db -c "SELECT count(*) FROM assessment.approved_essay WHERE program_id='concurso-analista-ti'") == 1 ]]
+essay_model=local/essay-grader:1
+essay_digest=$(openssl rand -hex 32)
+export TEST_ESSAY_MODEL_LOG="$tmp/essay-model.jsonl"
+: > "$TEST_ESSAY_MODEL_LOG"
+node tests/browser/fake-essay-model.mjs "$essay_model" "$essay_digest" "$TEST_ESSAY_MODEL_LOG" > "$tmp/essay-model" 2>&1 &
+essay_model_pid=$!
+for ((attempt=0; attempt<50; attempt++)); do
+    TEST_ESSAY_MODEL_ORIGIN=$(head -n 1 "$tmp/essay-model")
+    [[ $TEST_ESSAY_MODEL_ORIGIN == http://127.0.0.1:* ]] && break
+    sleep .1
+done
+[[ $TEST_ESSAY_MODEL_ORIGIN == http://127.0.0.1:* ]]
+export TEST_ESSAY_MODEL_ORIGIN
+db -v pw="$password" -v model="$essay_model" -v digest="$essay_digest" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES ('25250000-0000-4000-8000-000000000025',:'model',:'digest','essay-grading/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic essay reviewer');
+INSERT INTO assessment.essay_grading_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+VALUES ('essay-grader','ollama',:'model',:'digest','25250000-0000-4000-8000-000000000025',true);
+CREATE ROLE essay_grader_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA assessment TO essay_grader_test;
+GRANT EXECUTE ON FUNCTION assessment.claim_essay_grading(),
+    assessment.finish_essay_grading(uuid,uuid,text,jsonb) TO essay_grader_test;
+SQL
+cargo build --locked -p generation-worker --bin essay-grading-worker
+export TEST_ESSAY_WORKER_BIN="$PWD/target/debug/essay-grading-worker"
+export TEST_ESSAY_WORKER_DATABASE_URL="postgres://essay_grader_test:$password@127.0.0.1:$dbport/postgres"
+export ESSAY_GRADING_MODEL=essay-grader
 db < infrastructure/web/examination-fixture.sql
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/blueprint-studio.sql
 if [[ ${VERIFY_SCENARIO_STUDIO:-0} == 1 ]]; then
@@ -478,6 +532,7 @@ db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curate
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learner-tracks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/question-notebooks.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/essay-grading.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/agents-coach.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql

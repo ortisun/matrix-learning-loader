@@ -5,6 +5,7 @@ pub mod citation_diagram;
 pub mod citation_flashcard;
 pub mod coach;
 pub mod deck;
+pub mod essay;
 pub mod examination;
 pub mod generation;
 pub mod generation_eval;

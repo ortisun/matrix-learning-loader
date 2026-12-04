@@ -13,6 +13,7 @@ pub mod catalog_admin;
 pub mod editorial;
 #[cfg(feature = "ssr")]
 pub mod error_notebook;
+pub mod essays_page;
 #[cfg(any(test, all(feature = "hydrate", target_arch = "wasm32")))]
 mod exam_autosave;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
@@ -275,6 +276,12 @@ pub enum Page {
     QuestionNotebook(Box<question_bank::NotebookPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
+    EssayList(Box<essays_page::EssayList>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Essay(Box<essays_page::EssayPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
     Agents(Box<agents_page::AgentsPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
@@ -516,6 +523,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::QuestionNotebook(page) => format!("/questions/{}", page.notebook),
         #[cfg(feature = "ssr")]
+        Page::EssayList(_) => "/essays".to_owned(),
+        #[cfg(feature = "ssr")]
+        Page::Essay(page) => format!("/essays/{}", page.prompt),
+        #[cfg(feature = "ssr")]
         Page::Agents(_) => "/agents".to_owned(),
         #[cfg(feature = "ssr")]
         Page::Readiness(readiness) => format!("/readiness{}", readiness.query),
@@ -665,6 +676,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         Page::QuestionPractice(page) => question_bank::question_bank_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::QuestionNotebook(page) => question_bank::notebook_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::EssayList(page) => essays_page::essay_list_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::Essay(page) => essays_page::essay_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Agents(page) => agents_page::agents_screen(locale, *page),
         #[cfg(feature = "ssr")]
