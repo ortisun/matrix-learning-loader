@@ -4,6 +4,7 @@ BEGIN;
 CREATE ROLE question_review_test NOLOGIN;
 GRANT USAGE ON SCHEMA assessment TO question_review_test;
 GRANT EXECUTE ON FUNCTION assessment.reviewer_questions(text),
+    assessment.reviewer_question_programs(text),assessment.reviewer_question_page(text,uuid,integer),
     assessment.reviewer_question(text,uuid,uuid),
     assessment.approve_browser_question(text,uuid,uuid,text,text)
 TO question_review_test;
@@ -76,6 +77,32 @@ BEGIN
         FROM assessment.reviewer_questions(token) WITH ORDINALITY
         AS pending(program_uuid,program_name,item_uuid,curriculum_version,objective_id,
                    item_id,revision,locale,stem,position))='browser,expiry,revocation,self,stale';
+    -- Migration 0116: the queue pages through every waiting draft and can be
+    -- narrowed to one program, in the same order as the first 50.
+    ASSERT (SELECT string_agg(item_id,',' ORDER BY position)
+        FROM assessment.reviewer_question_page(token,NULL,1) WITH ORDINALITY
+        AS pending(program_uuid,program_name,item_uuid,curriculum_version,objective_id,
+                   item_id,revision,locale,stem,matching,position))='browser,expiry,revocation,self,stale';
+    ASSERT (SELECT bool_and(matching=5) FROM assessment.reviewer_question_page(token,program,1));
+    ASSERT NOT EXISTS(SELECT FROM assessment.reviewer_question_page(token,program,2)), 'page 2 is past the end';
+    ASSERT NOT EXISTS(SELECT FROM assessment.reviewer_question_page(token,
+        'a3000000-0000-0000-0000-000000000002',1)), 'the filter keeps one program';
+    ASSERT (SELECT waiting FROM assessment.reviewer_question_programs(token) WHERE program_uuid=program)=5;
+    BEGIN
+        PERFORM assessment.reviewer_question_page(token,NULL,0);
+        RAISE EXCEPTION 'page 0 accepted';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    BEGIN
+        PERFORM assessment.reviewer_question_page(repeat('a2',32),NULL,1);
+        RAISE EXCEPTION 'non-reviewer read a queue page';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM assessment.reviewer_question_programs(repeat('a2',32));
+        RAISE EXCEPTION 'non-reviewer read queue programs';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     SELECT item_uuid INTO STRICT selected_item FROM assessment.reviewer_questions(token)
     WHERE item_id='browser';
     SELECT * INTO STRICT detail FROM assessment.reviewer_question(token,program,selected_item);
@@ -249,6 +276,9 @@ BEGIN
         WHERE table_schema='assessment' AND table_name IN ('approved_prompt','my_prompt')
           AND column_name IN ('correct_option_id','correct_feedback','incorrect_feedback','material','digest'));
     ASSERT NOT has_function_privilege('public','assessment.reviewer_questions(text)','EXECUTE');
+    ASSERT NOT has_function_privilege('public','assessment.reviewer_question_page(text,uuid,integer)','EXECUTE');
+    ASSERT NOT has_function_privilege('public','assessment.reviewer_question_programs(text)','EXECUTE');
+    ASSERT NOT has_function_privilege('question_review_test','assessment.waiting_questions()','EXECUTE');
     ASSERT NOT has_function_privilege('public','assessment.reviewer_question(text,uuid,uuid)','EXECUTE');
     ASSERT NOT has_function_privilege('public','assessment.approve_browser_question(text,uuid,uuid,text,text)','EXECUTE');
     ASSERT NOT has_function_privilege('question_review_test','assessment.question_material_digest(uuid)','EXECUTE');

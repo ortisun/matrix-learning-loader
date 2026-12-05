@@ -303,6 +303,7 @@ GRANT EXECUTE ON FUNCTION assessment.valid_single_choice_options(jsonb),
 GRANT EXECUTE ON FUNCTION assessment.author_questions(text,uuid),assessment.author_question(text,uuid,uuid),
     assessment.author_store_question(text,uuid,text,text,text,integer,text,jsonb),
     assessment.reviewer_questions(text),assessment.reviewer_question(text,uuid,uuid),
+    assessment.reviewer_question_programs(text),assessment.reviewer_question_page(text,uuid,integer),
     assessment.approve_browser_question(text,uuid,uuid,text,text) TO web_test;
 GRANT USAGE ON SCHEMA examination TO web_test;
 GRANT EXECUTE ON FUNCTION examination.list_blueprints_with_profile(text,text),examination.start_attempt(text,uuid),
