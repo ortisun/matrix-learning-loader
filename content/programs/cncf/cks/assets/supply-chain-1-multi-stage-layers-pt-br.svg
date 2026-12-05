@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" role="img" aria-labelledby="title desc">
+  <title id="title">Um build multiestágio copia um binário para uma imagem mínima, enquanto uma remoção em uma camada posterior só esconde um arquivo</title>
+  <desc id="desc">Em cima: o estágio de build tem o compilador, o código-fonte, o cache de módulos e um secret mount; só o binário estático é copiado para um estágio final baseado no distroless static, que mantém certificados de CA, dados de fuso horário e um arquivo passwd e executa como UID 65532. Embaixo: uma imagem de estágio único acrescenta um arquivo de chave em uma camada e o apaga na seguinte; a remoção é uma entrada whiteout, então o sistema de arquivos combinado esconde o arquivo, mas a camada anterior ainda leva os bytes dele.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="24" y="30" font-weight="700" font-size="16">1. Build multiestágio: só o artefato atravessa a fronteira</text>
+
+    <rect x="24" y="46" width="360" height="232" rx="10" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="40" y="72" font-weight="700">Estágio build (FROM golang AS build)</text>
+    <text x="40" y="92" font-size="13" fill="#6b7280">descartado depois do build</text>
+    <g font-size="13">
+      <rect x="40" y="106" width="328" height="30" rx="6" fill="none" stroke="#c2410c" stroke-width="1.5"/>
+      <text x="52" y="126">toolchain Go, gcc, git, shell, apt</text>
+      <rect x="40" y="142" width="328" height="30" rx="6" fill="none" stroke="#c2410c" stroke-width="1.5"/>
+      <text x="52" y="162">código-fonte, testes, cache de módulos</text>
+      <rect x="40" y="178" width="328" height="30" rx="6" fill="none" stroke="#c2410c" stroke-width="1.5"/>
+      <text x="52" y="198">RUN --mount=type=secret (nunca em camada)</text>
+      <rect x="40" y="214" width="328" height="44" rx="6" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+      <text x="52" y="234" font-weight="700">/out/app</text>
+      <text x="52" y="250" fill="#6b7280">CGO_ENABLED=0, vinculação estática</text>
+    </g>
+
+    <path d="M370 236 L486 236" stroke="#2f6fde" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+    <text x="428" y="222" text-anchor="middle" font-size="13" fill="#2f6fde">COPY --from=build</text>
+    <text x="428" y="258" text-anchor="middle" font-size="13" fill="#2f6fde">/out/app /app</text>
+
+    <rect x="496" y="46" width="360" height="232" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="512" y="72" font-weight="700">Estágio final (distroless static)</text>
+    <text x="512" y="92" font-size="13" fill="#6b7280">o que o registry guarda e o nó executa</text>
+    <g font-size="13">
+      <rect x="512" y="106" width="328" height="30" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="524" y="126">base: bundle de CA, tzdata, /etc/passwd</text>
+      <rect x="512" y="142" width="328" height="30" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="524" y="162">sem shell, sem gerenciador de pacotes</text>
+      <rect x="512" y="178" width="328" height="30" rx="6" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+      <text x="524" y="198" font-weight="700">camada: /app (um arquivo)</text>
+      <rect x="512" y="214" width="328" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="1.5"/>
+      <text x="524" y="234">config: USER 65532:65532</text>
+      <text x="524" y="250">ENTRYPOINT ["/app"] (forma exec)</text>
+    </g>
+
+    <line x1="24" y1="300" x2="856" y2="300" stroke="#6b7280" stroke-width="1"/>
+    <text x="24" y="330" font-weight="700" font-size="16">2. Estágio único: apagar em uma camada posterior é whiteout, não apagamento</text>
+
+    <g font-size="13">
+      <rect x="24" y="346" width="400" height="40" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="36" y="371">camada 1: FROM debian:13-slim (arquivos base)</text>
+      <rect x="24" y="394" width="400" height="40" rx="6" fill="none" stroke="#c2410c" stroke-width="2"/>
+      <text x="36" y="419">camada 2: COPY deploy.key /tmp/ (os bytes ficam aqui)</text>
+      <rect x="24" y="442" width="400" height="40" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="36" y="467">camada 3: RUN rm /tmp/deploy.key → tmp/.wh.deploy.key</text>
+    </g>
+
+    <path d="M430 414 L486 414" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="496" y="346" width="360" height="64" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="512" y="372" font-weight="700">Visão combinada em um contêiner</text>
+    <text x="512" y="394" font-size="13">ls /tmp não mostra nada: o arquivo está escondido</text>
+
+    <rect x="496" y="418" width="360" height="64" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="512" y="444" font-weight="700" fill="#c2410c">Tarball da camada 2 no registry</text>
+    <text x="512" y="466" font-size="13">docker save ou crane blob ainda devolvem a chave</text>
+
+    <text x="24" y="520" font-size="13" fill="#6b7280">Correção: nunca ponha o arquivo no estágio final. Use um secret mount ou um estágio de build e rotacione toda credencial</text>
+    <text x="24" y="540" font-size="13" fill="#6b7280">já enviada em uma camada, porque apagar a tag ou reconstruir não recolhe as cópias já baixadas.</text>
+  </g>
+</svg>

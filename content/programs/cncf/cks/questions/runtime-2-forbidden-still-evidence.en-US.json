@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-forbidden-still-evidence",
+    "stem": "After a terminal shell alert, the audit log shows the Pod's ServiceAccount attempting list secrets cluster-wide, with responseStatus.code 403. A teammate says 'denied, so nothing happened'. What is the better assessment?",
+    "options": [
+      {
+        "id": "intent",
+        "text": "Access was blocked, but the attempt is evidence of discovery"
+      },
+      {
+        "id": "benign",
+        "text": "A 403 shows the request came from a misconfigured app, so it is benign"
+      },
+      {
+        "id": "success",
+        "text": "A 403 in the audit log means the list succeeded after a retry"
+      },
+      {
+        "id": "unrelated",
+        "text": "The 403 cannot be related, because a shell cannot call the API"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "intent",
+    "correct_feedback": "Denied requests are audited with their status. A ServiceAccount that never lists Secrets suddenly trying cluster-wide right after an interactive shell is discovery behavior, even though RBAC stopped it. Look for other attempts that succeeded.",
+    "incorrect_feedback": "A 403 does not prove misconfiguration or success, and a shell inside a container can reach the API server with the mounted token using curl or any HTTP client."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://attack.mitre.org/techniques/T1528/"
+  ]
+}

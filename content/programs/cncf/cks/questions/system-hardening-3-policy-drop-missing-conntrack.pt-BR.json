@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-policy-drop-missing-conntrack",
+    "stem": "Você adiciona `policy drop` à chain de input da tabela nftables de um worker, com regras de accept só para SSH e 10250. O nó logo fica NotReady. Qual regra mais provavelmente está faltando?",
+    "options": [
+      {
+        "id": "ct",
+        "text": "`ct state established,related accept`, para as respostas às conexões do próprio nó passarem"
+      },
+      {
+        "id": "6443",
+        "text": "`tcp dport 6443 accept`, porque o servidor de API se conecta a todo nó na 6443"
+      },
+      {
+        "id": "dns",
+        "text": "`udp dport 53 accept`, porque o CoreDNS responde consultas na porta 53 do próprio nó"
+      },
+      {
+        "id": "etcd",
+        "text": "`tcp dport 2379 accept`, porque o kubelet grava o status do nó diretamente no etcd do cluster"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ct",
+    "correct_feedback": "O kubelet é um cliente do servidor de API. As respostas às conexões dele chegam como pacotes de entrada, e sem uma regra established/related uma política de drop as descarta, então os heartbeats falham. Aceitar o loopback é a outra regra de que um nó precisa.",
+    "incorrect_feedback": "Os nós se conectam para fora na 6443 em vez de receber nela, o CoreDNS roda em Pods e não na porta 53 do nó, e kubelets nunca falam com o etcd."
+  },
+  "references": [
+    "https://www.netfilter.org/projects/nftables/manpage.html",
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+  ]
+}

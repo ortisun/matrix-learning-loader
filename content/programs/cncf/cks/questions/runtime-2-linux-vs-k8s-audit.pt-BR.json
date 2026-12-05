@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-linux-vs-k8s-audit",
+    "stem": "Um colega abre /var/log/audit/audit.log em um nó worker para descobrir quem executou kubectl exec. O que há de errado nessa abordagem?",
+    "options": [
+      {
+        "id": "rotation",
+        "text": "Esse arquivo é rotacionado a cada hora, então os eventos de exec costumam sumir"
+      },
+      {
+        "id": "format",
+        "text": "Esse arquivo usa protobuf, então precisa antes ser decodificado com o kubectl"
+      },
+      {
+        "id": "wrong-log",
+        "text": "Esse arquivo é gravado pelo auditd, o subsistema de auditoria do Linux, não pelo kube-apiserver"
+      },
+      {
+        "id": "permission",
+        "text": "Esse arquivo só registra requisições exec negadas pelo RBAC"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "wrong-log",
+    "correct_feedback": "O kube-apiserver grava os eventos de auditoria do Kubernetes no caminho de --audit-log-path, no plano de controle. /var/log/audit/audit.log é gravado pelo auditd e registra eventos no nível do kernel daquele nó, não requisições à API.",
+    "incorrect_feedback": "O problema não é rotação, formato nem filtragem pelo RBAC: o arquivo simplesmente vem de outro sistema de auditoria, em outra máquina."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

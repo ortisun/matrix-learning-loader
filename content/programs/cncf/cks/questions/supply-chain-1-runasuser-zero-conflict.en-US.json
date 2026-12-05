@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-runasuser-zero-conflict",
+    "stem": "A container sets runAsNonRoot: true and runAsUser: 0. What happens?",
+    "options": [
+      {
+        "id": "ignored",
+        "text": "It starts as the image user, because conflicting fields are ignored"
+      },
+      {
+        "id": "65534",
+        "text": "It starts as 65534, because the kubelet remaps UID 0 to nobody"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet refuses to start it: runAsUser breaks non-root policy"
+      },
+      {
+        "id": "root",
+        "text": "It starts as root, because runAsUser has priority over runAsNonRoot"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet",
+    "correct_feedback": "The kubelet checks the explicit runAsUser first and refuses UID 0 when runAsNonRoot is true. In a restricted namespace, admission would reject runAsUser: 0 even earlier.",
+    "incorrect_feedback": "Neither field silently wins, there is no remapping to nobody, and conflicting values are an error rather than ignored."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

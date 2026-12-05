@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-image-runs-as-root",
+    "stem": "Em um namespace que impõe restricted, um Pod passa na admissão, mas o contêiner dele mostra CreateContainerConfigError: container has runAsNonRoot and image will run as root. O que é verdade?",
+    "options": [
+      {
+        "id": "psa-bug",
+        "text": "A admissão deveria tê-lo rejeitado, então o rótulo do namespace deve estar errado ou ausente"
+      },
+      {
+        "id": "privileged",
+        "text": "O Pod pediu o modo privilegiado, o que força o usuário root"
+      },
+      {
+        "id": "no-user",
+        "text": "A imagem não tem USER, ou tem USER 0, e o Pod não define runAsUser"
+      },
+      {
+        "id": "seccomp",
+        "text": "Falta o perfil seccomp, então o runtime recorre ao root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-user",
+    "correct_feedback": "A admissão confere os campos do Pod; runAsNonRoot: true a satisfaz. Só o kubelet, no início, descobre que a imagem executaria como UID 0 e a bloqueia.",
+    "incorrect_feedback": "A admissão não consegue ver o usuário da imagem, então passar nela é o esperado. O modo privilegiado teria sido rejeitado pelo restricted, e o seccomp não escolhe o usuário."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

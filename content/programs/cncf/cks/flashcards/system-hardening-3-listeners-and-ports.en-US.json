@@ -1,0 +1,434 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "deck": "system-hardening-3-listeners-and-ports",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Node listeners and Kubernetes component ports",
+  "cards": [
+    {
+      "id": "ss-tulpn",
+      "front": "Which ss command lists TCP and UDP listening sockets with numeric ports and owning processes?",
+      "back": "`sudo ss -tulpn`: `-t` TCP, `-u` UDP, `-l` listening only, `-p` process, `-n` numeric. Without sudo, processes of other users are not shown.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ss-port-filter",
+      "front": "How do you ask ss for listeners on one TCP port only, say 10250?",
+      "back": "`ss -tlnp 'sport = :10250'`. Combine ports with `'( sport = :10257 or sport = :10259 )'`, or pipe to `grep ':10250\\b'`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ss-star",
+      "front": "In ss output, what does a local address of `*` mean, as in `*:6443`?",
+      "back": "An IPv6 wildcard socket with IPV6_V6ONLY off, so it accepts IPv4 and IPv6. Go components such as kube-apiserver and the kubelet usually show this way.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html",
+        "https://man7.org/linux/man-pages/man7/ipv6.7.html"
+      ]
+    },
+    {
+      "id": "ss-ipv6-only",
+      "front": "How does ss print an IPv6 wildcard socket that accepts IPv6 only?",
+      "back": "As `[::]:port`. A daemon such as sshd typically opens that plus a separate `0.0.0.0:port` IPv4 socket.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html",
+        "https://man7.org/linux/man-pages/man7/ipv6.7.html"
+      ]
+    },
+    {
+      "id": "udp-unconn",
+      "front": "Which state do UDP server sockets show in ss, and why does it matter?",
+      "back": "`UNCONN`, not LISTEN, because UDP has no connections. A TCP-only command such as `ss -tlnp` never shows DNS on 53/udp, VXLAN on 8472/udp or UDP NodePorts.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "comm-truncation",
+      "front": "Why does kube-controller-manager appear as `kube-controller` in ss output?",
+      "back": "ss prints the process's comm name, which the kernel truncates to 15 characters.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc.5.html"
+      ]
+    },
+    {
+      "id": "lsof-listen",
+      "front": "Which lsof command lists TCP listeners without name resolution?",
+      "back": "`lsof -nP -iTCP -sTCP:LISTEN`. `-n` skips host names and `-P` keeps port numbers numeric.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/lsof.8.html"
+      ]
+    },
+    {
+      "id": "netstat-equivalent",
+      "front": "What is the netstat equivalent of `ss -tulpn`, and what is its catch?",
+      "back": "`netstat -tulpn`. It comes from the old net-tools package, which many current distributions no longer install; ss from iproute2 is always there.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "fuser-port",
+      "front": "How does fuser show which processes use TCP port 4444?",
+      "back": "`fuser -v 4444/tcp`. Adding `-k` kills them, which is rarely what you want before you know who started them.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/fuser.1.html"
+      ]
+    },
+    {
+      "id": "proc-exe",
+      "front": "Which path shows the executable a PID is really running?",
+      "back": "`/proc/<pid>/exe`, a link that `ls -l` or `readlink` resolves. It survives renames and shows `(deleted)` if the file was removed.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc.5.html"
+      ]
+    },
+    {
+      "id": "systemctl-status-pid",
+      "front": "How do you find the systemd unit that owns a PID?",
+      "back": "`systemctl status <pid>` shows the unit whose control group contains it, or a session scope if someone started it by hand.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "package-owner",
+      "front": "Which commands name the package that installed a file?",
+      "back": "`dpkg -S <path>` on Debian and Ubuntu, `rpm -qf <path>` on RPM systems. No owner means the file was placed by hand or a script.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/dpkg.1.html"
+      ]
+    },
+    {
+      "id": "socket-activation",
+      "front": "Why can a port stay open after you stop a service?",
+      "back": "A systemd .socket unit may hold the listening socket in PID 1 and start the service on demand. Disable and stop both the .socket and the .service.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html",
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "disable-now",
+      "front": "What does `systemctl disable --now` do that `stop` does not?",
+      "back": "It stops the unit and removes the links that start it at boot. `stop` alone lasts only until the next boot or activation.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "mask",
+      "front": "What does `systemctl mask` add beyond disable?",
+      "back": "It links the unit to /dev/null, so no dependency, socket or administrator can start it until it is unmasked.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "nsenter-ss",
+      "front": "How do you list a container's sockets from the node when the image has no shell?",
+      "back": "Get the PID with `crictl inspect --output go-template --template '{{.info.pid}}' <id>`, then run `nsenter -t <pid> -n ss -tulpn`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/nsenter.1.html",
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "hostnetwork-listeners",
+      "front": "Do a hostNetwork Pod's listeners appear in the node's ss output?",
+      "back": "Yes. The Pod shares the node's network namespace, so its sockets are node sockets reachable on node addresses. An ordinary Pod's sockets do not appear.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "bind-loopback",
+      "front": "Who can connect to a socket bound to 127.0.0.1 on a node?",
+      "back": "Only processes in the node's network namespace, which includes hostNetwork Pods on that node. Ordinary Pods and other hosts cannot.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/ip.7.html",
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "bind-one-interface",
+      "front": "Is binding a service to one interface address an access control?",
+      "back": "No. It narrows which local address receives connections, but anything that can route to that address still connects. Pair it with a firewall.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/ip.7.html"
+      ]
+    },
+    {
+      "id": "port-6443",
+      "front": "Port 6443/tcp: component and audience?",
+      "back": "kube-apiserver. Must be reachable by admins (or their load balancer), every node, and Pods through the kubernetes Service. Filter sources; never bind it to loopback.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-2379",
+      "front": "Port 2379/tcp: component and audience?",
+      "back": "etcd client API. Only API servers and control plane tooling. kubeadm listens on 127.0.0.1 and the node address, with client certificates required.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://etcd.io/docs/v3.5/op-guide/security/"
+      ]
+    },
+    {
+      "id": "port-2380",
+      "front": "Port 2380/tcp: component and audience?",
+      "back": "etcd peer API for Raft replication between members. Reachable only by other etcd members, with `--peer-client-cert-auth=true`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "port-2381",
+      "front": "Port 2381/tcp on a kubeadm control plane?",
+      "back": "etcd's metrics and health listener, `--listen-metrics-urls=http://127.0.0.1:2381`. Plain HTTP; kubeadm's etcd probes call it, so keep it on loopback.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/configuration/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "port-10250",
+      "front": "Port 10250/tcp: component and audience?",
+      "back": "The kubelet API. The API server uses it for logs, exec, attach and port-forward, and metrics-server scrapes it. Filter sources; keep authentication and Webhook authorization.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "port-10255",
+      "front": "Port 10255/tcp: what is it, and what should it be?",
+      "back": "The kubelet read-only port: plain HTTP, no authentication or authorization, exposes every Pod spec. It should be closed: `readOnlyPort: 0`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "port-10248",
+      "front": "Port 10248/tcp on a node?",
+      "back": "The kubelet's healthz endpoint, `healthzBindAddress` default 127.0.0.1 and `healthzPort` default 10248.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "port-10257",
+      "front": "Port 10257/tcp: component and expected bind on kubeadm?",
+      "back": "kube-controller-manager's secure port. kubeadm sets `--bind-address=127.0.0.1`; the flag's own default is 0.0.0.0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-10259",
+      "front": "Port 10259/tcp: component and expected bind on kubeadm?",
+      "back": "kube-scheduler's secure port. kubeadm sets `--bind-address=127.0.0.1`; the flag's own default is 0.0.0.0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-10249",
+      "front": "Port 10249/tcp on a node?",
+      "back": "kube-proxy metrics, `metricsBindAddress` default 127.0.0.1:10249. Exposing it on 0.0.0.0 is a deliberate choice that needs filtering.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+      ]
+    },
+    {
+      "id": "port-10256",
+      "front": "Port 10256/tcp on a node?",
+      "back": "kube-proxy's health server, default 0.0.0.0:10256, probed by cloud load balancers. Allow it from the load balancer's ranges.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "nodeport-range",
+      "front": "What is the default NodePort range, and which flag sets it?",
+      "back": "30000-32767, TCP and UDP, set by kube-apiserver `--service-node-port-range`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "worker-inbound-ports",
+      "front": "Which inbound ports does the Ports and Protocols reference list for worker nodes?",
+      "back": "10250/tcp (kubelet), 10256/tcp (kube-proxy) and 30000-32767 over TCP and UDP (NodePorts).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "cp-inbound-ports",
+      "front": "Which inbound ports does the Ports and Protocols reference list for control plane nodes?",
+      "back": "6443, 2379-2380, 10250, 10259 and 10257, all TCP. Every default can be changed, so inventory the effective configuration.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "secure-port-zero",
+      "front": "What does `--secure-port=0` do on the controller manager or scheduler?",
+      "back": "It turns off the HTTPS server entirely, which also removes the health endpoints the probes and monitoring use. Use `--bind-address=127.0.0.1` to keep it local instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "bind-probe-trap",
+      "front": "Why can changing the scheduler's --bind-address to a node IP make it crash-loop?",
+      "back": "kubeadm's probes call host 127.0.0.1:10259. After a hand edit the scheduler no longer listens there, the probes fail and the kubelet restarts it. Change the probe host too.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "insecure-port-gone",
+      "front": "Do kube-controller-manager and kube-scheduler still have an insecure --port flag?",
+      "back": "No. Only the secure port remains; the insecure `--port` and `--address` flags were removed.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "etcd-listen-client-kubeadm",
+      "front": "What does kubeadm set for etcd's `--listen-client-urls`?",
+      "back": "`https://127.0.0.1:2379,https://<node-ip>:2379`. The local API server uses the loopback URL through `--etcd-servers=https://127.0.0.1:2379`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "etcd-remove-loopback",
+      "front": "What breaks if you drop 127.0.0.1 from etcd's client URLs on a kubeadm node?",
+      "back": "kube-apiserver, because its `--etcd-servers` points to https://127.0.0.1:2379.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "etcd-client-cert-auth",
+      "front": "Which etcd flags make it accept only clients with a trusted certificate?",
+      "back": "`--client-cert-auth=true` with `--trusted-ca-file`, and for peers `--peer-client-cert-auth=true` with `--peer-trusted-ca-file`. Use a CA dedicated to etcd.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/security/"
+      ]
+    },
+    {
+      "id": "etcd-listen-vs-advertise",
+      "front": "What is the difference between etcd's listen URLs and advertise URLs?",
+      "back": "Listen URLs decide where etcd accepts connections. Advertise URLs tell clients and peers where to connect. Keep them consistent.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "readonly-flag-default",
+      "front": "What are the defaults of the kubelet read-only port in the config file and as a flag?",
+      "back": "`readOnlyPort` defaults to 0 (disabled) in KubeletConfiguration; the `--read-only-port` flag defaults to 10255, and a flag overrides the file.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "readonly-where-to-look",
+      "front": "Where do you look for a stray --read-only-port flag on a kubeadm node?",
+      "back": "`/var/lib/kubelet/kubeadm-flags.env`, `/etc/default/kubelet` or `/etc/sysconfig/kubelet`, `systemctl cat kubelet`, and the running process with `ps -ef | grep [k]ubelet`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-address",
+      "front": "Which KubeletConfiguration field pins the kubelet API to one interface?",
+      "back": "`address`, default 0.0.0.0. Set it to the node's INTERNAL-IP, the address the API server uses.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-restart",
+      "front": "How does a change to /var/lib/kubelet/config.yaml take effect?",
+      "back": "`systemctl restart kubelet`. On kubeadm, also update the kubelet-config ConfigMap in kube-system if the change must survive upgrades.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "configz-check",
+      "front": "How do you confirm the running kubelet's settings through the API server?",
+      "back": "`kubectl get --raw /api/v1/nodes/<node>/proxy/configz | jq .kubeletconfig`. A missing readOnlyPort means 0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "apiserver-no-loopback",
+      "front": "Why must kube-apiserver not be bound to 127.0.0.1?",
+      "back": "Kubelets, Pods using the kubernetes Service, remote admins and kubeadm's probes all need it on a reachable address. Narrow its audience with firewalls instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "nodeport-no-socket",
+      "front": "Why does ss show nothing on an open NodePort?",
+      "back": "kube-proxy implements NodePorts with DNAT rules. Since v1.24 it no longer opens placeholder sockets on them.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "hostport-portmap",
+      "front": "What implements a Pod's hostPort, and does ss show it?",
+      "back": "The CNI portmap plugin, with DNAT rules. There is no socket, so ss does not show it.",
+      "references": [
+        "https://www.cni.dev/plugins/current/meta/portmap/"
+      ]
+    },
+    {
+      "id": "list-nodeport-svcs",
+      "front": "Quick command to find Services that open node ports?",
+      "back": "`kubectl get svc -A | grep -E 'NodePort|LoadBalancer'`. LoadBalancer Services allocate NodePorts by default.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "list-hostnetwork-pods",
+      "front": "Quick command to find Pods using the host network?",
+      "back": "`kubectl get pods -A --field-selector spec.hostNetwork=true -o wide`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "hostport-hostip",
+      "front": "Which field restricts a hostPort to one node address?",
+      "back": "`spec.containers[].ports[].hostIP`. Without it, the host port is published on all addresses.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-4-helm-values-scan",
+    "stem": "Os padrões de um chart são seguros, mas os values de produção definem `securityContext.privileged=true`. Como você faz o `trivy config` ver o risco da produção?",
+    "options": [
+      {
+        "id": "defaults",
+        "text": "Executar `trivy config ./chart`; o Trivy lê todo arquivo de values do repositório"
+      },
+      {
+        "id": "image-scan",
+        "text": "Executar `trivy image` na imagem do chart, que leva as configurações do Pod"
+      },
+      {
+        "id": "kubesec-chart",
+        "text": "Executar `kubesec scan ./chart/values-prod.yaml`, que renderiza o chart"
+      },
+      {
+        "id": "helm-values",
+        "text": "Executar `trivy config --helm-values values-prod.yaml ./chart`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "helm-values",
+    "correct_feedback": "O Trivy renderiza Helm charts por conta própria, e `--helm-values`, `--helm-set` e flags relacionadas os renderizam com os values de uma release específica. Em um teste, `--helm-set securityContext.privileged=true` produziu o KSV-0017 onde os padrões não produziam.",
+    "incorrect_feedback": "Sem a flag, o Trivy renderiza com o `values.yaml` do próprio chart, uma varredura de imagem nunca vê as configurações do Pod, e o kubesec varre objetos Kubernetes, não arquivos de values."
+  },
+  "references": [
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/",
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/config/config/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-audit-count-by-auditid",
+    "stem": "Um script conta 412 sessões exec em uma hora contando as linhas de auditoria com objectRef.subresource==\"exec\". Um revisor suspeita que a contagem está inflada. Qual é a falha mais provável?",
+    "options": [
+      {
+        "id": "retries",
+        "text": "O kubectl tenta cada exec três vezes, então divida a contagem por três"
+      },
+      {
+        "id": "namespaces",
+        "text": "Eventos de exec se duplicam uma vez por namespace a que o usuário tem acesso"
+      },
+      {
+        "id": "watch",
+        "text": "Cada sessão exec aberta emite uma linha por minuto como keepalive"
+      },
+      {
+        "id": "stages",
+        "text": "Cada requisição pode registrar vários estágios; conte os auditID únicos"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stages",
+    "correct_feedback": "Uma requisição à API pode produzir eventos RequestReceived, ResponseStarted e ResponseComplete, todos com o mesmo auditID. A menos que a política omita estágios, contar linhas superestima as ações; agrupe por auditID.",
+    "incorrect_feedback": "O kubectl não tenta o exec três vezes, os eventos não se duplicam por namespace, e o log de auditoria não emite eventos periódicos de keepalive para fluxos abertos."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

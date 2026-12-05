@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-distroless-nonroot-uid",
+    "stem": "O seu estágio final usa gcr.io/distroless/static-debian13:nonroot, sem linha USER. Um Pod define runAsNonRoot: true e nenhum runAsUser. O que acontece?",
+    "options": [
+      {
+        "id": "starts-root",
+        "text": "Ele inicia como root, porque imagens distroless sempre usam UID 0 por padrão"
+      },
+      {
+        "id": "starts-65534",
+        "text": "Ele inicia como UID 65534, o usuário nobody que o Kubernetes atribui"
+      },
+      {
+        "id": "starts-65532",
+        "text": "Ele inicia como UID 65532, o User numérico na config da imagem nonroot"
+      },
+      {
+        "id": "fails-name",
+        "text": "Ele falha, porque o usuário da imagem é o nome nonroot, não um número"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "starts-65532",
+    "correct_feedback": "As variantes nonroot definem o User da config como 65532, que o arquivo passwd chama de nonroot. O kubelet vê um UID numérico diferente de zero e permite o contêiner.",
+    "incorrect_feedback": "A config guarda o número, não o nome, então a conferência de usuário não numérico não dispara. Só a tag latest usa o UID 0, e o Kubernetes nunca atribui o nobody por conta própria."
+  },
+  "references": [
+    "https://github.com/GoogleContainerTools/distroless",
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go"
+  ]
+}

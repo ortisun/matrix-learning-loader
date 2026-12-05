@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-audit-sourceips-order",
+    "stem": "Um evento de auditoria mostra sourceIPs: [\"10.0.0.9\", \"192.0.2.15\"]. A requisição chegou por um proxy interno. Qual entrada o kube-apiserver observou diretamente como o endereço remoto da conexão?",
+    "options": [
+      {
+        "id": "first",
+        "text": "10.0.0.9, porque a primeira entrada é sempre o par TCP"
+      },
+      {
+        "id": "both",
+        "text": "As duas, porque o kube-apiserver confere cada entrada contra a sessão TLS"
+      },
+      {
+        "id": "last",
+        "text": "192.0.2.15, a última entrada"
+      },
+      {
+        "id": "neither",
+        "text": "Nenhuma, porque sourceIPs só reflete os cabeçalhos X-Forwarded-For"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "last",
+    "correct_feedback": "sourceIPs lista primeiro os endereços de X-Forwarded-For, depois o X-Real-Ip, se ainda não estiver na lista, e por fim o endereço remoto da conexão. Só essa última entrada foi observada pelo servidor de API; as outras são cabeçalhos fornecidos por um cliente ou proxy.",
+    "incorrect_feedback": "A primeira entrada vem de um cabeçalho e pode ser forjada. O kube-apiserver não confere os endereços dos cabeçalhos, e a lista sempre termina com o endereço remoto real."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

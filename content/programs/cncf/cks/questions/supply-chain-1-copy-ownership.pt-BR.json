@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-copy-ownership",
+    "stem": "No estágio final, COPY --from=build /out/app /app não tem --chown. O processo executa como 65532. Isso é um problema?",
+    "options": [
+      {
+        "id": "writable",
+        "text": "Não: o COPY sempre atribui os arquivos ao USER do estágio automaticamente"
+      },
+      {
+        "id": "fine",
+        "text": "Não: o root é dono de /app com modo 755, então a app o executa, mas não o muda"
+      },
+      {
+        "id": "must-chown",
+        "text": "Sim: o Pod Security restricted rejeita imagens cujos binários são do root na camada final"
+      },
+      {
+        "id": "cannot-run",
+        "text": "Sim: um usuário não root não consegue executar um arquivo do UID 0"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fine",
+    "correct_feedback": "COPY sem --chown cria arquivos com dono 0:0. A permissão de execução para os outros basta para executar o binário, e a posse pelo root impede a app de modificar o próprio código.",
+    "incorrect_feedback": "A posse pelo root não bloqueia a execução pelos outros. O Pod Security não inspeciona a posse dos arquivos da imagem, e o COPY não segue o USER na atribuição de dono."
+  },
+  "references": [
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-4-kubesec-hostpath-gap",
+    "stem": "Um Deployment monta o `/etc` do nó via hostPath. O kubesec não mostra entradas critical; o `trivy config` informa KSV-0023. O que explica a diferença?",
+    "options": [
+      {
+        "id": "trivy-false",
+        "text": "O KSV-0023 é um falso positivo, porque o Baseline permite hostPath"
+      },
+      {
+        "id": "rule-coverage",
+        "text": "As regras do kubesec só penalizam hostPath de `docker.sock` e `/proc`"
+      },
+      {
+        "id": "kubesec-ro",
+        "text": "O kubesec ignora a montagem porque volumes hostPath são somente leitura"
+      },
+      {
+        "id": "kind-only",
+        "text": "O kubesec analisa só Pods avulsos e pulou o Deployment inteiro"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rule-coverage",
+    "correct_feedback": "Analisadores codificam conjuntos de regras diferentes. O kubesec tem as regras `DockerSock` e `ProcMount`, mas nenhuma regra genérica de hostPath, enquanto o KSV-0023 do Trivy sinaliza todo volume hostPath. O silêncio de uma ferramenta diz respeito às regras dela.",
+    "incorrect_feedback": "O Pod Security Standard Baseline proíbe volumes hostPath, montagens hostPath são graváveis a menos que `readOnly` esteja definido, e o kubesec analisa Deployments assim como Pods."
+  },
+  "references": [
+    "https://github.com/controlplaneio/kubesec",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+  ]
+}

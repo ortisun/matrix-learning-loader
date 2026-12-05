@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-ss-process-column",
+    "stem": "Você executa `ss -tlnp` sem sudo, e a maioria das linhas tem a coluna Process vazia. Qual é o motivo mais provável?",
+    "options": [
+      {
+        "id": "needs-root",
+        "text": "Sem root, o ss não consegue ler os descritores de outros usuários para ligar sockets a processos"
+      },
+      {
+        "id": "containers",
+        "text": "Os sockets pertencem a processos de contêineres, que o ss nunca atribui a PID algum"
+      },
+      {
+        "id": "udp-only",
+        "text": "A flag `-p` só informa donos de sockets UDP; para TCP é preciso acrescentar `-e`"
+      },
+      {
+        "id": "socket-units",
+        "text": "Os listeners são mantidos por socket units do systemd, que o ss mostra sem dono"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "needs-root",
+    "correct_feedback": "O ss encontra o dono de um socket varrendo `/proc/<pid>/fd`. Um usuário sem privilégios só lê os descritores dos próprios processos, então sockets de daemons root aparecem sem processo. Execute com sudo.",
+    "incorrect_feedback": "Processos de contêineres são processos comuns do host e aparecem com o PID. `-p` funciona para TCP. Um socket mantido por uma socket unit do systemd aparece como pertencente ao systemd, PID 1."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/ss.8.html",
+    "https://man7.org/linux/man-pages/man5/proc.5.html"
+  ]
+}

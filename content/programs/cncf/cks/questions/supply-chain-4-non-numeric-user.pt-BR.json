@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-4-non-numeric-user",
+    "stem": "A imagem termina com `USER app`, e o Pod define `runAsNonRoot: true` sem `runAsUser`. O contêiner nunca inicia. O que o `kubectl describe pod` mais provavelmente mostra?",
+    "options": [
+      {
+        "id": "crashloop",
+        "text": "`CrashLoopBackOff`: a aplicação encerra porque o usuário `app` não tem diretório home"
+      },
+      {
+        "id": "imagepull",
+        "text": "`ErrImagePull`: o runtime rejeita imagens cujo `USER` é um nome"
+      },
+      {
+        "id": "cannot-verify",
+        "text": "`CreateContainerConfigError`: o kubelet não consegue verificar que um usuário não numérico é não root"
+      },
+      {
+        "id": "admission",
+        "text": "`Forbidden` na criação: o Pod Security Admission rejeita imagens que declaram um `USER` não numérico qualquer"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cannot-verify",
+    "correct_feedback": "Para impor `runAsNonRoot`, o kubelet precisa conhecer o UID antes de iniciar o contêiner. Um nome de usuário não pode ser resolvido sem executar a imagem, então o kubelet recusa. Use um `USER` numérico na imagem (o DL3066 do hadolint alerta sobre isso) ou defina `runAsUser`.",
+    "incorrect_feedback": "O contêiner nunca inicia, então não pode cair em crash; o pull não é afetado pelo valor de `USER`; e o Pod Security Admission confere campos da spec do Pod, não a configuração da imagem."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://github.com/hadolint/hadolint"
+  ]
+}

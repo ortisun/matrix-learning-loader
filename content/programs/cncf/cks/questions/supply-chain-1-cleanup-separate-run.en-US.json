@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-cleanup-separate-run",
+    "stem": "A reviewer moves rm -rf /var/lib/apt/lists/* from the end of the apt-get install RUN instruction into its own RUN line \"for readability\". What changes in the final image?",
+    "options": [
+      {
+        "id": "build-fails",
+        "text": "The build fails, because apt lists cannot be removed outside their layer"
+      },
+      {
+        "id": "lists-remain",
+        "text": "The package lists stay in the install layer; the new layer only adds whiteouts"
+      },
+      {
+        "id": "smaller",
+        "text": "The image shrinks, since a dedicated cleanup layer compresses the deleted files much better"
+      },
+      {
+        "id": "same-size",
+        "text": "Nothing changes, because BuildKit merges adjacent RUN layers automatically"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lists-remain",
+    "correct_feedback": "Cleanup only saves space when it happens in the same instruction that created the files. Split into two RUN steps, the lists are committed in the install layer and the second layer merely hides them.",
+    "incorrect_feedback": "BuildKit does not merge RUN instructions into one layer. Whiteouts do not shrink anything, and removing files in a later layer is allowed; it just does not reclaim the earlier bytes."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/best-practices/",
+    "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+  ]
+}

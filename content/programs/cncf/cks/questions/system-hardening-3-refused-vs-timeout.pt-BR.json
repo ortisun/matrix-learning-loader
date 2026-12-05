@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-refused-vs-timeout",
+    "stem": "A partir de um notebook fora da VPC, `curl -s -m 5 http://203.0.113.21:10255/pods` sai com código 28. A partir de um nó do plano de controle, a mesma requisição ao endereço interno sai com código 7. O que você conclui?",
+    "options": [
+      {
+        "id": "drop-then-refused",
+        "text": "Fora, algo descarta os pacotes; dentro, o nó está alcançável e nada escuta na porta"
+      },
+      {
+        "id": "slow-port",
+        "text": "A porta está aberta, mas lenta; o plano de controle, mais perto, é recusado antes"
+      },
+      {
+        "id": "both-firewall",
+        "text": "Os dois provam um firewall: 28 é um drop silencioso e 7 um reject enviado pelo ufw"
+      },
+      {
+        "id": "auth",
+        "text": "O kubelet recusa chamadores anônimos de fora e deixa os internos expirarem"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "drop-then-refused",
+    "correct_feedback": "O código de saída 28 do curl é um timeout, típico de um filtro que descarta pacotes em silêncio. O código 7 significa que a conexão falhou, normalmente porque o host respondeu com um reset TCP: o caminho está aberto e nada escuta na 10255.",
+    "incorrect_feedback": "Uma recusa é evidência de um host alcançável sem listener, não de um firewall, a menos que uma regra rejeite explicitamente com um reset. A porta 10255 não tem autenticação alguma, e uma porta aberta responde em vez de expirar."
+  },
+  "references": [
+    "https://curl.se/docs/manpage.html",
+    "https://nmap.org/book/man-port-scanning-basics.html"
+  ]
+}

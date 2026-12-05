@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-socket-activation-returns",
+    "stem": "You kill the process listening on port 23, but a minute later `ss -tlnp` shows port 23 again, owned by `systemd` (PID 1). What is happening, and what fixes it?",
+    "options": [
+      {
+        "id": "socket-unit",
+        "text": "A socket unit holds the port; stop and disable both the .socket and its .service"
+      },
+      {
+        "id": "restart-always",
+        "text": "The service has Restart=always; set Restart=no in a drop-in and kill it again"
+      },
+      {
+        "id": "cron",
+        "text": "A cron job restarts the daemon; remove the crontab entry and reboot the node"
+      },
+      {
+        "id": "time-wait",
+        "text": "The kernel keeps the port in TIME_WAIT; wait for the timer to expire and check again"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "socket-unit",
+    "correct_feedback": "With socket activation, systemd itself owns the listening socket and starts the service on the first connection. Killing the service leaves the socket open. `systemctl disable --now telnet.socket` plus the service closes it for good.",
+    "incorrect_feedback": "Restart=always would restart the daemon under its own name, not leave PID 1 listening. A cron restart would also show the daemon. TIME_WAIT applies to closed connections, not to listening sockets."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html",
+    "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+  ]
+}

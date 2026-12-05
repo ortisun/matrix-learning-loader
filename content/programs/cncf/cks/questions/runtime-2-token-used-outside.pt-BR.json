@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-token-used-outside",
+    "stem": "Eventos de auditoria de system:serviceaccount:shop:checkout levam o pod-uid de checkout-7d9c5b6f4-x2kqp. Os primeiros têm sourceIPs [\"10.244.1.37\"], o IP do Pod; um posterior tem [\"203.0.113.80\"]. O que isso sugere?",
+    "options": [
+      {
+        "id": "rescheduled",
+        "text": "O Pod foi para outro nó e recebeu um IP público"
+      },
+      {
+        "id": "exfiltrated",
+        "text": "O token do Pod foi levado e usado de fora do Pod"
+      },
+      {
+        "id": "kubelet",
+        "text": "O kubelet renovou o token a partir do próprio endereço público"
+      },
+      {
+        "id": "proxy",
+        "text": "Um proxy sidecar reescreveu o endereço de origem do mesmo Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exfiltrated",
+    "correct_feedback": "O pod-uid em user.extra liga todas as requisições ao token emitido para aquele Pod. Uma requisição a partir de um endereço externo sem relação, com o mesmo token, como a última entrada de sourceIPs observada pelo servidor de API, é um forte sinal de roubo.",
+    "incorrect_feedback": "Pods não mudam de nó; um Pod novo tem UID novo. A renovação do token é uma TokenRequest feita pela identidade do nó, não uma requisição autenticada como a ServiceAccount. Um sidecar dentro do Pod ainda se conectaria a partir do IP do Pod."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://attack.mitre.org/techniques/T1550/"
+  ]
+}

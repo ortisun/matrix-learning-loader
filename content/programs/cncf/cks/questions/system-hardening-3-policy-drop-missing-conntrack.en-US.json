@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-policy-drop-missing-conntrack",
+    "stem": "You add `policy drop` to the input chain of a worker's nftables table, with accept rules for SSH and 10250 only. The node soon goes NotReady. Which rule is most likely missing?",
+    "options": [
+      {
+        "id": "ct",
+        "text": "`ct state established,related accept`, so replies to the node's own connections pass"
+      },
+      {
+        "id": "6443",
+        "text": "`tcp dport 6443 accept`, because the API server connects to every node on 6443"
+      },
+      {
+        "id": "dns",
+        "text": "`udp dport 53 accept`, because CoreDNS answers queries on the node's own port 53"
+      },
+      {
+        "id": "etcd",
+        "text": "`tcp dport 2379 accept`, because the kubelet writes the node's status directly into etcd"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ct",
+    "correct_feedback": "The kubelet is a client of the API server. The replies to its connections arrive as inbound packets, and without an established/related rule a drop policy discards them, so heartbeats fail. Loopback acceptance is the other rule a node needs.",
+    "incorrect_feedback": "Nodes connect out to 6443 rather than receiving on it, CoreDNS runs in Pods rather than on the node's port 53, and kubelets never talk to etcd."
+  },
+  "references": [
+    "https://www.netfilter.org/projects/nftables/manpage.html",
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+  ]
+}

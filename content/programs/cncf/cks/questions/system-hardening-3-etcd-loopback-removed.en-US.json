@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-etcd-loopback-removed",
+    "stem": "To shrink etcd's exposure, a colleague changes `--listen-client-urls` to `https://10.0.0.10:2379` only on a kubeadm control plane. What breaks first?",
+    "options": [
+      {
+        "id": "apiserver",
+        "text": "kube-apiserver, whose --etcd-servers uses 127.0.0.1"
+      },
+      {
+        "id": "probe",
+        "text": "The etcd liveness probe, because it calls the client port on 127.0.0.1"
+      },
+      {
+        "id": "peers",
+        "text": "Peer replication, because members exchange Raft messages on the client URL"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing, because etcd always adds a loopback client listener on its own"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "apiserver",
+    "correct_feedback": "kubeadm configures the API server with `--etcd-servers=https://127.0.0.1:2379`. Without a loopback client listener, the API server cannot reach etcd and fails.",
+    "incorrect_feedback": "kubeadm's etcd probes call the metrics listener on 127.0.0.1:2381, Raft traffic uses the peer URL on 2380, and etcd listens only on the URLs it is given."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.5/op-guide/configuration/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+  ]
+}

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" role="img" aria-labelledby="title desc">
+  <title id="title">Static analysis gates from source to admission</title>
+  <desc id="desc">Three inputs are analyzed before deployment. The Dockerfile is linted by hadolint and by trivy config with DS checks. Kubernetes manifests and rendered Helm charts are analyzed by kubesec, trivy config with KSV checks and KubeLinter. The built image, identified by digest, is scanned by trivy image for CVEs in its packages. Each analyzer returns an exit code that a CI gate turns into pass or fail. Admission is the last gate: ImagePolicyWebhook asks a scanner-backed service about each image, and Pod Security Admission or a ValidatingAdmissionPolicy rejects risky Pod fields. A note states that each analyzer only sees its own input.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="40" y="34" font-weight="700" font-size="16">Input</text>
+    <text x="300" y="34" font-weight="700" font-size="16">Analyzer and finding IDs</text>
+    <text x="660" y="34" font-weight="700" font-size="16">Gate</text>
+
+    <rect x="40" y="52" width="210" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="56" y="78" font-weight="700">Dockerfile</text>
+    <text x="56" y="100" font-size="13" fill="#6b7280">build recipe: base image,</text>
+    <text x="56" y="118" font-size="13" fill="#6b7280">USER, ADD/COPY, RUN</text>
+    <text x="56" y="136" font-size="13" fill="#6b7280">never executed by the linter</text>
+
+    <rect x="40" y="172" width="210" height="118" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="56" y="198" font-weight="700">Workload manifests</text>
+    <text x="56" y="220" font-size="13" fill="#6b7280">Pod, Deployment, DaemonSet,</text>
+    <text x="56" y="238" font-size="13" fill="#6b7280">Job, CronJob YAML; Helm</text>
+    <text x="56" y="256" font-size="13" fill="#6b7280">output rendered with the</text>
+    <text x="56" y="274" font-size="13" fill="#6b7280">release values</text>
+
+    <rect x="40" y="314" width="210" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="56" y="340" font-weight="700">Built image</text>
+    <text x="56" y="362" font-size="13" fill="#6b7280">identified by digest</text>
+    <text x="56" y="380" font-size="13" fill="#6b7280">OS packages, language</text>
+    <text x="56" y="398" font-size="13" fill="#6b7280">libraries, binaries, files</text>
+
+    <path d="M250 100 L290 100" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M250 231 L290 231" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M250 362 L290 362" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="294" y="52" width="300" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="310" y="78" font-size="13" font-family="ui-monospace, monospace">hadolint Dockerfile</text>
+    <text x="310" y="98" font-size="13" font-family="ui-monospace, monospace">trivy config ./app</text>
+    <text x="310" y="122" font-size="13" fill="#c2410c">DL3007 latest · DL3020 ADD</text>
+    <text x="310" y="140" font-size="13" fill="#c2410c">DS-0002 no non-root USER</text>
+
+    <rect x="294" y="172" width="300" height="118" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="310" y="198" font-size="13" font-family="ui-monospace, monospace">kubesec scan web.yaml</text>
+    <text x="310" y="218" font-size="13" font-family="ui-monospace, monospace">trivy config ./deploy</text>
+    <text x="310" y="238" font-size="13" font-family="ui-monospace, monospace">kube-linter lint ./deploy</text>
+    <text x="310" y="262" font-size="13" fill="#c2410c">Privileged -30 · KSV-0017</text>
+    <text x="310" y="280" font-size="13" fill="#c2410c">KSV-0023 hostPath · KSV-0013 tag</text>
+
+    <rect x="294" y="314" width="300" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="310" y="340" font-size="13" font-family="ui-monospace, monospace">trivy image --severity</text>
+    <text x="310" y="358" font-size="13" font-family="ui-monospace, monospace">  HIGH,CRITICAL IMAGE@sha256:…</text>
+    <text x="310" y="382" font-size="13" fill="#c2410c">CVE-… package, status,</text>
+    <text x="310" y="400" font-size="13" fill="#c2410c">installed and fixed version</text>
+
+    <path d="M594 100 L640 200" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M594 231 L640 231" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M594 362 L640 262" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="644" y="172" width="216" height="118" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="660" y="198" font-weight="700">CI gate</text>
+    <text x="660" y="220" font-size="13" fill="#6b7280">exit code 0: continue</text>
+    <text x="660" y="238" font-size="13" fill="#6b7280">your --exit-code: findings</text>
+    <text x="660" y="256" font-size="13" fill="#6b7280">1: Trivy error, scan did</text>
+    <text x="660" y="274" font-size="13" fill="#6b7280">not finish; fail closed</text>
+
+    <path d="M752 290 L752 330" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="764" y="316" font-size="13" fill="#6b7280">push digest</text>
+
+    <rect x="644" y="334" width="216" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="660" y="360" font-weight="700">Registry</text>
+    <text x="660" y="382" font-size="13" fill="#6b7280">the scanned digest is</text>
+    <text x="660" y="400" font-size="13" fill="#6b7280">the one that is deployed</text>
+
+    <path d="M752 410 L752 446" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="40" y="450" width="820" height="120" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="56" y="476" font-weight="700">Admission in kube-apiserver: the last gate, and the only one nobody can skip with kubectl</text>
+    <text x="56" y="502" font-size="13" font-family="ui-monospace, monospace">ImagePolicyWebhook</text>
+    <text x="226" y="502" font-size="13" fill="#6b7280">sends an ImageReview with every image to a scanner-backed service;</text>
+    <text x="226" y="520" font-size="13" fill="#6b7280">defaultAllow: false rejects Pods when that service cannot answer</text>
+    <text x="56" y="546" font-size="13" font-family="ui-monospace, monospace">PodSecurity / VAP</text>
+    <text x="226" y="546" font-size="13" fill="#6b7280">rejects privileged, hostPath, root and other risky Pod fields at create time</text>
+
+    <rect x="40" y="586" width="820" height="40" rx="8" fill="none" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="450" y="611" text-anchor="middle" font-size="13" fill="#c2410c">Each analyzer sees only its own input: a clean image scan says nothing about privileged: true</text>
+  </g>
+</svg>

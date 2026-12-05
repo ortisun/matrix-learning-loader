@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-external-traffic-policy-source",
+    "stem": "A NetworkPolicy allows ingress to backend Pods only from 198.51.100.0/24, but clients from that range are blocked when they come through a NodePort Service with `externalTrafficPolicy: Cluster`. Why?",
+    "options": [
+      {
+        "id": "snat",
+        "text": "The traffic is SNATed to a node address, so the policy sees the node instead of the client"
+      },
+      {
+        "id": "ignored",
+        "text": "NetworkPolicy ignores all traffic that arrives through a Service of type NodePort"
+      },
+      {
+        "id": "ipblock",
+        "text": "ipBlock matches only Pod addresses and never addresses from outside the cluster"
+      },
+      {
+        "id": "apiserver",
+        "text": "The Cluster policy routes traffic via the API server, whose address is seen"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "snat",
+    "correct_feedback": "With the Cluster policy, kube-proxy may forward the packet to another node and masquerades it, so the backend sees a node address. `externalTrafficPolicy: Local` preserves the client address.",
+    "incorrect_feedback": "NetworkPolicy evaluates such traffic like any other, ipBlock is meant for addresses outside the cluster, and the API server is never on the data path of a Service."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

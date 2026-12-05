@@ -1,0 +1,351 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "deck": "runtime-2-signal-sources",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Fontes de sinais de ameaça: auditoria, Falco, logs, fluxos e nuvem",
+  "cards": [
+    {
+      "id": "audit-what",
+      "front": "O que o log de auditoria da API do Kubernetes registra que um sensor de execução não consegue?",
+      "back": "Quem enviou cada requisição à API (usuário, grupos, personificação), o verbo, o objeto, o código de resposta, os IPs de origem e as marcas de tempo, nas requisições que a política de auditoria seleciona. Ele nunca vê processos dentro dos contêineres.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-path-flag",
+      "front": "Qual flag do kube-apiserver define o arquivo em que o backend de log da auditoria grava?",
+      "back": "`--audit-log-path`. Sem ela, o backend de log fica desativado; `-` significa a saída padrão. Leia-a em `/etc/kubernetes/manifests/kube-apiserver.yaml` em clusters kubeadm.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-doc-path",
+      "front": "Qual caminho de log de auditoria a documentação do Kubernetes usa no exemplo do kube-apiserver?",
+      "back": "`/var/log/kubernetes/audit/audit.log`, montado do host com um volume hostPath. É um exemplo, não um padrão; sempre confira a flag.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-rotation-flags",
+      "front": "Quais flags do kube-apiserver controlam a retenção do log de auditoria no backend de log?",
+      "back": "`--audit-log-maxage` (dias), `--audit-log-maxbackup` (número de arquivos) e `--audit-log-maxsize` (megabytes antes da rotação).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "audit-stages",
+      "front": "Cite os quatro estágios de auditoria.",
+      "back": "`RequestReceived`, `ResponseStarted` (requisições longas, como watch ou exec), `ResponseComplete` e `Panic`. Todos os estágios de uma requisição têm o mesmo `auditID`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-first-match",
+      "front": "Como o kube-apiserver escolhe o nível de auditoria de uma requisição?",
+      "back": "Ele avalia as regras da política em ordem, e a primeira regra que casa define o nível. Uma regra ampla `level: None` posta cedo esconde tudo com que casa.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-sourceips",
+      "front": "Em que ordem um evento de auditoria lista `sourceIPs`?",
+      "back": "Primeiro os endereços de X-Forwarded-For, depois o X-Real-Ip, se ainda não estiver na lista, e então o endereço remoto da conexão. Só a última entrada foi observada pelo servidor de API.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "audit-timestamps",
+      "front": "Qual é a diferença entre `requestReceivedTimestamp` e `stageTimestamp`?",
+      "back": "`requestReceivedTimestamp` é quando a requisição chegou ao servidor de API; `stageTimestamp` é quando este estágio aconteceu. Os dois são UTC, com microssegundos.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "audit-id-header",
+      "front": "Como um registro do lado do cliente de uma requisição à API pode ser ligado exatamente ao evento de auditoria dela?",
+      "back": "O kube-apiserver devolve o ID de auditoria da requisição no cabeçalho de resposta `Audit-Id`; ele casa com o campo `auditID` do evento.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "audit-exec-subresource",
+      "front": "Como você encontra sessões `kubectl exec` em um log de auditoria?",
+      "back": "Filtre por `objectRef.subresource == \"exec\"`. O verbo é `create` em um POST SPDY e `get` em um handshake WebSocket, então não filtre pelo verbo.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "audit-exec-uri",
+      "front": "Onde um evento de auditoria de exec registra o comando executado?",
+      "back": "Na query string de `requestURI`, por exemplo `.../exec?command=sh&container=checkout&stdin=true&stdout=true&tty=true`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "websocket-gate",
+      "front": "O que a feature gate `AuthorizePodWebsocketUpgradeCreatePermission` muda?",
+      "back": "Beta e ligada por padrão desde a v1.35, ela faz o kube-apiserver exigir a permissão `create` em `pods/exec`, `pods/attach` e `pods/portforward` mesmo quando o cliente se conecta por um `GET` WebSocket.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "sa-extra-fields",
+      "front": "Quais chaves de `user.extra` um token de ServiceAccount vinculado a um Pod acrescenta aos eventos de auditoria?",
+      "back": "`authentication.kubernetes.io/pod-name`, `pod-uid`, `node-name`, `node-uid` e `credential-id` (o JTI do token, como `JTI=<uuid>`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "issued-credential-id",
+      "front": "Qual anotação de auditoria registra o JTI de um token quando ele é emitido?",
+      "back": "`authentication.kubernetes.io/issued-credential-id`, no evento de auditoria da TokenRequest. Requisições posteriores com esse token levam o mesmo valor como `credential-id` em `user.extra`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "authz-annotations",
+      "front": "Quais anotações de auditoria explicam uma decisão de autorização?",
+      "back": "`authorization.k8s.io/decision` (`allow` ou `forbid`) e `authorization.k8s.io/reason` (um motivo legível).",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "falco-no-correlation",
+      "front": "O Falco correlaciona eventos de fontes diferentes?",
+      "back": "Não. Cada regra avalia eventos de uma fonte (por exemplo `syscall` ou `k8s_audit`). A correlação entre fontes acontece fora do Falco.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/"
+      ]
+    },
+    {
+      "id": "falco-container-id",
+      "front": "O que é o campo `container.id` do Falco?",
+      "back": "Os 12 primeiros caracteres do ID do contêiner, lidos do cgroup do processo. É `host` para processos fora de contêineres.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-full-id",
+      "front": "Qual campo do Falco guarda o ID completo de 64 caracteres do contêiner?",
+      "back": "`container.full_id`. Ele é preenchido pelo enriquecimento a partir do socket do runtime e pode faltar durante atrasos de consulta.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-k8s-fields",
+      "front": "Quais campos do Falco nomeiam o Pod e o namespace, e de onde eles vêm?",
+      "back": "`k8s.pod.name`, `k8s.ns.name` e `k8s.pod.uid`, lidos dos rótulos do runtime de contêiner durante a consulta do contêiner. Podem aparecer como `<NA>` enquanto a consulta está pendente.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-sandbox-field",
+      "front": "O que é `k8s.pod.sandbox_id` no Falco?",
+      "back": "Os 12 primeiros caracteres do ID da sandbox do Pod, um identificador do runtime. Não é o UID do Pod.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-append-output",
+      "front": "Como você acrescenta campos a todo alerta de syscall do Falco sem editar cada regra?",
+      "back": "Acrescente no `falco.yaml` uma entrada `append_output` com `match: {source: syscall}` e `extra_fields` (ou `extra_output` para a linha de texto).",
+      "references": [
+        "https://falco.org/docs/concepts/outputs/formatting/"
+      ]
+    },
+    {
+      "id": "falco-container-plugin",
+      "front": "Desde qual versão do Falco os metadados de contêiner vêm do plugin container incluído?",
+      "back": "Do Falco 0.41. O plugin sugere `container.id` e `container.name` como campos de saída, que `suggested_output: true` anexa aos alertas.",
+      "references": [
+        "https://falco.org/docs/concepts/outputs/formatting/"
+      ]
+    },
+    {
+      "id": "falco-json",
+      "front": "Qual configuração do `falco.yaml` torna os alertas legíveis por máquina, com um objeto `output_fields`?",
+      "back": "`json_output: true`. Cada alerta passa a ter `time`, `rule`, `priority`, `source`, `hostname`, `tags`, `output` e `output_fields`.",
+      "references": [
+        "https://falco.org/docs/reference/daemon/config-options/"
+      ]
+    },
+    {
+      "id": "falco-drops",
+      "front": "O que 'Falco internal: syscall event drop' significa para uma investigação?",
+      "back": "O driver não conseguiu entregar alguns eventos do kernel ao Falco. Os alertas capturados continuam válidos, mas afirmações de que nada mais aconteceu naquela janela ficam mais fracas.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/dropped-events/"
+      ]
+    },
+    {
+      "id": "falco-default-maturity",
+      "front": "Quais regras do Falco carregam por padrão?",
+      "back": "Só as regras com `maturity_stable`, do `falco_rules.yaml`. As regras incubating e sandbox precisam ser instaladas e listadas em `rules_files`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "falco-terminal-shell",
+      "front": "Qual regra estável do Falco dispara em `kubectl exec -it ... -- sh`?",
+      "back": "\"Terminal shell in container\": um shell com TTY iniciado como ponto de entrada ou de exec de um contêiner. A descrição dela sugere correlacionar com os registros de exec do k8saudit.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "falco-api-contact",
+      "front": "Qual regra estável do Falco dispara quando um contêiner se conecta ao servidor de API do Kubernetes?",
+      "back": "\"Contact K8S API Server From Container\", que casa com `connect` para `kubernetes.default.svc.cluster.local` a partir de contêineres fora da lista confiável.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "pod-log-path",
+      "front": "Qual é a estrutura de diretórios dos logs de contêiner em `/var/log/pods`?",
+      "back": "`/var/log/pods/<namespace>_<pod-name>_<pod-uid>/<container-name>/<restart-count>.log`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "containers-symlink",
+      "front": "Como são nomeados os links simbólicos em `/var/log/containers`?",
+      "back": "`<pod-name>_<namespace>_<container-name>-<container-id>.log`, então você pode procurar neles um ID de contêiner com grep.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "cri-log-format",
+      "front": "Quais são os campos no início de cada linha de log do CRI?",
+      "back": "Uma marca de tempo RFC 3339 com nanossegundos, o fluxo (`stdout` ou `stderr`) e uma tag (`F` linha completa ou `P` linha parcial), e depois a mensagem.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "log-rotation-defaults",
+      "front": "Quais são as configurações padrão do kubelet para a rotação de logs de contêiner?",
+      "back": "`containerLogMaxSize: 10Mi` e `containerLogMaxFiles: 5`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "kubectl-logs-previous",
+      "front": "Como você lê, com marcas de tempo, os logs da instância anterior de um contêiner reiniciado?",
+      "back": "`kubectl logs <pod> -c <container> --previous --timestamps`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "journalctl-window",
+      "front": "Como você lê os logs do kubelet e do containerd de uma janela de tempo, em UTC e com microssegundos?",
+      "back": "`journalctl -u kubelet -u containerd --since \"...\" --until \"...\" --utc -o short-iso-precise`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+      ]
+    },
+    {
+      "id": "journal-local-time",
+      "front": "Em que fuso horário o `journalctl` imprime e interpreta horários por padrão?",
+      "back": "No fuso local do nó. Acrescente `--utc` para imprimir em UTC.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+      ]
+    },
+    {
+      "id": "two-audit-logs",
+      "front": "O que é `/var/log/audit/audit.log` em um nó Linux?",
+      "back": "O log do subsistema de auditoria do Linux, gravado pelo `auditd`, não o log de auditoria da API do Kubernetes gravado pelo kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "event-ttl",
+      "front": "Por quanto tempo o kube-apiserver mantém os Events do Kubernetes por padrão?",
+      "back": "Uma hora: `--event-ttl` tem padrão `1h0m0s`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "hubble-verdicts",
+      "front": "Quais vereditos um fluxo do Hubble pode ter?",
+      "back": "`FORWARDED`, `DROPPED`, `AUDIT`, `REDIRECTED`, `ERROR`, `TRACED` e `TRANSLATED`.",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+      ]
+    },
+    {
+      "id": "hubble-buffer",
+      "front": "Quantos fluxos cada agente do Cilium guarda para o Hubble por padrão?",
+      "back": "4095, definidos por `--hubble-event-buffer-capacity`. Os fluxos mais antigos são sobrescritos, a menos que sejam exportados.",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/",
+        "https://docs.cilium.io/en/stable/observability/hubble/"
+      ]
+    },
+    {
+      "id": "hubble-time",
+      "front": "Por que você não deve colar a saída compacta do Hubble em uma linha do tempo em UTC?",
+      "back": "O formato padrão `StampMilli` não tem ano nem fuso. Use `-o json` (`flow.time` é RFC 3339) ou `--time-format RFC3339Nano`.",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+      ]
+    },
+    {
+      "id": "hubble-pod-filter",
+      "front": "Quais filtros do Hubble selecionam fluxos enviados por um Pod ou para ele?",
+      "back": "`--from-pod <ns>/<pod>` e `--to-pod <ns>/<pod>`; `--pod` casa com as duas direções.",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+      ]
+    },
+    {
+      "id": "vpc-flow-nat",
+      "front": "Por que os flow logs da VPC na nuvem muitas vezes não identificam o Pod por trás de uma conexão?",
+      "back": "O tráfego de saída dos Pods muitas vezes passa por NAT de origem para o IP do nó, então muitos Pods compartilham um mesmo endereço de origem no flow log.",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+      ]
+    },
+    {
+      "id": "cloud-audit",
+      "front": "O que o log de auditoria do plano de controle de um provedor de nuvem acrescenta a uma investigação do Kubernetes?",
+      "back": "As chamadas à API da nuvem, a role ou identidade que as fez e o IP de origem, por exemplo o uso de uma role de nó roubada pelo serviço de metadados.",
+      "references": [
+        "https://attack.mitre.org/matrices/enterprise/containers/"
+      ]
+    }
+  ]
+}

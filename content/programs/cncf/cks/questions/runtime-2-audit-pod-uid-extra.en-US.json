@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-audit-pod-uid-extra",
+    "stem": "Ten replicas of shop/checkout share one ServiceAccount. An audit event shows that ServiceAccount reading a Secret. Which audit field identifies the replica whose token was used?",
+    "options": [
+      {
+        "id": "objectref-uid",
+        "text": "objectRef.uid, which records the Pod that sent the request"
+      },
+      {
+        "id": "extra-pod-uid",
+        "text": "user.extra[\"authentication.kubernetes.io/pod-uid\"]"
+      },
+      {
+        "id": "useragent",
+        "text": "userAgent, which kubelet sets to the Pod name for projected tokens"
+      },
+      {
+        "id": "impersonated",
+        "text": "impersonatedUser.uid, which holds the Pod UID for ServiceAccounts"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "extra-pod-uid",
+    "correct_feedback": "A Pod-bound ServiceAccount token embeds the Pod's name and UID, and the API server copies them into user.extra as authentication.kubernetes.io/pod-name and pod-uid. That links each request to the exact replica, even when it comes from elsewhere.",
+    "incorrect_feedback": "objectRef describes the object being accessed, here the Secret. userAgent is chosen by the client. impersonatedUser is set only for impersonation and never carries Pod UIDs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

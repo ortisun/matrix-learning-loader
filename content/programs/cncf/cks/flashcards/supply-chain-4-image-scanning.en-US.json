@@ -1,0 +1,384 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "deck": "supply-chain-4-image-scanning",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Image scanning with Trivy and vulnerability data",
+  "cards": [
+    {
+      "id": "trivy-exit-default",
+      "front": "What exit code does `trivy image` return when it finds vulnerabilities and no `--exit-code` flag is given?",
+      "back": "0. Trivy exits 0 by default even with findings; a gate must pass `--exit-code N`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-exit-after-filter",
+      "front": "Does `--exit-code` consider findings removed by `--severity` or `--ignore-unfixed`?",
+      "back": "No. Filters run first; `--exit-code` fires only if at least one finding survives all filters and ignore files.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/",
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-exit-error",
+      "front": "What exit code does Trivy return when the scan itself fails, for example an unreachable registry?",
+      "back": "1 (a fatal error). Use a distinctive `--exit-code`, such as 3, to tell findings from failures, and fail the pipeline on any non-zero code.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-exit-scanners",
+      "front": "Which Trivy scanners does `--exit-code` apply to?",
+      "back": "All enabled ones: vulnerabilities, misconfigurations, secrets and licenses.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-exit-on-eol",
+      "front": "Which flag makes Trivy fail when the image's operating system is end of life?",
+      "back": "`--exit-on-eol N`, for example `--exit-on-eol 1`. Quiet results on an EOL release usually mean nobody publishes fixes any more.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-severity-syntax",
+      "front": "How do you show only HIGH and CRITICAL findings in Trivy?",
+      "back": "`--severity HIGH,CRITICAL` (short `-s`): a comma-separated list of the levels to display.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-severity-levels",
+      "front": "What severity levels does Trivy use?",
+      "back": "`UNKNOWN`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`. All five are shown by default.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-ignore-unfixed",
+      "front": "What is `--ignore-unfixed` shorthand for?",
+      "back": "`--ignore-status affected,will_not_fix,fix_deferred,end_of_life`: only vulnerabilities with status `fixed` remain in the report.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-status-affected",
+      "front": "What does `Status: affected` with an empty Fixed Version mean in a Trivy row?",
+      "back": "The distribution lists the package as vulnerable and has not released a fix yet. A rebuild cannot fix it today; assess exposure and decide.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-status-will-not-fix",
+      "front": "What does the vulnerability status `will_not_fix` mean?",
+      "back": "The package is affected and the vendor does not intend to fix it, usually because it judges the impact low. Accept with justification, mitigate or replace the component.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-table-columns",
+      "front": "What columns does Trivy's vulnerability table show?",
+      "back": "Library, Vulnerability, Severity, Status, Installed Version, Fixed Version, Title.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-dash-vs-zero",
+      "front": "In Trivy's report summary, what is the difference between `-` and `0`?",
+      "back": "`-` means not scanned (nothing to analyze, for example no OS package data); `0` means scanned and clean.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-default-scanners-image",
+      "front": "Which scanners does `trivy image` run by default?",
+      "back": "`vuln` and `secret`. Add `misconfig` or `license` with `--scanners`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-config-scanner",
+      "front": "What does `trivy config DIR` scan for?",
+      "back": "Misconfigurations only, in IaC files such as Kubernetes YAML, Helm charts and Dockerfiles. It exits 0 by default, like `trivy image`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-fs-misconfig",
+      "front": "How do you get vulnerabilities, misconfigurations and secrets from a repository in one Trivy run?",
+      "back": "`trivy fs --scanners vuln,misconfig,secret PATH`. Misconfiguration scanning is off by default for `fs`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-rootfs",
+      "front": "Which Trivy target scans an unpacked root filesystem's installed packages?",
+      "back": "`trivy rootfs PATH`. `trivy fs` is aimed at project directories and lockfiles.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-input-tar",
+      "front": "How do you scan an image saved with `docker save` without a daemon or registry?",
+      "back": "`trivy image --input image.tar`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/target/container_image/"
+      ]
+    },
+    {
+      "id": "trivy-image-src",
+      "front": "In what order does `trivy image` look for an image by default?",
+      "back": "`--image-src` defaults to docker, containerd, podman, remote: local runtimes first, then the registry.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/target/container_image/"
+      ]
+    },
+    {
+      "id": "trivy-skip-db",
+      "front": "Which flag scans with the cached vulnerability database instead of downloading a new one?",
+      "back": "`--skip-db-update` (with `--skip-java-db-update` and `--skip-check-update` for the other data). Record the cached database date with the result.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-download-db-only",
+      "front": "How do you fill Trivy's database cache without scanning anything?",
+      "back": "`trivy image --download-db-only`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-version-db",
+      "front": "Which command shows the vulnerability database's UpdatedAt and the checks bundle digest in use?",
+      "back": "`trivy version`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-cache-dir",
+      "front": "Where does Trivy cache its databases on Linux by default, and how do you change it?",
+      "back": "Under `~/.cache/trivy`; change it with `--cache-dir` or `TRIVY_CACHE_DIR`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-checks-bundle-fallback",
+      "front": "What happens to misconfiguration scanning when Trivy cannot download the checks bundle?",
+      "back": "It falls back to the checks bundle embedded in the binary at build time, so the rules are as old as the Trivy release.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/",
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-json-repodigest",
+      "front": "In Trivy JSON output, which field records the digest that was actually scanned?",
+      "back": "`Metadata.RepoDigests`. Keep it with the report to bind evidence to exact bytes.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-json-vulns-path",
+      "front": "Where are vulnerabilities in Trivy's JSON report?",
+      "back": "`.Results[].Vulnerabilities[]`, each with `VulnerabilityID`, `PkgName`, `InstalledVersion`, `FixedVersion`, `Status` and `Severity`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-formats",
+      "front": "Name four output formats Trivy supports with `--format`.",
+      "back": "Any of `table` (default), `json`, `sarif`, `cyclonedx`, `spdx`, `spdx-json`, `template`, `github`, `cosign-vuln`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-quiet",
+      "front": "Which Trivy flag suppresses the progress bar and log lines for scripted output?",
+      "back": "`-q` / `--quiet`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-k8s",
+      "front": "Which Trivy command scans a live cluster through your kubeconfig?",
+      "back": "`trivy k8s [CONTEXT]` (experimental), for example `trivy k8s --report summary`; default scanners include vuln, misconfig, secret and rbac.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-severity-source",
+      "front": "For OS packages, whose severity does Trivy display by default?",
+      "back": "The vendor's (distribution's), because it reflects how the package is built; `--vuln-severity-source` changes the order.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-old-flags",
+      "front": "What replaced Trivy's `--security-checks` flag?",
+      "back": "`--scanners`. Older material may also use `--vuln-type`, now `--pkg-types`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-ksv-id-format",
+      "front": "How do current Trivy releases print the privileged-container check ID?",
+      "back": "`KSV-0017`. Older forms `KSV017` and `AVD-KSV-0017` are kept as aliases that ignore files still accept.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/",
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "cve-format",
+      "front": "What is the format of a CVE identifier?",
+      "back": "`CVE-YEAR-NUMBER`, for example `CVE-2024-45491`; the number has at least four digits.",
+      "references": [
+        "https://www.cve.org/About/Overview"
+      ]
+    },
+    {
+      "id": "cvss-ranges",
+      "front": "Which CVSS v3.1 base score ranges map to Medium, High and Critical?",
+      "back": "Medium 4.0–6.9, High 7.0–8.9, Critical 9.0–10.0 (Low is 0.1–3.9).",
+      "references": [
+        "https://www.first.org/cvss/v3.1/specification-document"
+      ]
+    },
+    {
+      "id": "cvss-vector",
+      "front": "What does a CVSS vector string such as `AV:N/AC:L/PR:N/UI:N` record?",
+      "back": "The metric choices behind the score: attack vector, attack complexity, privileges required, user interaction and more, so the score can be reviewed.",
+      "references": [
+        "https://www.first.org/cvss/v3.1/specification-document"
+      ]
+    },
+    {
+      "id": "kev",
+      "front": "What does CISA's Known Exploited Vulnerabilities catalog list?",
+      "back": "CVEs with evidence of exploitation in the wild; a strong prioritization signal independent of CVSS.",
+      "references": [
+        "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      ]
+    },
+    {
+      "id": "epss",
+      "front": "What does EPSS estimate?",
+      "back": "The probability that a CVE will be exploited in the next 30 days.",
+      "references": [
+        "https://www.first.org/epss/"
+      ]
+    },
+    {
+      "id": "dpkg-status",
+      "front": "Which file lists installed packages in a Debian or Ubuntu image?",
+      "back": "`/var/lib/dpkg/status` (distroless images use `/var/lib/dpkg/status.d/`).",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "apk-installed",
+      "front": "Which file lists installed packages in an Alpine image?",
+      "back": "`/lib/apk/db/installed`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "go-buildinfo",
+      "front": "How can a scanner inventory dependencies of a Go binary without a lockfile?",
+      "back": "From build information the Go toolchain embeds in the binary (what `go version -m` prints).",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "false-negative-curl",
+      "front": "Why can a tool downloaded with `curl` in a Dockerfile be invisible to an image scanner?",
+      "back": "No package record or embedded metadata identifies its name and version, so nothing can be matched against advisories.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "debian-version-format",
+      "front": "What is the format of a Debian package version?",
+      "back": "`[epoch:]upstream_version[-debian_revision]`; the epoch is compared first.",
+      "references": [
+        "https://www.debian.org/doc/debian-policy/ch-controlfields.html"
+      ]
+    },
+    {
+      "id": "debian-tilde",
+      "front": "How does `~` sort in Debian version comparison?",
+      "back": "Before everything, even the end of a part, so `1.4~rc1` < `1.4`.",
+      "references": [
+        "https://www.debian.org/doc/debian-policy/ch-controlfields.html"
+      ]
+    },
+    {
+      "id": "backport",
+      "front": "Why can Debian's `libexpat1 2.5.0-1+deb12u1` be fixed for a CVE that upstream fixed in 2.6.3?",
+      "back": "The distribution backported the patch into the version it ships and bumped only the revision.",
+      "references": [
+        "https://security-tracker.debian.org/tracker/CVE-2024-45491"
+      ]
+    },
+    {
+      "id": "results-change",
+      "front": "Why can the same image digest gain new findings without any change?",
+      "back": "The vulnerability database changes daily with new and revised advisories; results belong to a point in time.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "reproducible-scan",
+      "front": "Which four facts make an image scan result reproducible?",
+      "back": "Image digest, scanner version, database version and date, and the filters and ignore files used.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/",
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "vex",
+      "front": "What is a VEX document used for?",
+      "back": "Recording machine-readable exploitability decisions, such as `not_affected` with a justification, which scanners can apply (Trivy: experimental `--vex`).",
+      "references": [
+        "https://openvex.dev/",
+        "https://trivy.dev/docs/latest/guide/supply-chain/vex/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-4-permission-after-nonroot",
+    "stem": "Depois de mudar um Deployment para `runAsUser: 10001` e `readOnlyRootFilesystem: true`, a aplicação falha com `permission denied` ao gravar em `/var/cache/app`. Qual é a correção certa?",
+    "options": [
+      {
+        "id": "emptydir-path",
+        "text": "Montar um `emptyDir` em `/var/cache/app`"
+      },
+      {
+        "id": "revert-root",
+        "text": "Definir `runAsUser: 0` só para este contêiner"
+      },
+      {
+        "id": "privileged",
+        "text": "Adicionar `privileged: true` para contornar permissões de arquivo"
+      },
+      {
+        "id": "cap-dac",
+        "text": "Adicionar `CAP_DAC_OVERRIDE` e manter todo o resto"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "emptydir-path",
+    "correct_feedback": "O novo UID não consegue gravar em um caminho somente leitura de propriedade do root. Um `emptyDir` gravável exatamente nesse caminho restaura a função mantendo as duas configurações de hardening. Use `fsGroup` quando um volume persistente precisar de propriedade de grupo.",
+    "incorrect_feedback": "Voltar para root, usar modo privilegiado ou uma capability que contorna permissões de arquivo desfaz o achado que você acabou de corrigir e reintroduz o risco."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-falco-short-container-id",
+    "stem": "Um alerta do Falco no node01 mostra container.id=79c421f14c81. crictl ps -a no mesmo nó imprime 79c421f14c811 na coluna CONTAINER. O que explica a diferença?",
+    "options": [
+      {
+        "id": "two-containers",
+        "text": "São dois contêineres do mesmo Pod que compartilham um prefixo de 12 caracteres"
+      },
+      {
+        "id": "sandbox-vs-container",
+        "text": "O Falco imprime o ID da sandbox do Pod, e o crictl, o do contêiner da aplicação"
+      },
+      {
+        "id": "same-container",
+        "text": "Os dois são prefixos de um ID de 64 caracteres: o Falco mantém 12, o crictl, 13"
+      },
+      {
+        "id": "hash-vs-id",
+        "text": "O Falco imprime um hash do digest da imagem, e o crictl, o ID do runtime"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "same-container",
+    "correct_feedback": "O container.id do Falco são os 12 primeiros caracteres do ID que ele lê do cgroup do processo, e o crictl trunca os IDs em 13 caracteres, a menos que você passe --no-trunc. Os dois são prefixos do mesmo ID completo; confirme com crictl inspect ou com container.full_id.",
+    "incorrect_feedback": "Um prefixo de 12 caracteres compartilhado por dois contêineres é possível em teoria, mas não é a explicação habitual, e o crictl rejeitaria um prefixo ambíguo. O ID da sandbox aparece no Falco como k8s.pod.sandbox_id, e nenhuma das ferramentas mostra um hash de imagem na coluna de ID do contêiner."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

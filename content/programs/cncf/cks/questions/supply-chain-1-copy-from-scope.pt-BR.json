@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-copy-from-scope",
+    "stem": "Um estágio final contém só COPY --from=build /out/app /app sobre o distroless static. O estágio de build também executou git clone com uma deploy key passada como secret mount e gravou fixtures de teste em /out/fixtures. O que a imagem final contém do estágio de build?",
+    "options": [
+      {
+        "id": "app-only",
+        "text": "Só /app; nada mais do estágio de build vai para a imagem"
+      },
+      {
+        "id": "key",
+        "text": "/app e a deploy key, porque secret mounts persistem entre estágios"
+      },
+      {
+        "id": "git",
+        "text": "/app mais o histórico .git clonado, que o BuildKit guarda pela proveniência"
+      },
+      {
+        "id": "fixtures",
+        "text": "/app e /out/fixtures, porque COPY --from copia a pasta pai"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "app-only",
+    "correct_feedback": "COPY --from transfere exatamente os caminhos que nomeia. O resto do estágio de build, inclusive outras saídas e tudo o que um secret mount expôs durante um RUN, nunca faz parte da imagem final.",
+    "incorrect_feedback": "Nomear um arquivo copia esse arquivo, não o diretório dele. O BuildKit não acrescenta .git às imagens, e um secret mount só existe durante o RUN que o declara."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/",
+    "https://docs.docker.com/build/building/secrets/"
+  ]
+}

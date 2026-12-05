@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 2,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "network-exposure-evidence",
+    "stem": "Um inventário passivo em um laboratório fictício mostra um serviço administrativo em `0.0.0.0:9443` e em `[::]:9443`. Só um gateway de gerenciamento autenticado e um agente de saúde local precisam de acesso. Qual plano fornece a evidência mais forte de uma restrição segura?",
+    "options": [
+      {
+        "id": "staged-paired-evidence",
+        "text": "Mapear as duas famílias, donos de sockets e rotas de encaminhamento; restringir um nó canário; parear permissões nomeadas com um teste autorizado de negação"
+      },
+      {
+        "id": "networkpolicy-only",
+        "text": "Aplicar uma NetworkPolicy no namespace e tratá-la como cobrindo o listener do host, os Pods hostNetwork e todo endereço de origem traduzido, sem testar"
+      },
+      {
+        "id": "loopback-replaces-identity",
+        "text": "Refazer o bind do serviço no loopback e remover o TLS e a autorização da aplicação, já que um bind no loopback prova que todo chamador local é confiável"
+      },
+      {
+        "id": "simultaneous-ticket-gate",
+        "text": "Mudar todo nó, família de endereços e fronteira em uma única janela de manutenção, e aceitar o resultado se nenhum chamado de suporte chegar na semana seguinte"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "staged-paired-evidence",
+    "correct_feedback": "O plano cobre IPv4 e IPv6, o processo ou a socket unit dona do listener e qualquer caminho de proxy ou DNAT, muda um escopo delimitado por vez e prova os dois lados: os fluxos de gerenciamento e de saúde continuam funcionando, e o caminho não autorizado nomeado é negado. O TLS e a autorização permanecem o tempo todo.",
+    "incorrect_feedback": "A NetworkPolicy seleciona Pods e não cobre listeners do host, e o comportamento dela para Pods hostNetwork é indefinido. Um bind no loopback reduz a alcançabilidade, mas não prova nada sobre quem são os chamadores locais, então os controles de identidade precisam ficar. Mudar tudo de uma vez destrói a atribuição, e a ausência de chamados não é evidência nem de disponibilidade nem de isolamento."
+  },
+  "references": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf",
+    "https://man7.org/linux/man-pages/man7/ipv6.7.html",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-debian-slim-hardening",
+    "stem": "A legacy, dynamically linked service cannot move off debian:13-slim. Which change best reduces its image attack surface without breaking it?",
+    "options": [
+      {
+        "id": "multi-stage-user",
+        "text": "Install build tools only in a build stage and run the final slim stage as a numeric non-root user"
+      },
+      {
+        "id": "chmod",
+        "text": "Run chmod 000 on /usr/bin in the last layer to prevent use of any system utility at all"
+      },
+      {
+        "id": "alpine",
+        "text": "Copy the binary into alpine:3.24 instead, since musl is smaller than glibc and compatible"
+      },
+      {
+        "id": "rm-bin",
+        "text": "Delete /bin/sh and /usr/bin/apt in a final RUN step so attackers find neither of them later"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "multi-stage-user",
+    "correct_feedback": "Keeping compilers out of the runtime stage and dropping root are compatible with a glibc binary. Further reductions should come from never installing tools in the final stage.",
+    "incorrect_feedback": "Deleting in a later layer leaves the bytes and RUN after deleting sh would fail. A glibc binary does not run on musl. chmod 000 on /usr/bin breaks the dynamic environment and the app."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/",
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-4-hostpath-replacement",
+    "stem": "Um contêiner web monta o `/var/log` do nó via hostPath só para gravar os próprios logs de acesso. Qual mudança remove o KSV-0023 sem perder a função?",
+    "options": [
+      {
+        "id": "readonly",
+        "text": "Manter o hostPath e definir `readOnly: true` na montagem do volume"
+      },
+      {
+        "id": "subpath",
+        "text": "Manter o hostPath e acrescentar `subPath: web` para só uma pasta ficar exposta"
+      },
+      {
+        "id": "emptydir",
+        "text": "Usar um `emptyDir` com `sizeLimit` e mandar os logs para o stdout"
+      },
+      {
+        "id": "type-dir",
+        "text": "Manter o hostPath e definir `type: Directory` para ele não criar caminhos"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "emptydir",
+    "correct_feedback": "A aplicação só precisa de espaço de rascunho para os próprios arquivos, o que um `emptyDir` com escopo de Pod fornece sem expor dados do nó. Os logs pertencem ao stdout ou a um coletor operado pela plataforma.",
+    "incorrect_feedback": "Uma montagem somente leitura quebraria as escritas e ainda exporia dados do nó, enquanto `subPath` e `type` restringem o caminho, mas mantêm um volume hostPath, então o achado e a violação do Baseline continuam."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+  ]
+}

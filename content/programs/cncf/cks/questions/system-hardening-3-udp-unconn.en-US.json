@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-udp-unconn",
+    "stem": "An inventory script runs `ss -tlnp` and reports nothing on port 8472, yet the VXLAN overlay between nodes works. Why does the script miss it?",
+    "options": [
+      {
+        "id": "udp",
+        "text": "VXLAN uses UDP, and `-t` limits the output to TCP sockets"
+      },
+      {
+        "id": "cni-netns",
+        "text": "The VXLAN socket lives in the CNI agent's network namespace"
+      },
+      {
+        "id": "dnat",
+        "text": "Port 8472 is a kube-proxy DNAT rule, so it has no socket"
+      },
+      {
+        "id": "kernel-hidden",
+        "text": "ss hides kernel-owned sockets unless you add the `-e` flag"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "udp",
+    "correct_feedback": "VXLAN runs over UDP. `-t` restricts ss to TCP, so a UDP socket in the UNCONN state never appears. `ss -ulpn` shows the 8472 socket, often without a process because the kernel's VXLAN device owns it.",
+    "incorrect_feedback": "The overlay's socket is in the host namespace, kube-proxy does not implement the overlay, and `-e` adds detail to sockets that are already listed rather than revealing hidden ones."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/ss.8.html",
+    "https://docs.cilium.io/en/stable/operations/system_requirements/"
+  ]
+}

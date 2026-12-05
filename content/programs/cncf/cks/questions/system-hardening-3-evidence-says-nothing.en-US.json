@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-evidence-says-nothing",
+    "stem": "To prove that the kubelet read-only port is closed on node-2, you collect four results. Which one, on its own, says nothing about whether the kubelet listens on 10255?",
+    "options": [
+      {
+        "id": "timeout",
+        "text": "`nc -vz -w 3 203.0.113.21 10255` from the internet times out"
+      },
+      {
+        "id": "ss-empty",
+        "text": "`ss -tlnp 'sport = :10255'` on node-2 prints only its header"
+      },
+      {
+        "id": "refused",
+        "text": "`nc -vz 10.0.0.21 10255` from the control plane is refused"
+      },
+      {
+        "id": "configz",
+        "text": "The node's configz output through the API shows no readOnlyPort"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "timeout",
+    "correct_feedback": "A timeout means a filter on the path dropped the packet. The perimeter may be doing its job while the kubelet still listens, so it proves the perimeter, not the port.",
+    "incorrect_feedback": "An empty ss result shows that nothing listens, a refusal from the private network shows a reachable host without a listener, and configz omits readOnlyPort when it is 0."
+  },
+  "references": [
+    "https://man.openbsd.org/nc.1",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

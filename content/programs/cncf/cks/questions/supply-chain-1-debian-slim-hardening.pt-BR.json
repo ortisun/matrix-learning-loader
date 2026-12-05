@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-debian-slim-hardening",
+    "stem": "Um serviço legado, vinculado dinamicamente, não consegue sair de debian:13-slim. Qual mudança reduz melhor a superfície de ataque da imagem dele sem quebrá-lo?",
+    "options": [
+      {
+        "id": "multi-stage-user",
+        "text": "Instalar as ferramentas de build só em um estágio de build e executar o estágio slim final como usuário numérico não root"
+      },
+      {
+        "id": "chmod",
+        "text": "Executar chmod 000 em /usr/bin na última camada para impedir o uso de qualquer utilitário do sistema"
+      },
+      {
+        "id": "alpine",
+        "text": "Copiar o binário para alpine:3.24, já que a musl é menor que a glibc e compatível com ela"
+      },
+      {
+        "id": "rm-bin",
+        "text": "Apagar /bin/sh e /usr/bin/apt em um passo RUN final para os atacantes não acharem nenhum dos dois"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "multi-stage-user",
+    "correct_feedback": "Manter os compiladores fora do estágio de execução e abandonar o root são compatíveis com um binário glibc. Outras reduções devem vir de nunca instalar ferramentas no estágio final.",
+    "incorrect_feedback": "Apagar em uma camada posterior deixa os bytes, e um RUN depois de apagar o sh falharia. Um binário glibc não executa sobre a musl. chmod 000 em /usr/bin quebra o ambiente dinâmico e a app."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/",
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}

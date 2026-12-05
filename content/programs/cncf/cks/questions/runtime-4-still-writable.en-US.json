@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-4-still-writable",
+    "stem": "A container has readOnlyRootFilesystem: true and runs as UID 10001. Which path can it most likely still write to without any volume in the Pod spec?",
+    "options": [
+      {
+        "id": "etc",
+        "text": "/etc/hostname, which containerd mounts read-write for every container"
+      },
+      {
+        "id": "usr",
+        "text": "/usr/local/bin, which the runtime leaves writable for package installs"
+      },
+      {
+        "id": "hosts",
+        "text": "/etc/hosts, because the kubelet makes it writable by every user ID"
+      },
+      {
+        "id": "shm",
+        "text": "/dev/shm, the tmpfs the container runtime provides to the Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shm",
+    "correct_feedback": "/dev/shm is a separate tmpfs mount that stays writable (on containerd usually nosuid,nodev,noexec). It is one reason read-only root does not mean nothing is writable.",
+    "incorrect_feedback": "containerd mounts /etc/hostname read-only when the root is read-only. /usr/local/bin is part of the read-only root. The /etc/hosts mount is writable but the file is owned by root with mode 0644, so UID 10001 cannot change it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

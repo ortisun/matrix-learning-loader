@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-nsenter-container-sockets",
+    "stem": "A distroless container has no shell and no ss binary. From the node, how do you list the sockets it listens on?",
+    "options": [
+      {
+        "id": "nsenter",
+        "text": "Get its PID with `crictl inspect`, then run `nsenter -t <pid> -n ss -tulpn`"
+      },
+      {
+        "id": "ss-n",
+        "text": "Run `ss -tulpn -N <container-id>` so ss switches to the container's namespace"
+      },
+      {
+        "id": "kubectl-exec",
+        "text": "Run `kubectl exec <pod> -- ss -tulpn`, which borrows the node's ss binary"
+      },
+      {
+        "id": "port-forward",
+        "text": "Run `crictl port-forward` on the container and read the forwarded ports"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nsenter",
+    "correct_feedback": "`nsenter -t <pid> -n` runs the node's ss inside the network namespace of that process. `crictl inspect` reports the container's PID in `.info.pid`.",
+    "incorrect_feedback": "`ss -N` takes the name of a named network namespace, not a container ID. `kubectl exec` runs binaries from the container image, which has none. Port forwarding opens a tunnel; it does not list listeners."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man1/nsenter.1.html",
+    "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+  ]
+}

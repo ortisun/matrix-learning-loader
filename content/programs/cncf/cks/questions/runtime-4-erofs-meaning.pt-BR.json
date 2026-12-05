@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-4-erofs-meaning",
+    "stem": "Depois que você ativa readOnlyRootFilesystem, um contêiner executando com UID 10001 registra \"touch: /opt/state: Read-only file system\". Antes da mudança, o mesmo comando falhava com \"Permission denied\". O que a mensagem nova lhe diz?",
+    "options": [
+      {
+        "id": "uid",
+        "text": "Desta vez o contêiner iniciou como root, então a conferência de permissão passou e apareceu outro erro"
+      },
+      {
+        "id": "seccomp",
+        "text": "O perfil seccomp RuntimeDefault bloqueou a chamada de sistema openat, e o shell traduziu o erro"
+      },
+      {
+        "id": "quota",
+        "text": "A quota de armazenamento efêmero da camada gravável do contêiner foi atingida na inicialização"
+      },
+      {
+        "id": "mount",
+        "text": "A escrita agora chega à conferência da montagem somente leitura, que falha antes das permissões"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mount",
+    "correct_feedback": "O EROFS vem de a montagem ser somente leitura. Para criar um arquivo, o kernel confere o acesso de escrita à montagem antes das permissões do diretório, então o erro mudou de EACCES para EROFS, o que é evidência de que a fronteira da montagem raiz está em vigor.",
+    "incorrect_feedback": "O UID não mudou, e o root não produziria EROFS em uma montagem gravável. Negações do seccomp devolvem EPERM, não EROFS. O esgotamento de armazenamento informaria ENOSPC ou um despejo."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://github.com/opencontainers/runtime-spec/blob/main/config.md"
+  ]
+}

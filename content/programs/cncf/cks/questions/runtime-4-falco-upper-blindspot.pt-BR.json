@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-4-falco-upper-blindspot",
+    "stem": "Um contêiner tem raiz somente leitura e um emptyDir em /tmp. Um intruso baixa um binário para /tmp e o executa. O Falco executa só as regras stable padrão. O que você espera?",
+    "options": [
+      {
+        "id": "drop",
+        "text": "Drop and execute new binary in container dispara, como para qualquer executável novo"
+      },
+      {
+        "id": "silent",
+        "text": "Nenhum alerta de drop-and-execute, porque /tmp é um volume, não a camada superior do overlay"
+      },
+      {
+        "id": "shm",
+        "text": "A regra de execução a partir de /dev/shm dispara, porque o Falco trata todo tmpfs igual"
+      },
+      {
+        "id": "blocked",
+        "text": "Nenhum alerta é preciso, porque a raiz somente leitura também bloqueia executar arquivos de volumes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "silent",
+    "correct_feedback": "proc.is_exe_upper_layer só é true para arquivos na camada superior do overlayfs. Um arquivo em um emptyDir fica fora dela, então a regra stable fica em silêncio; acrescente uma regra sobre proc.exepath para as montagens graváveis.",
+    "incorrect_feedback": "A regra stable não enxerga arquivos de volumes, a regra de /dev/shm só casa com esse caminho, e uma raiz somente leitura não impede a execução a partir de um volume gravável."
+  },
+  "references": [
+    "https://github.com/falcosecurity/rules",
+    "https://falco.org/docs/reference/rules/supported-fields/"
+  ]
+}

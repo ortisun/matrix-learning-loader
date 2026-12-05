@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-delete-vulnerable-pods",
+    "stem": "Task: in namespace `team-a`, delete every Pod whose image has CRITICAL vulnerabilities, using Trivy. Pod `api` runs `api:2.1` (2 CRITICAL), Pod `ui` runs `ui:4.0` (0 CRITICAL, 5 HIGH). What is the correct outcome?",
+    "options": [
+      {
+        "id": "delete-api",
+        "text": "Delete `api` only, after confirming with `trivy image -s CRITICAL --exit-code 1 api:2.1`"
+      },
+      {
+        "id": "delete-both",
+        "text": "Delete both Pods, because the five HIGH findings in `ui:4.0` also count as critical risk"
+      },
+      {
+        "id": "scale-zero",
+        "text": "Scale every Deployment in `team-a` to zero so no vulnerable image keeps running"
+      },
+      {
+        "id": "delete-image",
+        "text": "Delete the `api:2.1` image from each node with `crictl rmi` and keep the Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "delete-api",
+    "correct_feedback": "The criterion is CRITICAL only, so only `api` qualifies. A severity-filtered scan with `--exit-code` gives an unambiguous yes or no per image, and the action should touch exactly the Pods the task names.",
+    "incorrect_feedback": "HIGH is not CRITICAL, scaling everything exceeds the task and breaks unaffected workloads, and removing a cached image does not stop a running container."
+  },
+  "references": [
+    "https://trivy.dev/docs/latest/guide/configuration/others/",
+    "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+  ]
+}

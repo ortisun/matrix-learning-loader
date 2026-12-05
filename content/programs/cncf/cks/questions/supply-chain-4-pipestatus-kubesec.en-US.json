@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-pipestatus-kubesec",
+    "stem": "A CI step runs `kubesec scan web.yaml | jq '.[0].score'` under `set -e` without `pipefail`. kubesec exits 2, but the step passes. Why?",
+    "options": [
+      {
+        "id": "jq-error",
+        "text": "`jq` converts kubesec's exit code to 0 on success"
+      },
+      {
+        "id": "set-e",
+        "text": "`set -e` ignores non-zero codes of commands that print JSON"
+      },
+      {
+        "id": "last-command",
+        "text": "Without `pipefail`, the pipeline's status is jq's exit code"
+      },
+      {
+        "id": "kubesec-zero",
+        "text": "kubesec exits 0 whenever stdout is a pipe"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "last-command",
+    "correct_feedback": "A shell pipeline returns the exit status of its last command unless `set -o pipefail` is set. Use `set -euo pipefail`, or read `${PIPESTATUS[0]}` in bash, so the scanner's exit code drives the gate.",
+    "incorrect_feedback": "jq does not receive or change kubesec's status, `set -e` has no JSON exception, and kubesec's exit code does not depend on where stdout goes."
+  },
+  "references": [
+    "https://github.com/controlplaneio/kubesec"
+  ]
+}

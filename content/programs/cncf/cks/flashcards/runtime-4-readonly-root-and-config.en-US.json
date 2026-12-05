@@ -1,0 +1,425 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "deck": "runtime-4-readonly-root-and-config",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Read-only roots, writable paths and immutable configuration",
+  "cards": [
+    {
+      "id": "drift",
+      "front": "What is container drift?",
+      "back": "A running container that differs from what was reviewed: files changed after start, or a definition (ConfigMap, image tag) that changed without a new review and rollout.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "why-attackers",
+      "front": "Why does a read-only root hurt attackers more than it hurts most applications?",
+      "back": "Almost every post-exploitation step writes something (tools, modified binaries, web shells, cron entries, start scripts), while most applications need only a few known writable paths that you can mount explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "four-layers",
+      "front": "Which four layers make a workload immutable, and the control for each?",
+      "back": "Image content: digest references. Root filesystem: readOnlyRootFilesystem plus explicit volumes. Configuration objects: immutable: true. Pod definition: the API forbids most Pod spec updates, so changes go through controller templates.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "upperdir",
+      "front": "Where does a write to the merged root of a container go when the root is writable?",
+      "back": "Into the container's own overlayfs upperdir on the node's disk; the image layers (lowerdirs) are never modified.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "copy-up",
+      "front": "What is overlayfs copy-up?",
+      "back": "Before a file from a lower (image) layer is modified, overlayfs copies the whole file into the upper layer and applies the change to the copy.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "whiteout",
+      "front": "How does overlayfs represent deleting a file that exists in an image layer?",
+      "back": "With a whiteout entry in the upper layer that hides the lower file; the bytes stay in the image layer.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "restart-layer",
+      "front": "What happens to files written to the root filesystem when the kubelet restarts a crashed container?",
+      "back": "They are lost: the restarted container gets a new, empty writable layer. Only volumes, such as an emptyDir, keep data across container restarts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir",
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "oci-root-readonly",
+      "front": "Which OCI runtime spec field records a read-only root, and how can you see it on a containerd node?",
+      "back": "root.readonly: true in config.json. crictl inspect CONTAINER_ID shows it at .info.runtimeSpec.root.readonly.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config.md",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "erofs",
+      "front": "Which errno and message does a write to a read-only root produce?",
+      "back": "EROFS, printed as Read-only file system, regardless of the process's user ID or file permissions.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "erofs-vs-eacces",
+      "front": "A non-root process gets Permission denied on a writable root but Read-only file system on a read-only one. Why?",
+      "back": "For creating a file, the kernel checks write access to the mount before directory permissions, so a read-only mount returns EROFS before EACCES can occur.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "remount-cap",
+      "front": "What would a process need to undo a read-only root from inside the container?",
+      "back": "A remount, which needs CAP_SYS_ADMIN; dropped capabilities, allowPrivilegeEscalation: false and the RuntimeDefault seccomp profile keep it out of reach.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "field-path",
+      "front": "Where is readOnlyRootFilesystem set in a Deployment?",
+      "back": "spec.template.spec.containers[*].securityContext.readOnlyRootFilesystem, and likewise for initContainers and ephemeralContainers. There is no Pod-level field.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "field-default",
+      "front": "What is the default value of readOnlyRootFilesystem?",
+      "back": "false: every container has a writable root unless it sets the field to true.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "pod-level-error",
+      "front": "What error does kubectl apply give when readOnlyRootFilesystem is placed under spec.securityContext?",
+      "back": "strict decoding error: unknown field \"spec.securityContext.readOnlyRootFilesystem\", because PodSecurityContext has no such field.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "per-container",
+      "front": "Does readOnlyRootFilesystem on the app container protect a sidecar in the same Pod?",
+      "back": "No. Each container has its own root and its own securityContext; a sidecar without the flag keeps a writable root.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "windows",
+      "front": "Can a Pod with spec.os.name: windows set readOnlyRootFilesystem?",
+      "back": "No. Validation rejects it: cannot be set for a windows pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "running-pod",
+      "front": "Can you add readOnlyRootFilesystem to a running Pod with kubectl patch?",
+      "back": "No. Pod updates may change only images, activeDeadlineSeconds, added tolerations and terminationGracePeriodSeconds in one case. Change the controller template and roll out.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "find-paths",
+      "front": "Name three ways to discover which paths an application writes before enabling a read-only root.",
+      "back": "Read the image documentation; run it read-only in staging and read the errors; compare with a writable run (docker diff, podman diff or find -newer); log its writes with a Falco rule.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "find-newer",
+      "front": "Which command lists files changed since a test container started, staying on the root mount?",
+      "back": "find / -xdev -type f -newer /etc/hostname 2>/dev/null, since the runtime creates /etc/hostname when the container starts.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "nginx-paths",
+      "front": "Which paths does the official nginx image need writable when run with a read-only root?",
+      "back": "/var/cache/nginx and /var/run (for nginx.pid). Mount an emptyDir at each.",
+      "references": [
+        "https://hub.docker.com/_/nginx"
+      ]
+    },
+    {
+      "id": "jvm-tmp",
+      "front": "Why does a JVM service usually need /tmp writable, and how can one of its uses be turned off?",
+      "back": "The JVM writes temporary files and the hsperfdata performance file under /tmp; -XX:-UsePerfData disables the latter.",
+      "references": [
+        "https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html"
+      ]
+    },
+    {
+      "id": "python-bytecode",
+      "front": "How do you stop a Python service from trying to write __pycache__ under a read-only root?",
+      "back": "Set PYTHONDONTWRITEBYTECODE=1 or compile the bytecode at image build time.",
+      "references": [
+        "https://docs.python.org/3/using/cmdline.html#envvar-PYTHONDONTWRITEBYTECODE"
+      ]
+    },
+    {
+      "id": "emptydir-life",
+      "front": "What is the lifecycle of an emptyDir volume?",
+      "back": "Created empty when the Pod is assigned to a node, kept across container restarts, deleted when the Pod leaves the node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "emptydir-memory",
+      "front": "What does medium: Memory change for an emptyDir?",
+      "back": "The volume becomes a tmpfs in RAM; files written to it count against the memory limit of the container that wrote them.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "memory-no-limit",
+      "front": "How large is a memory-backed emptyDir without sizeLimit?",
+      "back": "It is sized to node allocatable memory, so only the container's memory limit stops it; always set sizeLimit.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#memory-backed-emptydir"
+      ]
+    },
+    {
+      "id": "memory-sizelimit",
+      "front": "What does a process see when it writes past sizeLimit on a memory-backed emptyDir?",
+      "back": "ENOSPC (No space left on device): the kernel enforces the tmpfs size.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "disk-sizelimit",
+      "front": "What happens when a disk-backed emptyDir exceeds its sizeLimit?",
+      "back": "The kubelet evicts the Pod on its next check, with a message like Usage of EmptyDir volume \"tmp\" exceeds the limit \"16Mi\". Writes are not refused at the exact byte.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "disk-accounting",
+      "front": "Which resource does a disk-backed emptyDir consume?",
+      "back": "Node ephemeral storage, the same pool as writable container layers and container logs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "no-tmpfs-measure",
+      "front": "Does the kubelet count tmpfs emptyDir volumes in ephemeral-storage usage?",
+      "back": "No. It measures disk emptyDir volumes, logs and writable layers; tmpfs volumes are charged as memory.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "mount-hides",
+      "front": "What happens to image files in a directory when a volume is mounted on it?",
+      "back": "They are hidden for as long as the mount exists; the container sees only the volume's contents at that path.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "subpath-use",
+      "front": "How do you make one file location writable without hiding the rest of an image directory?",
+      "back": "Mount an emptyDir with subPath at that file or subdirectory path instead of on the parent directory.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#using-subpath"
+      ]
+    },
+    {
+      "id": "subpath-updates",
+      "front": "Do ConfigMap or Secret volumes mounted with subPath receive updates?",
+      "back": "No. subPath mounts do not receive updates from the source object.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#using-subpath",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "seed",
+      "front": "What is the init-container seed pattern?",
+      "back": "An init container copies the image's files for a directory into an emptyDir; the main container mounts the seeded volume at that directory, which becomes writable without a writable root.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "shm",
+      "front": "Is /dev/shm writable in a container with a read-only root?",
+      "back": "Yes. It is a separate tmpfs from the runtime; on containerd it is usually mounted nosuid,nodev,noexec.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "etc-hosts",
+      "front": "Can a non-root container change /etc/hosts when its root is read-only?",
+      "back": "No, though the mount is writable: the kubelet mounts its managed hosts file read-write, but the file is owned by root with mode 0644.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "resolv",
+      "front": "How does containerd mount /etc/resolv.conf and /etc/hostname when the root is read-only?",
+      "back": "Read-only; containerd uses the container's read-only root setting for those mounts.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/internal/cri/server/container_create.go"
+      ]
+    },
+    {
+      "id": "configmap-ro",
+      "front": "Can a container write into a mounted ConfigMap or Secret volume?",
+      "back": "No. ConfigMap, Secret, downward API and projected volumes are always mounted read-only.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "proc-mounts",
+      "front": "Which file inside a container lists every mount with its ro or rw flag?",
+      "back": "/proc/self/mounts (or /proc/self/mountinfo); the / line must show ro.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "paired-test",
+      "front": "Which two writes prove a read-only root rather than ordinary permissions?",
+      "back": "A write to the root that fails with Read-only file system and a write to the intended volume that succeeds.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "cm-immutable",
+      "front": "Which field makes a ConfigMap or Secret immutable, and since which version is it stable?",
+      "back": "The top-level field immutable: true, stable since Kubernetes v1.21.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/configuration/secret/#secret-immutable"
+      ]
+    },
+    {
+      "id": "cm-revert",
+      "front": "Can immutable: true be set back to false?",
+      "back": "No. The API answers immutable: Forbidden: field is immutable when `immutable` is set. Delete and recreate instead.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-frozen-fields",
+      "front": "Which ConfigMap fields are frozen by immutable: true?",
+      "back": "data and binaryData (data and stringData for Secrets) and the immutable field; metadata such as labels can still change.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/configuration/secret/#secret-immutable"
+      ]
+    },
+    {
+      "id": "cm-error",
+      "front": "What does a patch to the data of an immutable ConfigMap return?",
+      "back": "data: Forbidden: field is immutable when `immutable` is set.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-watch",
+      "front": "Why do immutable ConfigMaps reduce kube-apiserver load?",
+      "back": "Kubelets close their watches on immutable ConfigMaps and Secrets, which matters in clusters with many mounts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/configuration/secret/#secret-immutable"
+      ]
+    },
+    {
+      "id": "cm-recreate-pods",
+      "front": "After deleting and recreating an immutable ConfigMap, what should you do with Pods that mounted it?",
+      "back": "Recreate them; existing Pods keep their mount and do not pick up the new object's data.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-no-flag",
+      "front": "How do you create an immutable ConfigMap with kubectl create?",
+      "back": "kubectl create configmap has no immutability flag: generate YAML with --dry-run=client -o yaml and add immutable: true, or patch the object afterwards.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-append-hash",
+      "front": "What does kubectl create configmap --append-hash do?",
+      "back": "It appends a hash of the content to the name, so each content change produces a new object name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "cm-rotate",
+      "front": "How do you change content held in an immutable ConfigMap?",
+      "back": "Create a new versioned ConfigMap and change the reference in the Pod template; the rollout replaces the Pods and the old object remains for rollback.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "cm-mutable-refresh",
+      "front": "How does a mounted mutable ConfigMap reach running Pods after an update?",
+      "back": "The kubelet refreshes the volume eventually on its periodic sync, without a rollout, which is why update permission can change running behaviour.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "env-not-updated",
+      "front": "Are environment variables from a ConfigMap updated in running containers?",
+      "back": "No. They are read at container start and need a restart.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    }
+  ]
+}

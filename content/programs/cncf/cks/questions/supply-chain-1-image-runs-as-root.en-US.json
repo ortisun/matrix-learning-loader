@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-image-runs-as-root",
+    "stem": "In a namespace enforcing restricted, a Pod passes admission but its container shows CreateContainerConfigError: container has runAsNonRoot and image will run as root. What is true?",
+    "options": [
+      {
+        "id": "psa-bug",
+        "text": "Admission should have rejected it, so the namespace label must be misspelled or missing"
+      },
+      {
+        "id": "privileged",
+        "text": "The Pod requested privileged mode, which forces the root user"
+      },
+      {
+        "id": "no-user",
+        "text": "The image has no USER or USER 0, and the Pod does not set runAsUser"
+      },
+      {
+        "id": "seccomp",
+        "text": "The seccomp profile is missing, so the runtime falls back to root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-user",
+    "correct_feedback": "Admission checks the Pod fields; runAsNonRoot: true satisfies it. Only the kubelet, at start, learns that the image would run as UID 0 and blocks it.",
+    "incorrect_feedback": "Admission cannot see the image's user, so passing it is expected. Privileged mode would have been rejected by restricted, and seccomp does not choose the user."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

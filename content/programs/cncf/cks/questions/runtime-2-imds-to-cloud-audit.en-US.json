@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-imds-to-cloud-audit",
+    "stem": "Hubble shows a Pod connecting to 169.254.169.254 at 10:20. At 10:24 the cloud audit log shows the node's instance role listing storage buckets from an address outside your network. What is the best reading?",
+    "options": [
+      {
+        "id": "normal",
+        "text": "Normal behavior, because nodes always list buckets with their instance role"
+      },
+      {
+        "id": "dns",
+        "text": "A DNS lookup, because 169.254.169.254 is the cluster DNS Service address"
+      },
+      {
+        "id": "stolen-role",
+        "text": "Likely theft of node role credentials through the metadata service"
+      },
+      {
+        "id": "unrelated",
+        "text": "Unrelated, because cloud logs cannot be joined to cluster evidence"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stolen-role",
+    "correct_feedback": "169.254.169.254 is the usual cloud instance metadata address, which can hand out the node role's credentials. Use of that role from an outside address shortly after a Pod reached the metadata service is a classic lateral-movement shape. The join is the role, the time and the node.",
+    "incorrect_feedback": "The cluster DNS Service has a ClusterIP, not the metadata address. Nodes do not normally act from outside addresses, and cloud evidence joins to cluster evidence through node identity, roles, IPs and time."
+  },
+  "references": [
+    "https://attack.mitre.org/matrices/enterprise/containers/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

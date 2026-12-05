@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-runasnonroot-root-image",
+    "stem": "After adding `runAsNonRoot: true`, Pods of an image that declares no `USER` stay in `CreateContainerConfigError`. What is the cause and a minimal fix?",
+    "options": [
+      {
+        "id": "needs-fsgroup",
+        "text": "`runAsNonRoot` requires `fsGroup`; add `fsGroup: 2000` to the Pod"
+      },
+      {
+        "id": "root-image",
+        "text": "The image runs as UID 0; set a non-zero `runAsUser`"
+      },
+      {
+        "id": "needs-psa",
+        "text": "`runAsNonRoot` works only in a `restricted` namespace; label the namespace"
+      },
+      {
+        "id": "needs-seccomp",
+        "text": "`runAsNonRoot` requires a seccomp profile; add `RuntimeDefault`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "root-image",
+    "correct_feedback": "With no `USER`, the image runs as root, and the kubelet refuses to start it under `runAsNonRoot: true` (\"image will run as root\"). Supplying a non-zero UID or rebuilding the image satisfies the check.",
+    "incorrect_feedback": "`fsGroup` and seccomp are independent settings, and `runAsNonRoot` is enforced by the kubelet in any namespace, not only under Pod Security Admission."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

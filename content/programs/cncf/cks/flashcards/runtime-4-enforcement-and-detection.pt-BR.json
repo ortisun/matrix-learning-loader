@@ -1,0 +1,483 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "deck": "runtime-4-enforcement-and-detection",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Digests, políticas de admissão, Falco e substituição",
+  "cards": [
+    {
+      "id": "tag-mutable",
+      "front": "Por que uma tag não é uma referência de imagem imutável?",
+      "back": "Uma tag é um nome que o registry associa a um manifesto, e qualquer um que consiga enviar ao repositório pode apontá-la para conteúdo novo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "digest-def",
+      "front": "O que um digest de imagem identifica?",
+      "back": "O hash dos bytes do manifesto ou do índice, por exemplo sha256:...; conteúdos diferentes têm sempre digests diferentes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "tag-and-digest",
+      "front": "Qual parte é usada no pull em repo:2.4@sha256:...?",
+      "back": "Só o digest. A tag é ignorada no pull.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pullpolicy-defaults",
+      "front": "Qual é o padrão de imagePullPolicy quando ele é omitido?",
+      "back": "Always para :latest ou sem tag; IfNotPresent para qualquer outra tag e para referências por digest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pullpolicy-fixed",
+      "front": "Um imagePullPolicy padrão é recalculado quando a tag da imagem muda depois?",
+      "back": "Não. Ele é definido quando o objeto é criado e continua assim, a menos que você o mude explicitamente.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "imageid",
+      "front": "Qual campo do Pod mostra o digest que o runtime de fato executou?",
+      "back": ".status.containerStatuses[*].imageID.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "index-digest",
+      "front": "É válido fixar o digest de um índice de imagem multiplataforma?",
+      "back": "Sim. O índice lista um manifesto por plataforma; fixar o índice fixa todas as entradas, e cada nó escolhe a própria.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "crane-digest",
+      "front": "Qual comando imprime o digest para o qual uma tag resolve agora?",
+      "back": "crane digest IMAGE:TAG (ou docker buildx imagetools inspect IMAGE:TAG).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "set-image-digest",
+      "front": "Como você fixa o contêiner de um Deployment em um digest pela linha de comando?",
+      "back": "kubectl set image deployment/web web=repo@sha256:DIGEST, que muda o template e inicia um rollout.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "digest-not-trust",
+      "front": "O que um digest não lhe diz sobre uma imagem?",
+      "back": "Quem a construiu ou publicou, e como. A verificação de assinaturas e de proveniência responde a isso.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "lotl",
+      "front": "Por que remover das imagens shells, gerenciadores de pacotes e ferramentas de download?",
+      "back": "São ferramentas prontas para um intruso (viver do que o ambiente oferece); uma raiz somente leitura não impede nada que já esteja na imagem.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless",
+      "front": "O que contém uma imagem distroless static?",
+      "back": "Certificados de CA, dados de fuso horário e entradas de passwd, mas nenhum shell nem gerenciador de pacotes; as variantes :nonroot executam como UID 65532.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "debug-ephemeral",
+      "front": "Como você leva ferramentas para um Pod em execução cuja imagem não tem shell?",
+      "back": "kubectl debug -it POD --image=busybox:1.37.0 --target=CONTAINER acrescenta um contêiner efêmero que compartilha o namespace de processos do alvo.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-default-profile",
+      "front": "Qual perfil do kubectl debug vale quando você não passa --profile?",
+      "back": "legacy, que a documentação planeja descontinuar; escolha general, baseline ou restricted explicitamente.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "ephemeral-removal",
+      "front": "Um contêiner efêmero pode ser removido de um Pod depois de acrescentado?",
+      "back": "Não. Ele fica no spec do Pod até o Pod ser apagado, o que é um dos motivos para controlar a permissão pods/ephemeralcontainers.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "restricted-gap",
+      "front": "O Pod Security Restricted exige sistema de arquivos raiz somente leitura ou digests de imagem?",
+      "back": "Nenhum dos dois. Ele cobre não root, escalação de privilégios, capabilities, seccomp e tipos de volume; raízes somente leitura e digests precisam de uma política separada.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-volumes",
+      "front": "Quais tipos de volume o perfil Restricted permite?",
+      "back": "configMap, csi, downwardAPI, emptyDir, ephemeral, persistentVolumeClaim, projected e secret.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "vap-ga",
+      "front": "Desde qual versão do Kubernetes a ValidatingAdmissionPolicy é estável?",
+      "back": "Desde a v1.30 (admissionregistration.k8s.io/v1). Ela executa dentro do kube-apiserver, sem webhook.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-binding",
+      "front": "O que faz uma ValidatingAdmissionPolicy entrar em vigor?",
+      "back": "Um ValidatingAdmissionPolicyBinding que a nomeia em policyName, define validationActions e, opcionalmente, limita o escopo com matchResources.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-actions",
+      "front": "Quais validationActions existem, e qual par não é permitido?",
+      "back": "Deny, Warn e Audit; Deny e Warn não podem ser usados juntos.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-cel-ro",
+      "front": "Escreva uma conferência CEL de que todo contêiner define uma raiz somente leitura.",
+      "back": "variables.containers.all(c, has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem == true)",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-cel-optional",
+      "front": "Como você inclui com segurança os init containers em uma variável de VAP?",
+      "back": "object.spec.containers + object.spec.?initContainers.orValue([]), que produz uma lista vazia quando o campo está ausente.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-cel-digest",
+      "front": "Escreva uma conferência CEL de que toda imagem de contêiner está fixada por digest.",
+      "back": "variables.containers.all(c, c.image.contains('@sha256:'))",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "vap-create-only",
+      "front": "Por que uma política de Pods para raízes somente leitura deve casar só com CREATE?",
+      "back": "Os contextos de segurança dos contêineres não podem mudar em um Pod existente; casar com UPDATE não acrescenta nada e bloqueia atualizações de metadados em Pods mais antigos.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "vap-error",
+      "front": "Como uma negação de VAP aparece para o kubectl?",
+      "back": "The pods \"NAME\" is invalid: : ValidatingAdmissionPolicy 'POLICY' with binding 'BINDING' denied request: MESSAGE.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "failedcreate",
+      "front": "Onde aparece a negação de uma política de Pods quando os Pods vêm de um Deployment?",
+      "back": "Como eventos FailedCreate no ReplicaSet (kubectl describe rs); o próprio Deployment é aceito.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "template-policy",
+      "front": "Como você avisa os autores quando eles aplicam um Deployment fora da conformidade?",
+      "back": "Acrescente uma política sobre deployments, statefulsets e daemonsets que confira object.spec.template.spec, vinculada com validationActions [Warn, Audit].",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "kyverno-type",
+      "front": "Qual tipo de política do Kyverno substitui a ClusterPolicy na validação?",
+      "back": "A ValidatingPolicy (policies.kyverno.io/v1), baseada em CEL. A ClusterPolicy foi descontinuada na 1.19, e a 1.20 para de impor políticas legadas.",
+      "references": [
+        "https://kyverno.io/docs/policy-types/validating-policy/"
+      ]
+    },
+    {
+      "id": "gatekeeper-template",
+      "front": "Qual template da biblioteca do Gatekeeper exige raízes somente leitura, e qual kind ele define?",
+      "back": "k8spspreadonlyrootfilesystem, que define o kind de constraint K8sPSPReadOnlyRootFilesystem.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper-library/website/"
+      ]
+    },
+    {
+      "id": "gatekeeper-actions",
+      "front": "Quais valores de enforcementAction uma constraint do Gatekeeper aceita para esse fim?",
+      "back": "deny (padrão), dryrun (só auditoria, registrada no status) e warn.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper-library/website/"
+      ]
+    },
+    {
+      "id": "rollout-order",
+      "front": "Em que ordem uma política de imutabilidade deve ser distribuída?",
+      "back": "Warn e audit, medir as violações, corrigi-las ou isentá-las de forma estreita, e então deny.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "jsonpath-per-container",
+      "front": "Qual JSONPath imprime a flag de cada contêiner, de modo que valores ausentes apareçam vazios?",
+      "back": "{range .items[*]}{.metadata.name}{\":\"}{range .spec.containers[*]}{\" \"}{.name}{\"=\"}{.securityContext.readOnlyRootFilesystem}{end}{\"\\n\"}{end}",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jsonpath-filter-trap",
+      "front": "O filtro JSONPath do kubectl [?(@.securityContext.readOnlyRootFilesystem!=true)] devolve contêineres sem o campo?",
+      "back": "Não. O filtro só casa com elementos em que o campo existe, então os contêineres que o omitem são pulados.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "custom-columns-trap",
+      "front": "Por que o custom-columns pode fazer um Pod de dois contêineres parecer conforme?",
+      "back": "Ele descarta valores ausentes de uma lista, então true em um contêiner e nada no outro é impresso como true.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jq-complete",
+      "front": "Qual expressão jq seleciona todo contêiner que não é somente leitura, inclusive os init containers?",
+      "back": "(.spec.initContainers // []) + .spec.containers | .[] | select(.securityContext.readOnlyRootFilesystem != true)",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "jq-digest",
+      "front": "Qual teste jq encontra imagens sem digest?",
+      "back": "select(.image | contains(\"@sha256:\") | not)",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/",
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "owner",
+      "front": "Como você descobre o que corrigir quando um Pod viola a política?",
+      "back": "Siga metadata.ownerReferences até o ReplicaSet e depois até o Deployment dele, e mude o template.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "falco-maturity",
+      "front": "Quais regras do Falco vêm no falco_rules.yaml padrão?",
+      "back": "Só as regras stable; as regras incubating e sandbox são publicadas à parte e precisam ser instaladas e ativadas.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "falco-drop-execute",
+      "front": "O que a regra estável Drop and execute new binary in container confere?",
+      "back": "spawned_process and container and proc.is_exe_upper_layer=true: um executável que vive na camada superior do overlay do contêiner.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "falco-blindspot",
+      "front": "Por que Drop and execute new binary in container deixa passar um binário executado a partir de um emptyDir?",
+      "back": "O arquivo está em um volume, não na camada superior do overlayfs, então proc.is_exe_upper_layer é false.",
+      "references": [
+        "https://github.com/falcosecurity/rules",
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-pkg-rule",
+      "front": "Qual regra do Falco detecta gerenciadores de pacotes em contêineres, e qual é a maturidade dela?",
+      "back": "Launch Package Management Process in Container, uma regra incubating, então não é carregada por padrão.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "falco-sandbox-writes",
+      "front": "Quais regras sandbox informam escritas em diretórios de binários e de configuração?",
+      "back": "Write below binary dir (/bin, /sbin, /usr/bin, /usr/sbin) e Write below etc.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "falco-memfd",
+      "front": "Qual regra estável detecta código executado a partir da memória, sem arquivo?",
+      "back": "Fileless execution via memfd_create, usando proc.is_exe_from_memfd=true.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "falco-files",
+      "front": "Em que ordem o falco.yaml padrão carrega os arquivos de regras?",
+      "back": "/etc/falco/falco_rules.yaml, depois /etc/falco/falco_rules.local.yaml, depois /etc/falco/rules.d.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "falco-override-enable",
+      "front": "Como você ativa uma regra existente em um arquivo local do Falco sem a forma descontinuada?",
+      "back": "- rule: NAME, enabled: true, override: {enabled: replace}.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "falco-override-append",
+      "front": "Como você acrescenta uma exceção à condição de uma regra existente?",
+      "back": "Repita o nome da regra com condition: and not ... e override: {condition: append}.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "falco-exepath",
+      "front": "Qual campo do Falco guarda o caminho completo do executável a partir do qual um processo iniciou?",
+      "back": "proc.exepath; proc.name é só o nome do processo.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-open-write",
+      "front": "Com o que a macro open_write casa?",
+      "back": "Com eventos open, openat ou openat2 com evt.is_open_write=true em um descritor de arquivo do tipo arquivo.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "falco-attempts",
+      "front": "O Falco consegue informar uma escrita que uma raiz somente leitura recusou?",
+      "back": "Sim. Ele vê a chamada openat e o resultado com falha dela, então o alerta registra a tentativa.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-k8s-fields",
+      "front": "De onde vêm k8s.pod.name e k8s.ns.name nas versões recentes do Falco?",
+      "back": "Do plugin container, que lê os metadados do socket do runtime de contêiner; o plugin k8saudit não é necessário para eles.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "falco-journal",
+      "front": "Como você encontra e acompanha o Falco em um nó com instalação por pacote?",
+      "back": "systemctl list-units 'falco*' para achar a unit (por exemplo, falco-modern-bpf.service), e depois journalctl -u UNIT -f.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "falco-reload",
+      "front": "O Falco precisa ser reiniciado depois que um arquivo de regras muda?",
+      "back": "Não quando watch_config_files é true, o padrão; o Falco recarrega os arquivos de configuração e de regras alterados.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "crictl-pod",
+      "front": "Como você associa o ID de contêiner de um alerta ao Pod dele no nó?",
+      "back": "crictl ps --id ID ou crictl inspect ID; os dois mostram os rótulos com o nome do Pod e o namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "audit-exec",
+      "front": "Quais eventos de auditoria revelam mudanças manuais dentro de contêineres?",
+      "back": "create em pods/exec e pods/attach, e patch em pods/ephemeralcontainers, com o usuário e o IP de origem.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "live-patch-lost",
+      "front": "Por que uma correção feita com kubectl exec se perde?",
+      "back": "Ela vive só na camada gravável daquele contêiner, então um reinício ou uma substituição a descarta, e as outras réplicas nunca a tiveram.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "rollout-restart",
+      "front": "Qual comando substitui todos os Pods de um Deployment sem mudar a configuração dele?",
+      "back": "kubectl rollout restart deployment/NAME; ele muda uma anotação do template, o que inicia uma substituição gradual.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "replace-not-repair",
+      "front": "Qual é a ordem de substituir, não consertar, para um Pod comprometido?",
+      "back": "Coletar as evidências, isolar o Pod e então apagá-lo para o controlador recriá-lo a partir do digest confiável; nunca limpar o contêiner no lugar.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "not-covered",
+      "front": "Cite três coisas que uma raiz somente leitura não impede.",
+      "back": "Execução sem arquivo em memória, escritas e execução em volumes graváveis, e abuso de credenciais como o token da ServiceAccount.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://github.com/falcosecurity/rules"
+      ]
+    }
+  ]
+}

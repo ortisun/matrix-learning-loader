@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-audit-sourceips-order",
+    "stem": "An audit event shows sourceIPs: [\"10.0.0.9\", \"192.0.2.15\"]. The request arrived through an internal proxy. Which entry did kube-apiserver observe directly as the connection's remote address?",
+    "options": [
+      {
+        "id": "first",
+        "text": "10.0.0.9, because the first entry is always the TCP peer"
+      },
+      {
+        "id": "both",
+        "text": "Both, because kube-apiserver verifies every entry against the TLS session"
+      },
+      {
+        "id": "last",
+        "text": "192.0.2.15, the last entry"
+      },
+      {
+        "id": "neither",
+        "text": "Neither, because sourceIPs only reflects X-Forwarded-For headers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "last",
+    "correct_feedback": "sourceIPs lists X-Forwarded-For addresses first, then X-Real-Ip if it is not already listed, and finally the remote address of the connection. Only that last entry was observed by the API server; the others are headers that a client or proxy supplied.",
+    "incorrect_feedback": "The first entry comes from a header and can be forged. kube-apiserver does not verify header addresses, and the list always ends with the real remote address."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

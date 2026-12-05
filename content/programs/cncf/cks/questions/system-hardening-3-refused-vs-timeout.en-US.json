@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-refused-vs-timeout",
+    "stem": "From a laptop outside the VPC, `curl -s -m 5 http://203.0.113.21:10255/pods` exits with code 28. From a control plane node, the same request to the internal address exits with code 7. What do you conclude?",
+    "options": [
+      {
+        "id": "drop-then-refused",
+        "text": "Outside, something drops the packets; inside, the node is reachable and nothing listens"
+      },
+      {
+        "id": "slow-port",
+        "text": "The port is open but slow; the control plane is closer and gets a refusal sooner"
+      },
+      {
+        "id": "both-firewall",
+        "text": "Both prove a firewall: 28 means a silent drop and 7 a reject sent by ufw"
+      },
+      {
+        "id": "auth",
+        "text": "The kubelet refuses anonymous outside callers and times out internal callers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "drop-then-refused",
+    "correct_feedback": "curl exit code 28 is a timeout, typical of a filter that drops packets silently. Exit code 7 means the connection failed, normally because the host answered with a TCP reset: the path is open and nothing listens on 10255.",
+    "incorrect_feedback": "A refusal is evidence of a reachable host without a listener, not of a firewall, unless a rule explicitly rejects with a reset. Port 10255 has no authentication at all, and an open port answers rather than timing out."
+  },
+  "references": [
+    "https://curl.se/docs/manpage.html",
+    "https://nmap.org/book/man-port-scanning-basics.html"
+  ]
+}

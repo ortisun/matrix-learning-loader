@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-nodeport-to-clusterip",
+    "stem": "An internal admin UI is published through a NodePort Service but is used only with `kubectl port-forward`. What is the simplest correct fix?",
+    "options": [
+      {
+        "id": "clusterip",
+        "text": "Change the Service type to ClusterIP"
+      },
+      {
+        "id": "nodeport-zero",
+        "text": "Set the nodePort field to 0, which keeps the type but closes the node port"
+      },
+      {
+        "id": "netpol",
+        "text": "Add a NetworkPolicy that denies ingress to the admin UI Pods from all sources"
+      },
+      {
+        "id": "local",
+        "text": "Set externalTrafficPolicy: Local so that only nodes with the Pod open the port"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "clusterip",
+    "correct_feedback": "When a Service changes from NodePort to ClusterIP and the patch adds no new nodePort values, the API server drops the old ones and releases them. port-forward keeps working because it does not use the Service's node port.",
+    "incorrect_feedback": "A NodePort Service always gets a nonzero node port. A deny-all policy would also break port-forward to the Pods. With externalTrafficPolicy: Local every node still opens the port; nodes without a local endpoint drop the traffic."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

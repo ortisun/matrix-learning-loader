@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-token-used-outside",
+    "stem": "Audit events for system:serviceaccount:shop:checkout carry the pod-uid of checkout-7d9c5b6f4-x2kqp. Earlier ones have sourceIPs [\"10.244.1.37\"], the Pod's IP; a later one has [\"203.0.113.80\"]. What does this suggest?",
+    "options": [
+      {
+        "id": "rescheduled",
+        "text": "The Pod moved to another node and got a public IP"
+      },
+      {
+        "id": "exfiltrated",
+        "text": "The Pod's token was taken and used from outside the Pod"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet refreshed the token from its own public address"
+      },
+      {
+        "id": "proxy",
+        "text": "A sidecar proxy rewrote the source address of the same Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exfiltrated",
+    "correct_feedback": "The pod-uid in user.extra ties all requests to the token minted for that Pod. A request from an unrelated external address with the same token, as the last sourceIPs entry the API server observed, is a strong sign of theft.",
+    "incorrect_feedback": "Pods do not move between nodes; a new Pod has a new UID. Token refresh is a TokenRequest by the node identity, not a request authenticated as the ServiceAccount. An in-Pod sidecar would still connect from the Pod IP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://attack.mitre.org/techniques/T1550/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-node-ip-many-pods",
+    "stem": "An audit event shows sourceIPs [\"172.18.0.3\"], the IP of node01, for a request by a ServiceAccount whose user.extra pod-name is checkout-7d9c5b6f4-x2kqp. What explains the node IP?",
+    "options": [
+      {
+        "id": "kubelet",
+        "text": "The kubelet sent the request on behalf of the Pod with the Pod's token"
+      },
+      {
+        "id": "spoof",
+        "text": "The address proves the token was used from the node by an attacker"
+      },
+      {
+        "id": "audit-bug",
+        "text": "Audit records always replace Pod IPs with node IPs"
+      },
+      {
+        "id": "snat",
+        "text": "Traffic was masqueraded to the node IP, or the Pod uses hostNetwork"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "snat",
+    "correct_feedback": "Depending on the CNI, kube-proxy mode and Pod settings, traffic to the API server can leave the node source-NATed to the node IP, and hostNetwork Pods use the node IP. Map at a layer that still sees the Pod (Hubble, Falco connect events) before concluding.",
+    "incorrect_feedback": "The kubelet does not proxy application API calls. A node IP is consistent with normal routing, so it does not prove misuse on its own. Audit records show the remote address as seen, not a fixed rewrite."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+  ]
+}

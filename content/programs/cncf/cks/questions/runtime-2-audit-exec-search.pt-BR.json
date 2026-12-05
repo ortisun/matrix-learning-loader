@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-audit-exec-search",
+    "stem": "Você precisa de toda sessão kubectl exec em Pods do namespace shop a partir de um log de auditoria gravado por clientes de versões variadas. Qual filtro jq as encontra de forma confiável?",
+    "options": [
+      {
+        "id": "verb-create",
+        "text": "select(.verb==\"create\" and .objectRef.resource==\"pods\" and .objectRef.namespace==\"shop\")"
+      },
+      {
+        "id": "subresource",
+        "text": "select(.objectRef.subresource==\"exec\" and .objectRef.namespace==\"shop\")"
+      },
+      {
+        "id": "uri-command",
+        "text": "select(.requestURI | test(\"command=\")) | select(.verb==\"create\")"
+      },
+      {
+        "id": "verb-connect",
+        "text": "select(.verb==\"connect\" and .objectRef.namespace==\"shop\")"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "subresource",
+    "correct_feedback": "Uma sessão exec é uma requisição ao sub-recurso exec de um Pod. Clientes SPDY usam POST, auditado como verbo create, enquanto clientes WebSocket usam um handshake GET, auditado como verbo get, então filtre por objectRef.subresource e não pelo verbo.",
+    "incorrect_feedback": "Filtrar pelo verbo create deixa de fora as sessões WebSocket e, sem o sub-recurso, também casa com a criação de Pods. Um teste de command= continua dependendo do filtro de verbo. connect não é um verbo de auditoria."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+  ]
+}

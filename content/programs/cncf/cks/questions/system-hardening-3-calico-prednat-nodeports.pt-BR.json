@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-calico-prednat-nodeports",
+    "stem": "Com host endpoints do Calico, uma GlobalNetworkPolicy de ingress nas interfaces do nó parece ignorar o tráfego de NodePort. O que o Calico exige para regras sobre NodePorts?",
+    "options": [
+      {
+        "id": "prednat",
+        "text": "`preDNAT: true` com `applyOnForward: true`, para as regras rodarem antes do DNAT do kube-proxy"
+      },
+      {
+        "id": "notrack",
+        "text": "`doNotTrack: true`, para as regras ignorarem o connection tracking no tráfego NodePort"
+      },
+      {
+        "id": "egress",
+        "text": "`types: [Egress]`, porque o tráfego NodePort sai do nó pelo host endpoint dele"
+      },
+      {
+        "id": "order",
+        "text": "`order: 0`, para que a política seja avaliada antes das chains do próprio kube-proxy no hook INPUT"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "prednat",
+    "correct_feedback": "O kube-proxy reescreve os destinos de NodePort antes de a política normal ser avaliada. As políticas preDNAT do Calico rodam antes dessa reescrita e precisam também definir applyOnForward, porque o tráfego é encaminhado.",
+    "incorrect_feedback": "doNotTrack serve para tráfego de alto volume sem rastreamento, o tráfego em questão é de ingress, e a ordem da política não consegue colocar uma regra antes de uma reescrita que acontece em outro hook."
+  },
+  "references": [
+    "https://docs.tigera.io/calico/latest/network-policy/services/kubernetes-node-ports"
+  ]
+}

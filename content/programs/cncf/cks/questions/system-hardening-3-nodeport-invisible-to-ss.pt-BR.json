@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-nodeport-invisible-to-ss",
+    "stem": "Clientes alcançam uma aplicação em um worker na porta 31080, mas o `ss -tulpn` nesse worker não mostra nada na 31080. O que explica isso?",
+    "options": [
+      {
+        "id": "dnat",
+        "text": "O kube-proxy implementa NodePorts como regras DNAT e, desde a v1.24, não mantém socket nelas"
+      },
+      {
+        "id": "pod-netns",
+        "text": "A aplicação escuta na 31080 dentro do namespace de rede do Pod, que o ss no nó não consegue ver"
+      },
+      {
+        "id": "userspace",
+        "text": "O kube-proxy faz proxy da 31080 em userspace, e o ss filtra os sockets do kube-proxy"
+      },
+      {
+        "id": "cloud-lb",
+        "text": "O balanceador de nuvem responde na 31080, então o nó nunca recebe o tráfego"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dnat",
+    "correct_feedback": "O kube-proxy reescreve o destino dos pacotes de NodePort para um endereço de Pod com regras de iptables ou nftables. Os sockets de reserva que ele abria foram removidos na v1.24, então o ss não mostra nada, embora a porta esteja aberta.",
+    "incorrect_feedback": "O Pod escuta na targetPort, não no NodePort. O modo de proxy userspace não existe mais, e o ss não filtra nada. Um balanceador encaminha o tráfego para o NodePort no nó; ele não o substitui."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

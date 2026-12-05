@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-docker-tcp-socket",
+    "stem": "A scan finds TCP 2375 open on a worker, and `curl http://<node>:2375/version` returns JSON. Why is this critical, and what is the fix?",
+    "options": [
+      {
+        "id": "docker",
+        "text": "It is the Docker API without TLS, so anyone can run a privileged container; remove the listener"
+      },
+      {
+        "id": "containerd",
+        "text": "It is containerd's metrics endpoint; bind it to loopback in its config.toml file"
+      },
+      {
+        "id": "cadvisor",
+        "text": "It is the kubelet's legacy cAdvisor port; set readOnlyPort to 0 to close it"
+      },
+      {
+        "id": "etcd",
+        "text": "It is an etcd client port for an embedded member; enable --client-cert-auth"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "docker",
+    "correct_feedback": "2375 is the conventional unencrypted Docker daemon port. The Docker API has no authorization on it, so a caller can start a container that mounts the host's root filesystem. Kubernetes nodes need no Docker daemon; remove the `-H tcp://` option or the daemon.",
+    "incorrect_feedback": "containerd's metrics are disabled by default and do not serve the Docker API, the cAdvisor port was removed from the kubelet years ago, and etcd uses 2379."
+  },
+  "references": [
+    "https://docs.docker.com/engine/security/protect-access/"
+  ]
+}

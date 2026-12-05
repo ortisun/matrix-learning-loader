@@ -1,0 +1,364 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "deck": "supply-chain-1-image-contents",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Minimal images: layers, bases, static builds and secrets",
+  "cards": [
+    {
+      "id": "image-parts",
+      "front": "Which four kinds of objects make up an OCI image?",
+      "back": "An image index (one entry per platform), an image manifest per platform, one config blob (User, Entrypoint, Cmd, Env, history) and an ordered list of layer tarballs, all addressed by SHA-256 digest.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/image-index.md",
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "layer-definition",
+      "front": "What is an image layer?",
+      "back": "A tar archive, usually gzip or zstd compressed, that records the files one build step added, changed or removed relative to the layers below it.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "whiteout-name",
+      "front": "How does an OCI layer record that a file from a lower layer was deleted?",
+      "back": "With a whiteout: an empty entry named `.wh.` plus the deleted file's name in the same directory, for example `tmp/.wh.deploy.key`.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "opaque-whiteout",
+      "front": "What does the entry `.wh..wh..opq` inside a directory mean?",
+      "back": "It is an opaque whiteout: everything that lower layers put in that directory is hidden in the merged filesystem.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "delete-not-erase",
+      "front": "Why does `RUN rm secret.txt` not remove a secret that an earlier `COPY` added?",
+      "back": "Layers are immutable. The `rm` adds a whiteout in a new layer, which hides the file in the merged view, while the earlier layer still contains its bytes and ships with the image.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md",
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "same-run-cleanup",
+      "front": "Where must package cache cleanup happen to actually shrink an image?",
+      "back": "In the same `RUN` instruction that created the files, for example `apt-get install ... && rm -rf /var/lib/apt/lists/*`.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "apk-no-cache",
+      "front": "Which `apk` flag avoids leaving the package index cache in an Alpine layer?",
+      "back": "`apk add --no-cache PACKAGE`.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "layer-instructions",
+      "front": "Which Dockerfile instructions create filesystem layers?",
+      "back": "`RUN`, `COPY` and `ADD`. Instructions such as `ENV`, `USER`, `CMD`, `ENTRYPOINT`, `LABEL` and `EXPOSE` only change the config and add a history entry with `empty_layer`.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/",
+        "https://github.com/opencontainers/image-spec/blob/main/config.md"
+      ]
+    },
+    {
+      "id": "multi-stage-final",
+      "front": "In a multi-stage Dockerfile, which stage becomes the image?",
+      "back": "The last stage, unless `docker build --target NAME` selects another one. Earlier stages exist only in the builder.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/"
+      ]
+    },
+    {
+      "id": "copy-from",
+      "front": "What exactly does `COPY --from=build /out/app /app` bring into the final stage?",
+      "back": "Only the named path `/out/app` from the stage called `build`. No other file, layer or history entry of that stage reaches the final image.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/"
+      ]
+    },
+    {
+      "id": "from-build-trap",
+      "front": "Why is `FROM build AS final` followed by `RUN rm -rf /usr/local/go` not a real reduction?",
+      "back": "The final stage inherits every layer of the build stage; the deletion only adds whiteouts. Start the final stage from a fresh minimal base and copy the artifact instead.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/",
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "dockerignore-scope",
+      "front": "What does `.dockerignore` control?",
+      "back": "Which files from the local directory are sent to the builder as build context. It does not remove files that come from a base image or that a `RUN` step creates.",
+      "references": [
+        "https://docs.docker.com/build/concepts/context/"
+      ]
+    },
+    {
+      "id": "cache-mount",
+      "front": "Is the content of `RUN --mount=type=cache,target=/root/.cache/go-build` stored in the image?",
+      "back": "No. Cache mounts live in the builder's storage between builds and are mounted only while that `RUN` executes.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "default-shell",
+      "front": "What is the default `SHELL` for shell-form instructions on Linux?",
+      "back": "`[\"/bin/sh\", \"-c\"]`. Every shell-form `RUN`, `CMD` or `ENTRYPOINT` silently depends on `/bin/sh`.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "exec-form",
+      "front": "Write an `ENTRYPOINT` that works in an image without a shell.",
+      "back": "Exec form: `ENTRYPOINT [\"/app\"]`, optionally with `CMD [\"--listen\", \":8080\"]` for default arguments.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "static-vs-dynamic",
+      "front": "What does the kernel need to start a dynamically linked ELF executable?",
+      "back": "The interpreter named in the binary, the dynamic loader `ld.so` (for example `/lib64/ld-linux-x86-64.so.2` with glibc), which then loads the shared libraries the binary lists.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ld.so.8.html"
+      ]
+    },
+    {
+      "id": "enoent-loader",
+      "front": "A container prints `exec /app: no such file or directory` although `/app` exists. Most likely cause?",
+      "back": "`/app` is dynamically linked and its loader is missing from the image (common in `scratch`, distroless static and Alpine). Check with `file /app`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ld.so.8.html"
+      ]
+    },
+    {
+      "id": "ldd-static",
+      "front": "What does `ldd ./app` print for a statically linked executable?",
+      "back": "`not a dynamic executable`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/ldd.1.html"
+      ]
+    },
+    {
+      "id": "file-check",
+      "front": "Which command shows an ELF binary's architecture and whether it is statically linked?",
+      "back": "`file ./app`, for example `ELF 64-bit LSB executable, x86-64, ... statically linked`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/ldd.1.html"
+      ]
+    },
+    {
+      "id": "cgo-default",
+      "front": "When is cgo enabled by default in Go builds?",
+      "back": "For native builds where it is expected to work. It is disabled by default when cross-compiling or when no C compiler is found.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "cgo-off",
+      "front": "Which setting gives a static binary for a pure-Go program?",
+      "back": "`CGO_ENABLED=0 go build ...`. Packages such as `net` and `os/user` then use their pure-Go implementations.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "go-version-m",
+      "front": "How do you read the build settings of an existing Go binary?",
+      "back": "`go version -m ./app`. It lists module versions and settings such as `build CGO_ENABLED=0`.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "ldflags-sw",
+      "front": "What do the Go linker flags `-s -w` remove?",
+      "back": "`-s` omits the symbol table and `-w` omits DWARF debug information, making the binary smaller. Linking mode does not change.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "tzdata-embed",
+      "front": "How can a Go program load named time zones in `scratch`?",
+      "back": "Import the `time/tzdata` package or build with `-tags timetzdata`, which embeds zone data in the binary (about 450 KB).",
+      "references": [
+        "https://pkg.go.dev/time/tzdata"
+      ]
+    },
+    {
+      "id": "ca-bundle",
+      "front": "Why does a static Go HTTPS client in `scratch` fail with `x509: certificate signed by unknown authority`?",
+      "back": "`scratch` has no CA bundle. Copy `/etc/ssl/certs/ca-certificates.crt` from the build stage or use distroless static, which includes it.",
+      "references": [
+        "https://pkg.go.dev/crypto/x509",
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "musl-glibc",
+      "front": "Why can a binary built on Debian fail on Alpine?",
+      "back": "Alpine uses musl libc. A dynamically linked glibc binary names the glibc loader, which Alpine lacks, so it cannot start.",
+      "references": [
+        "https://wiki.musl-libc.org/functional-differences-from-glibc.html"
+      ]
+    },
+    {
+      "id": "static-glibc-nss",
+      "front": "Why is static glibc linking risky for programs that resolve users or hosts?",
+      "back": "glibc's NSS loads shared modules at run time, which a static binary cannot fully support. Use musl or a glibc-based runtime such as distroless `cc` or `base`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/ldd.1.html",
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "scratch",
+      "front": "What does `FROM scratch` contain?",
+      "back": "Nothing. It is a reserved name for an empty starting point; you copy in the binary, CA certificates, zone data and any passwd entry yourself.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "distroless-static",
+      "front": "What does `gcr.io/distroless/static-debian13` contain?",
+      "back": "CA certificates, time zone data, a passwd file with `root`, `nobody` and `nonroot`, and Debian package metadata. No shell, no package manager, no libc.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-tags",
+      "front": "Which tags does each distroless image publish?",
+      "back": "`latest`, `nonroot`, `debug` and `debug-nonroot`.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-nonroot-uid",
+      "front": "Which user does a distroless `nonroot` image run as?",
+      "back": "UID 65532 (named `nonroot` in its passwd file); the config stores the number. The `latest` tag runs as UID 0.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-debug",
+      "front": "What does a distroless `debug` tag add?",
+      "back": "A BusyBox shell at `/busybox/sh`, set as the entrypoint. Use it in development, not in production.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-variants",
+      "front": "How do distroless `static`, `base` and `cc` differ?",
+      "back": "`static` has no libc; `base` adds glibc and OpenSSL; `cc` adds the GCC runtime libraries (`libgcc`, `libstdc++`). Language images add a runtime on top.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-scannable",
+      "front": "How can scanners list packages in a distroless image without dpkg?",
+      "back": "Distroless keeps per-package status files in `/var/lib/dpkg/status.d/`, which scanners read.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless",
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/target/container_image.md"
+      ]
+    },
+    {
+      "id": "alpine-contents",
+      "front": "What does Alpine keep that a distroless image does not?",
+      "back": "BusyBox (a shell plus applets such as `wget` and `nc`) and the `apk` package manager, on top of musl.",
+      "references": [
+        "https://wiki.musl-libc.org/functional-differences-from-glibc.html"
+      ]
+    },
+    {
+      "id": "hardened-images",
+      "front": "What defines hardened minimal images such as Chainguard's?",
+      "back": "Runtime-only packages built by the vendor (Wolfi for Chainguard), frequent rebuilds, non-root defaults (UID 65532 in `static`), plus published SBOMs and signatures.",
+      "references": [
+        "https://edu.chainguard.dev/chainguard/chainguard-images/overview/"
+      ]
+    },
+    {
+      "id": "arg-history",
+      "front": "Why must build arguments never carry credentials?",
+      "back": "A build argument used by `RUN` is recorded in that step's history `created_by` text, visible with `docker history --no-trunc` to anyone who can pull the image.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/",
+        "https://docs.docker.com/reference/cli/docker/image/history/"
+      ]
+    },
+    {
+      "id": "env-config",
+      "front": "Where is a value set with `ENV` stored?",
+      "back": "In plain text in the image config's `Env` array, published with the image, and in every container's environment.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/config.md",
+        "https://docs.docker.com/reference/cli/docker/image/inspect/"
+      ]
+    },
+    {
+      "id": "secret-mount",
+      "front": "How do you use a credential during a build without storing it in a layer?",
+      "back": "`RUN --mount=type=secret,id=NAME ...` in the Dockerfile and `docker build --secret id=NAME,src=FILE` (or `env=VAR`).",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "secret-path",
+      "front": "Where does a secret mount appear when no `target` or `env` is given?",
+      "back": "As a file at `/run/secrets/<id>`, only during that `RUN` instruction.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "ssh-mount",
+      "front": "How do you fetch private Git dependencies over SSH in a build without copying a key?",
+      "back": "`docker build --ssh default` plus `RUN --mount=type=ssh ...`, which forwards the SSH agent to that one step.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "leak-rotation",
+      "front": "A token was pushed inside an image layer. What is the required remediation?",
+      "back": "Revoke and rotate it. Deleting the tag, rebuilding or making the repository private does not recall copies already pulled.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "living-off-land",
+      "front": "What is living off the land, and how do minimal images counter it?",
+      "back": "Attackers using tools already in the compromised system (shell, curl, package manager). Removing those tools from the runtime image takes away the easiest next steps after an exploit.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-privileged-port-bind",
+    "stem": "After switching to USER 65532 with all capabilities dropped, a web server logs listen tcp :80: bind: permission denied. What is the cleanest fix?",
+    "options": [
+      {
+        "id": "root",
+        "text": "Run as root but keep all other capabilities dropped as before"
+      },
+      {
+        "id": "hostport",
+        "text": "Use hostPort: 80 so that the node binds the privileged port on behalf of the container"
+      },
+      {
+        "id": "add-sysadmin",
+        "text": "Add the SYS_ADMIN capability so the process can bind any port"
+      },
+      {
+        "id": "high-port",
+        "text": "Listen on 8080 and let the Service map port 80 to targetPort 8080"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "high-port",
+    "correct_feedback": "Binding ports below 1024 normally needs NET_BIND_SERVICE or a lowered net.ipv4.ip_unprivileged_port_start. Moving the app to a high port avoids both and the Service still exposes port 80.",
+    "incorrect_feedback": "SYS_ADMIN is far broader than needed. Root defeats the non-root goal, and hostPort exposes the node and still maps to the container's own listening port."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

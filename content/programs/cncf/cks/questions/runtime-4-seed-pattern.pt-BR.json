@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-4-seed-pattern",
+    "stem": "Uma aplicação insiste em gravar em /etc/app, que também contém arquivos que vêm na imagem. Qual padrão mantém a raiz somente leitura e a app funcionando?",
+    "options": [
+      {
+        "id": "exec",
+        "text": "Executar kubectl exec depois do início para fazer chmod 0777 em /etc/app em cada réplica"
+      },
+      {
+        "id": "priv",
+        "text": "Executar só esse contêiner como privilegiado para ele remontar /etc/app como leitura e escrita"
+      },
+      {
+        "id": "seed",
+        "text": "Um init container copia o /etc/app para um emptyDir, que a app então monta em /etc/app"
+      },
+      {
+        "id": "subpath",
+        "text": "Montar o próprio /etc/app da imagem sobre ele mesmo usando subPath com readOnly: false"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "seed",
+    "correct_feedback": "O init container copia os arquivos da imagem para o emptyDir, e o contêiner principal monta o volume semeado no caminho original, então o diretório fica gravável sem uma raiz gravável.",
+    "incorrect_feedback": "chmod em uma raiz somente leitura falha e é desvio de qualquer jeito. Contêineres privilegiados anulam o objetivo e violam o Pod Security. Um volume não pode ser construído a partir do próprio diretório da imagem."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

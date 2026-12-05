@@ -1,0 +1,425 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "deck": "runtime-4-readonly-root-and-config",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Raízes somente leitura, caminhos graváveis e configuração imutável",
+  "cards": [
+    {
+      "id": "drift",
+      "front": "O que é desvio de contêiner?",
+      "back": "Um contêiner em execução que difere do que foi revisado: arquivos mudados depois do início, ou uma definição (ConfigMap, tag de imagem) que mudou sem uma nova revisão e um novo rollout.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "why-attackers",
+      "front": "Por que uma raiz somente leitura prejudica mais os atacantes do que a maioria das aplicações?",
+      "back": "Quase todo passo de pós-exploração grava algo (ferramentas, binários modificados, web shells, entradas de cron, scripts de inicialização), enquanto a maioria das aplicações só precisa de alguns caminhos graváveis conhecidos, que você pode montar explicitamente.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "four-layers",
+      "front": "Quais quatro camadas tornam uma carga imutável, e qual é o controle de cada uma?",
+      "back": "Conteúdo da imagem: referências por digest. Sistema de arquivos raiz: readOnlyRootFilesystem mais volumes explícitos. Objetos de configuração: immutable: true. Definição do Pod: a API proíbe a maioria das atualizações no spec do Pod, então as mudanças passam pelos templates dos controladores.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "upperdir",
+      "front": "Para onde vai uma escrita na raiz combinada de um contêiner quando a raiz é gravável?",
+      "back": "Para o upperdir do overlayfs do próprio contêiner, no disco do nó; as camadas da imagem (lowerdirs) nunca são modificadas.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "copy-up",
+      "front": "O que é o copy-up do overlayfs?",
+      "back": "Antes de um arquivo de uma camada inferior (da imagem) ser modificado, o overlayfs copia o arquivo inteiro para a camada superior e aplica a mudança à cópia.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "whiteout",
+      "front": "Como o overlayfs representa a remoção de um arquivo que existe em uma camada da imagem?",
+      "back": "Com uma entrada whiteout na camada superior que esconde o arquivo inferior; os bytes continuam na camada da imagem.",
+      "references": [
+        "https://docs.kernel.org/filesystems/overlayfs.html"
+      ]
+    },
+    {
+      "id": "restart-layer",
+      "front": "O que acontece com os arquivos gravados no sistema de arquivos raiz quando o kubelet reinicia um contêiner que falhou?",
+      "back": "Eles se perdem: o contêiner reiniciado recebe uma camada gravável nova e vazia. Só os volumes, como um emptyDir, mantêm os dados através de reinícios de contêiner.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir",
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "oci-root-readonly",
+      "front": "Qual campo do spec de runtime OCI registra uma raiz somente leitura, e como você o vê em um nó com containerd?",
+      "back": "root.readonly: true no config.json. crictl inspect CONTAINER_ID o mostra em .info.runtimeSpec.root.readonly.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config.md",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "erofs",
+      "front": "Qual errno e qual mensagem uma escrita em uma raiz somente leitura produz?",
+      "back": "EROFS, impresso como Read-only file system, seja qual for o ID de usuário do processo ou as permissões dos arquivos.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "erofs-vs-eacces",
+      "front": "Um processo não root recebe Permission denied em uma raiz gravável, mas Read-only file system em uma somente leitura. Por quê?",
+      "back": "Para criar um arquivo, o kernel confere o acesso de escrita à montagem antes das permissões do diretório, então uma montagem somente leitura devolve EROFS antes de o EACCES poder acontecer.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "remount-cap",
+      "front": "Do que um processo precisaria para desfazer uma raiz somente leitura de dentro do contêiner?",
+      "back": "De um remount, que exige CAP_SYS_ADMIN; capabilities removidas, allowPrivilegeEscalation: false e o perfil seccomp RuntimeDefault o mantêm fora de alcance.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "field-path",
+      "front": "Onde readOnlyRootFilesystem é definido em um Deployment?",
+      "back": "Em spec.template.spec.containers[*].securityContext.readOnlyRootFilesystem, e do mesmo jeito para initContainers e ephemeralContainers. Não existe campo no nível do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "field-default",
+      "front": "Qual é o valor padrão de readOnlyRootFilesystem?",
+      "back": "false: todo contêiner tem uma raiz gravável, a menos que defina o campo como true.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "pod-level-error",
+      "front": "Qual erro o kubectl apply dá quando readOnlyRootFilesystem é posto em spec.securityContext?",
+      "back": "strict decoding error: unknown field \"spec.securityContext.readOnlyRootFilesystem\", porque o PodSecurityContext não tem esse campo.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "per-container",
+      "front": "readOnlyRootFilesystem no contêiner da app protege um sidecar no mesmo Pod?",
+      "back": "Não. Cada contêiner tem a própria raiz e o próprio securityContext; um sidecar sem a flag mantém a raiz gravável.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "windows",
+      "front": "Um Pod com spec.os.name: windows pode definir readOnlyRootFilesystem?",
+      "back": "Não. A validação o rejeita: cannot be set for a windows pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "running-pod",
+      "front": "Você consegue acrescentar readOnlyRootFilesystem a um Pod em execução com kubectl patch?",
+      "back": "Não. Atualizações de Pod só podem mudar as imagens, activeDeadlineSeconds, tolerations acrescentadas e, em um caso, terminationGracePeriodSeconds. Mude o template do controlador e faça o rollout.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/"
+      ]
+    },
+    {
+      "id": "find-paths",
+      "front": "Cite três jeitos de descobrir em quais caminhos uma aplicação grava antes de ativar a raiz somente leitura.",
+      "back": "Ler a documentação da imagem; executá-la como somente leitura em staging e ler os erros; comparar com uma execução gravável (docker diff, podman diff ou find -newer); registrar as escritas dela com uma regra do Falco.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "find-newer",
+      "front": "Qual comando lista os arquivos mudados desde que um contêiner de teste iniciou, ficando na montagem raiz?",
+      "back": "find / -xdev -type f -newer /etc/hostname 2>/dev/null, já que o runtime cria /etc/hostname quando o contêiner inicia.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "nginx-paths",
+      "front": "De quais caminhos graváveis a imagem oficial do nginx precisa quando executa com raiz somente leitura?",
+      "back": "/var/cache/nginx e /var/run (para o nginx.pid). Monte um emptyDir em cada um.",
+      "references": [
+        "https://hub.docker.com/_/nginx"
+      ]
+    },
+    {
+      "id": "jvm-tmp",
+      "front": "Por que um serviço JVM costuma precisar de /tmp gravável, e como desligar um desses usos?",
+      "back": "A JVM grava arquivos temporários e o arquivo de desempenho hsperfdata sob /tmp; -XX:-UsePerfData desliga o segundo.",
+      "references": [
+        "https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html"
+      ]
+    },
+    {
+      "id": "python-bytecode",
+      "front": "Como você impede um serviço Python de tentar gravar __pycache__ sob uma raiz somente leitura?",
+      "back": "Defina PYTHONDONTWRITEBYTECODE=1 ou compile o bytecode no build da imagem.",
+      "references": [
+        "https://docs.python.org/3/using/cmdline.html#envvar-PYTHONDONTWRITEBYTECODE"
+      ]
+    },
+    {
+      "id": "emptydir-life",
+      "front": "Qual é o ciclo de vida de um volume emptyDir?",
+      "back": "É criado vazio quando o Pod é atribuído a um nó, mantido através de reinícios de contêiner e apagado quando o Pod sai do nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "emptydir-memory",
+      "front": "O que medium: Memory muda em um emptyDir?",
+      "back": "O volume vira um tmpfs em RAM; os arquivos gravados nele contam no limite de memória do contêiner que os gravou.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "memory-no-limit",
+      "front": "De que tamanho é um emptyDir em memória sem sizeLimit?",
+      "back": "Ele tem o tamanho da memória alocável do nó, então só o limite de memória do contêiner o barra; defina sempre o sizeLimit.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/",
+        "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#memory-backed-emptydir"
+      ]
+    },
+    {
+      "id": "memory-sizelimit",
+      "front": "O que um processo vê quando grava além do sizeLimit em um emptyDir em memória?",
+      "back": "ENOSPC (No space left on device): o kernel impõe o tamanho do tmpfs.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "disk-sizelimit",
+      "front": "O que acontece quando um emptyDir em disco passa do sizeLimit?",
+      "back": "O kubelet despeja o Pod na próxima conferência, com uma mensagem como Usage of EmptyDir volume \"tmp\" exceeds the limit \"16Mi\". As escritas não são recusadas no byte exato.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "disk-accounting",
+      "front": "Qual recurso um emptyDir em disco consome?",
+      "back": "O armazenamento efêmero do nó, o mesmo conjunto das camadas graváveis dos contêineres e dos logs de contêiner.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "no-tmpfs-measure",
+      "front": "O kubelet conta os volumes emptyDir em tmpfs no uso de armazenamento efêmero?",
+      "back": "Não. Ele mede os volumes emptyDir em disco, os logs e as camadas graváveis; os volumes tmpfs são cobrados como memória.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/"
+      ]
+    },
+    {
+      "id": "mount-hides",
+      "front": "O que acontece com os arquivos da imagem em um diretório quando um volume é montado nele?",
+      "back": "Ficam escondidos enquanto a montagem existir; o contêiner só vê o conteúdo do volume naquele caminho.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "subpath-use",
+      "front": "Como você torna gravável o lugar de um arquivo sem esconder o resto de um diretório da imagem?",
+      "back": "Monte um emptyDir com subPath no caminho daquele arquivo ou subdiretório, em vez de montá-lo no diretório pai.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#using-subpath"
+      ]
+    },
+    {
+      "id": "subpath-updates",
+      "front": "Volumes de ConfigMap ou de Secret montados com subPath recebem atualizações?",
+      "back": "Não. Montagens com subPath não recebem atualizações do objeto de origem.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#using-subpath",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "seed",
+      "front": "O que é o padrão de semeadura com init container?",
+      "back": "Um init container copia os arquivos da imagem de um diretório para um emptyDir; o contêiner principal monta o volume semeado naquele diretório, que fica gravável sem uma raiz gravável.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "shm",
+      "front": "O /dev/shm é gravável em um contêiner com raiz somente leitura?",
+      "back": "Sim. É um tmpfs separado do runtime; no containerd, costuma ser montado com nosuid,nodev,noexec.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "etc-hosts",
+      "front": "Um contêiner não root consegue mudar /etc/hosts quando a raiz dele é somente leitura?",
+      "back": "Não, embora a montagem seja gravável: o kubelet monta como leitura e escrita o arquivo hosts que gerencia, mas o arquivo é do root com modo 0644.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "resolv",
+      "front": "Como o containerd monta /etc/resolv.conf e /etc/hostname quando a raiz é somente leitura?",
+      "back": "Como somente leitura; o containerd usa a configuração de raiz somente leitura do contêiner nessas montagens.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/internal/cri/server/container_create.go"
+      ]
+    },
+    {
+      "id": "configmap-ro",
+      "front": "Um contêiner consegue gravar em um volume de ConfigMap ou de Secret montado?",
+      "back": "Não. Volumes ConfigMap, Secret, downward API e projected são sempre montados como somente leitura.",
+      "references": [
+        "https://kubernetes.io/docs/reference/storage/volume-types/"
+      ]
+    },
+    {
+      "id": "proc-mounts",
+      "front": "Qual arquivo dentro de um contêiner lista toda montagem com a flag ro ou rw dela?",
+      "back": "/proc/self/mounts (ou /proc/self/mountinfo); a linha de / precisa mostrar ro.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "paired-test",
+      "front": "Quais duas escritas provam uma raiz somente leitura, e não permissões comuns?",
+      "back": "Uma escrita na raiz que falha com Read-only file system e uma escrita no volume pretendido que funciona.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir"
+      ]
+    },
+    {
+      "id": "cm-immutable",
+      "front": "Qual campo torna um ConfigMap ou um Secret imutável, e desde qual versão ele é estável?",
+      "back": "O campo de topo immutable: true, estável desde o Kubernetes v1.21.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/configuration/secret/#secret-immutable"
+      ]
+    },
+    {
+      "id": "cm-revert",
+      "front": "immutable: true pode voltar para false?",
+      "back": "Não. A API responde immutable: Forbidden: field is immutable when `immutable` is set. Apague e recrie, em vez disso.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-frozen-fields",
+      "front": "Quais campos de um ConfigMap ficam congelados com immutable: true?",
+      "back": "data e binaryData (data e stringData nos Secrets) e o campo immutable; metadados como rótulos ainda podem mudar.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/configuration/secret/#secret-immutable"
+      ]
+    },
+    {
+      "id": "cm-error",
+      "front": "O que um patch nos dados de um ConfigMap imutável devolve?",
+      "back": "data: Forbidden: field is immutable when `immutable` is set.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-watch",
+      "front": "Por que ConfigMaps imutáveis reduzem a carga do kube-apiserver?",
+      "back": "Os kubelets fecham os watches de ConfigMaps e Secrets imutáveis, o que importa em clusters com muitas montagens.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/configuration/secret/#secret-immutable"
+      ]
+    },
+    {
+      "id": "cm-recreate-pods",
+      "front": "Depois de apagar e recriar um ConfigMap imutável, o que você deve fazer com os Pods que o montavam?",
+      "back": "Recriá-los; os Pods existentes mantêm a montagem e não pegam os dados do objeto novo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-no-flag",
+      "front": "Como você cria um ConfigMap imutável com kubectl create?",
+      "back": "kubectl create configmap não tem flag de imutabilidade: gere o YAML com --dry-run=client -o yaml e acrescente immutable: true, ou faça patch no objeto depois.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/",
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "cm-append-hash",
+      "front": "O que kubectl create configmap --append-hash faz?",
+      "back": "Acrescenta ao nome um hash do conteúdo, então cada mudança de conteúdo produz um nome de objeto novo.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/"
+      ]
+    },
+    {
+      "id": "cm-rotate",
+      "front": "Como você muda o conteúdo guardado em um ConfigMap imutável?",
+      "back": "Crie um ConfigMap novo, versionado, e mude a referência no template do Pod; o rollout substitui os Pods, e o objeto antigo fica para o rollback.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "cm-mutable-refresh",
+      "front": "Como um ConfigMap mutável montado chega aos Pods em execução depois de uma atualização?",
+      "back": "O kubelet acaba atualizando o volume na sincronização periódica, sem rollout, e é por isso que a permissão update pode mudar o comportamento em execução.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    },
+    {
+      "id": "env-not-updated",
+      "front": "As variáveis de ambiente vindas de um ConfigMap são atualizadas nos contêineres em execução?",
+      "back": "Não. Elas são lidas no início do contêiner e exigem um reinício.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/#configmap-immutable"
+      ]
+    }
+  ]
+}

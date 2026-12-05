@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-permission-after-nonroot",
+    "stem": "After switching a Deployment to `runAsUser: 10001` and `readOnlyRootFilesystem: true`, the app fails with `permission denied` writing `/var/cache/app`. What is the right fix?",
+    "options": [
+      {
+        "id": "emptydir-path",
+        "text": "Mount an `emptyDir` at `/var/cache/app`"
+      },
+      {
+        "id": "revert-root",
+        "text": "Set `runAsUser: 0` for this container only"
+      },
+      {
+        "id": "privileged",
+        "text": "Add `privileged: true` so file permissions are bypassed"
+      },
+      {
+        "id": "cap-dac",
+        "text": "Add `CAP_DAC_OVERRIDE` and keep everything else"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "emptydir-path",
+    "correct_feedback": "The new UID cannot write to a root-owned, read-only path. A writable `emptyDir` at exactly that path restores the function while keeping both hardening settings. Use `fsGroup` when a persistent volume needs group ownership.",
+    "incorrect_feedback": "Returning to root, privileged mode or a capability that bypasses file permissions all undo the finding you just fixed and reintroduce the risk."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath"
+  ]
+}

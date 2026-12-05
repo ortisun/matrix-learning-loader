@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-helm-values-scan",
+    "stem": "A chart's defaults are safe, but production values set `securityContext.privileged=true`. How do you make `trivy config` see the production risk?",
+    "options": [
+      {
+        "id": "defaults",
+        "text": "Run `trivy config ./chart`; Trivy reads every values file in the repository"
+      },
+      {
+        "id": "image-scan",
+        "text": "Run `trivy image` on the chart's image, which carries the Pod settings"
+      },
+      {
+        "id": "kubesec-chart",
+        "text": "Run `kubesec scan ./chart/values-prod.yaml`, which renders the chart"
+      },
+      {
+        "id": "helm-values",
+        "text": "Run `trivy config --helm-values values-prod.yaml ./chart`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "helm-values",
+    "correct_feedback": "Trivy renders Helm charts itself, and `--helm-values`, `--helm-set` and related flags render them with a specific release's values. In a test, `--helm-set securityContext.privileged=true` produced KSV-0017 where the defaults did not.",
+    "incorrect_feedback": "Without the flag Trivy renders with the chart's own `values.yaml`, an image scan never sees Pod settings, and kubesec scans Kubernetes objects rather than values files."
+  },
+  "references": [
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/",
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/config/config/"
+  ]
+}

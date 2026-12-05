@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-shared-sa-human",
+    "stem": "O log de auditoria mostra o usuário system:serviceaccount:ci:deployer criando um ClusterRoleBinding. user.extra não tem pod-name nem pod-uid. O que isso sugere sobre o token?",
+    "options": [
+      {
+        "id": "not-pod-bound",
+        "text": "Ele não estava vinculado a um Pod, como um token de kubectl create token ou de um Secret legado"
+      },
+      {
+        "id": "expired",
+        "text": "Ele tinha expirado, então o servidor de API tirou as claims de Pod antes de registrar"
+      },
+      {
+        "id": "audit-level",
+        "text": "O nível da política era Metadata, que nunca registra user.extra"
+      },
+      {
+        "id": "kubelet",
+        "text": "Era o token do próprio kubelet, que omite campos de Pod nos namespaces de sistema"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-pod-bound",
+    "correct_feedback": "Tokens vinculados a Pods acrescentam pod-name e pod-uid a user.extra. A ausência deles significa que o token não estava vinculado a um Pod: um token criado com kubectl create token sem objeto vinculado, um token vinculado a nó, ou um token legado baseado em Secret, que uma pessoa ou um sistema fora do cluster pode estar usando.",
+    "incorrect_feedback": "Um token expirado é rejeitado com 401 e nunca aparece como requisição bem-sucedida de ServiceAccount. O nível Metadata registra as informações do usuário, inclusive extra. O kubelet se autentica como system:node:<name>, não como ServiceAccount."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

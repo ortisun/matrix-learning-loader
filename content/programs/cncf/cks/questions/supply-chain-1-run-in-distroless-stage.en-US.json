@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-run-in-distroless-stage",
+    "stem": "A Dockerfile adds RUN mkdir /data && chown 65532 /data after FROM gcr.io/distroless/static-debian13. The build fails. Why, and what is the better approach?",
+    "options": [
+      {
+        "id": "no-root",
+        "text": "The base runs as 65532, so mkdir in / is denied; switch to USER 0 before the RUN line"
+      },
+      {
+        "id": "no-chown",
+        "text": "chown is blocked by seccomp during builds; set the owner with a LABEL instruction"
+      },
+      {
+        "id": "readonly",
+        "text": "Distroless layers are read-only at build time; use a volume mount for /data instead"
+      },
+      {
+        "id": "no-shell",
+        "text": "RUN needs /bin/sh, which distroless lacks; create the directory in a build stage and copy it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-shell",
+    "correct_feedback": "Shell-form RUN runs under the default SHELL, /bin/sh -c, which does not exist in distroless. Do filesystem preparation in a build stage and use COPY --from with --chown, or use an emptyDir at run time.",
+    "incorrect_feedback": "The plain static image defaults to UID 0, so permissions are not the problem. Build layers are writable during RUN, seccomp is not the cause, and LABEL cannot set file ownership."
+  },
+  "references": [
+    "https://docs.docker.com/reference/dockerfile/",
+    "https://github.com/GoogleContainerTools/distroless"
+  ]
+}

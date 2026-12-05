@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" role="img" aria-labelledby="title desc">
+  <title id="title">A multi-stage build copies one binary into a minimal image, while a deletion in a later layer only hides a file</title>
+  <desc id="desc">Top: the build stage holds the compiler, source code, module cache and a secret mount; only the static binary is copied into a final stage based on distroless static, which keeps CA certificates, time zone data and a passwd file and runs as UID 65532. Bottom: a single-stage image adds a key file in one layer and deletes it in the next; the deletion is a whiteout entry, so the merged filesystem hides the file but the earlier layer still ships its bytes.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="24" y="30" font-weight="700" font-size="16">1. Multi-stage build: only the artifact crosses the boundary</text>
+
+    <rect x="24" y="46" width="360" height="232" rx="10" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="40" y="72" font-weight="700">Stage build (FROM golang AS build)</text>
+    <text x="40" y="92" font-size="13" fill="#6b7280">discarded after the build</text>
+    <g font-size="13">
+      <rect x="40" y="106" width="328" height="30" rx="6" fill="none" stroke="#c2410c" stroke-width="1.5"/>
+      <text x="52" y="126">Go toolchain, gcc, git, shell, apt</text>
+      <rect x="40" y="142" width="328" height="30" rx="6" fill="none" stroke="#c2410c" stroke-width="1.5"/>
+      <text x="52" y="162">source tree, tests, module cache</text>
+      <rect x="40" y="178" width="328" height="30" rx="6" fill="none" stroke="#c2410c" stroke-width="1.5"/>
+      <text x="52" y="198">RUN --mount=type=secret (never in a layer)</text>
+      <rect x="40" y="214" width="328" height="44" rx="6" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+      <text x="52" y="234" font-weight="700">/out/app</text>
+      <text x="52" y="250" fill="#6b7280">CGO_ENABLED=0, statically linked</text>
+    </g>
+
+    <path d="M370 236 L486 236" stroke="#2f6fde" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+    <text x="428" y="222" text-anchor="middle" font-size="13" fill="#2f6fde">COPY --from=build</text>
+    <text x="428" y="258" text-anchor="middle" font-size="13" fill="#2f6fde">/out/app /app</text>
+
+    <rect x="496" y="46" width="360" height="232" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="512" y="72" font-weight="700">Final stage (distroless static)</text>
+    <text x="512" y="92" font-size="13" fill="#6b7280">what the registry stores and the node runs</text>
+    <g font-size="13">
+      <rect x="512" y="106" width="328" height="30" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="524" y="126">base: CA bundle, tzdata, /etc/passwd</text>
+      <rect x="512" y="142" width="328" height="30" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="524" y="162">no shell, no package manager</text>
+      <rect x="512" y="178" width="328" height="30" rx="6" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+      <text x="524" y="198" font-weight="700">layer: /app (one file)</text>
+      <rect x="512" y="214" width="328" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="1.5"/>
+      <text x="524" y="234">config: USER 65532:65532</text>
+      <text x="524" y="250">ENTRYPOINT ["/app"] (exec form)</text>
+    </g>
+
+    <line x1="24" y1="300" x2="856" y2="300" stroke="#6b7280" stroke-width="1"/>
+    <text x="24" y="330" font-weight="700" font-size="16">2. Single stage: a deletion in a later layer is a whiteout, not an erase</text>
+
+    <g font-size="13">
+      <rect x="24" y="346" width="400" height="40" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="36" y="371">layer 1: FROM debian:13-slim (base files)</text>
+      <rect x="24" y="394" width="400" height="40" rx="6" fill="none" stroke="#c2410c" stroke-width="2"/>
+      <text x="36" y="419">layer 2: COPY deploy.key /tmp/ (bytes stored here)</text>
+      <rect x="24" y="442" width="400" height="40" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="36" y="467">layer 3: RUN rm /tmp/deploy.key → tmp/.wh.deploy.key</text>
+    </g>
+
+    <path d="M430 414 L486 414" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="496" y="346" width="360" height="64" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="512" y="372" font-weight="700">Merged view in a container</text>
+    <text x="512" y="394" font-size="13">ls /tmp shows nothing: the file is hidden</text>
+
+    <rect x="496" y="418" width="360" height="64" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="512" y="444" font-weight="700" fill="#c2410c">Layer 2 tarball in the registry</text>
+    <text x="512" y="466" font-size="13">docker save or crane blob still returns the key</text>
+
+    <text x="24" y="520" font-size="13" fill="#6b7280">Fix: never add the file to the final stage. Use a secret mount or a build stage, then rotate any credential that</text>
+    <text x="24" y="540" font-size="13" fill="#6b7280">was ever pushed in a layer, because deleting the tag or rebuilding does not recall copies already pulled.</text>
+  </g>
+</svg>

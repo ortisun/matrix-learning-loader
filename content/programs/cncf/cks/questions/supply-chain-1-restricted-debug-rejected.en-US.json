@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-restricted-debug-rejected",
+    "stem": "In a namespace enforcing restricted, kubectl v1.37 debug -it api-7d9f --image=busybox:1.37 --target=api is rejected by Pod Security. What makes it pass?",
+    "options": [
+      {
+        "id": "privileged",
+        "text": "Add --profile=sysadmin, which bypasses admission for debugging sessions"
+      },
+      {
+        "id": "copy",
+        "text": "Add --copy-to=api-debug, because copied Pods are exempt from Pod Security"
+      },
+      {
+        "id": "label",
+        "text": "Label the Pod with pod-security.kubernetes.io/exempt=true just before starting the debugger"
+      },
+      {
+        "id": "profile",
+        "text": "Add --profile=restricted, since the default general profile adds SYS_PTRACE"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "profile",
+    "correct_feedback": "Since kubectl v1.36 the default profile is general, which adds SYS_PTRACE to an ephemeral container. Restricted does not allow that capability; the restricted profile sets compliant fields.",
+    "incorrect_feedback": "sysadmin makes the debugger privileged, which restricted rejects. Exemptions are configured on the admission controller, not by a Pod label, and a copied Pod is admitted like any other."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://github.com/kubernetes/kubectl/blob/kubernetes-1.37.0/pkg/cmd/debug/profiles.go",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}
