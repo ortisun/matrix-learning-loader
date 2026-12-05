@@ -1,0 +1,87 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-quota-and-limit-range",
+  "version": 1,
+  "program": "ckad",
+  "objective": "environment-3",
+  "title": "Cap a namespace with a quota and container defaults",
+  "instructions": "In quota-lab, create a ResourceQuota named team-quota that allows at most 5 Pods, 1 CPU and 1Gi of memory in requests, and 2 CPUs and 2Gi of memory in limits. Then create a LimitRange named container-defaults that gives every container a default request of 100m CPU and 128Mi of memory and a default limit of 200m CPU and 256Mi of memory.",
+  "source": "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: quota-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "pods",
+      "description": "the quota allows 5 Pods",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "resourcequota/team-quota",
+      "namespace": "quota-lab",
+      "path": "{.spec.hard.pods}",
+      "equals": "5"
+    },
+    {
+      "id": "requests-cpu",
+      "description": "the quota allows 1 CPU in requests",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "resourcequota/team-quota",
+      "namespace": "quota-lab",
+      "path": "{.spec.hard.requests\\.cpu}",
+      "equals": "1"
+    },
+    {
+      "id": "limits-memory",
+      "description": "the quota allows 2Gi of memory in limits",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "resourcequota/team-quota",
+      "namespace": "quota-lab",
+      "path": "{.spec.hard.limits\\.memory}",
+      "equals": "2Gi"
+    },
+    {
+      "id": "requests-memory",
+      "description": "the quota allows 1Gi of memory in requests",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "resourcequota/team-quota",
+      "namespace": "quota-lab",
+      "path": "{.spec.hard.requests\\.memory}",
+      "equals": "1Gi"
+    },
+    {
+      "id": "default-request",
+      "description": "containers request 100m CPU by default",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "limitrange/container-defaults",
+      "namespace": "quota-lab",
+      "path": "{.spec.limits[0].defaultRequest.cpu}",
+      "equals": "100m"
+    },
+    {
+      "id": "default-limit",
+      "description": "containers are limited to 256Mi by default",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "limitrange/container-defaults",
+      "namespace": "quota-lab",
+      "path": "{.spec.limits[0].default.memory}",
+      "equals": "256Mi"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: team-quota\n  namespace: quota-lab\nspec:\n  hard:\n    pods: \"5\"\n    requests.cpu: \"1\"\n    requests.memory: 1Gi\n    limits.cpu: \"2\"\n    limits.memory: 2Gi\n---\napiVersion: v1\nkind: LimitRange\nmetadata:\n  name: container-defaults\n  namespace: quota-lab\nspec:\n  limits:\n  - type: Container\n    defaultRequest:\n      cpu: 100m\n      memory: 128Mi\n    default:\n      cpu: 200m\n      memory: 256Mi\n"
+    }
+  ]
+}

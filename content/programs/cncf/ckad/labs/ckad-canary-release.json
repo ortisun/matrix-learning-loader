@@ -1,0 +1,91 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-canary-release",
+  "version": 1,
+  "program": "ckad",
+  "objective": "deployment-1",
+  "title": "Release a canary behind an existing Service",
+  "instructions": "In canary-lab, the web Service selects app=web and sends traffic to the web-v1 Deployment (three replicas, track=stable). Without changing the Service, create a Deployment named web-v2 with one replica whose Pods carry app=web and track=canary and run registry.k8s.io/e2e-test-images/agnhost:2.53 with the arguments netexec --http-port=8080, so that about a quarter of the requests reach the canary.",
+  "source": "https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: canary-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web-v1\n  namespace: canary-lab\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web\n      track: stable\n  template:\n    metadata:\n      labels:\n        app: web\n        track: stable\n    spec:\n      containers:\n      - name: web-v1\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\n  namespace: canary-lab\nspec:\n  selector:\n    app: web\n  ports:\n  - port: 80\n    targetPort: 8080\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "replicas",
+      "description": "web-v2 runs one replica",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/web-v2",
+      "namespace": "canary-lab",
+      "path": "{.spec.replicas}",
+      "equals": "1"
+    },
+    {
+      "id": "app",
+      "description": "web-v2 Pods carry app=web",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/web-v2",
+      "namespace": "canary-lab",
+      "path": "{.spec.template.metadata.labels.app}",
+      "equals": "web"
+    },
+    {
+      "id": "track",
+      "description": "web-v2 Pods carry track=canary",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/web-v2",
+      "namespace": "canary-lab",
+      "path": "{.spec.template.metadata.labels.track}",
+      "equals": "canary"
+    },
+    {
+      "id": "ready",
+      "description": "web-v2 is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/web-v2",
+      "namespace": "canary-lab"
+    },
+    {
+      "id": "service",
+      "description": "the Service still selects app=web",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "service/web",
+      "namespace": "canary-lab",
+      "path": "{.spec.selector.app}",
+      "equals": "web"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web-v2\n  namespace: canary-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n      track: canary\n  template:\n    metadata:\n      labels:\n        app: web\n        track: canary\n    spec:\n      containers:\n      - name: web-v2\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "canary-lab",
+        "rollout",
+        "status",
+        "deployment/web-v2",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

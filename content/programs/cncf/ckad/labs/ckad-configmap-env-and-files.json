@@ -1,0 +1,109 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-configmap-env-and-files",
+  "version": 1,
+  "program": "ckad",
+  "objective": "environment-5",
+  "title": "Feed configuration as environment variables and files",
+  "instructions": "In cm-lab, create a ConfigMap named app-env with MODE=production and REGION=eu-west, and a ConfigMap named app-files with a key app.properties whose value is retries=3. Change the app Deployment so that all keys of app-env become environment variables (envFrom) and app-files is mounted read-only at /etc/app.",
+  "source": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: cm-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app\n  namespace: cm-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: app\n  template:\n    metadata:\n      labels:\n        app: app\n    spec:\n      containers:\n      - name: app\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "env-cm",
+      "description": "app-env sets MODE=production",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "configmap/app-env",
+      "namespace": "cm-lab",
+      "path": "{.data.MODE}",
+      "equals": "production"
+    },
+    {
+      "id": "file-cm",
+      "description": "app-files holds app.properties",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "configmap/app-files",
+      "namespace": "cm-lab",
+      "path": "{.data.app\\.properties}",
+      "contains": "retries=3"
+    },
+    {
+      "id": "envfrom",
+      "description": "app loads app-env with envFrom",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/app",
+      "namespace": "cm-lab",
+      "path": "{.spec.template.spec.containers[0].envFrom[0].configMapRef.name}",
+      "equals": "app-env"
+    },
+    {
+      "id": "volume",
+      "description": "app mounts app-files",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/app",
+      "namespace": "cm-lab",
+      "path": "{.spec.template.spec.volumes[*].configMap.name}",
+      "contains": "app-files"
+    },
+    {
+      "id": "ready",
+      "description": "app is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/app",
+      "namespace": "cm-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "cm-lab",
+        "create",
+        "configmap",
+        "app-env",
+        "--from-literal=MODE=production",
+        "--from-literal=REGION=eu-west"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "cm-lab",
+        "create",
+        "configmap",
+        "app-files",
+        "--from-literal=app.properties=retries=3"
+      ]
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app\n  namespace: cm-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: app\n  template:\n    metadata:\n      labels:\n        app: app\n    spec:\n      volumes:\n      - name: config\n        configMap:\n          name: app-files\n      containers:\n      - name: app\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        envFrom:\n        - configMapRef:\n            name: app-env\n        volumeMounts:\n        - name: config\n          mountPath: /etc/app\n          readOnly: true\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "cm-lab",
+        "rollout",
+        "status",
+        "deployment/app",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

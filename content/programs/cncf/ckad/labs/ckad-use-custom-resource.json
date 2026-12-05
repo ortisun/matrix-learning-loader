@@ -1,0 +1,66 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-use-custom-resource",
+  "version": 1,
+  "program": "ckad",
+  "objective": "environment-1",
+  "title": "Discover and use a custom resource",
+  "instructions": "The cluster has a custom resource for widgets. Use kubectl api-resources and kubectl explain to find its group, version and fields, then create a widget named demo in crd-lab with size 3 and color blue.",
+  "source": "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: widgets.shop.example.com\nspec:\n  group: shop.example.com\n  scope: Namespaced\n  names:\n    plural: widgets\n    singular: widget\n    kind: Widget\n    shortNames: [wd]\n  versions:\n  - name: v1alpha1\n    served: true\n    storage: true\n    schema:\n      openAPIV3Schema:\n        type: object\n        properties:\n          spec:\n            type: object\n            properties:\n              size:\n                type: integer\n              color:\n                type: string\n"
+    },
+    {
+      "kubectl": [
+        "wait",
+        "--for=condition=Established",
+        "customresourcedefinition/widgets.shop.example.com",
+        "--timeout=60s"
+      ]
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: crd-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "exists",
+      "description": "the widget demo exists",
+      "points": 30,
+      "type": "exists",
+      "resource": "widgets.shop.example.com/demo",
+      "namespace": "crd-lab"
+    },
+    {
+      "id": "size",
+      "description": "demo has size 3",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "widgets.shop.example.com/demo",
+      "namespace": "crd-lab",
+      "path": "{.spec.size}",
+      "equals": "3"
+    },
+    {
+      "id": "color",
+      "description": "demo is blue",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "widgets.shop.example.com/demo",
+      "namespace": "crd-lab",
+      "path": "{.spec.color}",
+      "equals": "blue"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: shop.example.com/v1alpha1\nkind: Widget\nmetadata:\n  name: demo\n  namespace: crd-lab\nspec:\n  size: 3\n  color: blue\n"
+    }
+  ]
+}

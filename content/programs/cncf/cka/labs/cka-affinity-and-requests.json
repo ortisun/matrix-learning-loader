@@ -1,0 +1,97 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-affinity-and-requests",
+  "version": 1,
+  "program": "cka",
+  "objective": "workloads-5",
+  "title": "Place a workload with node affinity and resource settings",
+  "instructions": "In sched-lab, change the db Deployment so that its Pods may only run on nodes labeled disktype=ssd, using required node affinity. Its container must request 100m CPU and 128Mi of memory and be limited to 256Mi of memory.",
+  "source": "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 2,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "kubectl": [
+        "label",
+        "nodes",
+        "-l",
+        "!node-role.kubernetes.io/control-plane",
+        "disktype=ssd"
+      ]
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: sched-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: db\n  namespace: sched-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: db\n  template:\n    metadata:\n      labels:\n        app: db\n    spec:\n      containers:\n      - name: db\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "affinity",
+      "description": "db requires nodes with disktype",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/db",
+      "namespace": "sched-lab",
+      "path": "{.spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key}",
+      "equals": "disktype"
+    },
+    {
+      "id": "cpu",
+      "description": "db requests 100m CPU",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/db",
+      "namespace": "sched-lab",
+      "path": "{.spec.template.spec.containers[0].resources.requests.cpu}",
+      "equals": "100m"
+    },
+    {
+      "id": "memory-request",
+      "description": "db requests 128Mi of memory",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/db",
+      "namespace": "sched-lab",
+      "path": "{.spec.template.spec.containers[0].resources.requests.memory}",
+      "equals": "128Mi"
+    },
+    {
+      "id": "memory-limit",
+      "description": "db is limited to 256Mi of memory",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/db",
+      "namespace": "sched-lab",
+      "path": "{.spec.template.spec.containers[0].resources.limits.memory}",
+      "equals": "256Mi"
+    },
+    {
+      "id": "ready",
+      "description": "db is rolled out",
+      "points": 30,
+      "type": "ready",
+      "resource": "deployment/db",
+      "namespace": "sched-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: db\n  namespace: sched-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: db\n  template:\n    metadata:\n      labels:\n        app: db\n    spec:\n      affinity:\n        nodeAffinity:\n          requiredDuringSchedulingIgnoredDuringExecution:\n            nodeSelectorTerms:\n            - matchExpressions:\n              - key: disktype\n                operator: In\n                values: [ssd]\n      containers:\n      - name: db\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        resources:\n          requests:\n            cpu: 100m\n            memory: 128Mi\n          limits:\n            memory: 256Mi\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "sched-lab",
+        "rollout",
+        "status",
+        "deployment/db",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

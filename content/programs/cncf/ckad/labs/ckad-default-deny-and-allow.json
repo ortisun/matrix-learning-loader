@@ -1,0 +1,96 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-default-deny-and-allow",
+  "version": 1,
+  "program": "ckad",
+  "objective": "networking-1",
+  "title": "Deny by default and allow one client",
+  "instructions": "In policy-lab, create a NetworkPolicy named default-deny that selects every Pod and denies all ingress. Then create a NetworkPolicy named allow-frontend that lets Pods labeled app=frontend reach Pods labeled app=backend on TCP port 8080.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/network-policies/#default-deny-all-ingress-traffic",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: policy-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: backend\n  namespace: policy-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: backend\n  template:\n    metadata:\n      labels:\n        app: backend\n    spec:\n      containers:\n      - name: backend\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "policy-lab",
+        "expose",
+        "deployment/backend",
+        "--port=8080"
+      ]
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: frontend\n  namespace: policy-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: frontend\n  template:\n    metadata:\n      labels:\n        app: frontend\n    spec:\n      containers:\n      - name: frontend\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "deny-all",
+      "description": "default-deny selects every Pod",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "networkpolicy/default-deny",
+      "namespace": "policy-lab",
+      "path": "{.spec.policyTypes[0]}",
+      "equals": "Ingress"
+    },
+    {
+      "id": "allow-target",
+      "description": "allow-frontend protects the backend",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "networkpolicy/allow-frontend",
+      "namespace": "policy-lab",
+      "path": "{.spec.podSelector.matchLabels.app}",
+      "equals": "backend"
+    },
+    {
+      "id": "allow-from",
+      "description": "allow-frontend admits app=frontend",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "networkpolicy/allow-frontend",
+      "namespace": "policy-lab",
+      "path": "{.spec.ingress[0].from[0].podSelector.matchLabels.app}",
+      "equals": "frontend"
+    },
+    {
+      "id": "allow-port",
+      "description": "allow-frontend admits port 8080",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "networkpolicy/allow-frontend",
+      "namespace": "policy-lab",
+      "path": "{.spec.ingress[0].ports[0].port}",
+      "equals": "8080"
+    },
+    {
+      "id": "blocked",
+      "description": "an unlabeled Pod cannot reach the backend",
+      "points": 40,
+      "type": "exec",
+      "namespace": "policy-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 3; wget -q -T 3 -O - http://backend.policy-lab:8080/hostname"
+      ],
+      "expect_exit": 1
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: default-deny\n  namespace: policy-lab\nspec:\n  podSelector: {}\n  policyTypes: [Ingress]\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: allow-frontend\n  namespace: policy-lab\nspec:\n  podSelector:\n    matchLabels:\n      app: backend\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          app: frontend\n    ports:\n    - protocol: TCP\n      port: 8080\n"
+    }
+  ]
+}

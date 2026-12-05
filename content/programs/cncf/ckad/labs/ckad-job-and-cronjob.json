@@ -1,0 +1,87 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-job-and-cronjob",
+  "version": 1,
+  "program": "ckad",
+  "objective": "design-2",
+  "title": "Run a batch Job and schedule a CronJob",
+  "instructions": "In batch-lab, create a Job named counter that runs docker.io/library/busybox:1.37 with the command sh -c 'echo done' three times, one Pod at a time, and never restarts failed containers in place. Then create a CronJob named cleanup that runs the same image with the command sh -c 'echo cleaning' every 30 minutes (*/30 * * * *) and never starts a new run while the previous one is still running.",
+  "source": "https://kubernetes.io/docs/concepts/workloads/controllers/job/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: batch-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "completions",
+      "description": "counter needs three completions",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "job/counter",
+      "namespace": "batch-lab",
+      "path": "{.spec.completions}",
+      "equals": "3"
+    },
+    {
+      "id": "parallelism",
+      "description": "counter runs one Pod at a time",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "job/counter",
+      "namespace": "batch-lab",
+      "path": "{.spec.parallelism}",
+      "equals": "1"
+    },
+    {
+      "id": "succeeded",
+      "description": "counter finished three times",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "job/counter",
+      "namespace": "batch-lab",
+      "path": "{.status.succeeded}",
+      "equals": "3"
+    },
+    {
+      "id": "schedule",
+      "description": "cleanup runs every 30 minutes",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "cronjob/cleanup",
+      "namespace": "batch-lab",
+      "path": "{.spec.schedule}",
+      "equals": "*/30 * * * *"
+    },
+    {
+      "id": "concurrency",
+      "description": "cleanup forbids concurrent runs",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "cronjob/cleanup",
+      "namespace": "batch-lab",
+      "path": "{.spec.concurrencyPolicy}",
+      "equals": "Forbid"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: counter\n  namespace: batch-lab\nspec:\n  completions: 3\n  parallelism: 1\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n      - name: counter\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"echo done\"]\n---\napiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: cleanup\n  namespace: batch-lab\nspec:\n  schedule: \"*/30 * * * *\"\n  concurrencyPolicy: Forbid\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          restartPolicy: OnFailure\n          containers:\n          - name: cleanup\n            image: docker.io/library/busybox:1.37\n            command: [\"sh\", \"-c\", \"echo cleaning\"]\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "batch-lab",
+        "wait",
+        "--for=condition=Complete",
+        "job/counter",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

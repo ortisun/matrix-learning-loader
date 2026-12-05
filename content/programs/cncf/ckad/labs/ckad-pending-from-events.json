@@ -1,0 +1,78 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-pending-from-events",
+  "version": 1,
+  "program": "ckad",
+  "objective": "observability-3",
+  "title": "Use events to explain a Pending Pod",
+  "instructions": "The greedy Deployment in events-lab never starts. Use kubectl describe or kubectl get events to find the scheduler's reason, record the resource it complains about (cpu or memory) in a ConfigMap named diagnosis in events-lab under the key resource, and change the container's CPU request to 100m so that the Deployment runs.",
+  "source": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/#my-pod-stays-pending",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: events-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: greedy\n  namespace: events-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: greedy\n  template:\n    metadata:\n      labels:\n        app: greedy\n    spec:\n      containers:\n      - name: greedy\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        resources:\n          requests:\n            cpu: \"64\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "diagnosis",
+      "description": "diagnosis names the CPU shortage",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "configmap/diagnosis",
+      "namespace": "events-lab",
+      "path": "{.data.resource}",
+      "equals": "cpu"
+    },
+    {
+      "id": "request",
+      "description": "greedy requests 100m CPU",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/greedy",
+      "namespace": "events-lab",
+      "path": "{.spec.template.spec.containers[0].resources.requests.cpu}",
+      "equals": "100m"
+    },
+    {
+      "id": "ready",
+      "description": "greedy is rolled out",
+      "points": 40,
+      "type": "ready",
+      "resource": "deployment/greedy",
+      "namespace": "events-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "events-lab",
+        "create",
+        "configmap",
+        "diagnosis",
+        "--from-literal=resource=cpu"
+      ]
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: greedy\n  namespace: events-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: greedy\n  template:\n    metadata:\n      labels:\n        app: greedy\n    spec:\n      containers:\n      - name: greedy\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        resources:\n          requests:\n            cpu: 100m\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "events-lab",
+        "rollout",
+        "status",
+        "deployment/greedy",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

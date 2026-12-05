@@ -1,0 +1,101 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-ephemeral-and-persistent-volumes",
+  "version": 1,
+  "program": "ckad",
+  "objective": "design-4",
+  "title": "Combine a memory-backed scratch volume with a persistent claim",
+  "instructions": "In volume-lab, create a 256Mi ReadWriteOnce PersistentVolumeClaim named data in the default StorageClass. Change the cache Deployment so that its container mounts a memory-backed emptyDir named scratch with a 64Mi size limit at /scratch, and the data claim at /data.",
+  "source": "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: volume-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: cache\n  namespace: volume-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: cache\n  template:\n    metadata:\n      labels:\n        app: cache\n    spec:\n      containers:\n      - name: cache\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "medium",
+      "description": "scratch is memory-backed",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/cache",
+      "namespace": "volume-lab",
+      "path": "{.spec.template.spec.volumes[?(@.name==\"scratch\")].emptyDir.medium}",
+      "equals": "Memory"
+    },
+    {
+      "id": "size",
+      "description": "scratch is limited to 64Mi",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/cache",
+      "namespace": "volume-lab",
+      "path": "{.spec.template.spec.volumes[?(@.name==\"scratch\")].emptyDir.sizeLimit}",
+      "equals": "64Mi"
+    },
+    {
+      "id": "claim",
+      "description": "the data volume uses the data claim",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/cache",
+      "namespace": "volume-lab",
+      "path": "{.spec.template.spec.volumes[?(@.name==\"data\")].persistentVolumeClaim.claimName}",
+      "equals": "data"
+    },
+    {
+      "id": "bound",
+      "description": "the data claim is Bound",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "persistentvolumeclaim/data",
+      "namespace": "volume-lab",
+      "path": "{.status.phase}",
+      "equals": "Bound"
+    },
+    {
+      "id": "ready",
+      "description": "cache is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/cache",
+      "namespace": "volume-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\n  namespace: volume-lab\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 256Mi\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: cache\n  namespace: volume-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: cache\n  template:\n    metadata:\n      labels:\n        app: cache\n    spec:\n      volumes:\n      - name: scratch\n        emptyDir:\n          medium: Memory\n          sizeLimit: 64Mi\n      - name: data\n        persistentVolumeClaim:\n          claimName: data\n      containers:\n      - name: cache\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        volumeMounts:\n        - name: scratch\n          mountPath: /scratch\n        - name: data\n          mountPath: /data\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "volume-lab",
+        "rollout",
+        "status",
+        "deployment/cache",
+        "--timeout=80s"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "volume-lab",
+        "wait",
+        "--for=jsonpath={.status.phase}=Bound",
+        "persistentvolumeclaim/data",
+        "--timeout=60s"
+      ]
+    }
+  ]
+}

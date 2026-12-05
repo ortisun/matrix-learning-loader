@@ -1,0 +1,83 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-coredns-static-host",
+  "version": 1,
+  "program": "cka",
+  "objective": "networking-6",
+  "title": "Serve a static host name from CoreDNS",
+  "instructions": "A legacy server outside the cluster has no DNS record. Configure the cluster's CoreDNS so that every Pod resolves legacy.lab.internal to 10.0.0.50, while Service names such as kubernetes.default.svc.cluster.local keep resolving.",
+  "source": "https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: dns-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "legacy",
+      "description": "legacy.lab.internal resolves to 10.0.0.50",
+      "points": 60,
+      "type": "exec",
+      "namespace": "dns-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 2; nslookup legacy.lab.internal."
+      ],
+      "expect_exit": 0,
+      "stdout_contains": "10.0.0.50"
+    },
+    {
+      "id": "services",
+      "description": "Service names still resolve",
+      "points": 20,
+      "type": "exec",
+      "namespace": "dns-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 2; nslookup kubernetes.default.svc.cluster.local."
+      ],
+      "expect_exit": 0
+    },
+    {
+      "id": "ready",
+      "description": "CoreDNS is rolled out",
+      "points": 20,
+      "type": "ready",
+      "resource": "deployment/coredns",
+      "namespace": "kube-system"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: coredns\n  namespace: kube-system\ndata:\n  Corefile: |\n    .:53 {\n        errors\n        health {\n           lameduck 5s\n        }\n        ready\n        hosts {\n           10.0.0.50 legacy.lab.internal\n           fallthrough\n        }\n        kubernetes cluster.local in-addr.arpa ip6.arpa {\n           pods insecure\n           fallthrough in-addr.arpa ip6.arpa\n           ttl 30\n        }\n        prometheus :9153\n        forward . /etc/resolv.conf {\n           max_concurrent 1000\n        }\n        cache 30\n        loop\n        reload\n        loadbalance\n    }\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "kube-system",
+        "rollout",
+        "restart",
+        "deployment/coredns"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "kube-system",
+        "rollout",
+        "status",
+        "deployment/coredns",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

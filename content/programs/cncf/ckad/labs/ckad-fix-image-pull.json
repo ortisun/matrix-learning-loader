@@ -1,0 +1,65 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-fix-image-pull",
+  "version": 1,
+  "program": "ckad",
+  "objective": "observability-5",
+  "title": "Debug a Deployment that cannot pull its image",
+  "instructions": "The web Deployment in debug-lab never becomes ready. Find out why its Pods do not start and fix the Deployment so that it runs the image docker.io/library/nginx:1.27.",
+  "source": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: debug-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: debug-lab\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: docker.io/library/nginx:1.27-missing\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "image",
+      "description": "web uses docker.io/library/nginx:1.27",
+      "points": 50,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "debug-lab",
+      "path": "{.spec.template.spec.containers[0].image}",
+      "equals": "docker.io/library/nginx:1.27"
+    },
+    {
+      "id": "ready",
+      "description": "web is rolled out",
+      "points": 50,
+      "type": "ready",
+      "resource": "deployment/web",
+      "namespace": "debug-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "debug-lab",
+        "set",
+        "image",
+        "deployment/web",
+        "web=docker.io/library/nginx:1.27"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "debug-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

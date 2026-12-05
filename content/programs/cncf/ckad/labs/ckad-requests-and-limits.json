@@ -1,0 +1,96 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-requests-and-limits",
+  "version": 1,
+  "program": "ckad",
+  "objective": "environment-4",
+  "title": "Size a container's requests and limits",
+  "instructions": "In sizing-lab, set the api Deployment's container to request 250m CPU and 64Mi of memory, with limits of 500m CPU and 128Mi of memory, so that its Pods get the Burstable QoS class.",
+  "source": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: sizing-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: sizing-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n      - name: api\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "cpu-request",
+      "description": "api requests 250m CPU",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "sizing-lab",
+      "path": "{.spec.template.spec.containers[0].resources.requests.cpu}",
+      "equals": "250m"
+    },
+    {
+      "id": "memory-request",
+      "description": "api requests 64Mi",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "sizing-lab",
+      "path": "{.spec.template.spec.containers[0].resources.requests.memory}",
+      "equals": "64Mi"
+    },
+    {
+      "id": "cpu-limit",
+      "description": "api is limited to 500m CPU",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "sizing-lab",
+      "path": "{.spec.template.spec.containers[0].resources.limits.cpu}",
+      "equals": "500m"
+    },
+    {
+      "id": "memory-limit",
+      "description": "api is limited to 128Mi",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "sizing-lab",
+      "path": "{.spec.template.spec.containers[0].resources.limits.memory}",
+      "equals": "128Mi"
+    },
+    {
+      "id": "ready",
+      "description": "api is rolled out",
+      "points": 20,
+      "type": "ready",
+      "resource": "deployment/api",
+      "namespace": "sizing-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "sizing-lab",
+        "set",
+        "resources",
+        "deployment/api",
+        "--requests=cpu=250m,memory=64Mi",
+        "--limits=cpu=500m,memory=128Mi"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "sizing-lab",
+        "rollout",
+        "status",
+        "deployment/api",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

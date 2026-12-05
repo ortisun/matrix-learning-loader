@@ -1,0 +1,55 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-disable-unneeded-service",
+  "version": 1,
+  "program": "cks",
+  "objective": "system-hardening-1",
+  "title": "Disable a service the node does not need",
+  "instructions": "The control-plane node runs a systemd service named legacy-ftp that nothing in the cluster uses. Stop it and disable it so that it does not start again at boot. You can reach the host with kubectl debug node/<name> -it --profile=sysadmin --image=docker.io/library/busybox:1.37 and run chroot /host systemctl.",
+  "source": "https://www.cisecurity.org/benchmark/kubernetes",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "node_shell": {
+        "node": "control-plane",
+        "script": "printf '[Unit]\\nDescription=Legacy FTP placeholder\\n[Service]\\nExecStart=/bin/sleep infinity\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/legacy-ftp.service\nsystemctl daemon-reload\nsystemctl enable --now legacy-ftp.service\n"
+      }
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: host-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "disabled",
+      "description": "legacy-ftp is not enabled at boot",
+      "points": 60,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/etc/systemd/system/multi-user.target.wants/legacy-ftp.service",
+      "exists": false
+    },
+    {
+      "id": "unit-kept",
+      "description": "the unit file is still there for reference",
+      "points": 40,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/etc/systemd/system/legacy-ftp.service",
+      "exists": true,
+      "contains": "Legacy FTP placeholder"
+    }
+  ],
+  "solution": [
+    {
+      "node_shell": {
+        "node": "control-plane",
+        "script": "systemctl disable --now legacy-ftp.service\n"
+      }
+    }
+  ]
+}

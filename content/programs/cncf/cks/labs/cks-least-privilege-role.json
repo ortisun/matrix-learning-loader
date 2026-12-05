@@ -1,0 +1,82 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-least-privilege-role",
+  "version": 1,
+  "program": "cks",
+  "objective": "cluster-hardening-1",
+  "title": "Replace a wildcard Role with least privilege",
+  "instructions": "The ServiceAccount ci in ci-lab is bound to the Role ci-role, which grants every verb on every resource. The pipeline only reads ConfigMaps. Change ci-role so that ci can get, list and watch ConfigMaps in ci-lab and nothing else.",
+  "source": "https://kubernetes.io/docs/concepts/security/rbac-good-practices/#least-privilege",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ci-lab\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: ci\n  namespace: ci-lab\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: ci-role\n  namespace: ci-lab\nrules:\n- apiGroups: [\"*\"]\n  resources: [\"*\"]\n  verbs: [\"*\"]\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: ci-role\n  namespace: ci-lab\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n  name: ci-role\nsubjects:\n- kind: ServiceAccount\n  name: ci\n  namespace: ci-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "read-cm",
+      "description": "ci can list ConfigMaps",
+      "points": 20,
+      "type": "can_i",
+      "as": "system:serviceaccount:ci-lab:ci",
+      "verb": "list",
+      "resource": "configmaps",
+      "namespace": "ci-lab",
+      "expect": true
+    },
+    {
+      "id": "no-secrets",
+      "description": "ci cannot read Secrets",
+      "points": 25,
+      "type": "can_i",
+      "as": "system:serviceaccount:ci-lab:ci",
+      "verb": "get",
+      "resource": "secrets",
+      "namespace": "ci-lab",
+      "expect": false
+    },
+    {
+      "id": "no-pods",
+      "description": "ci cannot create Pods",
+      "points": 20,
+      "type": "can_i",
+      "as": "system:serviceaccount:ci-lab:ci",
+      "verb": "create",
+      "resource": "pods",
+      "namespace": "ci-lab",
+      "expect": false
+    },
+    {
+      "id": "no-delete-cm",
+      "description": "ci cannot delete ConfigMaps",
+      "points": 20,
+      "type": "can_i",
+      "as": "system:serviceaccount:ci-lab:ci",
+      "verb": "delete",
+      "resource": "configmaps",
+      "namespace": "ci-lab",
+      "expect": false
+    },
+    {
+      "id": "no-roles",
+      "description": "ci cannot change Roles",
+      "points": 15,
+      "type": "can_i",
+      "as": "system:serviceaccount:ci-lab:ci",
+      "verb": "update",
+      "resource": "roles.rbac.authorization.k8s.io",
+      "namespace": "ci-lab",
+      "expect": false
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: ci-role\n  namespace: ci-lab\nrules:\n- apiGroups: [\"\"]\n  resources: [\"configmaps\"]\n  verbs: [\"get\", \"list\", \"watch\"]\n"
+    }
+  ]
+}

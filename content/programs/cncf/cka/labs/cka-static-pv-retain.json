@@ -1,0 +1,75 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-static-pv-retain",
+  "version": 1,
+  "program": "cka",
+  "objective": "storage-2",
+  "title": "Keep an archive volume and bind a claim to it",
+  "instructions": "The PersistentVolume archive-pv uses the Delete reclaim policy. Change it to Retain so that its data survives when the claim is deleted. Then, in the archive-lab namespace, create a 1Gi ReadWriteOnce PersistentVolumeClaim named archive in the manual storage class that binds to archive-pv.",
+  "source": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/#reclaiming",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: archive-lab\n---\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: archive-pv\nspec:\n  capacity:\n    storage: 1Gi\n  accessModes: [ReadWriteOnce]\n  persistentVolumeReclaimPolicy: Delete\n  storageClassName: manual\n  hostPath:\n    path: /tmp/archive\n    type: DirectoryOrCreate\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "retain",
+      "description": "archive-pv uses the Retain reclaim policy",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "persistentvolume/archive-pv",
+      "path": "{.spec.persistentVolumeReclaimPolicy}",
+      "equals": "Retain"
+    },
+    {
+      "id": "bound",
+      "description": "the archive claim is Bound",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "persistentvolumeclaim/archive",
+      "namespace": "archive-lab",
+      "path": "{.status.phase}",
+      "equals": "Bound"
+    },
+    {
+      "id": "volume",
+      "description": "the archive claim is bound to archive-pv",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "persistentvolumeclaim/archive",
+      "namespace": "archive-lab",
+      "path": "{.spec.volumeName}",
+      "equals": "archive-pv"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "patch",
+        "persistentvolume",
+        "archive-pv",
+        "-p",
+        "{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}"
+      ]
+    },
+    {
+      "apply": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: archive\n  namespace: archive-lab\nspec:\n  accessModes: [ReadWriteOnce]\n  storageClassName: manual\n  volumeName: archive-pv\n  resources:\n    requests:\n      storage: 1Gi\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "archive-lab",
+        "wait",
+        "--for=jsonpath={.status.phase}=Bound",
+        "persistentvolumeclaim/archive",
+        "--timeout=60s"
+      ]
+    }
+  ]
+}

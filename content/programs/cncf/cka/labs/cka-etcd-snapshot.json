@@ -1,0 +1,48 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-etcd-snapshot",
+  "version": 1,
+  "program": "cka",
+  "objective": "architecture-4",
+  "title": "Back up etcd before an upgrade",
+  "instructions": "Before upgrading the cluster, save an etcd snapshot on the control-plane node at /var/lib/etcd/lab-backup.db. etcd listens on https://127.0.0.1:2379 and its certificates are in /etc/kubernetes/pki/etcd. The etcd static Pod in kube-system contains etcdctl and mounts /var/lib/etcd from the node.",
+  "source": "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#snapshot-using-etcdctl-options",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: backup-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "snapshot",
+      "description": "the snapshot exists on the control-plane node",
+      "points": 70,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/var/lib/etcd/lab-backup.db",
+      "exists": true
+    },
+    {
+      "id": "not-tmp",
+      "description": "no stray snapshot was left in /tmp",
+      "points": 30,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/tmp/lab-backup.db",
+      "exists": false
+    }
+  ],
+  "solution": [
+    {
+      "node_shell": {
+        "node": "control-plane",
+        "script": "crictl exec $(crictl ps --name etcd -q | head -n1) etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save /var/lib/etcd/lab-backup.db\n"
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-native-sidecar",
+  "version": 1,
+  "program": "ckad",
+  "objective": "design-3",
+  "title": "Add a log-tailing sidecar to a Pod",
+  "instructions": "The app Deployment in sidecar-lab writes to /var/log/app.log inside its container. Add a shared emptyDir volume named logs mounted at /var/log in the app container, and a native sidecar named log-tailer: an init container with restartPolicy Always that runs docker.io/library/busybox:1.37, mounts the same volume at /var/log and runs tail -f /var/log/app.log.",
+  "source": "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: sidecar-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app\n  namespace: sidecar-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: app\n  template:\n    metadata:\n      labels:\n        app: app\n    spec:\n      containers:\n      - name: app\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"while true; do date >> /var/log/app.log; sleep 2; done\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "volume",
+      "description": "app has an emptyDir volume named logs",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/app",
+      "namespace": "sidecar-lab",
+      "path": "{.spec.template.spec.volumes[?(@.name==\"logs\")].emptyDir}",
+      "equals": "{}"
+    },
+    {
+      "id": "sidecar",
+      "description": "log-tailer is a native sidecar",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "deployment/app",
+      "namespace": "sidecar-lab",
+      "path": "{.spec.template.spec.initContainers[?(@.name==\"log-tailer\")].restartPolicy}",
+      "equals": "Always"
+    },
+    {
+      "id": "sidecar-mount",
+      "description": "log-tailer mounts the logs volume at /var/log",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/app",
+      "namespace": "sidecar-lab",
+      "path": "{.spec.template.spec.initContainers[?(@.name==\"log-tailer\")].volumeMounts[0].mountPath}",
+      "equals": "/var/log"
+    },
+    {
+      "id": "app-mount",
+      "description": "the app container mounts the logs volume",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/app",
+      "namespace": "sidecar-lab",
+      "path": "{.spec.template.spec.containers[0].volumeMounts[?(@.name==\"logs\")].mountPath}",
+      "equals": "/var/log"
+    },
+    {
+      "id": "ready",
+      "description": "app is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/app",
+      "namespace": "sidecar-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app\n  namespace: sidecar-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: app\n  template:\n    metadata:\n      labels:\n        app: app\n    spec:\n      volumes:\n      - name: logs\n        emptyDir: {}\n      initContainers:\n      - name: log-tailer\n        image: docker.io/library/busybox:1.37\n        restartPolicy: Always\n        command: [\"sh\", \"-c\", \"touch /var/log/app.log; tail -f /var/log/app.log\"]\n        volumeMounts:\n        - name: logs\n          mountPath: /var/log\n      containers:\n      - name: app\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"while true; do date >> /var/log/app.log; sleep 2; done\"]\n        volumeMounts:\n        - name: logs\n          mountPath: /var/log\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "sidecar-lab",
+        "rollout",
+        "status",
+        "deployment/app",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

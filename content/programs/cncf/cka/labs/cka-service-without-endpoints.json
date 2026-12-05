@@ -1,0 +1,98 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-service-without-endpoints",
+  "version": 1,
+  "program": "cka",
+  "objective": "troubleshooting-5",
+  "title": "Repair a Service that sends traffic nowhere",
+  "instructions": "Requests to the api Service in svc-lab fail. The api Pods listen on port 8080. Fix the Service, not the Deployment, so that http://api.svc-lab/hostname answers on port 80.",
+  "source": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: svc-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: svc-lab\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n      - name: api\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Service\nmetadata:\n  name: api\n  namespace: svc-lab\nspec:\n  selector:\n    app: apl\n  ports:\n  - port: 80\n    targetPort: 8081\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "selector",
+      "description": "the Service selects the api Pods",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "service/api",
+      "namespace": "svc-lab",
+      "path": "{.spec.selector.app}",
+      "equals": "api"
+    },
+    {
+      "id": "target",
+      "description": "the Service targets port 8080",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "service/api",
+      "namespace": "svc-lab",
+      "path": "{.spec.ports[0].targetPort}",
+      "equals": "8080"
+    },
+    {
+      "id": "pods",
+      "description": "api is rolled out",
+      "points": 10,
+      "type": "ready",
+      "resource": "deployment/api",
+      "namespace": "svc-lab"
+    },
+    {
+      "id": "answers",
+      "description": "http://api.svc-lab/hostname answers",
+      "points": 50,
+      "type": "exec",
+      "namespace": "svc-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "wget",
+        "-q",
+        "-T",
+        "5",
+        "-O",
+        "-",
+        "http://api.svc-lab/hostname"
+      ],
+      "expect_exit": 0
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "svc-lab",
+        "patch",
+        "service",
+        "api",
+        "--type=json",
+        "-p",
+        "[{\"op\":\"replace\",\"path\":\"/spec/selector\",\"value\":{\"app\":\"api\"}},{\"op\":\"replace\",\"path\":\"/spec/ports/0/targetPort\",\"value\":8080}]"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "svc-lab",
+        "rollout",
+        "status",
+        "deployment/api",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

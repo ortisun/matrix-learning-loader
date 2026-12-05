@@ -1,0 +1,88 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-zero-downtime-rollout",
+  "version": 1,
+  "program": "ckad",
+  "objective": "deployment-2",
+  "title": "Roll out a new version without losing capacity",
+  "instructions": "In rollout-lab, configure the web Deployment's rolling update so that it never has fewer than four available replicas and creates at most one extra Pod at a time. Then update its container image to docker.io/library/nginx:1.27 and wait for the rollout to finish.",
+  "source": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: rollout-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: rollout-lab\nspec:\n  replicas: 4\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: docker.io/library/nginx:1.26\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "unavailable",
+      "description": "maxUnavailable is 0",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "rollout-lab",
+      "path": "{.spec.strategy.rollingUpdate.maxUnavailable}",
+      "equals": "0"
+    },
+    {
+      "id": "surge",
+      "description": "maxSurge is 1",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "rollout-lab",
+      "path": "{.spec.strategy.rollingUpdate.maxSurge}",
+      "equals": "1"
+    },
+    {
+      "id": "image",
+      "description": "web runs nginx 1.27",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "rollout-lab",
+      "path": "{.spec.template.spec.containers[0].image}",
+      "equals": "docker.io/library/nginx:1.27"
+    },
+    {
+      "id": "updated",
+      "description": "all four replicas are updated",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "rollout-lab",
+      "path": "{.status.updatedReplicas}",
+      "equals": "4"
+    },
+    {
+      "id": "ready",
+      "description": "web is rolled out",
+      "points": 15,
+      "type": "ready",
+      "resource": "deployment/web",
+      "namespace": "rollout-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: rollout-lab\nspec:\n  replicas: 4\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: docker.io/library/nginx:1.27\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "rollout-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

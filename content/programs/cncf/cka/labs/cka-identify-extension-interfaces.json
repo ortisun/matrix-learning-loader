@@ -1,0 +1,66 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-identify-extension-interfaces",
+  "version": 1,
+  "program": "cka",
+  "objective": "architecture-7",
+  "title": "Identify the runtime, network plugin and storage provisioner",
+  "instructions": "Inspect the cluster and record its extension points in a ConfigMap named extensions in the ext-lab namespace: under runtime, the container runtime and version that the nodes report (for example containerd://1.2.3); under cni, the name of the DaemonSet in kube-system that provides Pod networking; and under provisioner, the provisioner of the default StorageClass.",
+  "source": "https://kubernetes.io/docs/concepts/architecture/cri/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ext-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "runtime",
+      "description": "runtime names containerd with a version",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "configmap/extensions",
+      "namespace": "ext-lab",
+      "path": "{.data.runtime}",
+      "matches": "^containerd://[0-9]+\\.[0-9]+"
+    },
+    {
+      "id": "cni",
+      "description": "cni names the networking DaemonSet",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "configmap/extensions",
+      "namespace": "ext-lab",
+      "path": "{.data.cni}",
+      "equals": "kindnet"
+    },
+    {
+      "id": "provisioner",
+      "description": "provisioner names the default provisioner",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "configmap/extensions",
+      "namespace": "ext-lab",
+      "path": "{.data.provisioner}",
+      "equals": "rancher.io/local-path"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "ext-lab",
+        "create",
+        "configmap",
+        "extensions",
+        "--from-literal=runtime=containerd://2.1.0",
+        "--from-literal=cni=kindnet",
+        "--from-literal=provisioner=rancher.io/local-path"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-block-metadata-endpoint",
+  "version": 1,
+  "program": "cks",
+  "objective": "setup-4",
+  "title": "Block the cloud metadata endpoint for workloads",
+  "instructions": "Pods in apps-lab must not reach the instance metadata service at 169.254.169.254, but must keep all other egress. Create a NetworkPolicy named block-metadata that selects every Pod in apps-lab and allows egress to 0.0.0.0/0 except 169.254.169.254/32.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/network-policies/#ipblock",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: apps-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: apps-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "apps-lab",
+        "expose",
+        "deployment/web",
+        "--port=80",
+        "--target-port=8080"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "types",
+      "description": "block-metadata restricts egress",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "networkpolicy/block-metadata",
+      "namespace": "apps-lab",
+      "path": "{.spec.policyTypes[0]}",
+      "equals": "Egress"
+    },
+    {
+      "id": "cidr",
+      "description": "egress allows 0.0.0.0/0",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "networkpolicy/block-metadata",
+      "namespace": "apps-lab",
+      "path": "{.spec.egress[0].to[0].ipBlock.cidr}",
+      "equals": "0.0.0.0/0"
+    },
+    {
+      "id": "except",
+      "description": "the metadata address is excluded",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "networkpolicy/block-metadata",
+      "namespace": "apps-lab",
+      "path": "{.spec.egress[0].to[0].ipBlock.except[*]}",
+      "contains": "169.254.169.254/32"
+    },
+    {
+      "id": "still-works",
+      "description": "other connections keep working",
+      "points": 30,
+      "type": "exec",
+      "namespace": "apps-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "wget",
+        "-q",
+        "-T",
+        "5",
+        "-O",
+        "-",
+        "http://web.apps-lab/hostname"
+      ],
+      "expect_exit": 0
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: block-metadata\n  namespace: apps-lab\nspec:\n  podSelector: {}\n  policyTypes: [Egress]\n  egress:\n  - to:\n    - ipBlock:\n        cidr: 0.0.0.0/0\n        except:\n        - 169.254.169.254/32\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "apps-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

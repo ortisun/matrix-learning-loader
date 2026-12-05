@@ -1,0 +1,91 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-claim-for-deployment",
+  "version": 1,
+  "program": "cka",
+  "objective": "storage-3",
+  "title": "Give a Deployment persistent storage",
+  "instructions": "In the data-lab namespace, create a 512Mi ReadWriteOnce PersistentVolumeClaim named logs that uses the default StorageClass. Change the writer Deployment so that its container mounts the claim at /var/log/app through a volume named logs. The claim must be Bound and the Deployment fully rolled out.",
+  "source": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/#claims-as-volumes",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: data-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: writer\n  namespace: data-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: writer\n  template:\n    metadata:\n      labels:\n        app: writer\n    spec:\n      containers:\n      - name: writer\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "bound",
+      "description": "the logs claim is Bound",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "persistentvolumeclaim/logs",
+      "namespace": "data-lab",
+      "path": "{.status.phase}",
+      "equals": "Bound"
+    },
+    {
+      "id": "claim",
+      "description": "writer uses the logs claim",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/writer",
+      "namespace": "data-lab",
+      "path": "{.spec.template.spec.volumes[?(@.name==\"logs\")].persistentVolumeClaim.claimName}",
+      "equals": "logs"
+    },
+    {
+      "id": "mount",
+      "description": "the logs volume is mounted at /var/log/app",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/writer",
+      "namespace": "data-lab",
+      "path": "{.spec.template.spec.containers[0].volumeMounts[?(@.name==\"logs\")].mountPath}",
+      "equals": "/var/log/app"
+    },
+    {
+      "id": "ready",
+      "description": "writer is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/writer",
+      "namespace": "data-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: logs\n  namespace: data-lab\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 512Mi\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: writer\n  namespace: data-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: writer\n  template:\n    metadata:\n      labels:\n        app: writer\n    spec:\n      volumes:\n      - name: logs\n        persistentVolumeClaim:\n          claimName: logs\n      containers:\n      - name: writer\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        volumeMounts:\n        - name: logs\n          mountPath: /var/log/app\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "data-lab",
+        "rollout",
+        "status",
+        "deployment/writer",
+        "--timeout=80s"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "data-lab",
+        "wait",
+        "--for=jsonpath={.status.phase}=Bound",
+        "persistentvolumeclaim/logs",
+        "--timeout=60s"
+      ]
+    }
+  ]
+}

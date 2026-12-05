@@ -1,0 +1,83 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-kustomize-overlay",
+  "version": 1,
+  "program": "cka",
+  "objective": "architecture-6",
+  "title": "Render a production overlay with Kustomize",
+  "instructions": "Write a Kustomize base with a Deployment named web (label app=web, image docker.io/library/nginx:1.26, one replica) and a production overlay that adds the name prefix prod-, the label env=prod, three replicas and the image tag 1.27. Apply the overlay to the kustomize-lab namespace with kubectl apply -k. The result must be a Deployment named prod-web.",
+  "source": "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: kustomize-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "exists",
+      "description": "prod-web exists",
+      "points": 25,
+      "type": "exists",
+      "resource": "deployment/prod-web",
+      "namespace": "kustomize-lab"
+    },
+    {
+      "id": "label",
+      "description": "prod-web Pods carry env=prod",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/prod-web",
+      "namespace": "kustomize-lab",
+      "path": "{.spec.template.metadata.labels.env}",
+      "equals": "prod"
+    },
+    {
+      "id": "replicas",
+      "description": "prod-web runs three replicas",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/prod-web",
+      "namespace": "kustomize-lab",
+      "path": "{.spec.replicas}",
+      "equals": "3"
+    },
+    {
+      "id": "image",
+      "description": "prod-web uses nginx 1.27",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/prod-web",
+      "namespace": "kustomize-lab",
+      "path": "{.spec.template.spec.containers[0].image}",
+      "equals": "docker.io/library/nginx:1.27"
+    },
+    {
+      "id": "ready",
+      "description": "prod-web is rolled out",
+      "points": 15,
+      "type": "ready",
+      "resource": "deployment/prod-web",
+      "namespace": "kustomize-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: prod-web\n  namespace: kustomize-lab\n  labels:\n    app: web\n    env: prod\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web\n      env: prod\n  template:\n    metadata:\n      labels:\n        app: web\n        env: prod\n    spec:\n      containers:\n      - name: web\n        image: docker.io/library/nginx:1.27\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "kustomize-lab",
+        "rollout",
+        "status",
+        "deployment/prod-web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

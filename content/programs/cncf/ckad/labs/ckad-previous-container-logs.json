@@ -1,0 +1,63 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-previous-container-logs",
+  "version": 1,
+  "program": "ckad",
+  "objective": "observability-4",
+  "title": "Read the logs of a container that already crashed",
+  "instructions": "The Pod flaky in logs-lab prints an unlock code and then exits, so it restarts again and again. Read the output of the previous container instance, store the code in a ConfigMap named codes in logs-lab under the key unlock, and then delete the flaky Pod.",
+  "source": "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: logs-lab\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: flaky\n  namespace: logs-lab\nspec:\n  containers:\n  - name: flaky\n    image: docker.io/library/busybox:1.37\n    command: [\"sh\", \"-c\", \"echo unlock code: 7319; sleep 2; exit 3\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "code",
+      "description": "codes stores the unlock code",
+      "points": 60,
+      "type": "jsonpath",
+      "resource": "configmap/codes",
+      "namespace": "logs-lab",
+      "path": "{.data.unlock}",
+      "equals": "7319"
+    },
+    {
+      "id": "deleted",
+      "description": "the flaky Pod is gone",
+      "points": 40,
+      "type": "absent",
+      "resource": "pod/flaky",
+      "namespace": "logs-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "logs-lab",
+        "create",
+        "configmap",
+        "codes",
+        "--from-literal=unlock=7319"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "logs-lab",
+        "delete",
+        "pod",
+        "flaky",
+        "--wait=true",
+        "--timeout=60s"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-disable-profiling",
+  "version": 1,
+  "program": "cks",
+  "objective": "setup-2",
+  "title": "Disable profiling on control-plane components",
+  "instructions": "A CIS benchmark review found that the API server and the controller manager expose the profiling endpoint. Add --profiling=false to both static Pod manifests in /etc/kubernetes/manifests on the control-plane node. You can reach the node's files with kubectl debug node/<name> -it --image=docker.io/library/busybox:1.37 (mounted at /host).",
+  "source": "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: cis-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "apiserver",
+      "description": "the API server disables profiling",
+      "points": 50,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/etc/kubernetes/manifests/kube-apiserver.yaml",
+      "exists": true,
+      "contains": "--profiling=false"
+    },
+    {
+      "id": "controller-manager",
+      "description": "the controller manager disables profiling",
+      "points": 50,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/etc/kubernetes/manifests/kube-controller-manager.yaml",
+      "exists": true,
+      "contains": "--profiling=false"
+    }
+  ],
+  "solution": [
+    {
+      "node_shell": {
+        "node": "control-plane",
+        "script": "sed -i 's/^    - kube-apiserver$/    - kube-apiserver\\n    - --profiling=false/' /etc/kubernetes/manifests/kube-apiserver.yaml\nsed -i 's/^    - kube-controller-manager$/    - kube-controller-manager\\n    - --profiling=false/' /etc/kubernetes/manifests/kube-controller-manager.yaml\n"
+      }
+    }
+  ]
+}

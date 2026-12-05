@@ -1,0 +1,102 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-find-busiest-workload",
+  "version": 1,
+  "program": "cka",
+  "objective": "troubleshooting-3",
+  "title": "Find the busiest workload and cap it",
+  "instructions": "metrics-server is being installed in kube-system; wait until kubectl top works. In the usage-lab namespace, find the Deployment whose Pod uses the most CPU. Record its name in a ConfigMap named usage-report in usage-lab under the key busiest. Then limit that Deployment's container to 200m of CPU.",
+  "source": "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-usage-monitoring/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: metrics-server\n  namespace: kube-system\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: system:aggregated-metrics-reader\n  labels:\n    rbac.authorization.k8s.io/aggregate-to-admin: \"true\"\n    rbac.authorization.k8s.io/aggregate-to-edit: \"true\"\n    rbac.authorization.k8s.io/aggregate-to-view: \"true\"\nrules:\n- apiGroups: [\"metrics.k8s.io\"]\n  resources: [\"pods\", \"nodes\"]\n  verbs: [\"get\", \"list\", \"watch\"]\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: system:metrics-server\nrules:\n- apiGroups: [\"\"]\n  resources: [\"nodes/metrics\"]\n  verbs: [\"get\"]\n- apiGroups: [\"\"]\n  resources: [\"pods\", \"nodes\"]\n  verbs: [\"get\", \"list\", \"watch\"]\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: metrics-server-auth-reader\n  namespace: kube-system\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n  name: extension-apiserver-authentication-reader\nsubjects:\n- kind: ServiceAccount\n  name: metrics-server\n  namespace: kube-system\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: metrics-server:system:auth-delegator\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: ClusterRole\n  name: system:auth-delegator\nsubjects:\n- kind: ServiceAccount\n  name: metrics-server\n  namespace: kube-system\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: system:metrics-server\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: ClusterRole\n  name: system:metrics-server\nsubjects:\n- kind: ServiceAccount\n  name: metrics-server\n  namespace: kube-system\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: metrics-server\n  namespace: kube-system\n  labels:\n    k8s-app: metrics-server\nspec:\n  ports:\n  - name: https\n    port: 443\n    protocol: TCP\n    targetPort: https\n  selector:\n    k8s-app: metrics-server\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: metrics-server\n  namespace: kube-system\n  labels:\n    k8s-app: metrics-server\nspec:\n  selector:\n    matchLabels:\n      k8s-app: metrics-server\n  template:\n    metadata:\n      labels:\n        k8s-app: metrics-server\n    spec:\n      serviceAccountName: metrics-server\n      priorityClassName: system-cluster-critical\n      containers:\n      - name: metrics-server\n        image: registry.k8s.io/metrics-server/metrics-server:v0.7.2\n        args:\n        - --cert-dir=/tmp\n        - --secure-port=10250\n        - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname\n        - --kubelet-use-node-status-port\n        - --metric-resolution=15s\n        - --kubelet-insecure-tls\n        ports:\n        - containerPort: 10250\n          name: https\n          protocol: TCP\n        readinessProbe:\n          httpGet:\n            path: /readyz\n            port: https\n            scheme: HTTPS\n          initialDelaySeconds: 20\n          periodSeconds: 10\n        securityContext:\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          runAsNonRoot: true\n          runAsUser: 1000\n        volumeMounts:\n        - mountPath: /tmp\n          name: tmp-dir\n      volumes:\n      - emptyDir: {}\n        name: tmp-dir\n---\napiVersion: apiregistration.k8s.io/v1\nkind: APIService\nmetadata:\n  name: v1beta1.metrics.k8s.io\n  labels:\n    k8s-app: metrics-server\nspec:\n  group: metrics.k8s.io\n  groupPriorityMinimum: 100\n  insecureSkipTLSVerify: true\n  service:\n    name: metrics-server\n    namespace: kube-system\n  version: v1beta1\n  versionPriority: 100\n"
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: usage-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: hungry\n  namespace: usage-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: hungry\n  template:\n    metadata:\n      labels:\n        app: hungry\n    spec:\n      containers:\n      - name: hungry\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"while true; do :; done\"]\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: idle-a\n  namespace: usage-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: idle-a\n  template:\n    metadata:\n      labels:\n        app: idle-a\n    spec:\n      containers:\n      - name: idle-a\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: idle-b\n  namespace: usage-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: idle-b\n  template:\n    metadata:\n      labels:\n        app: idle-b\n    spec:\n      containers:\n      - name: idle-b\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "report",
+      "description": "usage-report names the busiest Deployment",
+      "points": 50,
+      "type": "jsonpath",
+      "resource": "configmap/usage-report",
+      "namespace": "usage-lab",
+      "path": "{.data.busiest}",
+      "equals": "hungry"
+    },
+    {
+      "id": "limit",
+      "description": "hungry is limited to 200m CPU",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/hungry",
+      "namespace": "usage-lab",
+      "path": "{.spec.template.spec.containers[0].resources.limits.cpu}",
+      "equals": "200m"
+    },
+    {
+      "id": "hungry-ready",
+      "description": "hungry is rolled out",
+      "points": 15,
+      "type": "ready",
+      "resource": "deployment/hungry",
+      "namespace": "usage-lab"
+    },
+    {
+      "id": "metrics-ready",
+      "description": "metrics-server is running",
+      "points": 15,
+      "type": "ready",
+      "resource": "deployment/metrics-server",
+      "namespace": "kube-system"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "usage-lab",
+        "create",
+        "configmap",
+        "usage-report",
+        "--from-literal=busiest=hungry"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "usage-lab",
+        "set",
+        "resources",
+        "deployment/hungry",
+        "--limits=cpu=200m"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "usage-lab",
+        "rollout",
+        "status",
+        "deployment/hungry",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

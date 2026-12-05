@@ -1,0 +1,85 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-override-command",
+  "version": 1,
+  "program": "ckad",
+  "objective": "design-1",
+  "title": "Run an image with a custom command, arguments and environment",
+  "instructions": "In image-lab, create a Pod named greeter from the image docker.io/library/busybox:1.37 with imagePullPolicy IfNotPresent. Override the image's command with sh -c and pass the argument echo hello $(NAME) && sleep 3600, with the environment variable NAME set to ckad. The Pod must be Ready.",
+  "source": "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: image-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "command",
+      "description": "the command is sh -c",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "pod/greeter",
+      "namespace": "image-lab",
+      "path": "{.spec.containers[0].command[*]}",
+      "equals": "sh -c"
+    },
+    {
+      "id": "args",
+      "description": "the argument echoes hello $(NAME)",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "pod/greeter",
+      "namespace": "image-lab",
+      "path": "{.spec.containers[0].args[0]}",
+      "contains": "echo hello $(NAME)"
+    },
+    {
+      "id": "env",
+      "description": "NAME is ckad",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "pod/greeter",
+      "namespace": "image-lab",
+      "path": "{.spec.containers[0].env[?(@.name==\"NAME\")].value}",
+      "equals": "ckad"
+    },
+    {
+      "id": "pull",
+      "description": "the image is pulled only if not present",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "pod/greeter",
+      "namespace": "image-lab",
+      "path": "{.spec.containers[0].imagePullPolicy}",
+      "equals": "IfNotPresent"
+    },
+    {
+      "id": "ready",
+      "description": "greeter is Ready",
+      "points": 30,
+      "type": "ready",
+      "resource": "pod/greeter",
+      "namespace": "image-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: greeter\n  namespace: image-lab\nspec:\n  containers:\n  - name: greeter\n    image: docker.io/library/busybox:1.37\n    imagePullPolicy: IfNotPresent\n    command: [\"sh\", \"-c\"]\n    args: [\"echo hello $(NAME) && sleep 3600\"]\n    env:\n    - name: NAME\n      value: ckad\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "image-lab",
+        "wait",
+        "--for=condition=Ready",
+        "pod/greeter",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

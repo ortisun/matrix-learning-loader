@@ -1,0 +1,106 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-node-schedulable",
+  "version": 1,
+  "program": "cka",
+  "objective": "troubleshooting-1",
+  "title": "Make a worker node accept Pods again",
+  "instructions": "The Pods of the api Deployment in node-lab stay Pending. The Deployment must run on the node labeled lab-role=worker. Find out why that node does not accept new Pods and repair the node so that both replicas run. Do not change the Deployment.",
+  "source": "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 2,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "kubectl": [
+        "label",
+        "nodes",
+        "-l",
+        "!node-role.kubernetes.io/control-plane",
+        "lab-role=worker"
+      ]
+    },
+    {
+      "kubectl": [
+        "cordon",
+        "-l",
+        "lab-role=worker"
+      ]
+    },
+    {
+      "kubectl": [
+        "taint",
+        "nodes",
+        "-l",
+        "lab-role=worker",
+        "maintenance=planned:NoSchedule"
+      ]
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: node-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: node-lab\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      nodeSelector:\n        lab-role: worker\n      containers:\n      - name: api\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "ready",
+      "description": "api is fully rolled out",
+      "points": 50,
+      "type": "ready",
+      "resource": "deployment/api",
+      "namespace": "node-lab"
+    },
+    {
+      "id": "available",
+      "description": "both api replicas are available",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "node-lab",
+      "path": "{.status.availableReplicas}",
+      "equals": "2"
+    },
+    {
+      "id": "selector",
+      "description": "api still selects the lab-role=worker node",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "node-lab",
+      "path": "{.spec.template.spec.nodeSelector.lab-role}",
+      "equals": "worker"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "uncordon",
+        "-l",
+        "lab-role=worker"
+      ]
+    },
+    {
+      "kubectl": [
+        "taint",
+        "nodes",
+        "-l",
+        "lab-role=worker",
+        "maintenance=planned:NoSchedule-"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "node-lab",
+        "rollout",
+        "status",
+        "deployment/api",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

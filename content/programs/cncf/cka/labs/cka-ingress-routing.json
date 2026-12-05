@@ -1,0 +1,103 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-ingress-routing",
+  "version": 1,
+  "program": "cka",
+  "objective": "networking-5",
+  "title": "Route two paths with an Ingress",
+  "instructions": "In ingress-lab, create an Ingress named shop with ingressClassName nginx for the host shop.example.com. Requests whose path starts with /api must go to the api Service on port 80, and requests starting with /web to the web Service on port 80. Both rules use the Prefix path type.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ingress-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: ingress-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n      - name: api\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: ingress-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "ingress-lab",
+        "expose",
+        "deployment/api",
+        "--port=80",
+        "--target-port=8080"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "ingress-lab",
+        "expose",
+        "deployment/web",
+        "--port=80",
+        "--target-port=8080"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "class",
+      "description": "shop uses the nginx class",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "ingress/shop",
+      "namespace": "ingress-lab",
+      "path": "{.spec.ingressClassName}",
+      "equals": "nginx"
+    },
+    {
+      "id": "host",
+      "description": "shop serves shop.example.com",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "ingress/shop",
+      "namespace": "ingress-lab",
+      "path": "{.spec.rules[0].host}",
+      "equals": "shop.example.com"
+    },
+    {
+      "id": "api",
+      "description": "/api goes to the api Service",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "ingress/shop",
+      "namespace": "ingress-lab",
+      "path": "{.spec.rules[0].http.paths[?(@.path==\"/api\")].backend.service.name}",
+      "equals": "api"
+    },
+    {
+      "id": "web",
+      "description": "/web goes to the web Service",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "ingress/shop",
+      "namespace": "ingress-lab",
+      "path": "{.spec.rules[0].http.paths[?(@.path==\"/web\")].backend.service.name}",
+      "equals": "web"
+    },
+    {
+      "id": "prefix",
+      "description": "the /api rule uses Prefix",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "ingress/shop",
+      "namespace": "ingress-lab",
+      "path": "{.spec.rules[0].http.paths[?(@.path==\"/api\")].pathType}",
+      "equals": "Prefix"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: shop\n  namespace: ingress-lab\nspec:\n  ingressClassName: nginx\n  rules:\n  - host: shop.example.com\n    http:\n      paths:\n      - path: /api\n        pathType: Prefix\n        backend:\n          service:\n            name: api\n            port:\n              number: 80\n      - path: /web\n        pathType: Prefix\n        backend:\n          service:\n            name: web\n            port:\n              number: 80\n"
+    }
+  ]
+}

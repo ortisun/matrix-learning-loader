@@ -1,0 +1,134 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-rbac-deployer",
+  "version": 1,
+  "program": "cka",
+  "objective": "architecture-1",
+  "title": "Grant a deployer exactly what it needs",
+  "instructions": "The ServiceAccount deployer in rbac-lab runs a release tool. Using a Role and a RoleBinding in rbac-lab, allow it to create, update, patch and delete Deployments and to get and list Pods in rbac-lab only. It must not delete Pods, read Secrets or touch other namespaces.",
+  "source": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: rbac-lab\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: deployer\n  namespace: rbac-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "create-deployments",
+      "description": "deployer can create Deployments in rbac-lab",
+      "points": 25,
+      "type": "can_i",
+      "as": "system:serviceaccount:rbac-lab:deployer",
+      "verb": "create",
+      "resource": "deployments.apps",
+      "namespace": "rbac-lab",
+      "expect": true
+    },
+    {
+      "id": "delete-deployments",
+      "description": "deployer can delete Deployments in rbac-lab",
+      "points": 15,
+      "type": "can_i",
+      "as": "system:serviceaccount:rbac-lab:deployer",
+      "verb": "delete",
+      "resource": "deployments.apps",
+      "namespace": "rbac-lab",
+      "expect": true
+    },
+    {
+      "id": "list-pods",
+      "description": "deployer can list Pods in rbac-lab",
+      "points": 25,
+      "type": "can_i",
+      "as": "system:serviceaccount:rbac-lab:deployer",
+      "verb": "list",
+      "resource": "pods",
+      "namespace": "rbac-lab",
+      "expect": true
+    },
+    {
+      "id": "no-delete-pods",
+      "description": "deployer cannot delete Pods",
+      "points": 10,
+      "type": "can_i",
+      "as": "system:serviceaccount:rbac-lab:deployer",
+      "verb": "delete",
+      "resource": "pods",
+      "namespace": "rbac-lab",
+      "expect": false
+    },
+    {
+      "id": "no-other-namespace",
+      "description": "deployer cannot create Deployments in default",
+      "points": 15,
+      "type": "can_i",
+      "as": "system:serviceaccount:rbac-lab:deployer",
+      "verb": "create",
+      "resource": "deployments.apps",
+      "namespace": "default",
+      "expect": false
+    },
+    {
+      "id": "no-secrets",
+      "description": "deployer cannot read Secrets",
+      "points": 10,
+      "type": "can_i",
+      "as": "system:serviceaccount:rbac-lab:deployer",
+      "verb": "get",
+      "resource": "secrets",
+      "namespace": "rbac-lab",
+      "expect": false
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "rbac-lab",
+        "create",
+        "role",
+        "deployer",
+        "--verb=create,update,patch,delete,get,list,watch",
+        "--resource=deployments.apps"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "rbac-lab",
+        "create",
+        "role",
+        "pod-reader",
+        "--verb=get,list",
+        "--resource=pods"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "rbac-lab",
+        "create",
+        "rolebinding",
+        "deployer",
+        "--role=deployer",
+        "--serviceaccount=rbac-lab:deployer"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "rbac-lab",
+        "create",
+        "rolebinding",
+        "deployer-pods",
+        "--role=pod-reader",
+        "--serviceaccount=rbac-lab:deployer"
+      ]
+    }
+  ]
+}

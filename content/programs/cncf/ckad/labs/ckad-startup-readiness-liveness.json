@@ -1,0 +1,88 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-startup-readiness-liveness",
+  "version": 1,
+  "program": "ckad",
+  "objective": "observability-2",
+  "title": "Protect a slow-starting application with probes",
+  "instructions": "In probe-lab, add three probes to the slow Deployment's container: a startup probe on TCP port 8080 that checks every 2 seconds and allows 30 failures; a readiness probe with an HTTP GET on /hostname port 8080 every 5 seconds; and a liveness probe with the same HTTP GET every 10 seconds that restarts the container after 3 failures.",
+  "source": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: probe-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: slow\n  namespace: probe-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: slow\n  template:\n    metadata:\n      labels:\n        app: slow\n    spec:\n      containers:\n      - name: slow\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "startup",
+      "description": "the startup probe allows 30 failures",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/slow",
+      "namespace": "probe-lab",
+      "path": "{.spec.template.spec.containers[0].startupProbe.failureThreshold}",
+      "equals": "30"
+    },
+    {
+      "id": "startup-port",
+      "description": "the startup probe checks TCP 8080",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "deployment/slow",
+      "namespace": "probe-lab",
+      "path": "{.spec.template.spec.containers[0].startupProbe.tcpSocket.port}",
+      "equals": "8080"
+    },
+    {
+      "id": "readiness",
+      "description": "the readiness probe checks /hostname",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/slow",
+      "namespace": "probe-lab",
+      "path": "{.spec.template.spec.containers[0].readinessProbe.httpGet.path}",
+      "equals": "/hostname"
+    },
+    {
+      "id": "liveness",
+      "description": "the liveness probe restarts after 3 failures",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/slow",
+      "namespace": "probe-lab",
+      "path": "{.spec.template.spec.containers[0].livenessProbe.failureThreshold}",
+      "equals": "3"
+    },
+    {
+      "id": "ready",
+      "description": "slow is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/slow",
+      "namespace": "probe-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: slow\n  namespace: probe-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: slow\n  template:\n    metadata:\n      labels:\n        app: slow\n    spec:\n      containers:\n      - name: slow\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n        startupProbe:\n          tcpSocket:\n            port: 8080\n          periodSeconds: 2\n          failureThreshold: 30\n        readinessProbe:\n          httpGet:\n            path: /hostname\n            port: 8080\n          periodSeconds: 5\n        livenessProbe:\n          httpGet:\n            path: /hostname\n            port: 8080\n          periodSeconds: 10\n          failureThreshold: 3\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "probe-lab",
+        "rollout",
+        "status",
+        "deployment/slow",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

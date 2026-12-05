@@ -1,0 +1,101 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-tenant-isolation",
+  "version": 1,
+  "program": "cks",
+  "objective": "microservices-3",
+  "title": "Isolate a tenant namespace",
+  "instructions": "tenant-a is shared with other teams on the same cluster. Create a NetworkPolicy named same-namespace-only in tenant-a that admits ingress only from Pods in tenant-a, and a ResourceQuota named tenant-quota that limits tenant-a to 10 Pods.",
+  "source": "https://kubernetes.io/docs/concepts/security/multi-tenancy/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: tenant-a\n"
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: tenant-b\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: tenant-a\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n      - name: api\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "tenant-a",
+        "expose",
+        "deployment/api",
+        "--port=80",
+        "--target-port=8080"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "selector",
+      "description": "the policy selects every Pod in tenant-a",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "networkpolicy/same-namespace-only",
+      "namespace": "tenant-a",
+      "path": "{.spec.policyTypes[0]}",
+      "equals": "Ingress"
+    },
+    {
+      "id": "from-b",
+      "description": "Pods in tenant-b cannot reach tenant-a",
+      "points": 35,
+      "type": "exec",
+      "namespace": "tenant-b",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 3; wget -q -T 3 -O - http://api.tenant-a/hostname"
+      ],
+      "expect_exit": 1
+    },
+    {
+      "id": "from-a",
+      "description": "Pods in tenant-a still reach each other",
+      "points": 25,
+      "type": "exec",
+      "namespace": "tenant-a",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 3; wget -q -T 5 -O - http://api.tenant-a/hostname"
+      ],
+      "expect_exit": 0
+    },
+    {
+      "id": "quota",
+      "description": "tenant-a is limited to 10 Pods",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "resourcequota/tenant-quota",
+      "namespace": "tenant-a",
+      "path": "{.spec.hard.pods}",
+      "equals": "10"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: same-namespace-only\n  namespace: tenant-a\nspec:\n  podSelector: {}\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n---\napiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: tenant-quota\n  namespace: tenant-a\nspec:\n  hard:\n    pods: \"10\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "tenant-a",
+        "rollout",
+        "status",
+        "deployment/api",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

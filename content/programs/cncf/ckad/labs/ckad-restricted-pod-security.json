@@ -1,0 +1,88 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-restricted-pod-security",
+  "version": 1,
+  "program": "ckad",
+  "objective": "environment-2",
+  "title": "Pass the restricted Pod Security admission check",
+  "instructions": "The psa-lab namespace enforces the restricted Pod Security Standard, and the admission controller rejects the Pods of the web Deployment. Read the rejection message in the ReplicaSet's events and change the Deployment so that it is admitted: run as a non-root user (UID 1000), use the RuntimeDefault seccomp profile, forbid privilege escalation and drop all capabilities.",
+  "source": "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: psa-lab\n  labels:\n    pod-security.kubernetes.io/enforce: restricted\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: psa-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "ready",
+      "description": "web is admitted and rolled out",
+      "points": 40,
+      "type": "ready",
+      "resource": "deployment/web",
+      "namespace": "psa-lab"
+    },
+    {
+      "id": "non-root",
+      "description": "web runs as non-root",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "psa-lab",
+      "path": "{.spec.template.spec.securityContext.runAsNonRoot}",
+      "equals": "true"
+    },
+    {
+      "id": "seccomp",
+      "description": "web uses RuntimeDefault seccomp",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "psa-lab",
+      "path": "{.spec.template.spec.securityContext.seccompProfile.type}",
+      "equals": "RuntimeDefault"
+    },
+    {
+      "id": "escalation",
+      "description": "privilege escalation is forbidden",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "psa-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation}",
+      "equals": "false"
+    },
+    {
+      "id": "caps",
+      "description": "all capabilities are dropped",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "psa-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.capabilities.drop[0]}",
+      "equals": "ALL"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: psa-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n        securityContext:\n          allowPrivilegeEscalation: false\n          capabilities:\n            drop: [ALL]\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "psa-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}
