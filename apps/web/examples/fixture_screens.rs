@@ -295,7 +295,7 @@ fn notebook() -> Page {
             item(
                 "note",
                 "Pesos do CKA",
-                "```chart pie Troubleshooting, 30 Arquitetura, 25",
+                "Onde estudar primeiro Os domínios com mais peso pedem mais horas. Domínio Peso Troubleshooting 30%",
                 &["cka", "exame"],
                 None,
                 "2026-11-27",
