@@ -772,7 +772,7 @@ fn simulation_figure(
                     {locale.text("Readiness probe fails", "Readiness probe falha")}</label>
                 <div class="sim-nav">
                     <button type="button" data-sim="prev">{locale.text("Previous step", "Passo anterior")}</button>
-                    <button type="button" data-sim="next">{locale.text("Next step", "Próximo passo")}</button>
+                    <button type="button" class="primary" data-sim="next">{locale.text("Next step", "Próximo passo")}</button>
                     <span class="sim-position" role="status" aria-live="polite"></span>
                 </div>
                 <p class="sim-error" role="alert" hidden>{locale.text(
@@ -780,6 +780,13 @@ fn simulation_figure(
                     "maxSurge e maxUnavailable não podem ser ambos 0 nem passar do número de réplicas.")}</p>
             </form>
             <ol class="sim-steps" inner_html=steps></ol>
+            <ul class="sim-legend" aria-label=locale.text("Pod states", "Estados dos Pods")>
+                <li><span class="sim-pod run1"></span>{locale.text("Running v1", "Rodando v1")}</li>
+                <li><span class="sim-pod run2"></span>{locale.text("Running v2", "Rodando v2")}</li>
+                <li><span class="sim-pod creating"></span>{locale.text("Creating", "Criando")}</li>
+                <li><span class="sim-pod notready"></span>{locale.text("Not ready", "Não pronto")}</li>
+                <li><span class="sim-pod term"></span>{locale.text("Terminating", "Encerrando")}</li>
+            </ul>
             <p class="sim-note">{locale.text(
                 "Simplified model: new Pods become ready in one step and no Pod fails after starting. Nothing runs on a cluster.",
                 "Modelo simplificado: Pods novos ficam prontos em um passo e nenhum falha depois de subir. Nada roda num cluster.")}</p>
