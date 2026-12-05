@@ -1,0 +1,231 @@
+//! Renders screens from fixture data to static HTML for visual review, for
+//! screens that need infrastructure to reach in a browser (a Kubernetes mock
+//! exam needs kind clusters). Serve the output folder over HTTP, with
+//! `/style.css` and `/ui-assets` copied in, and screenshot it.
+//!
+//! cargo run -p learning-web --features ssr --example fixture_screens -- DIR
+
+use learning_domain::examination::AccessProfile;
+use learning_web::{
+    LabCriterionResult, Locale, Page,
+    practical_exam_tasks::{AttemptScore, ExamCheck, ExamReview, ExamTask, LessonLink},
+    practical_examination::{PracticalExam, PracticalResult},
+};
+
+fn task(ordinal: u32, title: &str, domain: &str, weight: u32, context: &str) -> ExamTask {
+    ExamTask {
+        ordinal,
+        id: format!("task-{ordinal}"),
+        title: title.into(),
+        instructions: format!(
+            "In namespace shop, {}. Save your manifest to /opt/answers/{ordinal:02}/manifest.yaml.",
+            title.to_lowercase()
+        ),
+        context: context.into(),
+        weight,
+        domain: domain.into(),
+        flagged: ordinal == 3,
+        draft: if ordinal == 2 {
+            "Check the labels first; the policy selects tier=payments.".into()
+        } else {
+            String::new()
+        },
+        revision: 1,
+        viewed_seconds: 300 + ordinal * 97,
+        checks: None,
+        csrf: Some("draft-csrf".into()),
+        solution: None,
+        lesson: None,
+    }
+}
+
+fn tasks() -> Vec<ExamTask> {
+    vec![
+        task(
+            1,
+            "Scale the web Deployment to 5 replicas",
+            "Workloads",
+            8,
+            "k8s-c1",
+        ),
+        task(
+            2,
+            "Allow only checkout to reach payments on 8443",
+            "Services and networking",
+            12,
+            "k8s-c2",
+        ),
+        task(
+            3,
+            "Repair the NotReady worker node",
+            "Troubleshooting",
+            15,
+            "k8s-c3",
+        ),
+        task(
+            4,
+            "Bind a PersistentVolumeClaim for the reports database",
+            "Storage",
+            10,
+            "k8s-c1",
+        ),
+        task(
+            5,
+            "Create a Role that lets the deployer update Deployments",
+            "Cluster architecture",
+            9,
+            "k8s-c2",
+        ),
+        task(
+            6,
+            "Take an etcd snapshot to /opt/backup/etcd.db",
+            "Cluster architecture",
+            14,
+            "k8s-c3",
+        ),
+        task(
+            7,
+            "Expose the api Deployment with a ClusterIP Service",
+            "Services and networking",
+            8,
+            "k8s-c1",
+        ),
+        task(
+            8,
+            "Find why the reports Pod is CrashLoopBackOff",
+            "Troubleshooting",
+            12,
+            "k8s-c2",
+        ),
+        task(
+            9,
+            "Route /api and /web through an Ingress",
+            "Services and networking",
+            12,
+            "k8s-c1",
+        ),
+    ]
+}
+
+fn open_exam() -> PracticalExam {
+    PracticalExam {
+        id: "attempt-uuid".into(),
+        title: "CKA mock exam B".into(),
+        state: "ready".into(),
+        access_profile: AccessProfile::TimedPractice,
+        instructions: "Solve the tasks in any order. Switch to each task's cluster first.".into(),
+        remaining_seconds: 3600 + 47 * 60 + 12,
+        submit_csrf: Some("submit-csrf".into()),
+        terminal_csrf: Some("terminal-csrf".into()),
+        result: None,
+        tasks: tasks(),
+        current: 2,
+        review: None,
+    }
+}
+
+fn graded_exam() -> PracticalExam {
+    let mut tasks = tasks();
+    let mut criteria = Vec::new();
+    for task in &mut tasks {
+        task.csrf = None;
+        let checks = vec![
+            ExamCheck {
+                id: "state".into(),
+                description: "the resource has the requested state".into(),
+                points: 60,
+            },
+            ExamCheck {
+                id: "works".into(),
+                description: "the workload answers as asked".into(),
+                points: 40,
+            },
+        ];
+        for check in &checks {
+            let possible = task.weight * check.points;
+            let earned = match (task.ordinal, check.id.as_str()) {
+                (3 | 8, _) => 0,
+                (6, "works") => 0,
+                _ => possible,
+            };
+            criteria.push(LabCriterionResult {
+                path: format!("{}/{}", task.id, check.id),
+                earned,
+                possible,
+            });
+        }
+        task.checks = Some(checks);
+        task.solution = Some("kubectl -n shop scale deployment/web --replicas=5".into());
+        task.lesson = Some(LessonLink {
+            edition: "edition".into(),
+            title: format!("Lesson on {}", task.domain),
+        });
+    }
+    let score = criteria.iter().map(|c| c.earned).sum::<u32>() / 100;
+    PracticalExam {
+        state: "completed".into(),
+        remaining_seconds: 0,
+        submit_csrf: None,
+        terminal_csrf: None,
+        result: Some(PracticalResult {
+            score,
+            maximum: 100,
+            criteria,
+        }),
+        tasks,
+        current: 0,
+        review: Some(ExamReview {
+            attempts: vec![
+                AttemptScore {
+                    at: "2026-11-02".into(),
+                    score: 58,
+                    maximum: 100,
+                    current: false,
+                },
+                AttemptScore {
+                    at: "2026-11-14".into(),
+                    score: 64,
+                    maximum: 100,
+                    current: false,
+                },
+                AttemptScore {
+                    at: "2026-12-05".into(),
+                    score,
+                    maximum: 100,
+                    current: true,
+                },
+            ],
+            missed: 5,
+            cards: 0,
+            csrf: "cards-csrf".into(),
+        }),
+        ..open_exam()
+    }
+}
+
+fn write(dir: &std::path::Path, name: &str, locale: Locale, page: Page) {
+    let body = learning_web::render(locale, page);
+    let html = format!(
+        r#"<!doctype html><html lang="{}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name}</title><link rel="stylesheet" href="/style.css"></head><body>{body}</body></html>"#,
+        locale.code()
+    );
+    std::fs::write(dir.join(format!("{name}.html")), html).expect("the folder is writable");
+}
+
+fn main() {
+    let dir = std::env::args().nth(1).expect("usage: fixture_screens DIR");
+    let dir = std::path::Path::new(&dir);
+    std::fs::create_dir_all(dir).expect("the folder can be created");
+    write(
+        dir,
+        "exam-open",
+        Locale::Portuguese,
+        Page::PracticalExam(Box::new(open_exam())),
+    );
+    write(
+        dir,
+        "exam-result",
+        Locale::Portuguese,
+        Page::PracticalExam(Box::new(graded_exam())),
+    );
+}

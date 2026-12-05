@@ -276,3 +276,7 @@ Open **Knowledge library** from the catalog with a learner session. The native s
 With `RETRIEVAL_GRAPH_ENABLED=true`, the API also ranks related lessons that share a seed's curriculum objective. Grant the web login execute permission on `retrieval.related_editions(uuid[],text,integer)`. The projection contains public approved edition and objective identifiers. Current publication is checked before returning results. Each hit lists its matching channels in `matched_via`.
 
 The local `VERIFY_RETRIEVAL_GRAPH=1 infrastructure/web/verify.sh` drill loads the pinned PostgreSQL/AGE image, checks a scheduled refresh under restricted privileges and verifies an API result obtained through a private note's approved edition anchor. The semantic drill runs the real embedding worker and verifies ranking, locale filters and learner isolation through the search API. [Retrieval verification and configuration](../retrieval/README.md)
+
+## Fixture screens
+
+Some screens need infrastructure before a browser can reach them, such as a Kubernetes mock exam with its kind clusters. For visual review, `cargo run -p learning-web --features ssr --example fixture_screens -- DIR` renders them from fixture data to static HTML. Copy `apps/web/style.css` to `DIR/style.css` and `apps/web/assets` to `DIR/ui-assets`, serve `DIR` over loopback HTTP and open or screenshot the pages. The drills can also capture the screens they reach: set `TEST_SCREENS_DIR` when running `verify.sh`.
