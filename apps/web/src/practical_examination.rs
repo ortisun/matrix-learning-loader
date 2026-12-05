@@ -77,12 +77,20 @@ fn Countdown(locale: Locale, seconds: i32) -> impl IntoView {
 }
 
 #[component]
-fn Grade(locale: Locale, result: PracticalResult) -> impl IntoView {
+fn Grade(
+    locale: Locale,
+    result: PracticalResult,
+    /// A mock exam lists its checks per task instead.
+    #[prop(optional)]
+    score_only: bool,
+) -> impl IntoView {
+    let criteria = (!score_only)
+        .then(|| view! { <GradeCriteria locale criteria=result.criteria/> }.into_any());
     view! {
-        <section class="practical-grade" aria-labelledby="practical-grade-title">
+        <section class="practical-grade" aria-labelledby="practical-score-title">
             <div class="practical-score" data-practical-result="durable">
                 <div>
-                    <p>{locale.text("Practical score", "Pontuação prática")}</p>
+                    <p id="practical-score-title">{locale.text("Practical score", "Pontuação prática")}</p>
                     <strong>{result.score}<span>{format!("/{}", result.maximum)}</span></strong>
                 </div>
                 <p>{locale.text(
@@ -90,12 +98,22 @@ fn Grade(locale: Locale, result: PracticalResult) -> impl IntoView {
                     "Esta pontuação corresponde à entrega lacrada registrada pelo servidor.",
                 )}</p>
             </div>
+            {criteria}
+        </section>
+    }
+    .into_any()
+}
+
+#[component]
+fn GradeCriteria(locale: Locale, criteria: Vec<crate::LabCriterionResult>) -> impl IntoView {
+    view! {
+        <div>
             <h2 id="practical-grade-title">{locale.text("Grading criteria", "Critérios de avaliação")}</h2>
             <div class="criteria-label">
                 <span>{locale.text("Criterion", "Critério")}</span>
                 <span>{locale.text("Points", "Pontos")}</span>
             </div>
-            <ul class="lab-criteria practical-criteria">{result.criteria.into_iter().map(|criterion| {
+            <ul class="lab-criteria practical-criteria">{criteria.into_iter().map(|criterion| {
                 let met = criterion.earned == criterion.possible;
                 let (icon, outcome) = if met {
                     ("✓", locale.text("Met", "Atendido"))
@@ -114,7 +132,7 @@ fn Grade(locale: Locale, result: PracticalResult) -> impl IntoView {
                     </li>
                 }
             }).collect_view()}</ul>
-        </section>
+        </div>
     }
 }
 
@@ -209,6 +227,10 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
         review,
     } = exam;
     let strict = access_profile == AccessProfile::StrictClosedBook;
+    // An open mock exam works side by side: the task on the left, the
+    // terminal on the right.
+    let workspace = (!tasks.is_empty() && result.is_none()).then_some("tasks");
+    let mock = !tasks.is_empty();
     let ready = state == "ready";
     let preparing = matches!(state.as_str(), "queued" | "provisioning");
     let capturing = state == "capturing";
@@ -243,7 +265,7 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
 
     view! {
         <article id="practical-exam" class="exam-sheet practical-exam"
-            data-practical-state=state.clone()>
+            data-practical-state=state.clone() data-workspace=workspace>
             <nav class="lab-path" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
                 <a href=format!("/{}/exams", locale.code())>{locale.text("Practice exams", "Simulados")}</a>
                 <span aria-hidden="true">"/"</span>
@@ -270,7 +292,7 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
             {(strict && show_countdown).then(|| view! { <ClosedBookPolicy locale/> })}
             {if let Some(result) = result {
                 view! { <div class="practical-layout completed">
-                    <div><Grade locale result/>{exam_results}</div>
+                    <div><Grade locale result score_only=mock/>{exam_results}</div>
                     <aside class="practical-brief">
                         <h2>{locale.text("Task instructions", "Instruções da tarefa")}</h2>
                         <p>{instructions}</p>
