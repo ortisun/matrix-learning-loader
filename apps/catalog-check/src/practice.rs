@@ -338,6 +338,65 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
+    /// In true/false (certo/errado) items, always answering the same way must
+    /// not pay off: each objective with enough items keeps the share of
+    /// `certo` keys between 40% and 60%.
+    #[test]
+    fn true_false_keys_are_balanced() {
+        use std::collections::BTreeMap;
+        const MIN_ITEMS: usize = 20;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        let mut failures = Vec::new();
+        for vendor in fs::read_dir(&root).unwrap() {
+            for program in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let program = program.unwrap().path();
+                let Ok(entries) = fs::read_dir(program.join("questions")) else {
+                    continue;
+                };
+                // Learners see only the highest approved revision of an item.
+                let mut latest: BTreeMap<(String, String, String), Draft> = BTreeMap::new();
+                for entry in entries {
+                    let draft = load(&entry.unwrap().path()).unwrap();
+                    let key = (
+                        draft.objective.clone(),
+                        draft.locale.clone(),
+                        draft.prompt.id.clone(),
+                    );
+                    if latest
+                        .get(&key)
+                        .is_none_or(|current| current.revision < draft.revision)
+                    {
+                        latest.insert(key, draft);
+                    }
+                }
+                let mut tally: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
+                for ((objective, locale, _), draft) in &latest {
+                    if !learning_domain::net_scoring::is_true_false(
+                        draft.prompt.options.iter().map(|option| option.id.as_str()),
+                    ) {
+                        continue;
+                    }
+                    let counts = tally
+                        .entry((objective.clone(), locale.clone()))
+                        .or_default();
+                    counts.0 += 1;
+                    counts.1 +=
+                        usize::from(draft.grading.import_material().correct_option_id == "certo");
+                }
+                for ((objective, locale), (total, certo)) in tally {
+                    if total >= MIN_ITEMS && (certo * 100 < total * 40 || certo * 100 > total * 60)
+                    {
+                        failures.push(format!(
+                            "{} {objective} {locale}: {certo}/{total} items are certo",
+                            program.display()
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
     #[test]
     fn cks_question_editions_keep_the_same_choices_and_grading_key() {
         let directory =
