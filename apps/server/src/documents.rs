@@ -73,13 +73,37 @@ fn like_pattern(query: &str) -> String {
     format!("%{escaped}%")
 }
 
+/// The first words of a note as prose: markup signs, fence lines, chart
+/// data and table rules are left out, and table rows read as their cells.
 fn excerpt(body: &str) -> String {
-    let text = body
-        .lines()
-        .map(|line| line.trim().trim_start_matches(['#', '>', '-', '*']).trim())
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
+    let mut chart = None;
+    let mut words = Vec::new();
+    for line in body.lines() {
+        let line = line.trim();
+        if let Some(info) = line.strip_prefix("```") {
+            chart = match chart {
+                Some(_) => None,
+                None => Some(info.trim() == "chart"),
+            };
+            continue;
+        }
+        if chart == Some(true) {
+            continue;
+        }
+        if line.starts_with('|') {
+            words.extend(
+                line.split('|').map(str::trim).filter(|cell| {
+                    !cell.is_empty() && !cell.chars().all(|c| matches!(c, '-' | ':'))
+                }),
+            );
+            continue;
+        }
+        let line = line.trim_start_matches(['#', '>', '-', '*']).trim();
+        if !line.is_empty() {
+            words.push(line);
+        }
+    }
+    let text = words.join(" ");
     if text.chars().count() > 200 {
         format!("{}…", text.chars().take(200).collect::<String>().trim_end())
     } else {
@@ -541,5 +565,11 @@ mod tests {
     fn search_patterns_match_literally() {
         assert_eq!(like_pattern("50%_a\\b"), "%50\\%\\_a\\\\b%");
         assert_eq!(excerpt("# Title\n\n- item\n> quote"), "Title item quote");
+        assert_eq!(
+            excerpt(
+                "Weights\n\n```chart\npie\nA, 1\n```\n\n| Domain | Weight |\n| --- | :-: |\n| Net | 20 |\n\n```bash\nkubectl get pods\n```"
+            ),
+            "Weights Domain Weight Net 20 kubectl get pods"
+        );
     }
 }
