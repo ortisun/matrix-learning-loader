@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-audit-exec-search",
+    "stem": "You need every kubectl exec session into Pods of namespace shop from an audit log written by clients of mixed versions. Which jq filter finds them reliably?",
+    "options": [
+      {
+        "id": "verb-create",
+        "text": "select(.verb==\"create\" and .objectRef.resource==\"pods\" and .objectRef.namespace==\"shop\")"
+      },
+      {
+        "id": "subresource",
+        "text": "select(.objectRef.subresource==\"exec\" and .objectRef.namespace==\"shop\")"
+      },
+      {
+        "id": "uri-command",
+        "text": "select(.requestURI | test(\"command=\")) | select(.verb==\"create\")"
+      },
+      {
+        "id": "verb-connect",
+        "text": "select(.verb==\"connect\" and .objectRef.namespace==\"shop\")"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "subresource",
+    "correct_feedback": "An exec session is a request to the exec subresource of a Pod. SPDY clients use POST, audited as verb create, while WebSocket clients use a GET handshake, audited as verb get, so filter on objectRef.subresource rather than on the verb.",
+    "incorrect_feedback": "Filtering on verb create misses WebSocket sessions, and without the subresource it also matches Pod creation. A command= test still depends on the verb filter. connect is not an audit verb."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+  ]
+}

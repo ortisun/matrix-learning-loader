@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-readonly-port-flag-override",
+    "stem": "`/var/lib/kubelet/config.yaml` contains `readOnlyPort: 0`, the kubelet has been restarted, and yet ss still shows the kubelet on 10255. What is the most likely cause?",
+    "options": [
+      {
+        "id": "flag",
+        "text": "A `--read-only-port=10255` flag, for example in kubeadm-flags.env, overrides the file"
+      },
+      {
+        "id": "configmap",
+        "text": "The kubelet-config ConfigMap in kube-system overrides the local file at runtime"
+      },
+      {
+        "id": "zero-default",
+        "text": "The value 0 means 'use the default port', and the default port is 10255"
+      },
+      {
+        "id": "anonymous",
+        "text": "The kubelet ignores readOnlyPort unless anonymous authentication is disabled in the same file"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "flag",
+    "correct_feedback": "Command-line flags take precedence over the configuration file, and the `--read-only-port` flag defaults to 10255 when set without a file. Check kubeadm-flags.env, /etc/default/kubelet and `systemctl cat kubelet`.",
+    "incorrect_feedback": "The kubelet reads its local file; kubeadm copies the ConfigMap only during join and upgrade. 0 means disabled, and readOnlyPort does not depend on anonymous authentication."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

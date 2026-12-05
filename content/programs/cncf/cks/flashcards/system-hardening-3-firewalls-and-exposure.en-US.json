@@ -1,0 +1,385 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "deck": "system-hardening-3-firewalls-and-exposure",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Host firewalls, Service exposure and verification",
+  "cards": [
+    {
+      "id": "dnat-path",
+      "front": "Why do ufw and firewalld INPUT rules not stop NodePort traffic?",
+      "back": "kube-proxy DNATs the packet to a Pod address in PREROUTING, so after routing it passes FORWARD, not INPUT.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+      ]
+    },
+    {
+      "id": "nft-prerouting-mangle",
+      "front": "Where in nftables can you drop NodePort traffic before kube-proxy rewrites it?",
+      "back": "In a filter chain on the prerouting hook with a priority lower than dstnat (-100), for example `priority mangle` (-150) or raw (-300).",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks",
+        "https://www.netfilter.org/projects/nftables/manpage.html"
+      ]
+    },
+    {
+      "id": "nft-drop-final",
+      "front": "In nftables, can an accept in your table override a drop in another table?",
+      "back": "No. Each base chain on a hook sees the packet; accept ends only that chain, while drop is final.",
+      "references": [
+        "https://www.netfilter.org/projects/nftables/manpage.html"
+      ]
+    },
+    {
+      "id": "nft-own-table",
+      "front": "Why keep your node firewall in its own nftables table?",
+      "back": "kube-proxy in nftables mode manages only its own kube-proxy tables, so a separate table such as `inet node_guard` survives its resyncs and is easy to remove.",
+      "references": [
+        "https://www.netfilter.org/projects/nftables/manpage.html",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "nft-check",
+      "front": "How do you validate an nftables file without applying it?",
+      "back": "`nft -c -f file.nft`. It checks syntax and semantics, not whether the rules will match your traffic.",
+      "references": [
+        "https://www.netfilter.org/projects/nftables/manpage.html"
+      ]
+    },
+    {
+      "id": "inet-family",
+      "front": "What does the nftables `inet` family cover?",
+      "back": "IPv4 and IPv6 in one table. Rules that match `ip saddr` still apply to IPv4 only, so add `ip6` rules on dual-stack nodes.",
+      "references": [
+        "https://www.netfilter.org/projects/nftables/manpage.html"
+      ]
+    },
+    {
+      "id": "ct-established",
+      "front": "Which rule must a default-drop input chain on a node contain first?",
+      "back": "`ct state established,related accept` (plus loopback). Otherwise replies to the kubelet's own connections are dropped and the node goes NotReady.",
+      "references": [
+        "https://www.netfilter.org/projects/nftables/manpage.html"
+      ]
+    },
+    {
+      "id": "icmpv6",
+      "front": "Why must a node firewall accept some ICMPv6?",
+      "back": "Neighbour discovery and router advertisements are ICMPv6. Dropping them breaks IPv6 on the node.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/ipv6.7.html"
+      ]
+    },
+    {
+      "id": "pod-cidr-6443",
+      "front": "Which source is easy to forget when filtering 6443 on the control plane?",
+      "back": "The Pod CIDR: Pods reach the API server through the kubernetes Service, usually with Pod source addresses.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "metrics-server-10250",
+      "front": "Which source is easy to forget when filtering 10250 on workers?",
+      "back": "metrics-server and other monitoring Pods, which scrape kubelets from Pod addresses.",
+      "references": [
+        "https://github.com/kubernetes-sigs/metrics-server"
+      ]
+    },
+    {
+      "id": "cilium-ports",
+      "front": "Which Cilium ports must be open between nodes?",
+      "back": "4240/tcp health, 8472/udp VXLAN (or 6081/udp Geneve), plus 51871/udp for WireGuard and 4244/tcp for Hubble when used.",
+      "references": [
+        "https://docs.cilium.io/en/stable/operations/system_requirements/"
+      ]
+    },
+    {
+      "id": "never-flush",
+      "front": "Why never run `iptables -F` on a Kubernetes node?",
+      "back": "It removes kube-proxy and CNI rules, such as the jumps into KUBE-SERVICES, breaking Services and Pod networking until they resync. Insert rules with `-I` instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "ufw-order",
+      "front": "What must you do before `ufw enable` on a remote node?",
+      "back": "`ufw allow 22/tcp` (or your SSH source), or the default deny incoming policy locks you out.",
+      "references": [
+        "https://documentation.ubuntu.com/server/how-to/security/firewalls/"
+      ]
+    },
+    {
+      "id": "ufw-source-port",
+      "front": "ufw syntax to allow 10250/tcp only from 10.0.0.0/24?",
+      "back": "`ufw allow from 10.0.0.0/24 to any port 10250 proto tcp`.",
+      "references": [
+        "https://documentation.ubuntu.com/server/how-to/security/firewalls/"
+      ]
+    },
+    {
+      "id": "firewalld-rich",
+      "front": "firewalld: allow 10250/tcp from 10.0.0.0/24 permanently?",
+      "back": "`firewall-cmd --permanent --add-rich-rule='rule family=\"ipv4\" source address=\"10.0.0.0/24\" port port=\"10250\" protocol=\"tcp\" accept'` then `firewall-cmd --reload`.",
+      "references": [
+        "https://firewalld.org/documentation/man-pages/firewall-cmd.html",
+        "https://firewalld.org/documentation/man-pages/firewalld.richlanguage.html"
+      ]
+    },
+    {
+      "id": "firewalld-permanent",
+      "front": "What is the difference between firewall-cmd with and without --permanent?",
+      "back": "Without it, changes apply to the runtime only and vanish on reload. With it, changes go to the configuration and need `--reload` to become active.",
+      "references": [
+        "https://firewalld.org/documentation/man-pages/firewall-cmd.html"
+      ]
+    },
+    {
+      "id": "kubeadm-firewalld",
+      "front": "What does kubeadm do when firewalld is active?",
+      "back": "Its preflight checks print a warning asking you to make sure the required ports, such as 6443 and 10250, are open. It does not stop.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "cilium-host-fw-enable",
+      "front": "How do you enable Cilium's host firewall?",
+      "back": "Install or upgrade with the Helm value `hostFirewall.enabled=true` (optionally `devices`), then write CiliumClusterwideNetworkPolicy objects with a nodeSelector.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/host-firewall/"
+      ]
+    },
+    {
+      "id": "cilium-audit",
+      "front": "How do you test a Cilium host policy before enforcing it?",
+      "back": "Set `PolicyAuditMode=Enabled` on the host endpoint (identity 1, reserved:host) with `cilium-dbg endpoint config`, and watch `cilium-dbg monitor -t policy-verdict`.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/host-firewall/"
+      ]
+    },
+    {
+      "id": "cilium-audit-restart",
+      "front": "Does Cilium host policy audit mode survive an agent restart?",
+      "back": "No. After a restart the agent enforces existing host policies immediately.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/host-firewall/"
+      ]
+    },
+    {
+      "id": "calico-prednat",
+      "front": "How does Calico filter NodePort traffic on host endpoints?",
+      "back": "With GlobalNetworkPolicy using `preDNAT: true` and `applyOnForward: true`, evaluated before kube-proxy's DNAT. preDNAT policies hold ingress rules only.",
+      "references": [
+        "https://docs.tigera.io/calico/latest/network-policy/services/kubernetes-node-ports"
+      ]
+    },
+    {
+      "id": "lockout-timer",
+      "front": "How can you undo a firewall change automatically if it cuts your session?",
+      "back": "Arm a timer first, for example `systemd-run --on-active=5min /usr/sbin/nft delete table inet node_guard`, and stop the timer after verifying.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html"
+      ]
+    },
+    {
+      "id": "nodeport-addresses",
+      "front": "Which kube-proxy setting limits the node addresses that serve NodePorts?",
+      "back": "`nodePortAddresses` (flag `--nodeport-addresses`): CIDRs plus the keywords primary, localhost and all.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+      ]
+    },
+    {
+      "id": "nodeport-addresses-default",
+      "front": "What is the default of nodePortAddresses?",
+      "back": "`all` in iptables and ipvs modes, `primary` in nftables mode.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+      ]
+    },
+    {
+      "id": "localhost-nodeports",
+      "front": "Which kube-proxy setting stops NodePorts on 127.0.0.1 in iptables mode?",
+      "back": "`iptables.localhostNodePorts: false` (`--iptables-localhost-nodeports=false`). The legacy default true needs the route_localnet sysctl, involved in CVE-2020-8558.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/",
+        "https://github.com/kubernetes/kubernetes/issues/92315"
+      ]
+    },
+    {
+      "id": "proxy-modes",
+      "front": "What is the status of kube-proxy modes on Linux in v1.37?",
+      "back": "iptables is the default, nftables is GA and recommended, ipvs is deprecated since v1.35 with removal planned for v1.40.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+      ]
+    },
+    {
+      "id": "kube-proxy-configmap",
+      "front": "Where is kube-proxy configured on kubeadm clusters?",
+      "back": "The `config.conf` key of the kube-proxy ConfigMap in kube-system. Apply changes with `kubectl -n kube-system rollout restart ds kube-proxy`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    },
+    {
+      "id": "nodeport-to-clusterip",
+      "front": "What happens to nodePort values when you patch a Service from NodePort to ClusterIP?",
+      "back": "If the patch adds no new nodePort values, the API server clears them and the ports are released.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "lb-nodeports",
+      "front": "Does a LoadBalancer Service open NodePorts?",
+      "back": "Yes by default. `spec.allocateLoadBalancerNodePorts: false` avoids it when the load balancer implementation sends traffic straight to Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "lb-source-ranges",
+      "front": "Which field limits the clients of a LoadBalancer Service?",
+      "back": "`spec.loadBalancerSourceRanges`, a list of allowed client CIDRs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "etp-local",
+      "front": "Which Service setting preserves client source addresses for NodePort and LoadBalancer traffic?",
+      "back": "`spec.externalTrafficPolicy: Local`. With Cluster, traffic may be SNATed and backends see a node address.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "external-ips",
+      "front": "Why restrict Service externalIPs, and how?",
+      "back": "Anyone who can create Services can make nodes intercept traffic for an arbitrary address (CVE-2020-8554). Enable the DenyServiceExternalIPs admission plugin.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+        "https://github.com/kubernetes/kubernetes/issues/97076"
+      ]
+    },
+    {
+      "id": "pss-host",
+      "front": "Which Pod Security level forbids hostNetwork and non-zero hostPorts?",
+      "back": "baseline, and therefore restricted too.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "netpol-scope",
+      "front": "Does NetworkPolicy protect node listeners?",
+      "back": "No. It selects Pods; host processes are outside its scope and hostNetwork Pod behaviour is implementation-defined.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "sg-stateful",
+      "front": "AWS security group: stateful or stateless, and which rules?",
+      "back": "Stateful, allow rules only; return traffic is allowed automatically.",
+      "references": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+      ]
+    },
+    {
+      "id": "nacl-stateless",
+      "front": "AWS network ACL: stateful or stateless, and which rules?",
+      "back": "Stateless, numbered allow and deny rules evaluated in order; return traffic to ephemeral ports needs its own rule.",
+      "references": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+      ]
+    },
+    {
+      "id": "perimeter-limits",
+      "front": "Why is a cloud security group not enough on its own?",
+      "back": "It usually trusts traffic between nodes in the same group or subnet and never sees a Pod talking to its own node. Add host rules and narrow binds.",
+      "references": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+      ]
+    },
+    {
+      "id": "docker-2375",
+      "front": "What is TCP 2375 on a node, and why is it critical?",
+      "back": "The Docker API without TLS. Anyone who reaches it can start a privileged container that mounts the host root. Kubernetes nodes do not need Docker.",
+      "references": [
+        "https://docs.docker.com/engine/security/protect-access/"
+      ]
+    },
+    {
+      "id": "curl-7-28",
+      "front": "What do curl exit codes 7 and 28 mean in a port test?",
+      "back": "7: couldn't connect, usually a TCP reset because nothing listens. 28: timeout, usually a filter dropping packets.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "nmap-states",
+      "front": "What do nmap's open, closed and filtered states mean?",
+      "back": "open: the port answered. closed: the host replied with a reset, nothing listens. filtered: no reply or an ICMP error, so a filter is in the way.",
+      "references": [
+        "https://nmap.org/book/man-port-scanning-basics.html"
+      ]
+    },
+    {
+      "id": "nmap-flags",
+      "front": "What do nmap's -Pn, -sS, -sT and -sU do?",
+      "back": "-Pn skips host discovery, -sS is a SYN scan (default as root), -sT a full connect scan without root, -sU scans UDP.",
+      "references": [
+        "https://nmap.org/book/man-port-scanning-basics.html"
+      ]
+    },
+    {
+      "id": "nc-zv",
+      "front": "What does `nc -vz -w 3 host port` test?",
+      "back": "Whether a TCP handshake completes within 3 seconds. It sends no data, so it proves reachability and a listener, not authentication.",
+      "references": [
+        "https://man.openbsd.org/nc.1"
+      ]
+    },
+    {
+      "id": "kubelet-401-403",
+      "front": "Kubelet answers 401 vs 403 to an anonymous curl: what does each mean?",
+      "back": "401 Unauthorized: anonymous authentication is off. 403 Forbidden for system:anonymous: anonymous is on and the authorizer denied it. A Pod list means it is wide open.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "local-test-limit",
+      "front": "Why does a port test from the node itself prove little about exposure?",
+      "back": "Locally generated packets traverse OUTPUT, not PREROUTING, so they can bypass rules that outside traffic meets. It proves the listener, not the path.",
+      "references": [
+        "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+      ]
+    },
+    {
+      "id": "scan-authorization",
+      "front": "What must precede an nmap scan of production nodes?",
+      "back": "Written agreement with the owners on scope, timing and source addresses. Unannounced scans trigger incidents, and scanning systems you do not own may be illegal.",
+      "references": [
+        "https://nmap.org/book/legal-issues.html"
+      ]
+    },
+    {
+      "id": "static-pod-backup",
+      "front": "Where should you back up a static Pod manifest before editing it?",
+      "back": "Outside /etc/kubernetes/manifests. The kubelet runs every manifest file in that directory, including backups.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" role="img" aria-labelledby="title desc">
+  <title id="title">Onde os pacotes de NodePort e hostPort saem do caminho do INPUT</title>
+  <desc id="desc">Um pacote para o nó entra no PREROUTING, onde o kube-proxy ou o plugin portmap podem reescrever o destino para um Pod. Depois da decisão de roteamento, pacotes para um socket local passam pelo hook INPUT, onde o ufw e o firewalld filtram e o ss mostra o listener. Pacotes reescritos passam pelo hook FORWARD até um Pod e ficam invisíveis para o ss e para as regras de INPUT.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="20" y="170" width="150" height="80" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="95" y="200" text-anchor="middle" font-weight="700">Pacote chega</text>
+    <text x="95" y="222" text-anchor="middle" font-size="13" fill="#6b7280">em node-ip:porta</text>
+    <path d="M170 210 L206 210" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="210" y="110" width="230" height="200" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="325" y="136" text-anchor="middle" font-weight="700" fill="#2f6fde">PREROUTING</text>
+    <text x="226" y="166" font-size="13">raw, depois conntrack</text>
+    <text x="226" y="192" font-size="13" fill="#0f8a6a">mangle (-150): filtre</text>
+    <text x="226" y="210" font-size="13" fill="#0f8a6a">NodePorts aqui</text>
+    <text x="226" y="240" font-size="13">dstnat (-100):</text>
+    <text x="226" y="258" font-size="13">DNAT de NodePort do</text>
+    <text x="226" y="276" font-size="13">kube-proxy ou hostPort</text>
+    <path d="M440 210 L486 210" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="490" y="180" width="120" height="60" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="550" y="206" text-anchor="middle" font-weight="700">Decisão de</text>
+    <text x="550" y="226" text-anchor="middle" font-size="13" fill="#6b7280">roteamento</text>
+    <path d="M550 180 L550 120 L632 120" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M550 240 L550 320 L632 320" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="560" y="150" font-size="13" fill="#6b7280">local</text>
+    <text x="560" y="290" font-size="13" fill="#6b7280">IP de Pod</text>
+
+    <rect x="636" y="24" width="244" height="176" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="652" y="50" font-weight="700" fill="#0f8a6a">INPUT</text>
+    <text x="652" y="74" font-size="13">regras do ufw, firewalld</text>
+    <text x="652" y="92" font-size="13">e as suas valem aqui</text>
+    <text x="652" y="124" font-weight="700">Socket local</text>
+    <text x="652" y="146" font-size="13">kubelet :10250, sshd :22</text>
+    <text x="652" y="168" font-size="13" fill="#0f8a6a">o ss mostra o listener</text>
+
+    <rect x="636" y="236" width="244" height="180" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="652" y="262" font-weight="700" fill="#c2410c">FORWARD</text>
+    <text x="652" y="286" font-size="13">regras de INPUT não o veem</text>
+    <text x="652" y="318" font-weight="700">Pod via veth</text>
+    <text x="652" y="340" font-size="13">NodePort 31080 vira</text>
+    <text x="652" y="358" font-size="13">10.244.1.7:8080</text>
+    <text x="652" y="390" font-size="13" fill="#c2410c">sem socket no host,</text>
+    <text x="652" y="408" font-size="13" fill="#c2410c">o ss não mostra nada</text>
+
+    <text x="20" y="380" font-size="13" fill="#6b7280">Prioridades são as dos hooks do nftables:</text>
+    <text x="20" y="400" font-size="13" fill="#6b7280">números menores rodam primeiro.</text>
+  </g>
+</svg>

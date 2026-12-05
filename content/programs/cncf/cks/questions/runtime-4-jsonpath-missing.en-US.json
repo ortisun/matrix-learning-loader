@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-4-jsonpath-missing",
+    "stem": "kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[?(@.securityContext.readOnlyRootFilesystem!=true)]}{.name}{\"\\n\"}{end}{end}' prints only containers that set the flag to false. Which containers does it miss?",
+    "options": [
+      {
+        "id": "init",
+        "text": "Only init containers, because the filter is applied to .spec.containers"
+      },
+      {
+        "id": "ephemeral",
+        "text": "Only ephemeral containers, which kubectl JSONPath cannot traverse in Pod list output"
+      },
+      {
+        "id": "none",
+        "text": "None, the filter treats a missing field as different from true"
+      },
+      {
+        "id": "absent",
+        "text": "Containers without the field, and all init containers, since neither is matched"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "absent",
+    "correct_feedback": "A kubectl JSONPath filter only matches elements where the field exists, so containers with no securityContext or no flag are skipped; and .spec.containers excludes init containers entirely.",
+    "incorrect_feedback": "The filter misses more than init containers, ephemeral containers are traversable, and a missing field is not treated as unequal to true."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/jsonpath/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

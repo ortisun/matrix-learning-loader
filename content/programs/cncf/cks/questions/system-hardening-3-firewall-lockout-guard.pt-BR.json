@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-firewall-lockout-guard",
+    "stem": "Você está prestes a aplicar uma tabela nftables de negação por padrão em um nó remoto do plano de controle por SSH. Qual passo melhor protege você de ficar trancado do lado de fora?",
+    "options": [
+      {
+        "id": "timer",
+        "text": "Agendar a remoção da tabela com `systemd-run --on-active=5min` e cancelar depois de testar"
+      },
+      {
+        "id": "all-at-once",
+        "text": "Aplicar a tabela nos três nós do plano de controle de uma vez, para o cluster ficar consistente"
+      },
+      {
+        "id": "output",
+        "text": "Adicionar uma chain de output com `policy accept`, que mantém as respostas SSH fluindo"
+      },
+      {
+        "id": "check",
+        "text": "Executar `nft -c -f` antes, o que prova que as regras não vão bloquear a sua sessão"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "timer",
+    "correct_feedback": "Um timer transitório que apaga a tabela desfaz um erro mesmo que a sua sessão caia. Verifique o SSH, o kubelet e o servidor de API, depois pare o timer e persista as regras.",
+    "incorrect_feedback": "Mudar todos os nós do plano de controle de uma vez multiplica o estrago. Aceitar o output não deixa pacotes SSH de entrada passarem por um drop no input. `nft -c` confere a sintaxe, não se as regras correspondem ao seu tráfego."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html",
+    "https://www.netfilter.org/projects/nftables/manpage.html"
+  ]
+}

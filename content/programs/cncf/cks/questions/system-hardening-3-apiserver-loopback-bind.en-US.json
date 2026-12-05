@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-apiserver-loopback-bind",
+    "stem": "To hide the API server, someone sets `--bind-address=127.0.0.1` on the kube-apiserver of a single control plane. What happens?",
+    "options": [
+      {
+        "id": "all-clients",
+        "text": "Kubelets, Pods using the kubernetes Service and remote kubectl users all lose access"
+      },
+      {
+        "id": "remote-only",
+        "text": "Only remote kubectl users lose access; nodes and Pods keep reaching it through the Service network"
+      },
+      {
+        "id": "ignored",
+        "text": "Nothing, because the flag is ignored whenever --advertise-address is also set"
+      },
+      {
+        "id": "insecure",
+        "text": "It serves HTTPS on loopback and opens a plain-HTTP port on the node address"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "all-clients",
+    "correct_feedback": "Every client that is not on the node itself needs 6443 on a reachable address, including kubelets and Pods, whose kubernetes Service is rewritten to the advertise address. kubeadm's probes also call the advertise address.",
+    "incorrect_feedback": "The Service network is virtual and ends at the API server's real address. `--advertise-address` tells clients where to connect but does not create a listener, and the insecure port no longer exists."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+  ]
+}

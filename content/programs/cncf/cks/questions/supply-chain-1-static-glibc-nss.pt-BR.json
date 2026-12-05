@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-static-glibc-nss",
+    "stem": "Um serviço C++ usa getaddrinfo e getpwnam. Um colega propõe vinculá-lo com -static contra a glibc para caber no scratch. Qual é a resposta mais sólida?",
+    "options": [
+      {
+        "id": "cgo",
+        "text": "Definir CGO_ENABLED=0 no build C++, já que isso desliga o NSS em qualquer linguagem compilada"
+      },
+      {
+        "id": "fine",
+        "text": "A vinculação estática sempre inclui tudo, então a imagem scratch vai se comportar igual a antes"
+      },
+      {
+        "id": "use-cc",
+        "text": "A glibc estática ainda precisa de módulos NSS na execução; use o distroless cc ou compile contra a musl"
+      },
+      {
+        "id": "strip",
+        "text": "A glibc estática funciona se você remover os símbolos do binário, porque isso tira as dependências do NSS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "use-cc",
+    "correct_feedback": "O name service switch da glibc carrega módulos compartilhados na execução, o que um binário com glibc estática não suporta por completo. Um runtime mínimo baseado em glibc, como o distroless cc, ou um build com a musl evita a armadilha.",
+    "incorrect_feedback": "A vinculação estática não traz os módulos NSS carregados dinamicamente. Remover símbolos só tira os símbolos. CGO_ENABLED é uma configuração do toolchain do Go, sem efeito em um build C++."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man1/ldd.1.html",
+    "https://github.com/GoogleContainerTools/distroless"
+  ]
+}

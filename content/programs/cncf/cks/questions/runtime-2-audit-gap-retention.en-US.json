@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-audit-gap-retention",
+    "stem": "You find no audit record of a suspicious Secret read from three weeks ago, while the policy logs Secrets at Metadata level. Which check comes first?",
+    "options": [
+      {
+        "id": "rotation",
+        "text": "Check --audit-log-maxage, --audit-log-maxbackup and --audit-log-maxsize"
+      },
+      {
+        "id": "rbac",
+        "text": "Check RBAC first, since a denied read is never written to the audit log"
+      },
+      {
+        "id": "encryption",
+        "text": "Check encryption at rest, since encrypted Secrets are not audited"
+      },
+      {
+        "id": "ttl",
+        "text": "Check --event-ttl, which also controls how long audit files are kept"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rotation",
+    "correct_feedback": "The log backend rotates files by size and keeps them by age and count. Three-week-old records may simply have been rotated away unless they were shipped elsewhere, so check retention before concluding the read never happened.",
+    "incorrect_feedback": "Denied requests are audited too, with their status code. Encryption at rest does not affect auditing. --event-ttl governs Kubernetes Event objects, not audit files."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+  ]
+}

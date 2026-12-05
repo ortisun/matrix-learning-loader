@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-ssh-forward",
+    "stem": "Um build Go precisa buscar módulos privados por SSH. Qual par mantém a chave privada fora de toda camada?",
+    "options": [
+      {
+        "id": "ssh-mount",
+        "text": "docker build --ssh default, com RUN --mount=type=ssh no Dockerfile"
+      },
+      {
+        "id": "copy-key",
+        "text": "COPY id_ed25519 /root/.ssh/ e depois RUN rm na instrução seguinte"
+      },
+      {
+        "id": "env-key",
+        "text": "ENV GIT_SSH_COMMAND com a chave inline, removida de novo no estágio seguinte"
+      },
+      {
+        "id": "arg-key",
+        "text": "ARG SSH_KEY e depois echo dela para um arquivo no mesmo comando RUN"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ssh-mount",
+    "correct_feedback": "Uma montagem SSH encaminha o socket do agente para uma instrução RUN. A chave nunca entra no contexto do build nem em uma camada.",
+    "incorrect_feedback": "COPY e depois rm deixam a chave em uma camada. Um ARG usado em RUN fica registrado no histórico. O ENV persiste na config daquele estágio, e chaves inline são um vazamento por construção."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/secrets/",
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

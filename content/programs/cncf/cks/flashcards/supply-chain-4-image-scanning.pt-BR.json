@@ -1,0 +1,384 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "deck": "supply-chain-4-image-scanning",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Análise de imagens com o Trivy e dados de vulnerabilidade",
+  "cards": [
+    {
+      "id": "trivy-exit-default",
+      "front": "Que código de saída o `trivy image` devolve quando encontra vulnerabilidades e nenhuma flag `--exit-code` é passada?",
+      "back": "0. Por padrão, o Trivy sai com 0 mesmo com achados; um gate precisa passar `--exit-code N`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-exit-after-filter",
+      "front": "O `--exit-code` considera achados removidos por `--severity` ou `--ignore-unfixed`?",
+      "back": "Não. Os filtros rodam antes; o `--exit-code` só dispara se ao menos um achado sobreviver a todos os filtros e arquivos de ignore.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/",
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-exit-error",
+      "front": "Que código de saída o Trivy devolve quando a própria análise falha, por exemplo com um registry inalcançável?",
+      "back": "1 (erro fatal). Use um `--exit-code` distinto, como 3, para separar achados de falhas, e reprove o pipeline em qualquer código diferente de zero.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-exit-scanners",
+      "front": "A quais scanners do Trivy o `--exit-code` se aplica?",
+      "back": "A todos os habilitados: vulnerabilidades, misconfigurações, segredos e licenças.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-exit-on-eol",
+      "front": "Qual flag faz o Trivy falhar quando o sistema operacional da imagem chegou ao fim de vida?",
+      "back": "`--exit-on-eol N`, por exemplo `--exit-on-eol 1`. Resultados silenciosos em uma release EOL geralmente significam que ninguém publica mais correções.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-severity-syntax",
+      "front": "Como mostrar só os achados HIGH e CRITICAL no Trivy?",
+      "back": "`--severity HIGH,CRITICAL` (curto `-s`): uma lista separada por vírgulas dos níveis a exibir.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-severity-levels",
+      "front": "Que níveis de severidade o Trivy usa?",
+      "back": "`UNKNOWN`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`. Os cinco são exibidos por padrão.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-ignore-unfixed",
+      "front": "`--ignore-unfixed` é um atalho para quê?",
+      "back": "`--ignore-status affected,will_not_fix,fix_deferred,end_of_life`: só vulnerabilidades com status `fixed` ficam no relatório.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-status-affected",
+      "front": "O que significa `Status: affected` com Fixed Version vazio em uma linha do Trivy?",
+      "back": "A distribuição lista o pacote como vulnerável e ainda não lançou correção. Uma reconstrução não resolve hoje; avalie a exposição e decida.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-status-will-not-fix",
+      "front": "O que significa o status de vulnerabilidade `will_not_fix`?",
+      "back": "O pacote é afetado e o fornecedor não pretende corrigi-lo, geralmente por julgar o impacto baixo. Aceite com justificativa, mitigue ou substitua o componente.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-table-columns",
+      "front": "Que colunas a tabela de vulnerabilidades do Trivy mostra?",
+      "back": "Library, Vulnerability, Severity, Status, Installed Version, Fixed Version, Title.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-dash-vs-zero",
+      "front": "No resumo do relatório do Trivy, qual a diferença entre `-` e `0`?",
+      "back": "`-` significa não analisado (nada a analisar, por exemplo sem dados de pacotes do SO); `0` significa analisado e limpo.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-default-scanners-image",
+      "front": "Quais scanners o `trivy image` executa por padrão?",
+      "back": "`vuln` e `secret`. Adicione `misconfig` ou `license` com `--scanners`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-config-scanner",
+      "front": "O que o `trivy config DIR` procura?",
+      "back": "Só misconfigurações, em arquivos de IaC como YAML do Kubernetes, charts Helm e Dockerfiles. Sai com 0 por padrão, como o `trivy image`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-fs-misconfig",
+      "front": "Como obter vulnerabilidades, misconfigurações e segredos de um repositório em uma única execução do Trivy?",
+      "back": "`trivy fs --scanners vuln,misconfig,secret PATH`. A análise de misconfiguração vem desligada por padrão no `fs`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-rootfs",
+      "front": "Qual alvo do Trivy analisa os pacotes instalados de um sistema de arquivos raiz descompactado?",
+      "back": "`trivy rootfs PATH`. O `trivy fs` é voltado a diretórios de projeto e lockfiles.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-input-tar",
+      "front": "Como analisar uma imagem salva com `docker save` sem daemon nem registry?",
+      "back": "`trivy image --input image.tar`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/target/container_image/"
+      ]
+    },
+    {
+      "id": "trivy-image-src",
+      "front": "Em que ordem o `trivy image` procura uma imagem por padrão?",
+      "back": "`--image-src` tem como padrão docker, containerd, podman, remote: primeiro os runtimes locais, depois o registry.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/target/container_image/"
+      ]
+    },
+    {
+      "id": "trivy-skip-db",
+      "front": "Qual flag analisa com o banco de vulnerabilidades em cache em vez de baixar um novo?",
+      "back": "`--skip-db-update` (com `--skip-java-db-update` e `--skip-check-update` para os outros dados). Registre a data do banco em cache junto com o resultado.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-download-db-only",
+      "front": "Como preencher o cache de banco do Trivy sem analisar nada?",
+      "back": "`trivy image --download-db-only`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-version-db",
+      "front": "Qual comando mostra o UpdatedAt do banco de vulnerabilidades e o digest do pacote de verificações em uso?",
+      "back": "`trivy version`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-cache-dir",
+      "front": "Onde o Trivy guarda os bancos em cache no Linux por padrão, e como mudar isso?",
+      "back": "Em `~/.cache/trivy`; mude com `--cache-dir` ou `TRIVY_CACHE_DIR`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "trivy-checks-bundle-fallback",
+      "front": "O que acontece com a análise de misconfiguração quando o Trivy não consegue baixar o pacote de verificações?",
+      "back": "Ele recorre ao pacote de verificações embutido no binário no momento do build, então as regras são tão antigas quanto a release do Trivy.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/",
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-json-repodigest",
+      "front": "Na saída JSON do Trivy, qual campo registra o digest que foi de fato analisado?",
+      "back": "`Metadata.RepoDigests`. Guarde-o com o relatório para amarrar a evidência a bytes exatos.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-json-vulns-path",
+      "front": "Onde ficam as vulnerabilidades no relatório JSON do Trivy?",
+      "back": "Em `.Results[].Vulnerabilities[]`, cada uma com `VulnerabilityID`, `PkgName`, `InstalledVersion`, `FixedVersion`, `Status` e `Severity`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-formats",
+      "front": "Cite quatro formatos de saída que o Trivy suporta com `--format`.",
+      "back": "Quaisquer entre `table` (padrão), `json`, `sarif`, `cyclonedx`, `spdx`, `spdx-json`, `template`, `github`, `cosign-vuln`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-quiet",
+      "front": "Qual flag do Trivy suprime a barra de progresso e as linhas de log para saída em scripts?",
+      "back": "`-q` / `--quiet`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-k8s",
+      "front": "Qual comando do Trivy analisa um cluster ativo pelo seu kubeconfig?",
+      "back": "`trivy k8s [CONTEXT]` (experimental), por exemplo `trivy k8s --report summary`; os scanners padrão incluem vuln, misconfig, secret e rbac.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-severity-source",
+      "front": "Para pacotes do SO, de quem é a severidade que o Trivy exibe por padrão?",
+      "back": "A do fornecedor (a distribuição), porque reflete como o pacote é construído; `--vuln-severity-source` muda a ordem.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "trivy-old-flags",
+      "front": "O que substituiu a flag `--security-checks` do Trivy?",
+      "back": "`--scanners`. Material antigo também pode usar `--vuln-type`, hoje `--pkg-types`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/others/"
+      ]
+    },
+    {
+      "id": "trivy-ksv-id-format",
+      "front": "Como as releases atuais do Trivy imprimem o ID da verificação de contêiner privilegiado?",
+      "back": "`KSV-0017`. As formas antigas `KSV017` e `AVD-KSV-0017` são mantidas como aliases que os arquivos de ignore ainda aceitam.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/",
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "cve-format",
+      "front": "Qual é o formato de um identificador CVE?",
+      "back": "`CVE-ANO-NÚMERO`, por exemplo `CVE-2024-45491`; o número tem pelo menos quatro dígitos.",
+      "references": [
+        "https://www.cve.org/About/Overview"
+      ]
+    },
+    {
+      "id": "cvss-ranges",
+      "front": "Quais faixas de pontuação base do CVSS v3.1 correspondem a Medium, High e Critical?",
+      "back": "Medium 4.0–6.9, High 7.0–8.9, Critical 9.0–10.0 (Low é 0.1–3.9).",
+      "references": [
+        "https://www.first.org/cvss/v3.1/specification-document"
+      ]
+    },
+    {
+      "id": "cvss-vector",
+      "front": "O que uma string de vetor CVSS como `AV:N/AC:L/PR:N/UI:N` registra?",
+      "back": "As escolhas de métricas por trás da pontuação: vetor de ataque, complexidade do ataque, privilégios exigidos, interação do usuário e outras, para que a pontuação possa ser revisada.",
+      "references": [
+        "https://www.first.org/cvss/v3.1/specification-document"
+      ]
+    },
+    {
+      "id": "kev",
+      "front": "O que o catálogo Known Exploited Vulnerabilities da CISA lista?",
+      "back": "CVEs com evidência de exploração real; um sinal forte de priorização, independente do CVSS.",
+      "references": [
+        "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      ]
+    },
+    {
+      "id": "epss",
+      "front": "O que o EPSS estima?",
+      "back": "A probabilidade de um CVE ser explorado nos próximos 30 dias.",
+      "references": [
+        "https://www.first.org/epss/"
+      ]
+    },
+    {
+      "id": "dpkg-status",
+      "front": "Qual arquivo lista os pacotes instalados em uma imagem Debian ou Ubuntu?",
+      "back": "`/var/lib/dpkg/status` (imagens distroless usam `/var/lib/dpkg/status.d/`).",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "apk-installed",
+      "front": "Qual arquivo lista os pacotes instalados em uma imagem Alpine?",
+      "back": "`/lib/apk/db/installed`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "go-buildinfo",
+      "front": "Como um scanner pode inventariar as dependências de um binário Go sem lockfile?",
+      "back": "Pelas informações de build que a toolchain Go embute no binário (o que o `go version -m` imprime).",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "false-negative-curl",
+      "front": "Por que uma ferramenta baixada com `curl` em um Dockerfile pode ficar invisível para um scanner de imagem?",
+      "back": "Nenhum registro de pacote nem metadado embutido identifica o nome e a versão dela, então não há nada para comparar com os avisos.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+      ]
+    },
+    {
+      "id": "debian-version-format",
+      "front": "Qual é o formato da versão de um pacote Debian?",
+      "back": "`[epoch:]upstream_version[-debian_revision]`; o epoch é comparado primeiro.",
+      "references": [
+        "https://www.debian.org/doc/debian-policy/ch-controlfields.html"
+      ]
+    },
+    {
+      "id": "debian-tilde",
+      "front": "Como o `~` ordena na comparação de versões do Debian?",
+      "back": "Antes de tudo, até do fim de uma parte, então `1.4~rc1` < `1.4`.",
+      "references": [
+        "https://www.debian.org/doc/debian-policy/ch-controlfields.html"
+      ]
+    },
+    {
+      "id": "backport",
+      "front": "Por que o `libexpat1 2.5.0-1+deb12u1` do Debian pode estar corrigido para um CVE que o upstream corrigiu na 2.6.3?",
+      "back": "A distribuição portou o patch para a versão que distribui e incrementou só a revisão.",
+      "references": [
+        "https://security-tracker.debian.org/tracker/CVE-2024-45491"
+      ]
+    },
+    {
+      "id": "results-change",
+      "front": "Por que o mesmo digest de imagem pode ganhar novos achados sem mudança alguma?",
+      "back": "O banco de vulnerabilidades muda diariamente com avisos novos e revisados; os resultados pertencem a um momento no tempo.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/"
+      ]
+    },
+    {
+      "id": "reproducible-scan",
+      "front": "Quais quatro fatos tornam reproduzível o resultado de uma análise de imagem?",
+      "back": "O digest da imagem, a versão do scanner, a versão e a data do banco, e os filtros e arquivos de ignore usados.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/db/",
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "vex",
+      "front": "Para que serve um documento VEX?",
+      "back": "Registrar decisões de explorabilidade legíveis por máquina, como `not_affected` com justificativa, que os scanners podem aplicar (no Trivy: `--vex`, experimental).",
+      "references": [
+        "https://openvex.dev/",
+        "https://trivy.dev/docs/latest/guide/supply-chain/vex/"
+      ]
+    }
+  ]
+}

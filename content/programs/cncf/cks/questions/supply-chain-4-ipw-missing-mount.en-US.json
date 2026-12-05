@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-ipw-missing-mount",
+    "stem": "You added `--enable-admission-plugins=NodeRestriction,ImagePolicyWebhook` and `--admission-control-config-file=/etc/kubernetes/admission/config.yaml` to the kube-apiserver manifest. The API server never comes back. The files exist on the node. What is the most likely cause?",
+    "options": [
+      {
+        "id": "no-mount",
+        "text": "`/etc/kubernetes/admission` is not mounted into the API server container"
+      },
+      {
+        "id": "order",
+        "text": "`ImagePolicyWebhook` must be listed before `NodeRestriction` in the flag"
+      },
+      {
+        "id": "restart",
+        "text": "The kubelet must be restarted manually after editing a static Pod manifest"
+      },
+      {
+        "id": "runtime-config",
+        "text": "The flag requires `--feature-gates=ImagePolicyWebhook=true` as well"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-mount",
+    "correct_feedback": "Flag paths are paths inside the container. Without a hostPath volume and volumeMount for the directory, the API server cannot read the configuration and exits. `crictl ps -a` and `crictl logs` on the exited container confirm it.",
+    "incorrect_feedback": "The API server runs plugins in its own fixed order regardless of the list, the kubelet picks up manifest changes by itself, and ImagePolicyWebhook is an admission plugin, not a feature gate."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

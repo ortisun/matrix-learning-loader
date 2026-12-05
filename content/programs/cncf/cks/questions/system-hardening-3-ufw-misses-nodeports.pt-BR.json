@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-ufw-misses-nodeports",
+    "stem": "Em um worker, `ufw default deny incoming` está ativo e nenhuma regra do ufw cita 30000–32767, mas um cliente externo ainda alcança um NodePort. Por quê?",
+    "options": [
+      {
+        "id": "forward",
+        "text": "Pacotes de NodePort sofrem DNAT no PREROUTING e passam pelo FORWARD, que o deny incoming não cobre"
+      },
+      {
+        "id": "ipv6",
+        "text": "O ufw só filtra IPv6 quando IPV6=yes está nos padrões dele, e o cliente usou IPv4"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "O kube-proxy insere uma regra ACCEPT por NodePort na chain de input do usuário do ufw"
+      },
+      {
+        "id": "reboot",
+        "text": "As regras do ufw só valem depois que o nó reinicia, o que ninguém fez ainda"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "forward",
+    "correct_feedback": "O kube-proxy reescreve o destino para um endereço de Pod antes do roteamento, então o pacote é encaminhado em vez de entregue a um processo local. A política incoming do ufw filtra o INPUT e nunca o vê.",
+    "incorrect_feedback": "IPV6=yes acrescenta filtragem IPv6 além da IPv4. O kube-proxy gerencia as próprias chains, não as do ufw, e o `ufw enable` aplica as regras na hora."
+  },
+  "references": [
+    "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks",
+    "https://documentation.ubuntu.com/server/how-to/security/firewalls/"
+  ]
+}

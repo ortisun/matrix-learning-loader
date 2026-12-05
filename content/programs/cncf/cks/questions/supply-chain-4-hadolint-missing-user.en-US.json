@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-hadolint-missing-user",
+    "stem": "A Dockerfile has no `USER` instruction at all. hadolint reports no user-related rule, while `trivy config` reports DS-0002. Why the difference?",
+    "options": [
+      {
+        "id": "hadolint-off",
+        "text": "hadolint disables user rules unless `--strict-labels` is passed"
+      },
+      {
+        "id": "dl3002-explicit",
+        "text": "hadolint's DL3002 fires only when the last `USER` is explicitly root"
+      },
+      {
+        "id": "trivy-wrong",
+        "text": "DS-0002 is a false positive, because images default to a non-root user"
+      },
+      {
+        "id": "base-user",
+        "text": "hadolint reads the base image's user from the registry and found one"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dl3002-explicit",
+    "correct_feedback": "DL3002 checks the last `USER` instruction and is silent when there is none. Trivy's DS-0002 also fails when no non-root `USER` exists, which matches the real risk: without a `USER`, the container runs as root unless the base image sets another user.",
+    "incorrect_feedback": "`--strict-labels` concerns label schemas, an image without a `USER` runs as root (or as whatever the base sets), and hadolint does not query registries for base image metadata."
+  },
+  "references": [
+    "https://github.com/hadolint/hadolint",
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+  ]
+}

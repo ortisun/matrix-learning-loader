@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-copy-ownership",
+    "stem": "In the final stage, COPY --from=build /out/app /app has no --chown. The process runs as 65532. Is that a problem?",
+    "options": [
+      {
+        "id": "writable",
+        "text": "No: COPY always assigns files to the USER of the stage automatically"
+      },
+      {
+        "id": "fine",
+        "text": "No: root owns /app with mode 755, so the app can run it but not change it"
+      },
+      {
+        "id": "must-chown",
+        "text": "Yes: Pod Security restricted rejects images whose binaries are owned by root in the final layer"
+      },
+      {
+        "id": "cannot-run",
+        "text": "Yes: a non-root user cannot execute a file owned by UID 0 at all"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fine",
+    "correct_feedback": "COPY without --chown creates files owned by 0:0. Execute permission for others is enough to run the binary, and root ownership prevents the app from modifying its own code.",
+    "incorrect_feedback": "Ownership by root does not block execution by others. Pod Security does not inspect image file ownership, and COPY does not follow USER for ownership."
+  },
+  "references": [
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

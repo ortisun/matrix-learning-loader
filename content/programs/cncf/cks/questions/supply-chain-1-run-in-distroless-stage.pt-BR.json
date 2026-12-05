@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-run-in-distroless-stage",
+    "stem": "Um Dockerfile acrescenta RUN mkdir /data && chown 65532 /data depois de FROM gcr.io/distroless/static-debian13. O build falha. Por quê, e qual é a abordagem melhor?",
+    "options": [
+      {
+        "id": "no-root",
+        "text": "A base executa como 65532, então mkdir em / é negado; troque para USER 0 antes da linha RUN"
+      },
+      {
+        "id": "no-chown",
+        "text": "O chown é bloqueado pelo seccomp durante os builds; defina o dono com uma instrução LABEL"
+      },
+      {
+        "id": "readonly",
+        "text": "As camadas do distroless são somente leitura no build; use uma montagem de volume para /data"
+      },
+      {
+        "id": "no-shell",
+        "text": "O RUN precisa de /bin/sh, que o distroless não tem; crie o diretório em um estágio de build e copie-o"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-shell",
+    "correct_feedback": "O RUN na forma shell executa sob o SHELL padrão, /bin/sh -c, que não existe no distroless. Faça a preparação do sistema de arquivos em um estágio de build e use COPY --from com --chown, ou use um emptyDir na execução.",
+    "incorrect_feedback": "A imagem static simples usa o UID 0 por padrão, então as permissões não são o problema. As camadas de build são graváveis durante o RUN, o seccomp não é a causa, e o LABEL não define o dono de arquivos."
+  },
+  "references": [
+    "https://docs.docker.com/reference/dockerfile/",
+    "https://github.com/GoogleContainerTools/distroless"
+  ]
+}

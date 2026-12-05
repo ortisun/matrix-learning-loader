@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-static-glibc-nss",
+    "stem": "A C++ service uses getaddrinfo and getpwnam. A teammate proposes linking it with -static against glibc so that it fits in scratch. What is the soundest response?",
+    "options": [
+      {
+        "id": "cgo",
+        "text": "Set CGO_ENABLED=0 in the C++ build, since that disables NSS for any compiled language"
+      },
+      {
+        "id": "fine",
+        "text": "Static linking always includes everything, so the scratch image will behave the same as before"
+      },
+      {
+        "id": "use-cc",
+        "text": "Static glibc still needs NSS modules at run time; use distroless cc or build against musl"
+      },
+      {
+        "id": "strip",
+        "text": "Static glibc works if you strip the binary, because stripping removes NSS dependencies"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "use-cc",
+    "correct_feedback": "glibc's name service switch loads shared modules at run time, which a static glibc binary cannot fully support. A glibc-based minimal runtime such as distroless cc, or a musl build, avoids the trap.",
+    "incorrect_feedback": "Static linking does not pull in dynamically loaded NSS modules. Stripping removes symbols only. CGO_ENABLED is a Go toolchain setting with no effect on a C++ build."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man1/ldd.1.html",
+    "https://github.com/GoogleContainerTools/distroless"
+  ]
+}

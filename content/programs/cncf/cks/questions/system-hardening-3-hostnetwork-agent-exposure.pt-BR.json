@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-hostnetwork-agent-exposure",
+    "stem": "Um DaemonSet de monitoramento executa o node-exporter com `hostNetwork: true` e escuta em 0.0.0.0:9100. O Prometheus roda como Pod. Qual é a exposição correta mais estreita?",
+    "options": [
+      {
+        "id": "filter",
+        "text": "Mantê-lo, e liberar a 9100 nos nós só para os endereços de Pod do Prometheus"
+      },
+      {
+        "id": "loopback",
+        "text": "Fazer o bind em 127.0.0.1:9100 para que só o Prometheus consiga coletá-lo"
+      },
+      {
+        "id": "nodeport",
+        "text": "Publicá-lo por um Service NodePort para que o kube-proxy filtre o tráfego"
+      },
+      {
+        "id": "netpol",
+        "text": "Confiar em uma NetworkPolicy no namespace de monitoramento para proteger a 9100"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "filter",
+    "correct_feedback": "O Prometheus coleta a partir de um endereço de Pod, então o listener precisa ficar em um endereço do nó. Um firewall de host ou uma política de host do CNI que libere só os endereços do coletor restringe o público.",
+    "incorrect_feedback": "O loopback é inalcançável a partir de um Pod em outro namespace, um NodePort aumenta a exposição em vez de filtrar, e o comportamento da NetworkPolicy para Pods hostNetwork é indefinido."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

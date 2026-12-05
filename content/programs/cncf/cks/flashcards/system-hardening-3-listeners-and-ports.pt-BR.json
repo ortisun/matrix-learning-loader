@@ -1,0 +1,434 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "deck": "system-hardening-3-listeners-and-ports",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Listeners dos nós e portas dos componentes do Kubernetes",
+  "cards": [
+    {
+      "id": "ss-tulpn",
+      "front": "Qual comando ss lista sockets TCP e UDP em escuta com portas numéricas e os processos donos?",
+      "back": "`sudo ss -tulpn`: `-t` TCP, `-u` UDP, `-l` só em escuta, `-p` processo, `-n` numérico. Sem sudo, processos de outros usuários não aparecem.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ss-port-filter",
+      "front": "Como pedir ao ss os listeners de uma única porta TCP, por exemplo a 10250?",
+      "back": "`ss -tlnp 'sport = :10250'`. Combine portas com `'( sport = :10257 or sport = :10259 )'`, ou envie a saída para `grep ':10250\\b'`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ss-star",
+      "front": "Na saída do ss, o que significa um endereço local `*`, como em `*:6443`?",
+      "back": "Um socket curinga IPv6 com IPV6_V6ONLY desligado, que aceita IPv4 e IPv6. Componentes Go como o kube-apiserver e o kubelet costumam aparecer assim.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html",
+        "https://man7.org/linux/man-pages/man7/ipv6.7.html"
+      ]
+    },
+    {
+      "id": "ss-ipv6-only",
+      "front": "Como o ss imprime um socket curinga IPv6 que aceita só IPv6?",
+      "back": "Como `[::]:porta`. Um daemon como o sshd normalmente abre esse socket e mais um socket IPv4 separado em `0.0.0.0:porta`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html",
+        "https://man7.org/linux/man-pages/man7/ipv6.7.html"
+      ]
+    },
+    {
+      "id": "udp-unconn",
+      "front": "Em que estado os sockets de servidor UDP aparecem no ss, e por que isso importa?",
+      "back": "`UNCONN`, não LISTEN, porque o UDP não tem conexões. Um comando só TCP como `ss -tlnp` nunca mostra o DNS na 53/udp, o VXLAN na 8472/udp ou NodePorts UDP.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "comm-truncation",
+      "front": "Por que o kube-controller-manager aparece como `kube-controller` na saída do ss?",
+      "back": "O ss imprime o nome comm do processo, que o kernel trunca em 15 caracteres.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc.5.html"
+      ]
+    },
+    {
+      "id": "lsof-listen",
+      "front": "Qual comando lsof lista listeners TCP sem resolução de nomes?",
+      "back": "`lsof -nP -iTCP -sTCP:LISTEN`. `-n` pula nomes de host e `-P` mantém os números de porta.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/lsof.8.html"
+      ]
+    },
+    {
+      "id": "netstat-equivalent",
+      "front": "Qual é o equivalente netstat de `ss -tulpn`, e qual é o porém?",
+      "back": "`netstat -tulpn`. Ele vem do antigo pacote net-tools, que muitas distribuições atuais já não instalam; o ss, do iproute2, está sempre lá.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "fuser-port",
+      "front": "Como o fuser mostra quais processos usam a porta TCP 4444?",
+      "back": "`fuser -v 4444/tcp`. Acrescentar `-k` os mata, o que raramente é o que você quer antes de saber quem os iniciou.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/fuser.1.html"
+      ]
+    },
+    {
+      "id": "proc-exe",
+      "front": "Qual caminho mostra o executável que um PID está realmente rodando?",
+      "back": "`/proc/<pid>/exe`, um link que `ls -l` ou `readlink` resolve. Ele sobrevive a renomeações e mostra `(deleted)` se o arquivo foi removido.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc.5.html"
+      ]
+    },
+    {
+      "id": "systemctl-status-pid",
+      "front": "Como encontrar a unit do systemd dona de um PID?",
+      "back": "`systemctl status <pid>` mostra a unit cujo control group o contém, ou um escopo de sessão se alguém o iniciou à mão.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "package-owner",
+      "front": "Quais comandos nomeiam o pacote que instalou um arquivo?",
+      "back": "`dpkg -S <caminho>` no Debian e no Ubuntu, `rpm -qf <caminho>` em sistemas RPM. Nenhum dono significa que o arquivo foi colocado à mão ou por um script.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/dpkg.1.html"
+      ]
+    },
+    {
+      "id": "socket-activation",
+      "front": "Por que uma porta pode continuar aberta depois que você para um serviço?",
+      "back": "Uma unit .socket do systemd pode manter o socket de escuta no PID 1 e iniciar o serviço sob demanda. Desative e pare tanto o .socket quanto o .service.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html",
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "disable-now",
+      "front": "O que `systemctl disable --now` faz que o `stop` não faz?",
+      "back": "Para a unit e remove os links que a iniciam no boot. O `stop` sozinho dura só até o próximo boot ou ativação.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "mask",
+      "front": "O que `systemctl mask` acrescenta em relação ao disable?",
+      "back": "Liga a unit a /dev/null, então nenhuma dependência, socket ou administrador consegue iniciá-la até que ela seja desmascarada.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "nsenter-ss",
+      "front": "Como listar os sockets de um contêiner a partir do nó quando a imagem não tem shell?",
+      "back": "Obtenha o PID com `crictl inspect --output go-template --template '{{.info.pid}}' <id>` e execute `nsenter -t <pid> -n ss -tulpn`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/nsenter.1.html",
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "hostnetwork-listeners",
+      "front": "Os listeners de um Pod hostNetwork aparecem na saída do ss do nó?",
+      "back": "Sim. O Pod compartilha o namespace de rede do nó, então os sockets dele são sockets do nó, alcançáveis nos endereços do nó. Os sockets de um Pod comum não aparecem.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "bind-loopback",
+      "front": "Quem consegue se conectar a um socket com bind em 127.0.0.1 em um nó?",
+      "back": "Só processos no namespace de rede do nó, o que inclui Pods hostNetwork nesse nó. Pods comuns e outros hosts não conseguem.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/ip.7.html",
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "bind-one-interface",
+      "front": "Fazer o bind de um serviço no endereço de uma interface é um controle de acesso?",
+      "back": "Não. Isso restringe qual endereço local recebe conexões, mas qualquer coisa que consiga rotear até esse endereço ainda se conecta. Combine com um firewall.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/ip.7.html"
+      ]
+    },
+    {
+      "id": "port-6443",
+      "front": "Porta 6443/tcp: componente e público?",
+      "back": "kube-apiserver. Precisa ser alcançável por administradores (ou pelo balanceador deles), por todo nó e por Pods via o Service kubernetes. Filtre as origens; nunca faça bind no loopback.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-2379",
+      "front": "Porta 2379/tcp: componente e público?",
+      "back": "API de cliente do etcd. Só servidores de API e ferramentas do plano de controle. O kubeadm escuta em 127.0.0.1 e no endereço do nó, exigindo certificados de cliente.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://etcd.io/docs/v3.5/op-guide/security/"
+      ]
+    },
+    {
+      "id": "port-2380",
+      "front": "Porta 2380/tcp: componente e público?",
+      "back": "API de pares do etcd para a replicação Raft entre membros. Alcançável só por outros membros do etcd, com `--peer-client-cert-auth=true`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "port-2381",
+      "front": "Porta 2381/tcp em um plano de controle kubeadm?",
+      "back": "O listener de métricas e saúde do etcd, `--listen-metrics-urls=http://127.0.0.1:2381`. HTTP simples; as probes do etcd no kubeadm o chamam, então mantenha-o no loopback.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/configuration/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "port-10250",
+      "front": "Porta 10250/tcp: componente e público?",
+      "back": "A API do kubelet. O servidor de API a usa para logs, exec, attach e port-forward, e o metrics-server coleta dados nela. Filtre as origens; mantenha a autenticação e a autorização Webhook.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "port-10255",
+      "front": "Porta 10255/tcp: o que é, e como deveria estar?",
+      "back": "A porta somente leitura do kubelet: HTTP simples, sem autenticação nem autorização, expõe todas as specs de Pod. Deveria estar fechada: `readOnlyPort: 0`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "port-10248",
+      "front": "Porta 10248/tcp em um nó?",
+      "back": "O endpoint healthz do kubelet, com `healthzBindAddress` padrão 127.0.0.1 e `healthzPort` padrão 10248.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "port-10257",
+      "front": "Porta 10257/tcp: componente e bind esperado no kubeadm?",
+      "back": "A porta segura do kube-controller-manager. O kubeadm define `--bind-address=127.0.0.1`; o padrão da própria flag é 0.0.0.0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-10259",
+      "front": "Porta 10259/tcp: componente e bind esperado no kubeadm?",
+      "back": "A porta segura do kube-scheduler. O kubeadm define `--bind-address=127.0.0.1`; o padrão da própria flag é 0.0.0.0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-10249",
+      "front": "Porta 10249/tcp em um nó?",
+      "back": "Métricas do kube-proxy, `metricsBindAddress` com padrão 127.0.0.1:10249. Expô-la em 0.0.0.0 é uma escolha deliberada que exige filtragem.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/"
+      ]
+    },
+    {
+      "id": "port-10256",
+      "front": "Porta 10256/tcp em um nó?",
+      "back": "O servidor de saúde do kube-proxy, padrão 0.0.0.0:10256, consultado por balanceadores de nuvem. Libere-o para as faixas do balanceador.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "nodeport-range",
+      "front": "Qual é a faixa padrão de NodePorts, e qual flag a define?",
+      "back": "30000-32767, TCP e UDP, definida por `--service-node-port-range` do kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "worker-inbound-ports",
+      "front": "Quais portas de entrada a referência Ports and Protocols lista para nós worker?",
+      "back": "10250/tcp (kubelet), 10256/tcp (kube-proxy) e 30000-32767 sobre TCP e UDP (NodePorts).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "cp-inbound-ports",
+      "front": "Quais portas de entrada a referência Ports and Protocols lista para nós do plano de controle?",
+      "back": "6443, 2379-2380, 10250, 10259 e 10257, todas TCP. Todo padrão pode ser mudado, então inventarie a configuração efetiva.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "secure-port-zero",
+      "front": "O que `--secure-port=0` faz no controller manager ou no scheduler?",
+      "back": "Desliga por completo o servidor HTTPS, o que também remove os endpoints de saúde que as probes e o monitoramento usam. Para mantê-lo local, use `--bind-address=127.0.0.1`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "bind-probe-trap",
+      "front": "Por que mudar o --bind-address do scheduler para um IP do nó pode fazê-lo entrar em crash loop?",
+      "back": "As probes do kubeadm chamam o host 127.0.0.1:10259. Depois de uma edição manual, o scheduler não escuta mais ali, as probes falham e o kubelet o reinicia. Mude também o host das probes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "insecure-port-gone",
+      "front": "O kube-controller-manager e o kube-scheduler ainda têm a flag insegura --port?",
+      "back": "Não. Só a porta segura permanece; as flags inseguras `--port` e `--address` foram removidas.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "etcd-listen-client-kubeadm",
+      "front": "O que o kubeadm define em `--listen-client-urls` do etcd?",
+      "back": "`https://127.0.0.1:2379,https://<node-ip>:2379`. O servidor de API local usa a URL de loopback por meio de `--etcd-servers=https://127.0.0.1:2379`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "etcd-remove-loopback",
+      "front": "O que quebra se você tirar 127.0.0.1 das URLs de cliente do etcd em um nó kubeadm?",
+      "back": "O kube-apiserver, porque o `--etcd-servers` dele aponta para https://127.0.0.1:2379.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "etcd-client-cert-auth",
+      "front": "Quais flags do etcd fazem com que ele só aceite clientes com certificado confiável?",
+      "back": "`--client-cert-auth=true` com `--trusted-ca-file` e, para os pares, `--peer-client-cert-auth=true` com `--peer-trusted-ca-file`. Use uma CA dedicada ao etcd.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/security/"
+      ]
+    },
+    {
+      "id": "etcd-listen-vs-advertise",
+      "front": "Qual a diferença entre as URLs de listen e as URLs de advertise do etcd?",
+      "back": "As URLs de listen decidem onde o etcd aceita conexões. As URLs de advertise dizem a clientes e pares onde se conectar. Mantenha-as consistentes.",
+      "references": [
+        "https://etcd.io/docs/v3.5/op-guide/configuration/"
+      ]
+    },
+    {
+      "id": "readonly-flag-default",
+      "front": "Quais são os padrões da porta somente leitura do kubelet no arquivo de configuração e como flag?",
+      "back": "`readOnlyPort` tem padrão 0 (desativada) na KubeletConfiguration; a flag `--read-only-port` tem padrão 10255, e uma flag sobrescreve o arquivo.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "readonly-where-to-look",
+      "front": "Onde procurar uma flag --read-only-port perdida em um nó kubeadm?",
+      "back": "Em `/var/lib/kubelet/kubeadm-flags.env`, `/etc/default/kubelet` ou `/etc/sysconfig/kubelet`, no `systemctl cat kubelet` e no processo em execução com `ps -ef | grep [k]ubelet`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-address",
+      "front": "Qual campo da KubeletConfiguration fixa a API do kubelet em uma interface?",
+      "back": "`address`, padrão 0.0.0.0. Defina-o como o INTERNAL-IP do nó, o endereço que o servidor de API usa.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-restart",
+      "front": "Como uma mudança em /var/lib/kubelet/config.yaml entra em vigor?",
+      "back": "`systemctl restart kubelet`. No kubeadm, atualize também o ConfigMap kubelet-config em kube-system se a mudança precisar sobreviver a upgrades.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "configz-check",
+      "front": "Como confirmar as configurações do kubelet em execução pelo servidor de API?",
+      "back": "`kubectl get --raw /api/v1/nodes/<node>/proxy/configz | jq .kubeletconfig`. Um readOnlyPort ausente significa 0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "apiserver-no-loopback",
+      "front": "Por que o kube-apiserver não deve ter bind em 127.0.0.1?",
+      "back": "Kubelets, Pods que usam o Service kubernetes, administradores remotos e as probes do kubeadm precisam dele em um endereço alcançável. Restrinja o público com firewalls.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "nodeport-no-socket",
+      "front": "Por que o ss não mostra nada em um NodePort aberto?",
+      "back": "O kube-proxy implementa NodePorts com regras DNAT. Desde a v1.24, ele não abre mais sockets de reserva neles.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+      ]
+    },
+    {
+      "id": "hostport-portmap",
+      "front": "O que implementa o hostPort de um Pod, e o ss o mostra?",
+      "back": "O plugin portmap do CNI, com regras DNAT. Não há socket, então o ss não o mostra.",
+      "references": [
+        "https://www.cni.dev/plugins/current/meta/portmap/"
+      ]
+    },
+    {
+      "id": "list-nodeport-svcs",
+      "front": "Comando rápido para achar Services que abrem portas nos nós?",
+      "back": "`kubectl get svc -A | grep -E 'NodePort|LoadBalancer'`. Services LoadBalancer alocam NodePorts por padrão.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "list-hostnetwork-pods",
+      "front": "Comando rápido para achar Pods que usam a rede do host?",
+      "back": "`kubectl get pods -A --field-selector spec.hostNetwork=true -o wide`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "hostport-hostip",
+      "front": "Qual campo restringe um hostPort a um endereço do nó?",
+      "back": "`spec.containers[].ports[].hostIP`. Sem ele, a porta de host é publicada em todos os endereços.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-falco-k8s-fields-na",
+    "stem": "A Falco alert shows container.id=3ad7b26ded6d but k8s.pod.name=<NA> and k8s.ns.name=<NA>. What is the most likely reason?",
+    "options": [
+      {
+        "id": "host-process",
+        "text": "The process ran on the host, outside any container"
+      },
+      {
+        "id": "no-labels",
+        "text": "The Pod has no labels, so Falco cannot read its name or namespace"
+      },
+      {
+        "id": "audit-missing",
+        "text": "The k8saudit plugin is not loaded, so Kubernetes fields stay empty"
+      },
+      {
+        "id": "lookup-pending",
+        "text": "Metadata lookup from the runtime socket had not completed yet"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lookup-pending",
+    "correct_feedback": "The Kubernetes fields come from the container runtime socket during container enrichment, and Falco documents that they may be unavailable during lookup delays. The container.id is read from cgroups and is always there, so pivot with crictl on that node.",
+    "incorrect_feedback": "A host process would show container.id=host. Pod labels are unrelated to k8s.pod.name, which comes from runtime labels that every Kubernetes container has. The k8saudit plugin provides audit fields, not syscall enrichment."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/"
+  ]
+}

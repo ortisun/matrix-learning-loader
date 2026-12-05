@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-audit-policy-first-match",
+    "stem": "O log de auditoria não contém eventos de pods/exec, embora você saiba que alguém executou kubectl exec. A primeira regra da política é level: None para o grupo \"\" resources [\"pods\"], e a última é level: Metadata para tudo. Por que os eventos de exec estão faltando?",
+    "options": [
+      {
+        "id": "first-match",
+        "text": "A primeira regra que casa define o nível, e ela já casou aqui"
+      },
+      {
+        "id": "metadata-only",
+        "text": "O nível Metadata nunca registra requisições a sub-recursos"
+      },
+      {
+        "id": "omit-stages",
+        "text": "Eventos de exec sempre são gravados só no estágio RequestReceived"
+      },
+      {
+        "id": "webhook-only",
+        "text": "Requisições de exec só são auditadas pelo backend de webhook"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "first-match",
+    "correct_feedback": "As regras da política de auditoria são avaliadas em ordem, e o primeiro match define o nível. Uma regra em resources [\"pods\"] sem listar sub-recursos também casa aqui com pods/exec, então a regra Metadata posterior nunca se aplica. Ponha regras específicas para pods/exec antes das regras None amplas.",
+    "incorrect_feedback": "O nível Metadata registra requisições a sub-recursos, inclusive exec. Requisições de exec produzem os estágios normais, e os backends de log e de webhook recebem os mesmos eventos."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

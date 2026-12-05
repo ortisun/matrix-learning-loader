@@ -1,0 +1,480 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "deck": "supply-chain-4-manifest-and-admission",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Manifest and Dockerfile analysis, fixes and admission gates",
+  "cards": [
+    {
+      "id": "kubesec-scan",
+      "front": "How do you analyze a manifest with kubesec?",
+      "back": "`kubesec scan web.yaml` (or `kubesec scan /dev/stdin` / `-` for piped input). Output is a JSON array, one report per object.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-exit",
+      "front": "When does `kubesec scan` exit non-zero, and with what code?",
+      "back": "When any object scores 0 or less; the default code is 2 (`--exit-code` changes it), even if the message says \"Passed\".",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-sections",
+      "front": "What do kubesec's `critical`, `passed` and `advise` lists contain?",
+      "back": "`critical`: risky settings found (negative points); `passed`: protective settings present (positive points); `advise`: protective settings missing.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-privileged-points",
+      "front": "How many points does kubesec's `Privileged` rule assign?",
+      "back": "-30, the same as `CapSysAdmin`.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-host-ns-points",
+      "front": "Which kubesec rules carry -9 points each?",
+      "back": "`HostNetwork`, `HostPID`, `HostIPC`, `DockerSock` and `ProcMount`.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-ape",
+      "front": "How does kubesec score `allowPrivilegeEscalation: true`?",
+      "back": "-7 points, listed under `critical`.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-hostpath",
+      "front": "Which hostPath mounts does kubesec penalize?",
+      "back": "Only `/var/run/docker.sock` (`DockerSock`) and `/proc` (`ProcMount`); a generic hostPath is not scored.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-helm",
+      "front": "How do you kubesec-scan a Helm release with its values without writing files?",
+      "back": "`helm template NAME ./chart -f values.yaml | kubesec scan /dev/stdin`.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "kubesec-public",
+      "front": "Why should you not post production manifests to the public kubesec service?",
+      "back": "They leave your control; the README asks users not to submit sensitive YAML. Run the binary, image or a local `kubesec http` server.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "ksv-0017",
+      "front": "Which Trivy check flags `privileged: true`, and at what severity?",
+      "back": "KSV-0017, HIGH.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "ksv-0023",
+      "front": "Which Trivy check flags hostPath volumes, and does it depend on the path?",
+      "back": "KSV-0023 (MEDIUM), for any hostPath. KSV-0006 additionally flags the Docker socket.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "ksv-0012",
+      "front": "Which Trivy check asks for `runAsNonRoot: true`?",
+      "back": "KSV-0012 (MEDIUM).",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "ksv-limits",
+      "front": "Which Trivy checks flag missing CPU and memory limits?",
+      "back": "KSV-0011 (CPU) and KSV-0018 (memory), both LOW; KSV-0015 and KSV-0016 cover requests.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "ksv-0013",
+      "front": "When does Trivy's KSV-0013 fire?",
+      "back": "When a container image has no tag or uses `:latest`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "ksv-0125",
+      "front": "How do you tell Trivy's KSV-0125 which registries you trust?",
+      "back": "Provide `ksv0125.trusted_registries` in a data file passed with `--config-data`; without it only a built-in list of cloud registries is trusted.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-helm-values",
+      "front": "How do you make `trivy config` render a chart with a release's values?",
+      "back": "`--helm-values FILE`, `--helm-set`, `--helm-set-string` or `--helm-set-file` (plus `--helm-kube-version` if templates depend on it).",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "trivy-kustomize",
+      "front": "Does `trivy config` render Kustomize overlays?",
+      "back": "No, it scans the base files. Scan the output of `kubectl kustomize` instead.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "kube-linter-ignore",
+      "front": "How do you exempt one object from one KubeLinter check?",
+      "back": "Annotation `ignore-check.kube-linter.io/<check-name>` with the reason as its value.",
+      "references": [
+        "https://docs.kubelinter.io/"
+      ]
+    },
+    {
+      "id": "kube-linter-checks",
+      "front": "Name KubeLinter's checks for privileged containers, root users and mutable tags.",
+      "back": "`privileged-container`, `run-as-non-root` and `latest-tag`.",
+      "references": [
+        "https://docs.kubelinter.io/"
+      ]
+    },
+    {
+      "id": "checkov-k8s-16",
+      "front": "What does Checkov's CKV_K8S_16 check?",
+      "back": "That a container is not privileged.",
+      "references": [
+        "https://www.checkov.io/5.Policy%20Index/kubernetes.html"
+      ]
+    },
+    {
+      "id": "hadolint-run",
+      "front": "How do you lint a Dockerfile with hadolint without installing it?",
+      "back": "`docker run --rm -i hadolint/hadolint < Dockerfile`.",
+      "references": [
+        "https://github.com/hadolint/hadolint"
+      ]
+    },
+    {
+      "id": "hadolint-threshold",
+      "front": "What does hadolint's `--failure-threshold` change, and what is its default?",
+      "back": "Only the exit code: it fails for rules at or above the threshold (error, warning, info, style). Default `info`. Findings are always printed.",
+      "references": [
+        "https://github.com/hadolint/hadolint"
+      ]
+    },
+    {
+      "id": "hadolint-dl3007",
+      "front": "What does hadolint DL3007 report?",
+      "back": "Using the `latest` tag in `FROM`; pin a release tag (or a digest).",
+      "references": [
+        "https://github.com/hadolint/hadolint"
+      ]
+    },
+    {
+      "id": "hadolint-dl3002",
+      "front": "When does hadolint DL3002 fire?",
+      "back": "When the last `USER` instruction is root. It is silent when there is no `USER` at all; Trivy DS-0002 covers that case.",
+      "references": [
+        "https://github.com/hadolint/hadolint",
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "hadolint-dl3020",
+      "front": "What does hadolint DL3020 ask for?",
+      "back": "Use `COPY` instead of `ADD` for files and folders, because `ADD` also fetches URLs and extracts archives.",
+      "references": [
+        "https://github.com/hadolint/hadolint"
+      ]
+    },
+    {
+      "id": "hadolint-pragma",
+      "front": "How do you suppress one hadolint rule for the next instruction only?",
+      "back": "A comment line `# hadolint ignore=DL3008` immediately before it.",
+      "references": [
+        "https://github.com/hadolint/hadolint"
+      ]
+    },
+    {
+      "id": "hadolint-dl3066",
+      "front": "Why does hadolint DL3066 (non-numeric user) matter in Kubernetes?",
+      "back": "The kubelet cannot verify `runAsNonRoot` against a user name and refuses to start the container; use a numeric `USER`.",
+      "references": [
+        "https://github.com/hadolint/hadolint",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "ds-0002",
+      "front": "What does Trivy's DS-0002 check in a Dockerfile?",
+      "back": "That at least one `USER` sets a non-root user; it fails when there is none or the last is root.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+      ]
+    },
+    {
+      "id": "privileged-effect",
+      "front": "What does `privileged: true` give a container?",
+      "back": "All capabilities, access to host devices and no seccomp or LSM confinement: effectively root on the node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "ape-implied",
+      "front": "When is `allowPrivilegeEscalation` always effectively true?",
+      "back": "When the container is privileged or has `CAP_SYS_ADMIN`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "container-only-fields",
+      "front": "Which security context fields exist only at container level?",
+      "back": "`privileged`, `allowPrivilegeEscalation`, `readOnlyRootFilesystem` and `capabilities`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-error",
+      "front": "What happens when `runAsNonRoot: true` meets an image that runs as UID 0?",
+      "back": "The kubelet refuses to start it: `CreateContainerConfigError`, \"container has runAsNonRoot and image will run as root\".",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "restricted-caps",
+      "front": "Which capability may a container add under the Restricted Pod Security Standard?",
+      "back": "Only `NET_BIND_SERVICE`, after dropping `ALL`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pss-hostpath",
+      "front": "Which Pod Security Standard level forbids hostPath volumes?",
+      "back": "Baseline (and therefore Restricted).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pss-gaps",
+      "front": "Which common scanner findings are not covered by Pod Security Standards?",
+      "back": "Resource requests and limits, image tags or digests, and trusted registries.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pullpolicy-default",
+      "front": "What `imagePullPolicy` does Kubernetes set when it is omitted and the tag is `:latest` or missing?",
+      "back": "`Always`. For other tags and for digests the default is `IfNotPresent`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "limitrange-defaults",
+      "front": "How can a Pod without limits in its manifest still run with limits?",
+      "back": "A LimitRange in the namespace injects default requests and limits at admission. Static scanners still flag the file.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "quota-limits",
+      "front": "What happens to a Pod without memory limits in a namespace whose ResourceQuota tracks `limits.memory`?",
+      "back": "Admission rejects it, unless a LimitRange supplies a default limit.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "ipw-type",
+      "front": "What kind of admission controller is ImagePolicyWebhook, and is it on by default?",
+      "back": "A validating admission plugin built into kube-apiserver; disabled by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-flags",
+      "front": "Which two kube-apiserver flags enable ImagePolicyWebhook with its configuration?",
+      "back": "`--enable-admission-plugins=...,ImagePolicyWebhook` and `--admission-control-config-file=PATH`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-fields",
+      "front": "Which fields does ImagePolicyWebhook's `imagePolicy` configuration contain?",
+      "back": "`kubeConfigFile`, `allowTTL`, `denyTTL`, `retryBackoff` and `defaultAllow`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-units",
+      "front": "What units do `allowTTL`, `denyTTL` and `retryBackoff` use?",
+      "back": "Seconds for both TTLs, milliseconds for `retryBackoff`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-default-allow",
+      "front": "What does `defaultAllow: false` do in ImagePolicyWebhook?",
+      "back": "Rejects Pods when the backend is unreachable or errors (fail closed).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-kubeconfig",
+      "front": "In ImagePolicyWebhook's kubeconfig, what are `cluster` and `user`?",
+      "back": "`cluster`: the backend's HTTPS URL and CA. `user`: the client certificate and key the API server presents to it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-review",
+      "front": "What API object does ImagePolicyWebhook send to its backend?",
+      "back": "An `ImageReview` (`imagepolicy.k8s.io/v1alpha1`) with the images, the namespace and `*.image-policy.k8s.io/*` annotations; the reply sets `status.allowed` and `status.reason`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-failed-open",
+      "front": "How can you find Pods admitted while ImagePolicyWebhook failed open?",
+      "back": "They carry the annotation `alpha.image-policy.k8s.io/failed-open: \"true\"`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-mount",
+      "front": "Why does kube-apiserver often fail to restart after you add an admission configuration file?",
+      "back": "Flag paths are inside the container; the directory needs a hostPath volume and volumeMount in the static Pod manifest.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "vap-ga",
+      "front": "What lets you write admission rules in CEL without a webhook, and since which version is it GA?",
+      "back": "ValidatingAdmissionPolicy with a ValidatingAdmissionPolicyBinding; GA since Kubernetes v1.30.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-pods-only",
+      "front": "A ValidatingAdmissionPolicy matches only Pods. Where do you see it deny a Deployment's Pods?",
+      "back": "`FailedCreate` events on the ReplicaSet (`kubectl describe rs`); the Deployment itself is created.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "dry-run-server",
+      "front": "Which kubectl option runs admission without persisting the object?",
+      "back": "`--dry-run=server`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/"
+      ]
+    },
+    {
+      "id": "trivyignore-exp",
+      "front": "How do you make a `.trivyignore` entry expire?",
+      "back": "Append `exp:YYYY-MM-DD`, for example `CVE-2024-45491 exp:2027-01-31`; after that date the finding is reported again.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivyignore-yaml",
+      "front": "How is `.trivyignore.yaml` loaded, and what can it add to an entry?",
+      "back": "Only with `--ignorefile .trivyignore.yaml` (experimental); entries can add `paths`, `purls`, `statement` and `expired_at`.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "trivy-inline-ignore",
+      "front": "Where do inline `#trivy:ignore:<ID>` comments work?",
+      "back": "In Terraform, CloudFormation, Helm and Dockerfile sources only, not in plain Kubernetes YAML.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/config/config/"
+      ]
+    },
+    {
+      "id": "trivy-show-suppressed",
+      "front": "Which Trivy flag lists findings hidden by ignore files or VEX?",
+      "back": "`--show-suppressed` (experimental).",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/configuration/filtering/"
+      ]
+    },
+    {
+      "id": "scan-digest",
+      "front": "Why should CI scan and deploy the same image digest?",
+      "back": "Rebuilding per stage can produce different bytes; evidence about one build says nothing about another.",
+      "references": [
+        "https://trivy.dev/docs/latest/guide/target/container_image/",
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pipefail",
+      "front": "Why can `kubesec scan f.yaml | jq .` pass a CI step even when kubesec fails?",
+      "back": "Without `set -o pipefail`, a pipeline returns the last command's exit code; use `pipefail` or `${PIPESTATUS[0]}`.",
+      "references": [
+        "https://github.com/controlplaneio/kubesec"
+      ]
+    },
+    {
+      "id": "trivy-operator",
+      "front": "What does the Trivy Operator add to a cluster?",
+      "back": "Continuous scanning that writes results as resources such as `VulnerabilityReport` and `ConfigAuditReport`; detection, not prevention.",
+      "references": [
+        "https://aquasecurity.github.io/trivy-operator/latest/"
+      ]
+    },
+    {
+      "id": "static-pods-admission",
+      "front": "Can admission stop the kubelet from running a static Pod?",
+      "back": "No. The kubelet starts it from the file; admission can at most refuse its mirror Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    }
+  ]
+}

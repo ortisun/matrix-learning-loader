@@ -1,0 +1,357 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "deck": "runtime-2-joins-and-attack-patterns",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Como ligar sinais, associar contêineres e reconhecer cadeias de ataque",
+  "cards": [
+    {
+      "id": "join-key",
+      "front": "O que é uma chave de ligação na correlação entre camadas?",
+      "back": "Um campo cujo valor identifica a mesma coisa real em duas fontes, como um UID de Pod ou um ID completo de contêiner.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/names/"
+      ]
+    },
+    {
+      "id": "pod-uid-strength",
+      "front": "Por que o UID do Pod é uma chave de ligação mais forte que o nome do Pod?",
+      "back": "Um UID identifica um objeto por toda a história do cluster e nunca é reutilizado; nomes são reutilizados, por exemplo por Pods de StatefulSet e por Pods recriados.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/names/"
+      ]
+    },
+    {
+      "id": "container-id-lifetime",
+      "front": "Quando o ID de um contêiner muda?",
+      "back": "A cada reinício: cada nova instância de contêiner recebe um ID novo de 64 caracteres, enquanto o UID do Pod continua o mesmo.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "old-container-id",
+      "front": "Onde a API guarda o ID da instância de contêiner anterior ao último reinício?",
+      "back": "`status.containerStatuses[].lastState.terminated.containerID`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "jsonpath-ids",
+      "front": "Qual jsonpath imprime o nome e o ID de cada contêiner de um Pod?",
+      "back": "`-o jsonpath='{range .status.containerStatuses[*]}{.name}{\"\\t\"}{.containerID}{\"\\n\"}{end}'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "containerid-format",
+      "front": "Qual formato `containerStatuses[].containerID` usa?",
+      "back": "`<runtime>://<64 caracteres hex>`, por exemplo `containerd://79c421f14c81…`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "other-status-lists",
+      "front": "Quais listas de status do Pod guardam IDs de contêiner além de `containerStatuses`?",
+      "back": "`initContainerStatuses` e `ephemeralContainerStatuses` (contêineres acrescentados pelo `kubectl debug`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "crictl-ps-id",
+      "front": "Qual comando em um nó mostra o nome do Pod e o namespace para um prefixo de ID de contêiner, inclusive contêineres que já saíram?",
+      "back": "`crictl ps -a --id <prefix>`. As últimas colunas são `POD ID`, `POD` e `NAMESPACE`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+        "https://github.com/kubernetes-sigs/cri-tools/blob/master/docs/crictl.md"
+      ]
+    },
+    {
+      "id": "crictl-trunc",
+      "front": "Quantos caracteres de um ID de contêiner o `crictl ps` imprime por padrão?",
+      "back": "13. Acrescente `--no-trunc` para os IDs completos.",
+      "references": [
+        "https://github.com/kubernetes-sigs/cri-tools/blob/master/docs/crictl.md"
+      ]
+    },
+    {
+      "id": "crictl-pod-id",
+      "front": "O que é a coluna `POD ID` do `crictl ps`?",
+      "back": "O ID da sandbox do Pod no runtime, não o UID do Pod no Kubernetes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "runtime-labels",
+      "front": "Quais rótulos do runtime levam a identidade Kubernetes de um contêiner?",
+      "back": "`io.kubernetes.pod.name`, `io.kubernetes.pod.namespace`, `io.kubernetes.pod.uid` e `io.kubernetes.container.name`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "crictl-inspect-uid",
+      "front": "Como você imprime o UID do Pod de um contêiner com o `crictl` e o `jq`?",
+      "back": "`crictl inspect <id> | jq -r '.status.labels[\"io.kubernetes.pod.uid\"]'`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-prefix",
+      "front": "Como o containerd trata um prefixo de ID de contêiner passado ao `crictl inspect`?",
+      "back": "Ele resolve um prefixo único e devolve erro para um ambíguo. Use um prefixo maior ou o ID completo.",
+      "references": [
+        "https://github.com/kubernetes-sigs/cri-tools/blob/master/docs/crictl.md"
+      ]
+    },
+    {
+      "id": "crictl-endpoint",
+      "front": "Onde você configura o endpoint do runtime para o `crictl`?",
+      "back": "Em `/etc/crictl.yaml` (`runtime-endpoint`, `image-endpoint`), com `--runtime-endpoint` ou com `CONTAINER_RUNTIME_ENDPOINT`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "cluster-wide-search",
+      "front": "Como você encontra o Pod de um ID de contêiner sem acesso aos nós?",
+      "back": "Imprima namespace, nome e `containerStatuses[*].containerID` de todo Pod com um range jsonpath sobre `kubectl get pods -A`, e depois faça `grep` pelo ID.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "pod-by-ip",
+      "front": "Qual comando encontra o Pod que tem hoje um endereço IP?",
+      "back": "`kubectl get pods -A --field-selector status.podIP=<ip>`. Ele responde pelo agora, não por um evento passado.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/"
+      ]
+    },
+    {
+      "id": "owner-chain",
+      "front": "Por que você precisa encontrar o dono de um Pod antes de parar uma carga sinalizada?",
+      "back": "Um Pod que pertence a um ReplicaSet é substituído quando apagado. Escale o Deployment dono (ou outro controlador) para pará-lo de vez.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "ip-reuse",
+      "front": "Por que um IP de Pod é uma chave de ligação fraca ao longo do tempo?",
+      "back": "Os IPs são liberados quando um Pod é apagado e reatribuídos a outros Pods; resolva um IP com um registro feito no momento do evento, como um fluxo do Hubble.",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "shared-sa",
+      "front": "Por que o nome de uma ServiceAccount não identifica qual Pod fez uma requisição?",
+      "back": "Todo Pod que executa como essa ServiceAccount, e qualquer um que tenha um token dela, se autentica com o mesmo nome de usuário. Use `pod-uid` e `credential-id` em `user.extra`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "event-vs-observed",
+      "front": "Por que manter tanto o horário do evento quanto o horário observado em cada registro?",
+      "back": "Os pipelines acumulam em buffer, agrupam em lotes e repetem envios, então registros chegam atrasados. Ordene a linha do tempo pelo horário do evento e mantenha o horário observado para mostrar os atrasos.",
+      "references": [
+        "https://opentelemetry.io/docs/specs/otel/logs/data-model/"
+      ]
+    },
+    {
+      "id": "clock-check",
+      "front": "Quais comandos mostram se o relógio de um nó Linux está sincronizado?",
+      "back": "`timedatectl` (procure `System clock synchronized: yes`) ou `chronyc tracking` em sistemas com chrony.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/timedatectl.html"
+      ]
+    },
+    {
+      "id": "window",
+      "front": "Como você deve escolher uma janela de correlação?",
+      "back": "Pelos atrasos reais envolvidos: segundos para um exec e o shell que ele inicia, a validade da credencial para um token roubado. Registre a janela junto com o caso.",
+      "references": [
+        "https://opentelemetry.io/docs/specs/otel/logs/data-model/"
+      ]
+    },
+    {
+      "id": "token-lifetime",
+      "front": "Quando um token projetado vinculado a um Pod para de funcionar?",
+      "back": "Quando expira ou quando o Pod vinculado é apagado. Com o padrão `--service-account-extend-token-expiration=true`, tokens injetados pela admissão podem ser estendidos até um ano.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "token-outside",
+      "front": "Qual evidência de auditoria mostra o token de um Pod usado de fora do Pod?",
+      "back": "Requisições cujo `user.extra` leva o `pod-uid` e o ID de credencial daquele Pod, enquanto a última entrada de `sourceIPs` não é o IP do Pod nem um caminho esperado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "exec-shell-join",
+      "front": "Por que a ligação entre um registro de exec da auditoria e um alerta de shell do Falco é uma inferência?",
+      "back": "O registro de auditoria tem namespace, nome do Pod e nome do contêiner, mas nenhum ID de contêiner, então a ligação depende de nomes e horário.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "forbidden-evidence",
+      "front": "Um 403 no log de auditoria é evidência em uma investigação?",
+      "back": "Sim. Ele prova uma tentativa e a identidade por trás dela, por exemplo descoberta com um token roubado, mesmo que o RBAC a tenha bloqueado.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "miner-signals",
+      "front": "Quais sinais ligados formam um caso forte de mineração de criptomoedas?",
+      "back": "Uma carga criada por uma identidade incomum (auditoria), um binário desconhecido no contêiner dela (execução) e conexões sustentadas desse Pod a portas de pool (fluxos).",
+      "references": [
+        "https://attack.mitre.org/techniques/T1496/"
+      ]
+    },
+    {
+      "id": "kubelet-port",
+      "front": "O que sugere uma rajada de conexões de um Pod a IPs de nós na porta TCP 10250?",
+      "back": "Tentativas de alcançar a API do kubelet em cada nó, um passo de descoberta e de movimento lateral.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "imds-pivot",
+      "front": "Qual fluxo costuma preceder o abuso da API da nuvem a partir de um Pod comprometido?",
+      "back": "Uma conexão do Pod ao endereço de metadados `169.254.169.254`, seguida de chamadas com a role do nó no log de auditoria da nuvem.",
+      "references": [
+        "https://attack.mitre.org/matrices/enterprise/containers/"
+      ]
+    },
+    {
+      "id": "escape-rules",
+      "front": "Cite duas regras estáveis do Falco relevantes para a fuga de contêineres.",
+      "back": "\"Detect release_agent File Container Escapes\" e \"Debugfs Launched in Privileged Container\", ambas com a tag T1611.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/",
+        "https://attack.mitre.org/techniques/T1611/"
+      ]
+    },
+    {
+      "id": "attack-tactic",
+      "front": "No ATT&CK, qual é a diferença entre tática e técnica?",
+      "back": "Uma tática é o objetivo do adversário em um passo (por exemplo, Credential Access); uma técnica é como o objetivo é alcançado (por exemplo, T1528 Steal Application Access Token).",
+      "references": [
+        "https://attack.mitre.org/matrices/enterprise/containers/"
+      ]
+    },
+    {
+      "id": "t1609",
+      "front": "Qual técnica do ATT&CK cobre o `kubectl exec` usado para executar comandos em um contêiner?",
+      "back": "T1609 Container Administration Command, sob Execution.",
+      "references": [
+        "https://attack.mitre.org/techniques/T1609/"
+      ]
+    },
+    {
+      "id": "t1610",
+      "front": "Qual técnica do ATT&CK cobre a criação de um Pod novo para executar código do atacante?",
+      "back": "T1610 Deploy Container.",
+      "references": [
+        "https://attack.mitre.org/techniques/T1610/"
+      ]
+    },
+    {
+      "id": "t1528",
+      "front": "Qual técnica do ATT&CK cobre a leitura do token da ServiceAccount de um Pod?",
+      "back": "T1528 Steal Application Access Token. Usá-lo em outro lugar é T1550 Use Alternate Authentication Material.",
+      "references": [
+        "https://attack.mitre.org/techniques/T1528/",
+        "https://attack.mitre.org/techniques/T1550/"
+      ]
+    },
+    {
+      "id": "t1611",
+      "front": "Qual técnica do ATT&CK cobre a saída de um contêiner para o nó?",
+      "back": "T1611 Escape to Host, sob Privilege Escalation.",
+      "references": [
+        "https://attack.mitre.org/techniques/T1611/"
+      ]
+    },
+    {
+      "id": "t1496",
+      "front": "Qual técnica do ATT&CK cobre a mineração de criptomoedas em capacidade computacional roubada?",
+      "back": "T1496 Resource Hijacking, sob Impact.",
+      "references": [
+        "https://attack.mitre.org/techniques/T1496/"
+      ]
+    },
+    {
+      "id": "attack-version",
+      "front": "Por que registrar no relatório a versão do ATT&CK usada?",
+      "back": "Os nomes das táticas mudam entre as versões (a v20 divide Defense Evasion em Stealth e Defense Impairment), enquanto as ferramentas mantêm as tags antigas; os IDs de técnica são a referência estável.",
+      "references": [
+        "https://attack.mitre.org/matrices/enterprise/containers/"
+      ]
+    },
+    {
+      "id": "forged-context",
+      "front": "Qual evidência deve pesar mais que um log de aplicação quando a aplicação pode estar comprometida?",
+      "back": "Registros produzidos fora do controle do atacante: eventos de auditoria do servidor de API e eventos de sensores de execução no nível do kernel.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+        "https://falco.org/docs/concepts/event-sources/"
+      ]
+    },
+    {
+      "id": "label-backfill",
+      "front": "Por que anexar rótulos de Pod no momento da busca é um risco de correlação?",
+      "back": "Isso anexa a eventos históricos os rótulos e donos de hoje, ou até um Pod diferente com o mesmo nome. Enriqueça no momento da coleta e registre quando.",
+      "references": [
+        "https://opentelemetry.io/docs/specs/semconv/resource/k8s/"
+      ]
+    },
+    {
+      "id": "otel-keys",
+      "front": "Quais atributos Kubernetes do OpenTelemetry levam as chaves mais fortes de Pod e de contêiner?",
+      "back": "`k8s.pod.uid` e `container.id`.",
+      "references": [
+        "https://opentelemetry.io/docs/specs/semconv/resource/k8s/"
+      ]
+    },
+    {
+      "id": "two-links",
+      "front": "Qual é a regra das duas ligações para escrever 'A levou a B'?",
+      "back": "Exigir duas ligações independentes, como um identificador em comum e uma ordem coerente; uma ligação é uma pista, duas formam uma conclusão.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "coverage-silence",
+      "front": "O que precisa ser verdade para 'nenhum alerta' sustentar 'nenhuma atividade'?",
+      "back": "O sensor e o pipeline precisam ter estado executando, recebendo eventos, sem descartá-los e entregando ao armazenamento, para aquele nó e aquela janela.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/dropped-events/"
+      ]
+    }
+  ]
+}

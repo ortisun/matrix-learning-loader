@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-falco-k8s-fields-na",
+    "stem": "Um alerta do Falco mostra container.id=3ad7b26ded6d, mas k8s.pod.name=<NA> e k8s.ns.name=<NA>. Qual é o motivo mais provável?",
+    "options": [
+      {
+        "id": "host-process",
+        "text": "O processo executou no host, fora de qualquer contêiner"
+      },
+      {
+        "id": "no-labels",
+        "text": "O Pod não tem rótulos, então o Falco não lê o nome nem o namespace dele"
+      },
+      {
+        "id": "audit-missing",
+        "text": "O plugin k8saudit não está carregado, então os campos do Kubernetes ficam vazios"
+      },
+      {
+        "id": "lookup-pending",
+        "text": "A busca de metadados no socket do runtime ainda não tinha terminado"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lookup-pending",
+    "correct_feedback": "Os campos do Kubernetes vêm do socket do runtime de contêiner durante o enriquecimento, e o Falco documenta que eles podem estar indisponíveis durante atrasos de consulta. O container.id é lido dos cgroups e está sempre presente, então siga a partir dele com o crictl naquele nó.",
+    "incorrect_feedback": "Um processo do host mostraria container.id=host. Os rótulos do Pod não têm relação com k8s.pod.name, que vem de rótulos do runtime que todo contêiner do Kubernetes tem. O plugin k8saudit fornece campos de auditoria, não o enriquecimento de syscalls."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/"
+  ]
+}

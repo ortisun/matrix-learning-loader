@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-4-still-writable",
+    "stem": "Um contêiner tem readOnlyRootFilesystem: true e executa com UID 10001. Em qual caminho ele mais provavelmente ainda consegue gravar, sem nenhum volume no spec do Pod?",
+    "options": [
+      {
+        "id": "etc",
+        "text": "/etc/hostname, que o containerd monta como leitura e escrita em todo contêiner"
+      },
+      {
+        "id": "usr",
+        "text": "/usr/local/bin, que o runtime deixa gravável para instalar pacotes"
+      },
+      {
+        "id": "hosts",
+        "text": "/etc/hosts, porque o kubelet o torna gravável por qualquer ID de usuário"
+      },
+      {
+        "id": "shm",
+        "text": "/dev/shm, o tmpfs que o runtime de contêiner fornece ao Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shm",
+    "correct_feedback": "/dev/shm é uma montagem tmpfs separada que fica gravável (no containerd, em geral nosuid,nodev,noexec). É um dos motivos de raiz somente leitura não significar que nada é gravável.",
+    "incorrect_feedback": "O containerd monta /etc/hostname como somente leitura quando a raiz é somente leitura. /usr/local/bin faz parte da raiz somente leitura. A montagem de /etc/hosts é gravável, mas o arquivo é do root com modo 0644, então o UID 10001 não consegue mudá-lo."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

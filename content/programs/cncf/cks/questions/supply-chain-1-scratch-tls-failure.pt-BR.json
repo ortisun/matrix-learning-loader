@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-scratch-tls-failure",
+    "stem": "Um cliente Go estático que passou de debian:13-slim para scratch agora falha com x509: certificate signed by unknown authority ao chamar uma API pública. O que está faltando?",
+    "options": [
+      {
+        "id": "openssl",
+        "text": "A biblioteca compartilhada do OpenSSL que o Go usa para TLS"
+      },
+      {
+        "id": "tzdata",
+        "text": "Dados de fuso horário, de que o Go precisa para conferir a validade dos certificados"
+      },
+      {
+        "id": "resolv",
+        "text": "Um arquivo /etc/resolv.conf apontando para o DNS do cluster"
+      },
+      {
+        "id": "ca-bundle",
+        "text": "Um bundle de CA, como o arquivo /etc/ssl/certs/ca-certificates.crt"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ca-bundle",
+    "correct_feedback": "O crypto/x509 do Go carrega as raízes do sistema de arquivos conhecidos no Linux. O scratch não tem nenhum, então a verificação falha. Copie o bundle do estágio de build ou use o distroless static, que o inclui.",
+    "incorrect_feedback": "O Go implementa o TLS por conta própria e não usa o OpenSSL. O runtime injeta o resolv.conf, e uma falha de DNS tem outra cara. As conferências de validade usam UTC e não precisam de arquivos de fuso."
+  },
+  "references": [
+    "https://pkg.go.dev/crypto/x509",
+    "https://github.com/GoogleContainerTools/distroless"
+  ]
+}

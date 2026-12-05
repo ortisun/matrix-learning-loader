@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-hostnetwork-listener-visible",
+    "stem": "Um Pod com `hostNetwork: true` executa o node-exporter na 9100, e um Pod comum no mesmo nó executa um servidor web na 8080. Qual listener aparece no `ss -tlnp` do nó?",
+    "options": [
+      {
+        "id": "hostnet-only",
+        "text": "Só o do node-exporter, porque ele compartilha o namespace de rede do nó"
+      },
+      {
+        "id": "pod-only",
+        "text": "Só o do servidor web, porque o ss esconde os sockets de Pods hostNetwork"
+      },
+      {
+        "id": "both",
+        "text": "Os dois, porque o socket de cada contêiner é criado pelo kernel do nó"
+      },
+      {
+        "id": "neither",
+        "text": "Nenhum, porque sockets de contêineres são listados pelo crictl e não pelo ss"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hostnet-only",
+    "correct_feedback": "O ss mostra os sockets do namespace em que ele roda. O listener de um Pod hostNetwork está no namespace do nó, então é um listener do nó, alcançável nos endereços do nó. O Pod comum escuta no próprio namespace.",
+    "incorrect_feedback": "Um único kernel atende todos os namespaces, mas o ss sem `-N` ou nsenter mostra só o próprio namespace. Nada esconde sockets hostNetwork, e o crictl não lista sockets."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/network_namespaces.7.html",
+    "https://man7.org/linux/man-pages/man8/ss.8.html"
+  ]
+}

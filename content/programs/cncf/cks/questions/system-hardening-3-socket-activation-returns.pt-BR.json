@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-socket-activation-returns",
+    "stem": "Você mata o processo que escuta na porta 23, mas um minuto depois o `ss -tlnp` mostra a porta 23 de novo, pertencente ao `systemd` (PID 1). O que está acontecendo, e o que resolve?",
+    "options": [
+      {
+        "id": "socket-unit",
+        "text": "Uma socket unit segura a porta; pare e desative tanto o .socket quanto o .service"
+      },
+      {
+        "id": "restart-always",
+        "text": "O serviço tem Restart=always; defina Restart=no em um drop-in e mate-o de novo"
+      },
+      {
+        "id": "cron",
+        "text": "Um job do cron reinicia o daemon; remova a entrada do crontab e reinicie o nó"
+      },
+      {
+        "id": "time-wait",
+        "text": "O kernel mantém a porta em TIME_WAIT; espere o temporizador expirar e confira de novo"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "socket-unit",
+    "correct_feedback": "Com ativação por socket, o próprio systemd é dono do socket de escuta e inicia o serviço na primeira conexão. Matar o serviço deixa o socket aberto. `systemctl disable --now telnet.socket`, junto com o serviço, o fecha de vez.",
+    "incorrect_feedback": "Restart=always reiniciaria o daemon com o próprio nome, sem deixar o PID 1 escutando. Um reinício pelo cron também mostraria o daemon. TIME_WAIT vale para conexões encerradas, não para sockets de escuta."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html",
+    "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+  ]
+}

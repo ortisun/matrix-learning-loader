@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title desc">
+  <title id="title">How ImagePolicyWebhook connects the API server to an image scanner</title>
+  <desc id="desc">The kube-apiserver static Pod manifest enables the ImagePolicyWebhook plugin and points --admission-control-config-file at an AdmissionConfiguration. That file names the plugin and its imagePolicy settings: kubeConfigFile, allowTTL, denyTTL, retryBackoff and defaultAllow. The kubeconfig's cluster entry is the HTTPS address and CA of the scanner backend; its user entry is the client certificate the API server presents. All of these files live in a host directory that must be mounted into the API server Pod. On each Pod create, the API server posts an ImageReview listing every container image and the Pod's image-policy annotations. The backend answers status.allowed true or false with a reason. If the backend is unreachable, defaultAllow decides: false rejects the Pod, true admits it.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="30" y="20" width="440" height="330" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="46" y="44" font-weight="700">Control plane node</text>
+    <text x="46" y="64" font-size="13" fill="#6b7280">host directory, mounted into the static Pod</text>
+
+    <rect x="46" y="78" width="408" height="78" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="60" y="100" font-size="13" font-weight="700">/etc/kubernetes/manifests/kube-apiserver.yaml</text>
+    <text x="60" y="122" font-size="13" font-family="ui-monospace, monospace">--enable-admission-plugins=…,ImagePolicyWebhook</text>
+    <text x="60" y="142" font-size="13" font-family="ui-monospace, monospace">--admission-control-config-file=…/admission.yaml</text>
+
+    <path d="M240 156 L240 176" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="46" y="180" width="408" height="74" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="60" y="202" font-size="13" font-weight="700">AdmissionConfiguration · imagePolicy</text>
+    <text x="60" y="222" font-size="13" font-family="ui-monospace, monospace">kubeConfigFile  allowTTL  denyTTL</text>
+    <text x="60" y="242" font-size="13" font-family="ui-monospace, monospace">retryBackoff    defaultAllow: false</text>
+
+    <path d="M240 254 L240 274" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="46" y="278" width="408" height="62" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="60" y="300" font-size="13" font-weight="700">kubeconfig for the backend</text>
+    <text x="60" y="320" font-size="13" fill="#6b7280">cluster: server https://… + CA · user: client cert/key</text>
+
+    <rect x="520" y="78" width="350" height="96" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="536" y="104" font-weight="700">kube-apiserver</text>
+    <text x="536" y="126" font-size="13" fill="#6b7280">runs the plugin on Pod CREATE after</text>
+    <text x="536" y="144" font-size="13" fill="#6b7280">authentication and authorization,</text>
+    <text x="536" y="162" font-size="13" fill="#6b7280">caching answers for the TTLs</text>
+
+    <path d="M454 117 L516 117" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="520" y="254" width="350" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="536" y="280" font-weight="700">Scanner backend (HTTPS only)</text>
+    <text x="536" y="302" font-size="13" fill="#6b7280">looks up or runs a scan for each</text>
+    <text x="536" y="320" font-size="13" fill="#6b7280">image and applies its own policy,</text>
+    <text x="536" y="338" font-size="13" fill="#6b7280">for example no CRITICAL with a fix</text>
+
+    <path d="M640 174 L640 250" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="566" y="208" font-size="13" font-family="ui-monospace, monospace">ImageReview</text>
+    <text x="566" y="226" font-size="13" fill="#6b7280">images, annotations,</text>
+    <text x="566" y="244" font-size="13" fill="#6b7280">namespace</text>
+    <path d="M760 250 L760 178" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="772" y="208" font-size="13" font-family="ui-monospace, monospace">status</text>
+    <text x="772" y="226" font-size="13" fill="#6b7280">allowed,</text>
+    <text x="772" y="244" font-size="13" fill="#6b7280">reason</text>
+
+    <rect x="30" y="384" width="270" height="92" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="46" y="410" font-weight="700" fill="#0f8a6a">allowed: true</text>
+    <text x="46" y="432" font-size="13" fill="#6b7280">the Pod is admitted and the</text>
+    <text x="46" y="450" font-size="13" fill="#6b7280">answer is cached for allowTTL</text>
+    <text x="46" y="468" font-size="13" fill="#6b7280">seconds</text>
+
+    <rect x="315" y="384" width="270" height="92" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="331" y="410" font-weight="700" fill="#c2410c">allowed: false</text>
+    <text x="331" y="432" font-size="13" fill="#6b7280">kubectl shows a Forbidden error</text>
+    <text x="331" y="450" font-size="13" fill="#6b7280">with the backend's reason;</text>
+    <text x="331" y="468" font-size="13" fill="#6b7280">cached for denyTTL seconds</text>
+
+    <rect x="600" y="384" width="270" height="92" rx="10" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="616" y="410" font-weight="700">backend unreachable</text>
+    <text x="616" y="432" font-size="13" fill="#6b7280">defaultAllow: false rejects</text>
+    <text x="616" y="450" font-size="13" fill="#6b7280">(fail closed); true admits</text>
+    <text x="616" y="468" font-size="13" fill="#6b7280">every image (fail open)</text>
+
+    <rect x="30" y="500" width="840" height="78" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="46" y="526" font-weight="700">Most common exam mistakes</text>
+    <text x="46" y="548" font-size="13" fill="#6b7280">paths in the flags are paths inside the API server container, so the host directory needs a hostPath volume and mount;</text>
+    <text x="46" y="566" font-size="13" fill="#6b7280">the task asks for deny-by-default and the config still says defaultAllow: true</text>
+  </g>
+</svg>

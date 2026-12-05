@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" role="img" aria-labelledby="title desc">
+  <title id="title">What a container with a read-only root filesystem can still write</title>
+  <desc id="desc">The container's root is an overlay of read-only image layers and a per-container upper layer, mounted read-only. Separate mounts keep their own modes: emptyDir volumes are writable, ConfigMap volumes are read-only, the runtime /dev/shm is writable and usually not executable, and the kubelet-managed /etc/hosts is a writable mount owned by root.</desc>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="40" y="34" font-weight="700" font-size="16">Mount table of one container: securityContext.readOnlyRootFilesystem: true</text>
+    <text x="40" y="58" font-size="13" fill="#6b7280">Each path is its own mount with its own flags. The root flag changes only the first row.</text>
+
+    <text x="56" y="92" font-size="13" font-weight="700" fill="#6b7280">PATH IN THE CONTAINER</text>
+    <text x="300" y="92" font-size="13" font-weight="700" fill="#6b7280">WHERE IT COMES FROM</text>
+    <text x="760" y="92" font-size="13" font-weight="700" fill="#6b7280">MODE</text>
+
+    <rect x="40" y="104" width="800" height="64" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="56" y="132" font-weight="700">/</text>
+    <text x="56" y="154" font-size="13" fill="#6b7280">/usr/bin, /etc, /var, /tmp ...</text>
+    <text x="300" y="132">overlay: image layers (lowerdir, by digest)</text>
+    <text x="300" y="154" font-size="13" fill="#6b7280">+ this container's upperdir; writes fail with EROFS</text>
+    <rect x="748" y="118" width="76" height="30" rx="15" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="786" y="138" text-anchor="middle" font-weight="700" fill="#c2410c">ro</text>
+
+    <rect x="40" y="178" width="800" height="56" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="56" y="212" font-weight="700">/tmp</text>
+    <text x="300" y="202">emptyDir on node disk, sizeLimit: 16Mi</text>
+    <text x="300" y="222" font-size="13" fill="#6b7280">survives container restarts, deleted with the Pod</text>
+    <rect x="748" y="191" width="76" height="30" rx="15" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="786" y="211" text-anchor="middle" font-weight="700" fill="#0f8a6a">rw</text>
+
+    <rect x="40" y="244" width="800" height="56" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="56" y="278" font-weight="700">/var/cache/app</text>
+    <text x="300" y="268">emptyDir medium: Memory (tmpfs)</text>
+    <text x="300" y="288" font-size="13" fill="#6b7280">files count against the container's memory limit</text>
+    <rect x="748" y="257" width="76" height="30" rx="15" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="786" y="277" text-anchor="middle" font-weight="700" fill="#0f8a6a">rw</text>
+
+    <rect x="40" y="310" width="800" height="56" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="56" y="344" font-weight="700">/srv/www</text>
+    <text x="300" y="334">configMap volume (immutable: true)</text>
+    <text x="300" y="354" font-size="13" fill="#6b7280">always mounted read-only; content fixed in the API</text>
+    <rect x="748" y="323" width="76" height="30" rx="15" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="786" y="343" text-anchor="middle" font-weight="700" fill="#2f6fde">ro</text>
+
+    <rect x="40" y="376" width="800" height="56" rx="8" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="56" y="410" font-weight="700">/dev/shm</text>
+    <text x="300" y="400">tmpfs from the container runtime</text>
+    <text x="300" y="420" font-size="13" fill="#6b7280">on containerd usually nosuid, nodev, noexec</text>
+    <rect x="724" y="389" width="104" height="30" rx="15" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="776" y="409" text-anchor="middle" font-weight="700" fill="#6b7280">rw, noexec</text>
+
+    <rect x="40" y="442" width="800" height="48" rx="8" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="56" y="472" font-weight="700">/etc/hosts</text>
+    <text x="300" y="472">kubelet-managed file, mounted read-write, owned by root</text>
+    <rect x="748" y="451" width="76" height="30" rx="15" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="786" y="471" text-anchor="middle" font-weight="700" fill="#6b7280">rw</text>
+  </g>
+</svg>

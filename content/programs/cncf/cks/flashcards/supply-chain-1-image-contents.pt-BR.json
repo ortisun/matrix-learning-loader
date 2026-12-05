@@ -1,0 +1,364 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "deck": "supply-chain-1-image-contents",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Imagens mínimas: camadas, bases, builds estáticos e segredos",
+  "cards": [
+    {
+      "id": "image-parts",
+      "front": "Quais quatro tipos de objeto compõem uma imagem OCI?",
+      "back": "Um índice de imagem (uma entrada por plataforma), um manifesto de imagem por plataforma, um blob de config (User, Entrypoint, Cmd, Env, histórico) e uma lista ordenada de tarballs de camadas, todos endereçados por digest SHA-256.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/image-index.md",
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "layer-definition",
+      "front": "O que é uma camada de imagem?",
+      "back": "Um arquivo tar, em geral comprimido com gzip ou zstd, que registra os arquivos que um passo de build acrescentou, mudou ou removeu em relação às camadas abaixo dele.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "whiteout-name",
+      "front": "Como uma camada OCI registra que um arquivo de uma camada inferior foi apagado?",
+      "back": "Com um whiteout: uma entrada vazia chamada `.wh.` mais o nome do arquivo apagado, no mesmo diretório, por exemplo `tmp/.wh.deploy.key`.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "opaque-whiteout",
+      "front": "O que a entrada `.wh..wh..opq` dentro de um diretório significa?",
+      "back": "É um whiteout opaco: tudo o que as camadas inferiores puseram naquele diretório fica escondido no sistema de arquivos combinado.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "delete-not-erase",
+      "front": "Por que `RUN rm secret.txt` não remove um segredo que um `COPY` anterior acrescentou?",
+      "back": "As camadas são imutáveis. O `rm` acrescenta um whiteout em uma camada nova, que esconde o arquivo na visão combinada, enquanto a camada anterior ainda contém os bytes dele e vai junto com a imagem.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md",
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "same-run-cleanup",
+      "front": "Onde a limpeza do cache de pacotes precisa acontecer para de fato encolher uma imagem?",
+      "back": "Na mesma instrução `RUN` que criou os arquivos, por exemplo `apt-get install ... && rm -rf /var/lib/apt/lists/*`.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "apk-no-cache",
+      "front": "Qual flag do `apk` evita deixar o cache do índice de pacotes em uma camada do Alpine?",
+      "back": "`apk add --no-cache PACKAGE`.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "layer-instructions",
+      "front": "Quais instruções do Dockerfile criam camadas de sistema de arquivos?",
+      "back": "`RUN`, `COPY` e `ADD`. Instruções como `ENV`, `USER`, `CMD`, `ENTRYPOINT`, `LABEL` e `EXPOSE` só mudam a config e acrescentam uma entrada de histórico com `empty_layer`.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/",
+        "https://github.com/opencontainers/image-spec/blob/main/config.md"
+      ]
+    },
+    {
+      "id": "multi-stage-final",
+      "front": "Em um Dockerfile multiestágio, qual estágio vira a imagem?",
+      "back": "O último estágio, a menos que `docker build --target NAME` escolha outro. Os estágios anteriores só existem no builder.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/"
+      ]
+    },
+    {
+      "id": "copy-from",
+      "front": "O que exatamente `COPY --from=build /out/app /app` leva para o estágio final?",
+      "back": "Só o caminho nomeado, `/out/app`, do estágio chamado `build`. Nenhum outro arquivo, camada ou entrada de histórico daquele estágio chega à imagem final.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/"
+      ]
+    },
+    {
+      "id": "from-build-trap",
+      "front": "Por que `FROM build AS final` seguido de `RUN rm -rf /usr/local/go` não é uma redução de verdade?",
+      "back": "O estágio final herda todas as camadas do estágio de build; a remoção só acrescenta whiteouts. Comece o estágio final de uma base mínima nova e copie o artefato.",
+      "references": [
+        "https://docs.docker.com/build/building/multi-stage/",
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "dockerignore-scope",
+      "front": "O que o `.dockerignore` controla?",
+      "back": "Quais arquivos do diretório local são enviados ao builder como contexto do build. Ele não remove arquivos que vêm de uma imagem base ou que um passo `RUN` cria.",
+      "references": [
+        "https://docs.docker.com/build/concepts/context/"
+      ]
+    },
+    {
+      "id": "cache-mount",
+      "front": "O conteúdo de `RUN --mount=type=cache,target=/root/.cache/go-build` fica guardado na imagem?",
+      "back": "Não. Os cache mounts vivem no armazenamento do builder entre os builds e só ficam montados enquanto aquele `RUN` executa.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "default-shell",
+      "front": "Qual é o `SHELL` padrão das instruções na forma shell no Linux?",
+      "back": "`[\"/bin/sh\", \"-c\"]`. Todo `RUN`, `CMD` ou `ENTRYPOINT` na forma shell depende em silêncio de `/bin/sh`.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "exec-form",
+      "front": "Escreva um `ENTRYPOINT` que funcione em uma imagem sem shell.",
+      "back": "Na forma exec: `ENTRYPOINT [\"/app\"]`, opcionalmente com `CMD [\"--listen\", \":8080\"]` para os argumentos padrão.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "static-vs-dynamic",
+      "front": "Do que o kernel precisa para iniciar um executável ELF vinculado dinamicamente?",
+      "back": "Do interpretador citado no binário, o loader dinâmico `ld.so` (por exemplo, `/lib64/ld-linux-x86-64.so.2` com a glibc), que então carrega as bibliotecas compartilhadas que o binário lista.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ld.so.8.html"
+      ]
+    },
+    {
+      "id": "enoent-loader",
+      "front": "Um contêiner imprime `exec /app: no such file or directory`, embora `/app` exista. Qual é a causa mais provável?",
+      "back": "`/app` é vinculado dinamicamente, e o loader dele falta na imagem (comum no `scratch`, no distroless static e no Alpine). Confira com `file /app`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ld.so.8.html"
+      ]
+    },
+    {
+      "id": "ldd-static",
+      "front": "O que `ldd ./app` imprime para um executável vinculado estaticamente?",
+      "back": "`not a dynamic executable`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/ldd.1.html"
+      ]
+    },
+    {
+      "id": "file-check",
+      "front": "Qual comando mostra a arquitetura de um binário ELF e se ele é vinculado estaticamente?",
+      "back": "`file ./app`, por exemplo `ELF 64-bit LSB executable, x86-64, ... statically linked`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/ldd.1.html"
+      ]
+    },
+    {
+      "id": "cgo-default",
+      "front": "Quando o cgo vem ligado por padrão nos builds Go?",
+      "back": "Em builds nativos em que se espera que ele funcione. Vem desligado por padrão na compilação cruzada ou quando nenhum compilador C é encontrado.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "cgo-off",
+      "front": "Qual configuração dá um binário estático para um programa em Go puro?",
+      "back": "`CGO_ENABLED=0 go build ...`. Pacotes como `net` e `os/user` passam a usar as implementações em Go puro.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "go-version-m",
+      "front": "Como você lê as configurações de build de um binário Go existente?",
+      "back": "`go version -m ./app`. Ele lista as versões dos módulos e configurações como `build CGO_ENABLED=0`.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "ldflags-sw",
+      "front": "O que as flags de linker `-s -w` do Go removem?",
+      "back": "`-s` omite a tabela de símbolos, e `-w` omite as informações de depuração DWARF, deixando o binário menor. O modo de vinculação não muda.",
+      "references": [
+        "https://pkg.go.dev/cmd/cgo"
+      ]
+    },
+    {
+      "id": "tzdata-embed",
+      "front": "Como um programa Go consegue carregar fusos horários nomeados no `scratch`?",
+      "back": "Importe o pacote `time/tzdata` ou compile com `-tags timetzdata`, o que embute os dados de fuso no binário (cerca de 450 KB).",
+      "references": [
+        "https://pkg.go.dev/time/tzdata"
+      ]
+    },
+    {
+      "id": "ca-bundle",
+      "front": "Por que um cliente HTTPS Go estático no `scratch` falha com `x509: certificate signed by unknown authority`?",
+      "back": "O `scratch` não tem bundle de CA. Copie `/etc/ssl/certs/ca-certificates.crt` do estágio de build ou use o distroless static, que o inclui.",
+      "references": [
+        "https://pkg.go.dev/crypto/x509",
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "musl-glibc",
+      "front": "Por que um binário construído no Debian pode falhar no Alpine?",
+      "back": "O Alpine usa a musl libc. Um binário glibc vinculado dinamicamente cita o loader da glibc, que o Alpine não tem, então não consegue iniciar.",
+      "references": [
+        "https://wiki.musl-libc.org/functional-differences-from-glibc.html"
+      ]
+    },
+    {
+      "id": "static-glibc-nss",
+      "front": "Por que vincular a glibc estaticamente é arriscado em programas que resolvem usuários ou hosts?",
+      "back": "O NSS da glibc carrega módulos compartilhados na execução, o que um binário estático não suporta por completo. Use a musl ou um runtime baseado em glibc, como os distroless `cc` ou `base`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/ldd.1.html",
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "scratch",
+      "front": "O que `FROM scratch` contém?",
+      "back": "Nada. É um nome reservado para um ponto de partida vazio; você mesmo copia o binário, os certificados de CA, os dados de fuso e qualquer entrada de passwd.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "distroless-static",
+      "front": "O que `gcr.io/distroless/static-debian13` contém?",
+      "back": "Certificados de CA, dados de fuso horário, um arquivo passwd com `root`, `nobody` e `nonroot`, e metadados de pacotes Debian. Nenhum shell, nenhum gerenciador de pacotes, nenhuma libc.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-tags",
+      "front": "Quais tags cada imagem distroless publica?",
+      "back": "`latest`, `nonroot`, `debug` e `debug-nonroot`.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-nonroot-uid",
+      "front": "Com qual usuário uma imagem distroless `nonroot` executa?",
+      "back": "UID 65532 (chamado `nonroot` no arquivo passwd dela); a config guarda o número. A tag `latest` executa como UID 0.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-debug",
+      "front": "O que uma tag `debug` do distroless acrescenta?",
+      "back": "Um shell do BusyBox em `/busybox/sh`, definido como entrypoint. Use-a no desenvolvimento, não na produção.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-variants",
+      "front": "Em que diferem os distroless `static`, `base` e `cc`?",
+      "back": "O `static` não tem libc; o `base` acrescenta a glibc e o OpenSSL; o `cc` acrescenta as bibliotecas de execução do GCC (`libgcc`, `libstdc++`). As imagens de linguagem acrescentam um runtime por cima.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    },
+    {
+      "id": "distroless-scannable",
+      "front": "Como os scanners conseguem listar os pacotes de uma imagem distroless sem o dpkg?",
+      "back": "O distroless mantém arquivos de status por pacote em `/var/lib/dpkg/status.d/`, que os scanners leem.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless",
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/target/container_image.md"
+      ]
+    },
+    {
+      "id": "alpine-contents",
+      "front": "O que o Alpine mantém que uma imagem distroless não mantém?",
+      "back": "O BusyBox (um shell mais applets como `wget` e `nc`) e o gerenciador de pacotes `apk`, sobre a musl.",
+      "references": [
+        "https://wiki.musl-libc.org/functional-differences-from-glibc.html"
+      ]
+    },
+    {
+      "id": "hardened-images",
+      "front": "O que define imagens mínimas endurecidas como as da Chainguard?",
+      "back": "Pacotes só de execução construídos pelo fornecedor (Wolfi, na Chainguard), rebuilds frequentes, padrões não root (UID 65532 no `static`), mais SBOMs e assinaturas publicados.",
+      "references": [
+        "https://edu.chainguard.dev/chainguard/chainguard-images/overview/"
+      ]
+    },
+    {
+      "id": "arg-history",
+      "front": "Por que argumentos de build nunca devem carregar credenciais?",
+      "back": "Um argumento de build usado por `RUN` fica registrado no texto `created_by` do histórico desse passo, visível com `docker history --no-trunc` para qualquer um que consiga baixar a imagem.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/",
+        "https://docs.docker.com/reference/cli/docker/image/history/"
+      ]
+    },
+    {
+      "id": "env-config",
+      "front": "Onde fica guardado um valor definido com `ENV`?",
+      "back": "Em texto claro no array `Env` da config da imagem, publicada com a imagem, e no ambiente de todo contêiner.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/config.md",
+        "https://docs.docker.com/reference/cli/docker/image/inspect/"
+      ]
+    },
+    {
+      "id": "secret-mount",
+      "front": "Como você usa uma credencial durante um build sem guardá-la em uma camada?",
+      "back": "`RUN --mount=type=secret,id=NAME ...` no Dockerfile e `docker build --secret id=NAME,src=FILE` (ou `env=VAR`).",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "secret-path",
+      "front": "Onde um secret mount aparece quando nenhum `target` ou `env` é dado?",
+      "back": "Como um arquivo em `/run/secrets/<id>`, só durante aquela instrução `RUN`.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "ssh-mount",
+      "front": "Como você busca dependências Git privadas por SSH em um build sem copiar uma chave?",
+      "back": "`docker build --ssh default` mais `RUN --mount=type=ssh ...`, que encaminha o agente SSH para aquele único passo.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "leak-rotation",
+      "front": "Um token foi enviado dentro de uma camada de imagem. Qual é a remediação exigida?",
+      "back": "Revogá-lo e rotacioná-lo. Apagar a tag, reconstruir ou tornar o repositório privado não recolhe as cópias já baixadas.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "living-off-land",
+      "front": "O que é viver do que o ambiente oferece, e como as imagens mínimas combatem isso?",
+      "back": "São atacantes usando ferramentas que já estão no sistema comprometido (shell, curl, gerenciador de pacotes). Tirar essas ferramentas da imagem de execução elimina os próximos passos mais fáceis depois de um exploit.",
+      "references": [
+        "https://github.com/GoogleContainerTools/distroless"
+      ]
+    }
+  ]
+}

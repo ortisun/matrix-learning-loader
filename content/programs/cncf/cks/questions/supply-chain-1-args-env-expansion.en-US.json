@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-args-env-expansion",
+    "stem": "The old image used CMD app --port $PORT to read the port from the environment. In distroless there is no shell. How do you keep the port configurable from the Pod spec?",
+    "options": [
+      {
+        "id": "k8s-expansion",
+        "text": "Set args: [\"--port\", \"$(PORT)\"]; the kubelet expands it from env"
+      },
+      {
+        "id": "configmap",
+        "text": "Mount a ConfigMap as /bin/sh so the old shell form still works"
+      },
+      {
+        "id": "entrypoint-env",
+        "text": "Use ENTRYPOINT [\"/app\", \"--port\", \"$PORT\"]; exec form expands it"
+      },
+      {
+        "id": "downward",
+        "text": "Use the downward API to inject the shell into the container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "k8s-expansion",
+    "correct_feedback": "Kubernetes substitutes $(VAR_NAME) in command and args from the container's environment before starting the process, without a shell.",
+    "incorrect_feedback": "Exec form passes $PORT literally because no shell expands it. A ConfigMap cannot supply an executable shell sensibly, and the downward API exposes Pod fields, not programs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-proc-root-denied",
+    "stem": "Em um contêiner efêmero do BusyBox iniciado com --profile=restricted e --target=app, o ps mostra a app como PID 1, mas ls /proc/1/root falha com permission denied. O Pod não define runAsUser, e a imagem executa como 65532; o depurador executa como 1000 via --custom. Por quê?",
+    "options": [
+      {
+        "id": "ptrace-check",
+        "text": "Ler /proc/1/root exige uma conferência de acesso ptrace: mesmo UID ou CAP_SYS_PTRACE"
+      },
+      {
+        "id": "readonly",
+        "text": "O sistema de arquivos raiz da app é somente leitura, o que o esconde de outros contêineres"
+      },
+      {
+        "id": "no-target",
+        "text": "--target só compartilha os IDs de processo; os arquivos nunca são alcançáveis por ele"
+      },
+      {
+        "id": "seccomp",
+        "text": "O seccomp RuntimeDefault bloqueia todo acesso a /proc em contêineres de depuração"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ptrace-check",
+    "correct_feedback": "O acesso a proc_pid_root é governado por uma conferência de modo de acesso ptrace. Com UIDs diferentes e sem CAP_SYS_PTRACE, ela falha. Executar o depurador como 65532 faz a conferência passar.",
+    "incorrect_feedback": "Uma raiz somente leitura ainda permite a leitura. O RuntimeDefault não bloqueia leituras em /proc. Os arquivos são alcançáveis por /proc/<pid>/root quando a conferência de acesso passa."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man5/proc_pid_root.5.html",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+  ]
+}

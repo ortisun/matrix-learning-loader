@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-exit-code-error-ambiguity",
+    "stem": "A gate script treats `trivy image --exit-code 1 IMAGE` returning 1 as \"vulnerable\" and anything else as \"clean\". One night the registry is unreachable. What happens, and what is the robust fix?",
+    "options": [
+      {
+        "id": "error-zero",
+        "text": "Trivy exits 0 on errors; add `--exit-on-eol 1` so the unreachable image is reported as a failure"
+      },
+      {
+        "id": "error-two",
+        "text": "Trivy exits 2 on errors; treat 2 as a warning and allow the deployment after a manual review"
+      },
+      {
+        "id": "error-retry",
+        "text": "Trivy retries until the registry answers; add `--timeout 0` so the scan never gives up waiting"
+      },
+      {
+        "id": "error-one",
+        "text": "Trivy also exits 1 on errors; use a distinct `--exit-code` such as 3 and fail on any non-zero code"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "error-one",
+    "correct_feedback": "Fatal errors such as a failed pull end with exit code 1, the same value many teams pass to `--exit-code`. Choosing a distinctive findings code tells the two cases apart, and failing on every non-zero code keeps the gate closed when the scan did not run.",
+    "incorrect_feedback": "Trivy does not exit 0 or 2 on errors, `--exit-on-eol` concerns end-of-life operating systems, and there is no endless retry: `--timeout` bounds the run (5 minutes by default) rather than making it wait forever."
+  },
+  "references": [
+    "https://trivy.dev/docs/latest/guide/configuration/others/"
+  ]
+}

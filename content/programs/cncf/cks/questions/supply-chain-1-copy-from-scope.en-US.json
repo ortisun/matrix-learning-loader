@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-copy-from-scope",
+    "stem": "A final stage contains only COPY --from=build /out/app /app on top of distroless static. The build stage also ran git clone with a deploy key passed as a secret mount and wrote test fixtures to /out/fixtures. What does the final image contain from the build stage?",
+    "options": [
+      {
+        "id": "app-only",
+        "text": "Only /app; nothing else from the build stage is in any final layer"
+      },
+      {
+        "id": "key",
+        "text": "/app and the deploy key, because secret mounts persist across stages"
+      },
+      {
+        "id": "git",
+        "text": "/app plus the cloned .git history, which BuildKit keeps for provenance"
+      },
+      {
+        "id": "fixtures",
+        "text": "/app and /out/fixtures, because COPY --from copies the parent folder"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "app-only",
+    "correct_feedback": "COPY --from transfers exactly the paths it names. The rest of the build stage, including other outputs and anything a secret mount exposed during a RUN, never becomes part of the final image.",
+    "incorrect_feedback": "Naming a file copies that file, not its directory. BuildKit does not add .git to images, and a secret mount exists only during the RUN that declares it."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/",
+    "https://docs.docker.com/build/building/secrets/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-localhost-nodeports",
+    "stem": "In iptables mode, kube-proxy's legacy support for NodePorts on 127.0.0.1 enables the route_localnet sysctl, which played a part in CVE-2020-8558. Which setting turns that legacy behaviour off?",
+    "options": [
+      {
+        "id": "localhost-false",
+        "text": "`iptables.localhostNodePorts: false` in the KubeProxyConfiguration"
+      },
+      {
+        "id": "healthz",
+        "text": "`healthzBindAddress: 127.0.0.1:10256` in the KubeProxyConfiguration"
+      },
+      {
+        "id": "metrics",
+        "text": "`metricsBindAddress: 0.0.0.0:10249` in the KubeProxyConfiguration"
+      },
+      {
+        "id": "range",
+        "text": "`--service-node-port-range=1-1023` on the kube-apiserver command line"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "localhost-false",
+    "correct_feedback": "`iptables.localhostNodePorts` (flag `--iptables-localhost-nodeports`) defaults to true in iptables mode. Setting it to false stops serving NodePorts on loopback, which removes the need for route_localnet.",
+    "incorrect_feedback": "Health and metrics bind addresses do not change how NodePorts are routed, and the NodePort range has nothing to do with loopback; ports below 1024 would also collide with system services."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/",
+    "https://github.com/kubernetes/kubernetes/issues/92315"
+  ]
+}

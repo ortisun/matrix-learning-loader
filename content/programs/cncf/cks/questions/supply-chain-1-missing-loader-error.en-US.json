@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-missing-loader-error",
+    "stem": "A Go service built in golang:1.27 is copied into gcr.io/distroless/static-debian13. The container exits at once with exec /app: no such file or directory, although a layer listing shows /app with mode 755. Rebuilding with which change is the direct fix?",
+    "options": [
+      {
+        "id": "cgo-off",
+        "text": "CGO_ENABLED=0 so the binary no longer needs the glibc dynamic loader"
+      },
+      {
+        "id": "workdir",
+        "text": "WORKDIR / so that the relative path /app resolves inside the image"
+      },
+      {
+        "id": "chmod",
+        "text": "COPY --chmod=755 so the kernel can find the executable bit on /app"
+      },
+      {
+        "id": "user-root",
+        "text": "USER 0:0 so the process can read /app, which is owned by root in the copied layer"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cgo-off",
+    "correct_feedback": "With cgo enabled the binary is dynamically linked and names /lib64/ld-linux-x86-64.so.2 as its interpreter. distroless static has no glibc loader, so execve returns ENOENT, which the runtime prints as no such file or directory.",
+    "incorrect_feedback": "A missing execute bit gives permission denied, not ENOENT. /app is an absolute path, so WORKDIR does not matter. Root-owned files with mode 755 are readable by non-root users."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/ld.so.8.html",
+    "https://pkg.go.dev/cmd/cgo"
+  ]
+}

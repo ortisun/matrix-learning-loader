@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-etcd-metrics-loopback",
+    "stem": "O kubeadm inicia o etcd com `--listen-metrics-urls=http://127.0.0.1:2381`. Por que esse listener deve ficar no loopback?",
+    "options": [
+      {
+        "id": "plain-http",
+        "text": "Ele serve HTTP simples sem certificados de cliente, e as probes só precisam dele localmente"
+      },
+      {
+        "id": "peer",
+        "text": "É a porta de pares, e expô-la deixaria atacantes entrarem no cluster etcd"
+      },
+      {
+        "id": "writes",
+        "text": "Ele aceita gravações de chaves sem TLS, então qualquer cliente poderia mudar o estado"
+      },
+      {
+        "id": "apiserver",
+        "text": "O kube-apiserver lê os dados do cluster por esse listener, então movê-lo quebraria o servidor de API"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "plain-http",
+    "correct_feedback": "A URL de métricas serve `/metrics` e os endpoints de saúde por HTTP sem autenticação. O kubelet a consulta em 127.0.0.1, então nada precisa dela na rede.",
+    "incorrect_feedback": "A porta de pares é a 2380, o listener de métricas não serve API de chave-valor, e o servidor de API lê pela porta de cliente 2379."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.5/op-guide/configuration/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+  ]
+}

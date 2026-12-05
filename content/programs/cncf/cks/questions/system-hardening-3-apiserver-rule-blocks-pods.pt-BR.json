@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-apiserver-rule-blocks-pods",
+    "stem": "Depois que você restringe a TCP 6443 do plano de controle à sub-rede de nós 10.0.0.0/24, Pods que chamam o servidor de API por `kubernetes.default.svc` começam a falhar. Por quê?",
+    "options": [
+      {
+        "id": "pod-source",
+        "text": "Os pacotes podem chegar com endereços de origem de Pods"
+      },
+      {
+        "id": "loopback",
+        "text": "O Service kubernetes resolve para o endereço de loopback do servidor de API"
+      },
+      {
+        "id": "port-443",
+        "text": "Os Pods se conectam à porta 443, que a nova regra bloqueia implicitamente"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "O kube-proxy para de programar Services porque usa a rede do host"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-source",
+    "correct_feedback": "O kube-proxy reescreve o Service kubernetes para o endereço anunciado do servidor de API e a porta 6443, geralmente sem mudar a origem, então os pacotes vêm do CIDR de Pods. Libere o CIDR de Pods para a 6443.",
+    "incorrect_feedback": "O Service aponta para o endereço anunciado, não para o loopback. A porta 443 é a porta do Service, reescrita para 6443 antes de o pacote chegar ao plano de controle. O kube-proxy se conecta a partir do endereço do nó, que a regra permite."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

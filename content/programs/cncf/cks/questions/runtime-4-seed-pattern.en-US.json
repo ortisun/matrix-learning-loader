@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-4-seed-pattern",
+    "stem": "An application insists on writing into /etc/app, which also contains files shipped in the image. Which pattern keeps the root read-only and the app working?",
+    "options": [
+      {
+        "id": "exec",
+        "text": "Run kubectl exec after start to chmod /etc/app to 0777 in each replica"
+      },
+      {
+        "id": "priv",
+        "text": "Run only that container privileged so it can remount /etc/app read-write"
+      },
+      {
+        "id": "seed",
+        "text": "An init container copies /etc/app into an emptyDir that the app mounts at /etc/app"
+      },
+      {
+        "id": "subpath",
+        "text": "Mount the image's own /etc/app back onto itself using subPath with readOnly: false"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "seed",
+    "correct_feedback": "The init container copies the image's files into the emptyDir, and the main container mounts the seeded volume at the original path, so the directory is writable without a writable root.",
+    "incorrect_feedback": "chmod on a read-only root fails and is drift anyway. Privileged containers defeat the purpose and violate Pod Security. A volume cannot be built from the image's own directory."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

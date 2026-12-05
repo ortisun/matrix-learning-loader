@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-ss-process-column",
+    "stem": "You run `ss -tlnp` without sudo, and most lines have an empty Process column. What is the most likely reason?",
+    "options": [
+      {
+        "id": "needs-root",
+        "text": "Without root, ss cannot read other users' file descriptors to match sockets to processes"
+      },
+      {
+        "id": "containers",
+        "text": "The sockets belong to container processes, which ss can never attribute to any PID"
+      },
+      {
+        "id": "udp-only",
+        "text": "The `-p` flag reports owners only for UDP sockets; TCP needs `-e` added to it"
+      },
+      {
+        "id": "socket-units",
+        "text": "The listeners are held by systemd socket units, which ss shows with no owner"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "needs-root",
+    "correct_feedback": "ss finds a socket's owner by scanning `/proc/<pid>/fd`. An unprivileged user can read only their own processes' descriptors, so sockets of root daemons show no process. Run it with sudo.",
+    "incorrect_feedback": "Container processes are ordinary host processes and appear with their PID. `-p` works for TCP. A socket held by a systemd socket unit is shown as owned by systemd, PID 1."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/ss.8.html",
+    "https://man7.org/linux/man-pages/man5/proc.5.html"
+  ]
+}

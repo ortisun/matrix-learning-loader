@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-4-jq-query",
+    "stem": "Which query lists every container and init container in the cluster whose root filesystem is not read-only, including those that omit the field?",
+    "options": [
+      {
+        "id": "filter",
+        "text": "kubectl get pods -A -o jsonpath with [?(@.securityContext.readOnlyRootFilesystem==false)] on .spec.containers"
+      },
+      {
+        "id": "jq",
+        "text": "kubectl get pods -A -o json | jq on (.spec.initContainers // []) + .spec.containers with select(.securityContext.readOnlyRootFilesystem != true)"
+      },
+      {
+        "id": "columns",
+        "text": "kubectl get pods -A -o custom-columns with .spec.containers[*].securityContext.readOnlyRootFilesystem"
+      },
+      {
+        "id": "grep",
+        "text": "kubectl get pods -A -o yaml piped to grep -c 'readOnlyRootFilesystem: false' for a count"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jq",
+    "correct_feedback": "jq treats a missing field as null, which is not equal to true, and the expression includes init containers, so nothing is skipped.",
+    "incorrect_feedback": "The JSONPath filter matches only explicit false values in main containers, custom-columns hides missing values, and grep counts only explicit false lines."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+  ]
+}

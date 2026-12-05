@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-curl-binary-false-negative",
+    "stem": "A Dockerfile downloads a statically linked C tool with `curl` into `/usr/local/bin`. The tool has a published critical CVE, but `trivy image` reports nothing for it. Why?",
+    "options": [
+      {
+        "id": "no-metadata",
+        "text": "Nothing in the image records the tool's name and version"
+      },
+      {
+        "id": "static-safe",
+        "text": "Statically linked binaries cannot be exploited through library CVEs"
+      },
+      {
+        "id": "layer-order",
+        "text": "Trivy scans only the base image layers, not layers added by `RUN`"
+      },
+      {
+        "id": "path-skip",
+        "text": "Trivy skips `/usr/local/bin` unless `--skip-dirs` is cleared"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-metadata",
+    "correct_feedback": "Scanners match an inventory built from package databases, lockfiles or embedded build info (as Go binaries have). A C binary fetched by `curl` leaves no record, so it is a false negative: the risk exists but the scanner cannot see it.",
+    "incorrect_feedback": "Static linking embeds the vulnerable code rather than removing it, Trivy analyzes the merged filesystem of all layers, and `/usr/local/bin` is not skipped by default."
+  },
+  "references": [
+    "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+  ]
+}

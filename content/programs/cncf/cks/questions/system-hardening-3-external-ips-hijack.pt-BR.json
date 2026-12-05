@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-external-ips-hijack",
+    "stem": "Um usuário que pode criar Services em um namespace define `spec.externalIPs` com o endereço de um banco de dados interno fora do cluster. Qual é o risco, e que controle o trata?",
+    "options": [
+      {
+        "id": "intercept",
+        "text": "Os nós aceitam e encaminham o tráfego destinado a esse endereço; ative o DenyServiceExternalIPs"
+      },
+      {
+        "id": "status",
+        "text": "Credenciais do banco aparecem no status do Service; ative uma EncryptionConfiguration"
+      },
+      {
+        "id": "nodeport",
+        "text": "O Service consome um NodePort; reduza a flag --service-node-port-range"
+      },
+      {
+        "id": "socket",
+        "text": "O kube-proxy abre um socket de escuta nesse endereço; defina nodePortAddresses como primary"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "intercept",
+    "correct_feedback": "O kube-proxy roteia o tráfego de qualquer endereço em externalIPs para os Pods do Service, então um inquilino pode interceptar conexões destinadas a esse endereço (CVE-2020-8554). O plugin de admissão DenyServiceExternalIPs rejeita novos usos do campo.",
+    "incorrect_feedback": "Services não carregam credenciais, externalIPs não alocam portas de nó, e o kube-proxy os implementa com regras, não com sockets."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+    "https://github.com/kubernetes/kubernetes/issues/97076"
+  ]
+}

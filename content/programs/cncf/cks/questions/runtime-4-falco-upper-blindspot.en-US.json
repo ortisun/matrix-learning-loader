@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-4-falco-upper-blindspot",
+    "stem": "A container has a read-only root and an emptyDir at /tmp. An intruder downloads a binary to /tmp and runs it. Falco runs only its default stable rules. What do you expect?",
+    "options": [
+      {
+        "id": "drop",
+        "text": "Drop and execute new binary in container fires, as for any new executable"
+      },
+      {
+        "id": "silent",
+        "text": "No drop-and-execute alert, because /tmp is a volume, not the overlay upper layer"
+      },
+      {
+        "id": "shm",
+        "text": "Execution from /dev/shm fires, because Falco treats all tmpfs paths alike"
+      },
+      {
+        "id": "blocked",
+        "text": "No alert is needed, because the read-only root also blocks executing files from volumes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "silent",
+    "correct_feedback": "proc.is_exe_upper_layer is true only for files in the overlayfs upper layer. A file in an emptyDir is outside it, so the stable rule stays silent; add a rule on proc.exepath for the writable mounts.",
+    "incorrect_feedback": "The stable rule cannot see volume files, the /dev/shm rule matches only that path, and a read-only root does not stop execution from a writable volume."
+  },
+  "references": [
+    "https://github.com/falcosecurity/rules",
+    "https://falco.org/docs/reference/rules/supported-fields/"
+  ]
+}

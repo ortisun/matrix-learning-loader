@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-linux-vs-k8s-audit",
+    "stem": "A teammate opens /var/log/audit/audit.log on a worker node to find who ran kubectl exec. What is wrong with this approach?",
+    "options": [
+      {
+        "id": "rotation",
+        "text": "That file is rotated hourly, so exec events are usually gone"
+      },
+      {
+        "id": "format",
+        "text": "That file uses protobuf, so it must be decoded with kubectl first"
+      },
+      {
+        "id": "wrong-log",
+        "text": "That file is written by auditd, the Linux audit subsystem, not by kube-apiserver"
+      },
+      {
+        "id": "permission",
+        "text": "That file only records exec requests that RBAC denied"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "wrong-log",
+    "correct_feedback": "kube-apiserver writes Kubernetes audit events to the path in --audit-log-path on the control plane. /var/log/audit/audit.log is written by auditd and records kernel-level events on that node, not API requests.",
+    "incorrect_feedback": "The issue is not rotation, format or RBAC filtering: the file simply comes from a different audit system on a different machine."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

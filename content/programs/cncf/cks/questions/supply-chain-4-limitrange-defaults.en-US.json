@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-limitrange-defaults",
+    "stem": "A manifest without limits triggers KSV-0011 and KSV-0018. The namespace has a LimitRange with default limits. What is accurate?",
+    "options": [
+      {
+        "id": "scanner-knows",
+        "text": "Trivy reads the cluster's LimitRange, so the finding means the defaults are missing"
+      },
+      {
+        "id": "no-effect",
+        "text": "LimitRange only applies to new namespaces, so these Pods have no limits"
+      },
+      {
+        "id": "admitted-has-limits",
+        "text": "Admitted Pods get default limits; verify with `kubectl get pod -o jsonpath`"
+      },
+      {
+        "id": "quota-needed",
+        "text": "LimitRange defaults apply only when a ResourceQuota also exists"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "admitted-has-limits",
+    "correct_feedback": "LimitRange injects default requests and limits at admission into containers that set none. The file still lacks them, so the static finding is accurate about the file; check the admitted Pod before calling it a false positive, or set the values explicitly so file and cluster agree.",
+    "incorrect_feedback": "`trivy config` reads files, not cluster objects; LimitRange applies to Pods created in the namespace while it exists; and it works independently of any ResourceQuota."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/limit-range/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

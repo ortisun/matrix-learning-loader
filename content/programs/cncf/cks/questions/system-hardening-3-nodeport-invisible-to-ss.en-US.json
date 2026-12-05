@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-nodeport-invisible-to-ss",
+    "stem": "Clients reach an application on a worker at port 31080, but `ss -tulpn` on that worker shows nothing on 31080. What explains this?",
+    "options": [
+      {
+        "id": "dnat",
+        "text": "kube-proxy implements NodePorts as DNAT rules and, since v1.24, holds no socket on them"
+      },
+      {
+        "id": "pod-netns",
+        "text": "The application listens on 31080 inside its Pod's network namespace, which ss on the node cannot see"
+      },
+      {
+        "id": "userspace",
+        "text": "kube-proxy proxies 31080 in userspace, and ss filters kube-proxy's sockets out"
+      },
+      {
+        "id": "cloud-lb",
+        "text": "The cloud load balancer answers on 31080, so the node never receives the traffic"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dnat",
+    "correct_feedback": "kube-proxy rewrites the destination of NodePort packets to a Pod address with iptables or nftables rules. The placeholder sockets it once opened were removed in v1.24, so ss shows nothing although the port is open.",
+    "incorrect_feedback": "The Pod listens on its targetPort, not on the NodePort. The userspace proxy mode no longer exists, and ss filters nothing. A load balancer forwards traffic to the NodePort on the node; it does not replace it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

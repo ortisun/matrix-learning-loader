@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-4-erofs-meaning",
+    "stem": "After you enable readOnlyRootFilesystem, a container running as UID 10001 logs \"touch: /opt/state: Read-only file system\". Before the change the same command failed with \"Permission denied\". What does the new message tell you?",
+    "options": [
+      {
+        "id": "uid",
+        "text": "The container started as root this time, so the permission check passed and a different error appeared"
+      },
+      {
+        "id": "seccomp",
+        "text": "The RuntimeDefault seccomp profile blocked the openat system call and the shell translated the error"
+      },
+      {
+        "id": "quota",
+        "text": "The ephemeral-storage quota for the container's writable layer was reached during startup"
+      },
+      {
+        "id": "mount",
+        "text": "The write now reaches the read-only mount check, which fails before file permissions are evaluated"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mount",
+    "correct_feedback": "EROFS comes from the mount being read-only. For creating a file, the kernel checks write access to the mount before the directory permissions, so the error changed from EACCES to EROFS, which is evidence that the root mount boundary is in effect.",
+    "incorrect_feedback": "The UID did not change, and root would not produce EROFS on a writable mount. Seccomp denials return EPERM, not EROFS. Storage exhaustion would report ENOSPC or an eviction."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://github.com/opencontainers/runtime-spec/blob/main/config.md"
+  ]
+}

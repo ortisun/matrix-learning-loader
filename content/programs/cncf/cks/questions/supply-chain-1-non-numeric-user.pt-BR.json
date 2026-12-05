@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-non-numeric-user",
+    "stem": "Um Pod com runAsNonRoot: true fica em CreateContainerConfigError com: container has runAsNonRoot and image has non-numeric user (app), cannot verify user is non-root. Qual mudança corrige isso sem enfraquecer a política?",
+    "options": [
+      {
+        "id": "fsgroup",
+        "text": "Definir fsGroup: 10001 para o kubelet conseguir associar o nome app a um UID"
+      },
+      {
+        "id": "drop-flag",
+        "text": "Remover runAsNonRoot, já que o usuário app da imagem já não é root"
+      },
+      {
+        "id": "numeric",
+        "text": "Definir USER 10001 na imagem, ou runAsUser: 10001 no Pod"
+      },
+      {
+        "id": "privileged",
+        "text": "Definir privileged: false no contêiner para o kubelet confiar no nome"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "numeric",
+    "correct_feedback": "O kubelet não consegue resolver um nome de usuário para um UID antes do início, então recusa. Um USER numérico na imagem ou um runAsUser explícito permite a ele verificar que o UID não é 0.",
+    "incorrect_feedback": "Remover runAsNonRoot enfraquece o controle. O fsGroup afeta o grupo dono dos volumes, não o UID do processo, e privileged não tem nada a ver com a verificação do usuário."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-hostpath-replacement",
+    "stem": "A web container mounts the node's `/var/log` via hostPath only so it can write its own access logs. Which change removes KSV-0023 without losing the function?",
+    "options": [
+      {
+        "id": "readonly",
+        "text": "Keep the hostPath and set `readOnly: true` on the volume mount"
+      },
+      {
+        "id": "subpath",
+        "text": "Keep the hostPath and add `subPath: web` so only one folder is exposed"
+      },
+      {
+        "id": "emptydir",
+        "text": "Use an `emptyDir` with a `sizeLimit` and send logs to stdout"
+      },
+      {
+        "id": "type-dir",
+        "text": "Keep the hostPath and set `type: Directory` so it cannot create paths"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "emptydir",
+    "correct_feedback": "The application only needs scratch space for its own files, which a Pod-scoped `emptyDir` provides without exposing node data. Logs belong on stdout or in a collector that the platform operates.",
+    "incorrect_feedback": "A read-only mount would break the writes and still exposes node data, while `subPath` and `type` restrict the path but keep a hostPath volume, so the finding and the Baseline violation remain."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://trivy.dev/docs/latest/guide/scanner/misconfiguration/"
+  ]
+}

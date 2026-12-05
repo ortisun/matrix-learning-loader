@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-python-runtime-choice",
+    "stem": "A Flask service with a compiled cryptography wheel currently ships python:3.14 with gcc and pip. What reduction keeps it working with the smallest runtime?",
+    "options": [
+      {
+        "id": "alpine-wheel",
+        "text": "Copy the Debian-built virtualenv as is into Alpine to drop glibc as well"
+      },
+      {
+        "id": "scratch",
+        "text": "Copy the .py files into scratch and set ENTRYPOINT to python3 app.py"
+      },
+      {
+        "id": "pip-uninstall",
+        "text": "Keep the image and run pip uninstall pip in a final RUN instruction"
+      },
+      {
+        "id": "venv-copy",
+        "text": "Build the virtualenv in a stage, then copy it into a matching runtime-only image"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "venv-copy",
+    "correct_feedback": "Interpreted apps need the interpreter. Installing dependencies in a build stage and copying only the environment into a runtime image with the same Python and libc keeps native wheels compatible.",
+    "incorrect_feedback": "scratch has no interpreter. Wheels built against glibc break on musl-based Alpine. Uninstalling in a later layer leaves gcc in place and only whites out pip."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/",
+    "https://wiki.musl-libc.org/functional-differences-from-glibc.html"
+  ]
+}

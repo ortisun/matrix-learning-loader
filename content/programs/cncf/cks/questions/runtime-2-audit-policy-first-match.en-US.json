@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-audit-policy-first-match",
+    "stem": "The audit log contains no pods/exec events, although you know someone ran kubectl exec. The policy's first rule is level: None for group \"\" resources [\"pods\"], and the last rule is level: Metadata for everything. Why are the exec events missing?",
+    "options": [
+      {
+        "id": "first-match",
+        "text": "The first matching rule sets the level, and it matched"
+      },
+      {
+        "id": "metadata-only",
+        "text": "Metadata level never records requests to subresources"
+      },
+      {
+        "id": "omit-stages",
+        "text": "Exec events are always written only in the RequestReceived stage"
+      },
+      {
+        "id": "webhook-only",
+        "text": "Exec requests are audited only by the webhook backend"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "first-match",
+    "correct_feedback": "Audit policy rules are evaluated in order and the first match sets the level. A rule on resources [\"pods\"] without listing subresources also matches pods/exec here, so the later Metadata rule never applies. Put specific rules for pods/exec before broad None rules.",
+    "incorrect_feedback": "Metadata level records subresource requests, including exec. Exec requests produce normal stages, and both log and webhook backends receive the same events."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

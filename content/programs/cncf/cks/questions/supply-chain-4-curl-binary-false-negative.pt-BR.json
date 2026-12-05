@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-4-curl-binary-false-negative",
+    "stem": "Um Dockerfile baixa com `curl` uma ferramenta C vinculada estaticamente para `/usr/local/bin`. A ferramenta tem uma CVE crítica publicada, mas `trivy image` não informa nada sobre ela. Por quê?",
+    "options": [
+      {
+        "id": "no-metadata",
+        "text": "Nada na imagem registra o nome e a versão da ferramenta"
+      },
+      {
+        "id": "static-safe",
+        "text": "Binários vinculados estaticamente não podem ser explorados por CVEs de bibliotecas"
+      },
+      {
+        "id": "layer-order",
+        "text": "O Trivy só varre as camadas da imagem base, não as acrescentadas por `RUN`"
+      },
+      {
+        "id": "path-skip",
+        "text": "O Trivy pula `/usr/local/bin`, a menos que `--skip-dirs` seja limpo"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-metadata",
+    "correct_feedback": "Os scanners comparam um inventário construído a partir de bancos de pacotes, lockfiles ou informações de build embutidas (como as dos binários Go). Um binário C baixado pelo `curl` não deixa registro, então isso é um falso negativo: o risco existe, mas o scanner não consegue vê-lo.",
+    "incorrect_feedback": "A vinculação estática embute o código vulnerável em vez de removê-lo, o Trivy analisa o sistema de arquivos combinado de todas as camadas, e `/usr/local/bin` não é pulado por padrão."
+  },
+  "references": [
+    "https://trivy.dev/docs/latest/guide/scanner/vulnerability/"
+  ]
+}

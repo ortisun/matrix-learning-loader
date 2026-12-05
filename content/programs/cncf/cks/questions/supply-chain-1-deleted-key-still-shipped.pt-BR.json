@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-deleted-key-still-shipped",
+    "stem": "Um Dockerfile de estágio único executa COPY deploy.key /tmp/ em uma instrução e RUN rm /tmp/deploy.key na seguinte. A imagem é enviada a um registry de onde toda a organização de engenharia pode baixar. Quem consegue recuperar a chave?",
+    "options": [
+      {
+        "id": "root-only",
+        "text": "Só quem inicia o contêiner como root e lê o upperdir do overlay"
+      },
+      {
+        "id": "registry-admins",
+        "text": "Só os administradores do registry, porque arquivos apagados ficam em metadados ocultos"
+      },
+      {
+        "id": "nobody",
+        "text": "Ninguém, porque a camada do RUN rm remove os bytes da camada anterior"
+      },
+      {
+        "id": "anyone-pull",
+        "text": "Qualquer um que consiga baixar a imagem, extraindo a camada que o COPY criou"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "anyone-pull",
+    "correct_feedback": "As camadas são blobs imutáveis. A remoção é registrada como uma entrada whiteout em uma camada nova, que esconde o arquivo na visão combinada, enquanto a camada do COPY ainda contém os bytes e é baixada com a imagem.",
+    "incorrect_feedback": "Uma camada posterior não consegue modificar uma anterior, então nada é apagado. Não é preciso acesso root, detalhes internos do overlay nem privilégios no registry: docker save ou crane mais tar bastam para qualquer um que baixe."
+  },
+  "references": [
+    "https://github.com/opencontainers/image-spec/blob/main/layer.md",
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}

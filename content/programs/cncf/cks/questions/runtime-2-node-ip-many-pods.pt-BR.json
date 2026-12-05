@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-2-node-ip-many-pods",
+    "stem": "Um evento de auditoria mostra sourceIPs [\"172.18.0.3\"], o IP do node01, para uma requisição de uma ServiceAccount cujo pod-name em user.extra é checkout-7d9c5b6f4-x2kqp. O que explica o IP do nó?",
+    "options": [
+      {
+        "id": "kubelet",
+        "text": "O kubelet enviou a requisição em nome do Pod, com o token do Pod"
+      },
+      {
+        "id": "spoof",
+        "text": "O endereço prova que um atacante usou o token a partir do nó"
+      },
+      {
+        "id": "audit-bug",
+        "text": "A auditoria sempre troca IPs de Pod por IPs de nó"
+      },
+      {
+        "id": "snat",
+        "text": "Houve NAT para o IP do nó, ou o Pod usa hostNetwork"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "snat",
+    "correct_feedback": "Dependendo do CNI, do modo do kube-proxy e das configurações do Pod, o tráfego para o servidor de API pode sair do nó com NAT de origem para o IP do nó, e Pods com hostNetwork usam o IP do nó. Faça a associação em uma camada que ainda vê o Pod (Hubble, eventos connect do Falco) antes de concluir.",
+    "incorrect_feedback": "O kubelet não intermedeia chamadas de API das aplicações. Um IP de nó é compatível com o roteamento normal, então não prova abuso sozinho. Os registros de auditoria mostram o endereço remoto como foi visto, não uma troca fixa."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+  ]
+}

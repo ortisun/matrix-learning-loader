@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-firewall-lockout-guard",
+    "stem": "You are about to apply a default-deny nftables table on a remote control plane node over SSH. Which step best protects you against locking yourself out?",
+    "options": [
+      {
+        "id": "timer",
+        "text": "Schedule removal of the table with `systemd-run --on-active=5min` and cancel after testing"
+      },
+      {
+        "id": "all-at-once",
+        "text": "Apply the table to all three control plane nodes at once, so that the cluster stays consistent"
+      },
+      {
+        "id": "output",
+        "text": "Add a `policy accept` output chain, which keeps SSH replies flowing in both directions"
+      },
+      {
+        "id": "check",
+        "text": "Run `nft -c -f` first, which proves that the rules will not block your session"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "timer",
+    "correct_feedback": "A transient timer that deletes the table undoes a mistake even if your session dies. Verify SSH, the kubelet and the API server, then stop the timer and persist the rules.",
+    "incorrect_feedback": "Changing every control plane node at once multiplies the damage. Output acceptance does not let inbound SSH packets through an input drop. `nft -c` checks syntax, not whether the rules match your traffic."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html",
+    "https://www.netfilter.org/projects/nftables/manpage.html"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-3-never-flush-iptables",
+    "stem": "On a Kubernetes node using kube-proxy in iptables mode, why must you never run `iptables -F` to start a host firewall from a clean slate?",
+    "options": [
+      {
+        "id": "kube-chains",
+        "text": "It deletes the rules that kube-proxy and the CNI install, breaking Services and Pod networking"
+      },
+      {
+        "id": "kernel-panic",
+        "text": "It unloads the netfilter modules, which makes the kernel panic on the next packet"
+      },
+      {
+        "id": "policy-drop",
+        "text": "It sets every built-in chain's policy to DROP, cutting off the node immediately"
+      },
+      {
+        "id": "ufw-lock",
+        "text": "It locks ufw's configuration, which then refuses all further rule changes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kube-chains",
+    "correct_feedback": "`-F` flushes rules, including the jumps into KUBE-SERVICES and the CNI chains, until the components resync. Insert your own rules with `-I` or keep them in a separate nftables table instead.",
+    "incorrect_feedback": "Flushing changes neither loaded modules nor chain policies; policies remain whatever they were, and ufw has no lock state."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+  ]
+}

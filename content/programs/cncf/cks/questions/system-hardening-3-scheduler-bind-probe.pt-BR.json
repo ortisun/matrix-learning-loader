@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-3-scheduler-bind-probe",
+    "stem": "Você edita à mão `/etc/kubernetes/manifests/kube-scheduler.yaml` e muda `--bind-address=127.0.0.1` para `--bind-address=10.0.0.10`. O Pod do scheduler agora reinicia a cada poucos minutos. Por quê?",
+    "options": [
+      {
+        "id": "probe",
+        "text": "As probes ainda chamam 127.0.0.1:10259, onde nada mais escuta"
+      },
+      {
+        "id": "san",
+        "text": "O certificado de serviço não tem 10.0.0.10 como nome alternativo"
+      },
+      {
+        "id": "election",
+        "text": "A eleição de líder falha porque os outros schedulers não o alcançam"
+      },
+      {
+        "id": "kubelet",
+        "text": "O kubelet rejeita Pods estáticos com bind fora do loopback"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe",
+    "correct_feedback": "O kubeadm grava o host das probes a partir do endereço de bind que configurou, 127.0.0.1. Depois de uma edição manual, o scheduler só escuta em 10.0.0.10, as probes para 127.0.0.1:10259 falham, e o kubelet reinicia o contêiner. Mude também o host das probes.",
+    "incorrect_feedback": "A probe do kubelet usa HTTPS sem verificar o certificado, a eleição de líder passa por objetos Lease no servidor de API, e o kubelet não impõe restrição alguma a endereços de bind."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

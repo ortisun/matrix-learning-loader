@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-4-list-namespace-images",
+    "stem": "A task says: scan every image used by Pods in namespace `team-a`. Which command lists those images, one per line, without duplicates?",
+    "options": [
+      {
+        "id": "describe",
+        "text": "`kubectl -n team-a get pods -o jsonpath='{.items[*].status.containerStatuses[*].name}' | tr ' ' '\\n' | sort -u`"
+      },
+      {
+        "id": "images",
+        "text": "`kubectl -n team-a get images --unique`"
+      },
+      {
+        "id": "jsonpath",
+        "text": "`kubectl -n team-a get pods -o jsonpath='{.items[*].spec.containers[*].image}' | tr ' ' '\\n' | sort -u`"
+      },
+      {
+        "id": "crictl",
+        "text": "`crictl images --namespace team-a | sort -u`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jsonpath",
+    "correct_feedback": "JSONPath over `.items[*].spec.containers[*].image` returns every container image from the API; `tr` and `sort -u` give one unique image per line for a scan loop. Add `initContainers` when the task covers all images.",
+    "incorrect_feedback": "`grep -c` only counts lines, Kubernetes has no `images` resource, and `crictl` lists images cached on one node, not by Kubernetes namespace."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/jsonpath/",
+    "https://kubernetes.io/docs/reference/kubectl/"
+  ]
+}

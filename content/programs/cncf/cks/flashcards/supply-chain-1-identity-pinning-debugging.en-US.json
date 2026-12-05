@@ -1,0 +1,446 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "deck": "supply-chain-1-identity-pinning-debugging",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Minimal images: non-root users, digests, inspection and debugging",
+  "cards": [
+    {
+      "id": "user-numeric",
+      "front": "Why prefer `USER 65532:65532` over `USER app`?",
+      "back": "A numeric UID needs no passwd entry and lets the kubelet verify `runAsNonRoot`. A name cannot be verified before start.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go",
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "nonnumeric-error",
+      "front": "What does `container has runAsNonRoot and image has non-numeric user (app), cannot verify user is non-root` mean?",
+      "back": "The image `User` is a name and the Pod sets no `runAsUser`, so the kubelet refuses to start the container (`CreateContainerConfigError`).",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go"
+      ]
+    },
+    {
+      "id": "root-error",
+      "front": "When does the kubelet report `container has runAsNonRoot and image will run as root`?",
+      "back": "When `runAsNonRoot: true` is set, no `runAsUser` is given, and the image's user is empty, `0` or `root`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go"
+      ]
+    },
+    {
+      "id": "runasuser-zero",
+      "front": "What happens with `runAsNonRoot: true` and `runAsUser: 0`?",
+      "back": "The kubelet refuses: `container's runAsUser breaks non-root policy`. A restricted namespace rejects it at admission first.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kuberuntime/security_context_others.go",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "runasuser-precedence",
+      "front": "Which wins: image `USER 65532` or Pod `runAsUser: 10001`?",
+      "back": "The Pod or container `runAsUser`; the image user applies only when the field is unset.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "empty-user-root",
+      "front": "What does an empty `.Config.User` in `docker image inspect` mean?",
+      "back": "The runtime default, which is root (UID 0).",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/config.md",
+        "https://docs.docker.com/reference/cli/docker/image/inspect/"
+      ]
+    },
+    {
+      "id": "scratch-user-name",
+      "front": "What happens when a `scratch` image without `/etc/passwd` sets `USER app`?",
+      "back": "The container fails to start because the runtime cannot find `app` in a passwd file. Use a numeric UID.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "copy-chown",
+      "front": "Who owns files added with `COPY` when `--chown` is not given?",
+      "back": "UID and GID 0. That is usually right for application code: readable and executable by the app user, not modifiable by it.",
+      "references": [
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "low-port",
+      "front": "Why does a non-root web server fail with `bind: permission denied` on port 80?",
+      "back": "Ports below 1024 need `NET_BIND_SERVICE` or a lower `net.ipv4.ip_unprivileged_port_start`. Listen on 8080 and map the Service port instead.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "pss-restricted-user",
+      "front": "Which user rules does the restricted Pod Security Standard enforce?",
+      "back": "`runAsNonRoot` must be `true` and `runAsUser` must not be `0`, at Pod or container level.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pss-restricted-other",
+      "front": "Besides user rules, which container fields does restricted require?",
+      "back": "`allowPrivilegeEscalation: false`, `capabilities.drop` including `ALL` (only `NET_BIND_SERVICE` may be added) and a `RuntimeDefault` or `Localhost` seccomp profile.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "httpget-probe",
+      "front": "Which probe types work in an image without a shell or curl?",
+      "back": "`httpGet`, `tcpSocket` and `grpc`, because the kubelet performs them itself.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "healthcheck-k8s",
+      "front": "Does Kubernetes run a Dockerfile `HEALTHCHECK`?",
+      "back": "No. The kubelet uses liveness, readiness and startup probes from the Pod spec.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "var-expansion",
+      "front": "How do you use an environment variable in container args without a shell?",
+      "back": "Write `$(VAR_NAME)` in `command` or `args`; Kubernetes expands it from the container's environment before start.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/"
+      ]
+    },
+    {
+      "id": "tag-vs-digest",
+      "front": "What is the difference between an image tag and a digest?",
+      "back": "A tag is a mutable name the publisher can move; a digest is the SHA-256 of the content and always names the same bytes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "tag-plus-digest",
+      "front": "Which part is used when an image reference has both, as in `api:1.8.0@sha256:...`?",
+      "back": "Only the digest is used for pulling; the tag is documentation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pin-from",
+      "front": "How do you pin a base image in a Dockerfile?",
+      "back": "`FROM name:tag@sha256:<digest>`, for example `FROM alpine:3.24@sha256:f59abe65...`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://docs.docker.com/reference/dockerfile/"
+      ]
+    },
+    {
+      "id": "index-digest",
+      "front": "Why can one tag have several digests?",
+      "back": "A multi-architecture tag points to an image index with its own digest; each platform manifest in it has another digest.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/image-index.md"
+      ]
+    },
+    {
+      "id": "crane-digest",
+      "front": "How do you get a tag's digest from a registry without a Docker daemon?",
+      "back": "`crane digest IMAGE:TAG`; add `--platform linux/amd64` for one platform's manifest.",
+      "references": [
+        "https://github.com/google/go-containerregistry/blob/main/cmd/crane/doc/crane.md"
+      ]
+    },
+    {
+      "id": "pull-policy-default",
+      "front": "How is `imagePullPolicy` defaulted when omitted?",
+      "back": "`IfNotPresent` for a digest or a tag other than `latest`; `Always` for `:latest` or no tag.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pull-policy-frozen",
+      "front": "Is a defaulted `imagePullPolicy` recomputed when the image changes later?",
+      "back": "No. It is set when the object is created and stays the same after tag or digest changes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pin-not-trust",
+      "front": "What does a digest pin not prove?",
+      "back": "Who built the image, how it was built, or that it has no vulnerabilities. Signatures and provenance answer the first two; scanning the third.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pin-updates",
+      "front": "What process must accompany digest pinning?",
+      "back": "Automated updates: propose a new digest when upstream changes, rebuild, rescan and test, so pinned bases do not go stale.",
+      "references": [
+        "https://docs.docker.com/build/building/best-practices/"
+      ]
+    },
+    {
+      "id": "imageid",
+      "front": "Where does a Pod show which image the runtime actually resolved?",
+      "back": "`status.containerStatuses[].imageID`, read with `kubectl get pod POD -o jsonpath='{.status.containerStatuses[*].imageID}'`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "vap-digest",
+      "front": "Which CEL expression in a ValidatingAdmissionPolicy requires digests for regular containers?",
+      "back": "`object.spec.containers.all(c, c.image.contains('@sha256:'))`, matched on Pods with a binding that uses `validationActions: [\"Deny\"]`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-rs-events",
+      "front": "A Pod-level admission policy denies a Deployment's Pods. Where do you see the message?",
+      "back": "In the ReplicaSet's events (`FailedCreate`), with `kubectl describe rs`; the Deployment itself was accepted.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "docker-history",
+      "front": "What does `docker history --no-trunc IMAGE` show?",
+      "back": "One row per history entry with the full `CREATED BY` text, including build arguments used by `RUN`, and each layer's size.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/history/"
+      ]
+    },
+    {
+      "id": "history-missing",
+      "front": "What does `<missing>` in the IMAGE column of `docker history` mean?",
+      "back": "There is no local intermediate image for that step, which is normal for BuildKit builds and pulled images. It is not an error.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/history/"
+      ]
+    },
+    {
+      "id": "inspect-user",
+      "front": "Which command prints an image's default user and entrypoint?",
+      "back": "`docker image inspect --format '{{.Config.User}} {{json .Config.Entrypoint}}' IMAGE`.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/inspect/"
+      ]
+    },
+    {
+      "id": "save-layers",
+      "front": "How do you see files that a later layer whited out?",
+      "back": "`docker save IMAGE` and list each layer blob with `tar -tf`; the merged view from `docker export` or a running container hides them.",
+      "references": [
+        "https://docs.docker.com/reference/cli/docker/image/save/",
+        "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+      ]
+    },
+    {
+      "id": "crane-export",
+      "front": "What does `crane export IMAGE - | tar -tv` list?",
+      "back": "The flattened filesystem of the image, after whiteouts are applied.",
+      "references": [
+        "https://github.com/google/go-containerregistry/blob/main/cmd/crane/doc/crane.md"
+      ]
+    },
+    {
+      "id": "crane-config",
+      "front": "Which crane command prints an image's config JSON?",
+      "back": "`crane config IMAGE`.",
+      "references": [
+        "https://github.com/google/go-containerregistry/blob/main/cmd/crane/doc/crane.md"
+      ]
+    },
+    {
+      "id": "dive",
+      "front": "What is dive used for?",
+      "back": "Browsing an image layer by layer and spotting wasted space from files later removed or overwritten; `CI=true dive IMAGE` runs it non-interactively.",
+      "references": [
+        "https://github.com/wagoodman/dive"
+      ]
+    },
+    {
+      "id": "trivy-filters",
+      "front": "What do `--severity HIGH,CRITICAL` and `--ignore-unfixed` do in `trivy image`?",
+      "back": "They limit output to those severities and to findings that have a fixed version.",
+      "references": [
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/references/configuration/cli/trivy_image.md"
+      ]
+    },
+    {
+      "id": "trivy-gate",
+      "front": "How do you make `trivy image` fail a pipeline on findings?",
+      "back": "Add `--exit-code 1`; the command then exits 1 when findings remain after filters.",
+      "references": [
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/references/configuration/cli/trivy_image.md"
+      ]
+    },
+    {
+      "id": "trivy-default-scanners",
+      "front": "Which scanners does `trivy image` run by default in v0.77?",
+      "back": "`vuln` and `secret`. Image config checks need `--image-config-scanners misconfig,secret`.",
+      "references": [
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/references/configuration/cli/trivy_image.md",
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/target/container_image.md"
+      ]
+    },
+    {
+      "id": "scan-compare",
+      "front": "What makes a before-and-after scan comparison valid?",
+      "back": "The same scanner version, database and flags on both image digests, recorded with the results.",
+      "references": [
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/scanner/vulnerability.md"
+      ]
+    },
+    {
+      "id": "scan-zero-blind",
+      "front": "Why is zero findings on a `scratch` image with a C binary weak evidence?",
+      "back": "Scanners identify components from package databases and language metadata. With neither present, they see nothing; zero means no visibility, not no vulnerabilities.",
+      "references": [
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/scanner/vulnerability.md"
+      ]
+    },
+    {
+      "id": "gobinary",
+      "front": "After a base change, a finding remains in the `gobinary` section. Who fixes it?",
+      "back": "You do, by upgrading the Go module in `go.mod` and rebuilding; the base image cannot change code compiled into the binary.",
+      "references": [
+        "https://github.com/aquasecurity/trivy/blob/v0.77.0/docs/guide/scanner/vulnerability.md"
+      ]
+    },
+    {
+      "id": "ephemeral-what",
+      "front": "What is an ephemeral container?",
+      "back": "A temporary container added to a running Pod through the `pods/ephemeralcontainers` subresource, for interactive troubleshooting. Stable since v1.25.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "debug-command",
+      "front": "Which command opens a shell beside a distroless container `app` in Pod `web`?",
+      "back": "`kubectl debug -it web --image=busybox:1.37 --target=app`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-target",
+      "front": "What does `--target=app` do in `kubectl debug`?",
+      "back": "It puts the debug container in the process namespace of container `app`, so `ps` shows its processes and `/proc/<pid>/root` reaches its files.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "proc-root",
+      "front": "How do you browse the app's filesystem from an ephemeral debugger?",
+      "back": "`ls /proc/1/root/` (the PID of the app in the shared namespace). Access requires the same UID or `CAP_SYS_PTRACE`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_root.5.html",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-default-profile",
+      "front": "What is the default `kubectl debug --profile` in kubectl v1.37?",
+      "back": "`general` (since v1.36). It adds `SYS_PTRACE` to an ephemeral container. `legacy` is deprecated with removal planned for v1.39.",
+      "references": [
+        "https://github.com/kubernetes/kubectl/blob/kubernetes-1.37.0/pkg/cmd/debug/profiles.go"
+      ]
+    },
+    {
+      "id": "debug-restricted",
+      "front": "What does `--profile=restricted` set on the debug container?",
+      "back": "`runAsNonRoot: true`, `allowPrivilegeEscalation: false`, capabilities `drop: [ALL]` and a `RuntimeDefault` seccomp profile.",
+      "references": [
+        "https://github.com/kubernetes/kubectl/blob/kubernetes-1.37.0/pkg/cmd/debug/profiles.go",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-psa",
+      "front": "Why does `kubectl debug` fail in a restricted namespace without a profile?",
+      "back": "Pod Security admission checks ephemeral containers, and the default `general` profile adds `SYS_PTRACE`, which restricted forbids.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "debug-rbac",
+      "front": "Which permission does `kubectl debug` with an ephemeral container need?",
+      "back": "`patch` (and typically `update`) on `pods/ephemeralcontainers`. The built-in `edit` and `admin` roles do not include it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "ephemeral-limits",
+      "front": "Which fields are disallowed for ephemeral containers?",
+      "back": "`ports`, probes such as `livenessProbe` and `readinessProbe`, and `resources`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "ephemeral-remove",
+      "front": "Can you remove an ephemeral container from a Pod?",
+      "back": "No. It stays in `spec.ephemeralContainers` until the Pod is deleted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "ephemeral-edit",
+      "front": "Why can't `kubectl edit pod` add an ephemeral container?",
+      "back": "Ephemeral containers are added only through the `ephemeralcontainers` subresource handler, not through `pod.spec` updates.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "debug-copy",
+      "front": "How do you debug without modifying the running Pod?",
+      "back": "`kubectl debug POD -it --image=IMAGE --copy-to=NEW --share-processes`, which creates a separate copy with the debug container.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-custom",
+      "front": "What can `kubectl debug --custom=FILE` change?",
+      "back": "Fields of the debug container from a partial container spec in YAML or JSON, such as `env` or `securityContext`; not its name, image, command, lifecycle or volume devices.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "share-process",
+      "front": "Which Pod field makes all containers share one process namespace?",
+      "back": "`spec.shareProcessNamespace: true`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+      ]
+    }
+  ]
+}

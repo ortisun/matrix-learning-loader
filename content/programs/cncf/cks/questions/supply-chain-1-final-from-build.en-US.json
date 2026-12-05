@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-final-from-build",
+    "stem": "A Dockerfile's last stage starts with FROM build AS final and then deletes the compiler with RUN rm -rf /usr/local/go. How does this differ from starting the final stage FROM a fresh distroless base?",
+    "options": [
+      {
+        "id": "smaller",
+        "text": "It is smaller, since BuildKit drops layers that a later stage deletes"
+      },
+      {
+        "id": "invalid",
+        "text": "It is invalid, because a stage cannot use an earlier stage as its base"
+      },
+      {
+        "id": "inherits",
+        "text": "It inherits every build layer; the delete only adds whiteouts on top"
+      },
+      {
+        "id": "same",
+        "text": "It is equivalent, because the delete removes the compiler from the image"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "inherits",
+    "correct_feedback": "FROM build continues from the build stage's layers. All of them ship, and the deletion only hides files. A fresh base plus COPY --from leaves the toolchain out entirely.",
+    "incorrect_feedback": "Deletion never removes earlier bytes, BuildKit does not prune layers that later stages hide, and using an earlier stage as a base is valid syntax."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/multi-stage/",
+    "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+  ]
+}

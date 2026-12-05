@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-ssh-forward",
+    "stem": "A Go build must fetch private modules over SSH. Which pair keeps the private key out of every layer?",
+    "options": [
+      {
+        "id": "ssh-mount",
+        "text": "docker build --ssh default, with RUN --mount=type=ssh in the Dockerfile"
+      },
+      {
+        "id": "copy-key",
+        "text": "COPY id_ed25519 /root/.ssh/, then RUN rm in the following instruction"
+      },
+      {
+        "id": "env-key",
+        "text": "ENV GIT_SSH_COMMAND with the key inline, then unset it again in the next stage"
+      },
+      {
+        "id": "arg-key",
+        "text": "ARG SSH_KEY, then echo it into a file inside the same RUN command"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ssh-mount",
+    "correct_feedback": "An SSH mount forwards the agent socket into one RUN instruction. The key never enters the build context or a layer.",
+    "incorrect_feedback": "COPY then rm leaves the key in a layer. An ARG used in RUN is recorded in the history. ENV persists in the config of that stage, and inline keys are a leak by construction."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/secrets/",
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

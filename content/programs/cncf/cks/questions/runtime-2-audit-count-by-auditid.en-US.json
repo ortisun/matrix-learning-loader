@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-2-audit-count-by-auditid",
+    "stem": "A script counts 412 exec sessions in an hour by counting audit lines with objectRef.subresource==\"exec\". A reviewer suspects the count is inflated. What is the most likely flaw?",
+    "options": [
+      {
+        "id": "retries",
+        "text": "kubectl retries each exec three times, so divide the count by three"
+      },
+      {
+        "id": "namespaces",
+        "text": "Exec events are duplicated once per namespace the user can access"
+      },
+      {
+        "id": "watch",
+        "text": "Each open exec session emits one line per minute as a keepalive"
+      },
+      {
+        "id": "stages",
+        "text": "Each request can log several stages; count unique auditID values"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stages",
+    "correct_feedback": "One API request can produce RequestReceived, ResponseStarted and ResponseComplete events, all sharing an auditID. Unless the policy omits stages, counting lines overstates actions; group by auditID.",
+    "incorrect_feedback": "kubectl does not retry exec three times, events are not duplicated per namespace, and the audit log does not emit periodic keepalive events for open streams."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

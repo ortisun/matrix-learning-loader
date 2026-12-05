@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-1-missing-loader-error",
+    "stem": "Um serviço Go construído em golang:1.27 é copiado para gcr.io/distroless/static-debian13. O contêiner sai na hora com exec /app: no such file or directory, embora uma listagem da camada mostre /app com modo 755. Reconstruir com qual mudança é a correção direta?",
+    "options": [
+      {
+        "id": "cgo-off",
+        "text": "CGO_ENABLED=0, para o binário não precisar mais do loader dinâmico da glibc"
+      },
+      {
+        "id": "workdir",
+        "text": "WORKDIR /, para o caminho relativo /app ser resolvido dentro da imagem"
+      },
+      {
+        "id": "chmod",
+        "text": "COPY --chmod=755, para o kernel achar o bit de execução em /app"
+      },
+      {
+        "id": "user-root",
+        "text": "USER 0:0, para o processo conseguir ler /app, que pertence ao root na camada copiada"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cgo-off",
+    "correct_feedback": "Com o cgo ligado, o binário é vinculado dinamicamente e cita /lib64/ld-linux-x86-64.so.2 como interpretador. O distroless static não tem o loader da glibc, então o execve devolve ENOENT, que o runtime imprime como no such file or directory.",
+    "incorrect_feedback": "A falta do bit de execução dá permission denied, não ENOENT. /app é um caminho absoluto, então o WORKDIR não importa. Arquivos do root com modo 755 podem ser lidos por usuários não root."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/ld.so.8.html",
+    "https://pkg.go.dev/cmd/cgo"
+  ]
+}

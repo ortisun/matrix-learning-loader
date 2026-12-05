@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-4-jq-query",
+    "stem": "Qual consulta lista todo contêiner e init container do cluster cuja raiz não é somente leitura, inclusive os que omitem o campo?",
+    "options": [
+      {
+        "id": "filter",
+        "text": "kubectl get pods -A -o jsonpath com [?(@.securityContext.readOnlyRootFilesystem==false)] sobre .spec.containers"
+      },
+      {
+        "id": "jq",
+        "text": "kubectl get pods -A -o json | jq sobre (.spec.initContainers // []) + .spec.containers com select(.securityContext.readOnlyRootFilesystem != true)"
+      },
+      {
+        "id": "columns",
+        "text": "kubectl get pods -A -o custom-columns com .spec.containers[*].securityContext.readOnlyRootFilesystem"
+      },
+      {
+        "id": "grep",
+        "text": "kubectl get pods -A -o yaml enviado ao grep -c 'readOnlyRootFilesystem: false' para uma contagem"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jq",
+    "correct_feedback": "O jq trata um campo ausente como null, que não é igual a true, e a expressão inclui os init containers, então nada é pulado.",
+    "incorrect_feedback": "O filtro JSONPath só casa com valores false explícitos nos contêineres principais, o custom-columns esconde os valores ausentes, e o grep só conta as linhas com false explícito."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+  ]
+}

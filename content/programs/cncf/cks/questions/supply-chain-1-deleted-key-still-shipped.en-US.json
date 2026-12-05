@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-1-deleted-key-still-shipped",
+    "stem": "A single-stage Dockerfile runs COPY deploy.key /tmp/ in one instruction and RUN rm /tmp/deploy.key in the next. The image is pushed to a registry that the whole engineering organization can pull from. Who can recover the key?",
+    "options": [
+      {
+        "id": "root-only",
+        "text": "Only someone who starts the container as root and reads the overlay upperdir"
+      },
+      {
+        "id": "registry-admins",
+        "text": "Only registry administrators, because deleted files are kept in hidden metadata"
+      },
+      {
+        "id": "nobody",
+        "text": "Nobody, because the RUN rm layer removes the bytes from the earlier layer"
+      },
+      {
+        "id": "anyone-pull",
+        "text": "Anyone who can pull the image, by extracting the layer that the COPY created"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "anyone-pull",
+    "correct_feedback": "Layers are immutable blobs. The deletion is recorded as a whiteout entry in a new layer, which hides the file in the merged view while the COPY layer still contains the bytes and is pulled with the image.",
+    "incorrect_feedback": "A later layer cannot modify an earlier one, so nothing is erased. No root access, overlay internals or registry privileges are needed: docker save or crane plus tar is enough for any puller."
+  },
+  "references": [
+    "https://github.com/opencontainers/image-spec/blob/main/layer.md",
+    "https://docs.docker.com/build/building/best-practices/"
+  ]
+}
