@@ -48,20 +48,23 @@ The inventory maps all **19/19 official task statements**. These objectives have
 | `3.6` Identify AWS storage services | [Match data to S3 classes, block and file storage, gateways and AWS Backup](lessons/storage-services.en-US.json) | [Combine os dados com classes do S3, armazenamento em bloco e de arquivos, gateways e AWS Backup](lessons/storage-services.pt-BR.json) | 55 / 55 | 35 / 35 |
 | `3.7` Identify AWS artificial intelligence and machine learning services and analytics services | [Match business tasks to AWS AI/ML and analytics services](lessons/ai-ml-analytics.en-US.json) | [Associe tarefas de negócio aos serviços de IA/ML e de análise de dados da AWS](lessons/ai-ml-analytics.pt-BR.json) | 55 / 55 | 35 / 35 |
 | `3.8` Identify services from other in-scope AWS service categories | [Choose integration, business, developer, end-user computing, frontend and IoT services](lessons/other-service-categories.en-US.json) | [Escolha serviços de integração, negócio, desenvolvimento, computação para usuários finais, frontend e IoT](lessons/other-service-categories.pt-BR.json) | 53 / 53 | 35 / 35 |
+| `4.1` Compare AWS pricing models | [Compare AWS pricing models for compute, data transfer and storage](lessons/pricing-models.en-US.json) | [Compare os modelos de preço da AWS para computação, transferência de dados e armazenamento](lessons/pricing-models.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `4.2` Understand resources for billing, budget, and cost management | [Estimate, track, analyze and allocate AWS costs](lessons/billing-cost-management.en-US.json) | [Estime, acompanhe, analise e aloque os custos da AWS](lessons/billing-cost-management.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `4.3` Identify AWS technical resources and AWS Support options | [Find AWS technical resources, support plans, partners and expert help](lessons/technical-resources-support.en-US.json) | [Encontre recursos técnicos, planos de suporte, parceiros e ajuda especializada da AWS](lessons/technical-resources-support.pt-BR.json) | 55 / 55 | 35 / 35 |
 
 The [two-minute original sample blueprints](blueprints/en-US.json) ([pt-BR](blueprints/pt-BR.json)) still use only the original `2.1` practice item.
 
 Therefore the exact status is:
 
-- objectives with an English lesson: **16/19**;
-- objectives with a Brazilian Portuguese lesson: **16/19**;
-- objectives with a native-language question in each locale: **16/19** (904 questions and 559 flashcards per locale);
+- objectives with an English lesson: **19/19**;
+- objectives with a Brazilian Portuguese lesson: **19/19**;
+- objectives with a native-language question in each locale: **19/19** (1069 questions and 664 flashcards per locale);
 - objectives with practical material: **0/19**;
 - independently approved objectives: **0/19**;
 - published objectives: **0/19**.
 
-The other 3 objective mappings are inventory only. There is no claim of full
-theoretical, practical, or exam coverage.
+Every objective has draft lessons, questions and flashcards, but none has practical material or
+independent approval yet. There is no claim of full theoretical, practical, or exam coverage.
 
 The two-minute blueprints contain only the single original practice item. They
 report raw practice credit under the platform's ordinary item policy. They omit
