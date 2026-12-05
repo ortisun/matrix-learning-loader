@@ -10,7 +10,8 @@ export async function verifyMemory(author, reader, lesson) {
   await author.getByRole("heading", {name:"What is the scope of this fixture?"}).waitFor();
   assert.equal(await author.getByText("A synthetic recall check.").isVisible(),false);
   assert(await author.getByText("Pergunta e resposta",{exact:true}).isVisible());
-  assert.equal(await author.getByRole("list",{name:"Para hoje"}).getByRole("listitem").count(),2);
+  assert.equal(await author.getByRole("list",{name:"Para hoje"}).getByRole("listitem").count(),3);
+  await (await import("./screens.mjs")).captureScreen(author, "review-card", author.url());
   // Each rating shows the interval it would schedule.
   await author.getByText("Revelar resposta").click();
   await author.getByText("A synthetic recall check.").waitFor();

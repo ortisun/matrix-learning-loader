@@ -384,7 +384,7 @@ async function verifyCuratedDeck(context, lessonUrl) {
     await decks.getByText("In your reviews").waitFor();
     assert.equal(await decks.getByRole("button").count(), 0);
     const queue = await page.request.get(new URL("/en-US/reviews", lessonUrl).href);
-    assert.match(await queue.text(), /Cards due: \d+/);
+    assert.match(await queue.text(), /\d+ cards? left today/);
   } finally {
     await page.close();
   }

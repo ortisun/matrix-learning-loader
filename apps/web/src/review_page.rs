@@ -348,12 +348,14 @@ pub fn review_screen(locale: Locale, session: Session) -> AnyView {
         techniques,
     } = session;
     let elaboration = techniques.elaboration;
+    let retention = techniques.retention;
     let aside = techniques_view(locale, techniques, deck.clone());
     let base = format!("/{}/reviews", locale.code());
     let deck_nav = (!decks.is_empty()).then(|| {
         let all = deck.is_none();
         view! {
             <nav class="review-decks" aria-label=locale.text("Decks", "Baralhos")>
+                <span class="review-decks-label" aria-hidden="true">{locale.text("Deck:", "Baralho:")}</span>
                 <ul>
                     <li><a href=base.clone() aria-current=all.then_some("page")>
                         {locale.text("All decks", "Todos os baralhos")}</a></li>
@@ -368,9 +370,10 @@ pub fn review_screen(locale: Locale, session: Session) -> AnyView {
                             }
                         }
                         view! {
-                            <li><a href=format!("{base}?deck={query}") aria-current=current.then_some("page")>
+                            <li><a href=format!("{base}?deck={query}") aria-current=current.then_some("page")
+                                title=format!("{} {} · {} {}", item.due, locale.text("due", "para hoje"), item.total, locale.text("cards", "cartões"))>
                                 <span>{deck_label(locale, item)}</span>
-                                <small>{format!("{} · {}", item.due, item.total)}</small>
+                                <small data-due=(item.due > 0).to_string()>{item.due}</small>
                             </a></li>
                         }
                     }).collect_view()}
@@ -378,18 +381,41 @@ pub fn review_screen(locale: Locale, session: Session) -> AnyView {
             </nav>
         }
     });
-    let summary = if due_count == 0 {
-        locale
-            .text("No cards due.", "Nenhum cartão pendente.")
-            .to_owned()
-    } else {
-        format!(
-            "{}: {due_count} · {} {} min",
-            locale.text("Cards due", "Cartões para revisar"),
+    let summary = (due_count > 0).then(|| {
+        let mut line = format!(
+            "{due_count} {} · {} {} min",
+            if due_count == 1 {
+                locale.text("card left today", "cartão restante hoje")
+            } else {
+                locale.text("cards left today", "cartões restantes hoje")
+            },
             locale.text("about", "cerca de"),
             due_count * MINUTES_PER_CARD
-        )
-    };
+        );
+        if let Some(target) = retention {
+            line.push_str(&format!(
+                " · {} {target}%",
+                locale.text("target retention", "retenção desejada")
+            ));
+        }
+        line
+    });
+    let empty = (due_count == 0).then(|| {
+        let code = locale.code();
+        view! {
+            <section class="review-empty" aria-labelledby="review-empty-title">
+                <h2 id="review-empty-title">{locale.text("You are up to date", "Você está em dia")}</h2>
+                <p>{locale.text("No cards due.", "Nenhum cartão pendente.")}</p>
+                {next_due.clone().map(|date| view! {
+                    <p class="review-next">{format!("{}: {date} UTC", locale.text("Next scheduled review", "Próxima revisão agendada"))}</p>
+                })}
+                <p class="review-actions">
+                    <a class="button" href=format!("/{code}/highlights")>{locale.text("Cards from highlights", "Gerar de destaques")}</a>
+                    <a class="button quiet" href=format!("/{code}/library")>{locale.text("Open a lesson", "Abrir uma aula")}</a>
+                </p>
+            </section>
+        }
+    });
     let body = card.map(|card| {
         if card.visual.is_some() {
             let reveal_href = format!("/{}/reviews?reveal={}", locale.code(), card.id);
@@ -408,26 +434,28 @@ pub fn review_screen(locale: Locale, session: Session) -> AnyView {
         }
     });
     view! {
-        <div class="review-session" data-review="">
+        <div class="review-session page" data-review="">
             <header class="review-head">
-                <h1>{locale.text("Daily reviews", "Revisões diárias")}</h1>
-                <p>{summary}</p>
+                <h1>{locale.text("Spaced review", "Revisão espaçada")}</h1>
+                {summary.map(|line| view! { <p>{line}</p> })}
             </header>
             {(due_count > 0).then(|| view! {
                 <ul class="review-counts" aria-label=locale.text("Due today", "Para hoje")>
                     <li>{locale.text("New", "Novos")}" "<strong>{new_count}</strong></li>
                     <li>{locale.text("Review", "Revisão")}" "<strong>{review_count}</strong></li>
+                    <li>{locale.text("Today", "Hoje")}" "<strong>{due_count}</strong></li>
                 </ul>
             })}
             {deck_nav}
             {body}
+            {empty}
             <p class="review-keys">{locale.text(
                 "Each rating shows the interval the FSRS scheduler would set.",
-                "Cada avaliação mostra o intervalo que o FSRS vai definir.")}</p>
-            <a href=format!("/{}/reviews/history", locale.code())>{locale.text("Review history", "Histórico de revisões")}</a>
-            {next_due.map(|date| view! {
-                <p>{format!("{}: {date} UTC", locale.text("Next scheduled review", "Próxima revisão agendada"))}</p>
-            })}
+                "Cada avaliação mostra o intervalo que o FSRS vai definir.")}" "
+                <a href=format!("/{}/reviews/history", locale.code())>{locale.text("Review history", "Histórico de revisões")}</a></p>
+            {(due_count > 0).then(|| next_due.map(|date| view! {
+                <p class="review-next">{format!("{}: {date} UTC", locale.text("Next scheduled review", "Próxima revisão agendada"))}</p>
+            })).flatten()}
             {aside}
         </div>
     }
@@ -473,7 +501,7 @@ mod tests {
             },
         )
         .to_html();
-        assert!(html.contains("Cartões para revisar: 3 · cerca de 6 min"));
+        assert!(html.contains("3 cartões restantes hoje · cerca de 6 min"));
         assert!(
             html.contains("Novos")
                 && html.contains("<strong>1</strong>")
