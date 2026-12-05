@@ -70,6 +70,15 @@ fn kind_plural(locale: Locale, kind: &str) -> &'static str {
     }
 }
 
+/// The name of a document saved without a title and without a lesson.
+fn untitled(locale: Locale, kind: &str) -> &'static str {
+    match kind {
+        "drawio" => locale.text("Untitled diagram", "Diagrama sem título"),
+        "excalidraw" => locale.text("Untitled sketch", "Esboço sem título"),
+        _ => locale.text("Untitled note", "Nota sem título"),
+    }
+}
+
 /// The two-letter badge the library shows before each document.
 fn kind_badge(kind: &str) -> &'static str {
     match kind {
@@ -169,7 +178,7 @@ pub fn NotebookScreen(locale: Locale, index: NotebookIndex) -> impl IntoView {
                     <a href=item.href>
                         <span class="notebook-badge" aria-hidden="true">{kind_badge(&item.kind)}</span>
                         <span class="notebook-item-text">
-                            <b>{item.title}</b>
+                            <b>{if item.title.is_empty() { untitled(locale, &item.kind).to_owned() } else { item.title }}</b>
                             {(!item.excerpt.is_empty()).then(|| view! { <span class="notebook-excerpt">{item.excerpt}</span> })}
                             <small><span class="notebook-kind">{kind_label(locale, &item.kind)}</span>{meta}</small>
                         </span>
@@ -189,12 +198,22 @@ pub fn NotebookScreen(locale: Locale, index: NotebookIndex) -> impl IntoView {
                     <a class="button primary notebook-new" href=format!("/{}/notebook/new", locale.code())>
                         <span aria-hidden="true">"+"</span>{locale.text("New note", "Nova nota")}</a>
                 </div>
+                <nav class="notebook-create" aria-label=locale.text("New drawing", "Novo desenho")>
+                    <a class="button" href=format!("/{}/notebook/drawings/new/excalidraw", locale.code())
+                        aria-label=locale.text("New sketch", "Novo esboço")>
+                        <span class="notebook-badge" data-kind="excalidraw" aria-hidden="true">"EX"</span>
+                        {locale.text("Sketch", "Esboço")}</a>
+                    <a class="button" href=format!("/{}/notebook/drawings/new/drawio", locale.code())
+                        aria-label=locale.text("New diagram", "Novo diagrama")>
+                        <span class="notebook-badge" data-kind="drawio" aria-hidden="true">"DR"</span>
+                        {locale.text("Diagram", "Diagrama")}</a>
+                </nav>
                 <form class="notebook-search" method="get" action=format!("/{}/notebook", locale.code())>
                     {kind.clone().map(|kind| view! { <input type="hidden" name="kind" value=kind/> })}
                     {tag.clone().map(|tag| view! { <input type="hidden" name="tag" value=tag/> })}
                     <label class="visually-hidden" for="notebook-q">{locale.text("Search the notebook", "Buscar no caderno")}</label>
                     <input type="search" id="notebook-q" name="q" value=query.clone() maxlength="200"
-                        placeholder=locale.text("Search notes and drawings", "Buscar em notas e desenhos")/>
+                        placeholder=locale.text("Search the notebook", "Buscar no caderno")/>
                     <button type="submit">{locale.text("Search", "Buscar")}</button>
                 </form>
                 <nav aria-label=locale.text("Kind", "Tipo")><ul class="notebook-filters">{filters}</ul></nav>
@@ -520,6 +539,8 @@ mod tests {
         };
         let html = view! { <NotebookScreen locale=Locale::Portuguese index/> }.to_html();
         assert!(html.contains("<h1>Caderno</h1>"));
+        assert!(html.contains("href=\"/pt-BR/notebook/drawings/new/excalidraw\""));
+        assert!(html.contains("href=\"/pt-BR/notebook/drawings/new/drawio\""));
         assert!(html.contains(
             "href=\"/pt-BR/notebook?kind=note&amp;q=etcd\" aria-current=\"page\" data-kind=\"note\">Notas"
         ));

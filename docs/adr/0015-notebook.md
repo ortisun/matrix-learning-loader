@@ -10,7 +10,7 @@ The notebook is a read model over the existing documents plus standalone Markdow
 
 `/{locale}/notebook` lists the learner's standalone notes, lesson notes and the latest lesson drawings, newest first, filtered by kind, a text search over titles and bodies, and a tag. Standalone notes are created and edited on notebook pages with native forms; lesson notes and drawings open on their lesson pages as before.
 
-Standalone drawings and charts, imports and exports are later steps: drawings would need the editor integration to accept a document without a lesson, which is a separate change to the diagram storage.
+Standalone drawings and charts, imports and exports are later steps: drawings would need the editor integration to accept a document without a lesson, which is a separate change to the diagram storage. [ADR 0028](0028-notebook-drawings.md) adds standalone drawings.
 
 ## Alternatives
 

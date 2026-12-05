@@ -432,6 +432,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .layer(axum::extract::DefaultBodyLimit::max(13 * 1024 * 1024)),
         )
         .route(
+            "/{locale}/notebook/drawings/new/{provider}",
+            get(diagrams::new_drawing),
+        )
+        .route(
+            "/{locale}/notebook/drawings/{id}",
+            get(diagrams::open_drawing)
+                .post(diagrams::save_drawing)
+                .layer(axum::extract::DefaultBodyLimit::max(13 * 1024 * 1024)),
+        )
+        .route(
+            "/{locale}/notebook/drawings/{id}/native",
+            get(diagrams::download_drawing),
+        )
+        .route(
             "/editor-bridge.js",
             get(|| async {
                 (

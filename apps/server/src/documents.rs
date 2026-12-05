@@ -12,7 +12,9 @@ use axum::{
 };
 use learning_domain::{
     chart::ChartKind,
-    notebook::{display_title, export_file_name, exported_note, imported_note, parse_tags},
+    notebook::{
+        display_title, export_file_name, exported_note, imported_note, parse_tags, parse_title,
+    },
 };
 use learning_web::{
     Locale, Page,
@@ -143,6 +145,9 @@ async fn index(
                    d.edition_id::text, e.title, d.saved_at
              FROM workspace.diagram_revision d LEFT JOIN content.approved_edition e ON e.edition_id=d.edition_id
              ORDER BY d.edition_id, d.provider, d.revision DESC)
+            UNION ALL
+            SELECT provider, drawing_id::text, title, '', '{}'::text[], NULL, NULL, updated_at
+            FROM workspace.drawing
         )
         SELECT kind, id, title, body, tags, edition, lesson,
                to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS updated_on
@@ -173,20 +178,26 @@ async fn index(
             let edition: Option<String> = row.get("edition");
             let lesson: Option<String> = row.get("lesson");
             let body: String = row.get("body");
-            let href = match (kind.as_str(), &edition) {
-                ("note", _) => format!("/{code}/notebook/{}", row.get::<String, _>("id")),
-                ("lesson-note", Some(edition)) => format!("/{code}/lessons/{edition}/note"),
-                (provider, Some(edition)) => {
+            let id: Option<String> = row.get("id");
+            let href = match (kind.as_str(), &edition, &id) {
+                ("note", _, Some(id)) => format!("/{code}/notebook/{id}"),
+                ("lesson-note", Some(edition), _) => format!("/{code}/lessons/{edition}/note"),
+                (provider, Some(edition), _) => {
                     format!("/{code}/lessons/{edition}/diagrams/{provider}")
                 }
+                // A notebook drawing (ADR 0028) has no lesson.
+                (_, None, Some(id)) => format!("/{code}/notebook/drawings/{id}"),
                 _ => format!("/{code}/notebook"),
             };
+            // An untitled notebook drawing has no title to fall back on; the
+            // page names it by its kind.
+            let title = display_title(
+                row.get::<Option<String>, _>("title").as_deref(),
+                lesson.as_deref(),
+                &body,
+            );
             NotebookItem {
-                title: display_title(
-                    row.get::<Option<String>, _>("title").as_deref(),
-                    lesson.as_deref(),
-                    &body,
-                ),
+                title,
                 excerpt: excerpt(&body),
                 tags: row.get("tags"),
                 href,
@@ -248,15 +259,12 @@ struct Valid {
 }
 
 fn validate(form: &NoteForm) -> Option<Valid> {
-    let title = form.title.trim();
     let valid = !form.body.trim().is_empty()
         && form.body.chars().count() <= 65536
-        && !form.body.contains('\0')
-        && title.chars().count() <= 160
-        && !title.contains('\0');
+        && !form.body.contains('\0');
     valid.then_some(())?;
     Some(Valid {
-        title: (!title.is_empty()).then(|| title.to_owned()),
+        title: parse_title(&form.title)?,
         tags: parse_tags(&form.tags)?,
         body: form.body.clone(),
     })

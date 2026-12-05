@@ -449,7 +449,9 @@ pub enum Page {
         techniques: review_page::Techniques,
     },
     Diagram {
+        /// The lesson the drawing belongs to; empty for a notebook drawing.
         edition: String,
+        /// The lesson's title, or the notebook drawing's own title.
         title: String,
         provider: String,
         editor: String,
@@ -457,6 +459,10 @@ pub enum Page {
         revision: i32,
         document: String,
         conflict: bool,
+        /// A notebook drawing's id (ADR 0028): it has no lesson and its
+        /// title is edited with the drawing.
+        #[serde(default)]
+        drawing: Option<String>,
     },
     Program {
         title: String,
@@ -897,19 +903,47 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             }}
             </section>
         }.into_any(),
-        Page::Diagram {edition,title,provider,editor,csrf,revision,document,conflict} => view! {
-            <a href=format!("/{}/lessons/{edition}",locale.code())>{title}</a>
-            <h1>{if provider=="drawio" {"Draw.io"} else {"Excalidraw"}}</h1>
-            {conflict.then(||view! {<p role="alert">{locale.text("Another revision was saved. Your drawing is open. Save again to make it the next revision.","Outra revisão foi salva. Seu desenho está aberto. Salve novamente para torná-lo a próxima revisão.")}</p>})}
-            <form id="diagram-form" method="post">
-                <input type="hidden" name="csrf" value=csrf/>
-                <input type="hidden" name="revision" value=revision/>
-                <textarea hidden name="document">{textarea_text(&serde_json::to_string(&document).expect("serializable document text"))}</textarea>
-            </form>
-            <button id="serialize-diagram" type="button" disabled>{locale.text("Save drawing","Salvar desenho")}</button>
-            {(revision>0).then(||view! {<a download href=format!("/{}/lessons/{edition}/diagrams/{provider}/native",locale.code())>{locale.text("Download saved document","Baixar documento salvo")}</a>})}
-            <iframe id="diagram-editor" referrerpolicy="origin" title=locale.text("Diagram editor","Editor de diagramas") sandbox="allow-scripts allow-same-origin allow-downloads" data-provider=provider data-editor=editor></iframe>
-        }.into_any(),
+        Page::Diagram {edition,title,provider,editor,csrf,revision,document,conflict,drawing} => {
+            let code = locale.code();
+            let (back, back_label, action) = match &drawing {
+                Some(id) => (
+                    format!("/{code}/notebook"),
+                    locale.text("Notebook","Caderno").to_owned(),
+                    format!("/{code}/notebook/drawings/{id}"),
+                ),
+                None => (
+                    format!("/{code}/lessons/{edition}"),
+                    title.clone(),
+                    format!("/{code}/lessons/{edition}/diagrams/{provider}"),
+                ),
+            };
+            let heading = match (drawing.is_some(), provider.as_str()) {
+                (false, "drawio") => "Draw.io",
+                (false, _) => "Excalidraw",
+                (true, "drawio") => locale.text("Diagram · Draw.io","Diagrama · Draw.io"),
+                (true, _) => locale.text("Sketch · Excalidraw","Esboço · Excalidraw"),
+            };
+            let named = drawing.is_some().then(|| view! {
+                <input type="hidden" name="provider" value=provider.clone()/>
+                <label for="drawing-title">{locale.text("Title","Título")}</label>
+                <input type="text" id="drawing-title" name="title" maxlength="160" value=title.clone()
+                    placeholder=locale.text("Untitled drawing","Desenho sem título")/>
+            });
+            view! {
+                <a href=back>{back_label}</a>
+                <h1>{heading}</h1>
+                {conflict.then(||view! {<p role="alert">{locale.text("Another revision was saved. Your drawing is open. Save again to make it the next revision.","Outra revisão foi salva. Seu desenho está aberto. Salve novamente para torná-lo a próxima revisão.")}</p>})}
+                <form id="diagram-form" method="post" action=action.clone()>
+                    <input type="hidden" name="csrf" value=csrf/>
+                    <input type="hidden" name="revision" value=revision/>
+                    {named}
+                    <textarea hidden name="document">{textarea_text(&serde_json::to_string(&document).expect("serializable document text"))}</textarea>
+                </form>
+                <button id="serialize-diagram" type="button" disabled>{locale.text("Save drawing","Salvar desenho")}</button>
+                {(revision>0).then(||view! {<a download href=format!("{action}/native")>{locale.text("Download saved document","Baixar documento salvo")}</a>})}
+                <iframe id="diagram-editor" referrerpolicy="origin" title=locale.text("Diagram editor","Editor de diagramas") sandbox="allow-scripts allow-same-origin allow-downloads" data-provider=provider data-editor=editor></iframe>
+            }.into_any()
+        }
         Page::Note {edition,note_id,title,revision,body,csrf,draft_key,conflict,history} => view! {
             <a href=format!("/{}/lessons/{edition}",locale.code())>{title}</a>
             <h1>{locale.text("Personal note","Nota pessoal")}</h1>
@@ -996,14 +1030,43 @@ mod tests {
             revision: 1,
             document: document.into(),
             conflict: false,
+            drawing: None,
         };
         let html = render(Locale::English, page);
+        assert!(html.contains("action=\"/en-US/lessons/lesson/diagrams/drawio\""));
+        assert!(html.contains("href=\"/en-US/lessons/lesson/diagrams/drawio/native\""));
+        assert!(!html.contains("name=\"title\""));
         assert!(html.contains(concat!(
             "&lt;mxGraphModel&gt;&amp;lt;diagram&amp;gt;&lt;/mxGraphModel&gt;",
             "&lt;/textarea&gt;&lt;fixture&gt;"
         )));
         assert!(!html.contains("</textarea><fixture>"));
         assert_eq!(textarea_text("\nA&B"), "\n\nA&amp;B");
+    }
+
+    #[test]
+    fn a_notebook_drawing_posts_its_title_and_provider_to_the_notebook() {
+        let page = Page::Diagram {
+            edition: String::new(),
+            title: "Fluxo <checkout>".into(),
+            provider: "excalidraw".into(),
+            editor: "https://example.invalid".into(),
+            csrf: "csrf".into(),
+            revision: 0,
+            document: "{}".into(),
+            conflict: false,
+            drawing: Some("d1".into()),
+        };
+        let html = render(Locale::Portuguese, page);
+        assert!(html.contains("<a href=\"/pt-BR/notebook\">Caderno</a>"));
+        assert!(html.contains("<h1>Esboço · Excalidraw</h1>"));
+        assert!(html.contains("action=\"/pt-BR/notebook/drawings/d1\""));
+        assert!(html.contains("name=\"provider\" value=\"excalidraw\""));
+        assert!(html.contains("name=\"title\" maxlength=\"160\" value=\"Fluxo &lt;checkout&gt;\""));
+        assert!(
+            !html.contains("/native"),
+            "nothing is saved to download yet"
+        );
     }
 
     /// Tachys writes textarea children verbatim in SSR, so text that reaches a

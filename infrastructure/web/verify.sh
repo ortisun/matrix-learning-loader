@@ -135,6 +135,8 @@ GRANT EXECUTE ON FUNCTION
     memory.read_visual_face(text,uuid,boolean) TO web_test;
 GRANT SELECT ON memory.schedule TO web_test;
 GRANT SELECT, INSERT ON workspace.diagram_revision TO web_test;
+GRANT SELECT, INSERT, UPDATE(title) ON workspace.drawing TO web_test;
+GRANT SELECT, INSERT ON workspace.drawing_revision TO web_test;
 GRANT SELECT ON workspace.note, workspace.note_revision, catalog.public_program TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.list_personal_notes(text,text,uuid,uuid,integer),
     workspace.read_personal_note_graph(text,uuid,uuid,integer),

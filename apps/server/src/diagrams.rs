@@ -10,6 +10,7 @@ use serde::Deserialize;
 use sqlx::{PgPool, Postgres, Transaction};
 use subtle::ConstantTimeEq;
 use url::Url;
+use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, StatusCode>;
 const MAX_BYTES: usize = 4 * 1024 * 1024;
@@ -166,13 +167,132 @@ fn valid_xml(raw: &str) -> bool {
     pages > 0
 }
 
+/// Whose drawing a revision belongs to: a lesson's, or a notebook drawing.
+#[derive(Clone, Copy)]
+enum Owner<'a> {
+    Lesson { edition: &'a str, provider: &'a str },
+    Drawing { id: &'a str },
+}
+
+fn unavailable(_: sqlx::Error) -> StatusCode {
+    StatusCode::SERVICE_UNAVAILABLE
+}
+
 async fn current(
     tx: &mut Transaction<'_, Postgres>,
-    edition: &str,
-    provider: &str,
+    owner: Owner<'_>,
 ) -> Result<Option<(i32, String)>> {
-    sqlx::query_as("SELECT revision,document FROM workspace.diagram_revision WHERE edition_id=$1::uuid AND provider=$2 ORDER BY revision DESC LIMIT 1")
-        .bind(edition).bind(provider).fetch_optional(&mut **tx).await.map_err(|_|StatusCode::SERVICE_UNAVAILABLE)
+    match owner {
+        Owner::Lesson { edition, provider } => sqlx::query_as(
+            "SELECT revision,document FROM workspace.diagram_revision WHERE edition_id=$1::uuid AND provider=$2 ORDER BY revision DESC LIMIT 1",
+        )
+        .bind(edition)
+        .bind(provider),
+        Owner::Drawing { id } => sqlx::query_as(
+            "SELECT revision,document FROM workspace.drawing_revision WHERE drawing_id=$1::uuid ORDER BY revision DESC LIMIT 1",
+        )
+        .bind(id),
+    }
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(unavailable)
+}
+
+async fn insert(
+    tx: &mut Transaction<'_, Postgres>,
+    owner: Owner<'_>,
+    revision: i32,
+    document: &str,
+) -> Result<u64> {
+    match owner {
+        Owner::Lesson { edition, provider } => sqlx::query(
+            "INSERT INTO workspace.diagram_revision(edition_id,provider,revision,document) VALUES($1::uuid,$2,$3,$4) ON CONFLICT DO NOTHING",
+        )
+        .bind(edition)
+        .bind(provider),
+        Owner::Drawing { id } => sqlx::query(
+            "INSERT INTO workspace.drawing_revision(drawing_id,revision,document) VALUES($1::uuid,$2,$3) ON CONFLICT DO NOTHING",
+        )
+        .bind(id),
+    }
+    .bind(revision)
+    .bind(document)
+    .execute(&mut **tx)
+    .await
+    .map(|done| done.rows_affected())
+    .map_err(unavailable)
+}
+
+enum Recorded {
+    /// A new revision was added.
+    Saved,
+    /// The latest revision already holds this document.
+    Unchanged,
+    /// Another revision with a different document was saved after `seen`.
+    Conflict { latest: i32 },
+}
+
+/// The revision rule of every drawing: the document becomes the revision
+/// after `seen`, the one the form was opened at. The per-owner composite
+/// primary key arbitrates concurrent inserts of the next revision.
+async fn record(
+    tx: &mut Transaction<'_, Postgres>,
+    owner: Owner<'_>,
+    seen: i32,
+    document: &str,
+) -> Result<Recorded> {
+    let (head, previous) = current(tx, owner).await?.unwrap_or_default();
+    if head > 0 && previous == document {
+        return Ok(Recorded::Unchanged);
+    }
+    if head == seen && insert(tx, owner, head + 1, document).await? == 1 {
+        return Ok(Recorded::Saved);
+    }
+    match current(tx, owner).await? {
+        Some((_, saved)) if saved == document => Ok(Recorded::Unchanged),
+        Some((latest, _)) => Ok(Recorded::Conflict { latest }),
+        None => Err(StatusCode::CONFLICT),
+    }
+}
+
+/// The posted document: the bridge sends the editor's native text as a JSON
+/// string, checked against the provider's format.
+fn posted_document(provider: Provider, raw: &str, revision: i32) -> Result<String> {
+    let document: String =
+        serde_json::from_str(raw).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    if revision < 0 || revision == i32::MAX || !provider.validate(&document) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    Ok(document)
+}
+
+fn checked(expected: &str, posted: &str) -> Result<()> {
+    if bool::from(expected.as_bytes().ct_eq(posted.as_bytes())) {
+        Ok(())
+    } else {
+        Err(StatusCode::FORBIDDEN)
+    }
+}
+
+fn native(provider: Provider, file: &str, document: String) -> Response {
+    let extension = match provider {
+        Provider::Excalidraw => "excalidraw",
+        Provider::DrawIo => "drawio",
+    };
+    notebook::private(
+        (
+            [
+                (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!("attachment; filename={file}.{extension}"),
+                ),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+            ],
+            document,
+        )
+            .into_response(),
+    )
 }
 
 pub async fn open(
@@ -186,12 +306,14 @@ pub async fn open(
     let editor = provider.editor(&headers, &code)?;
     let mut tx = notebook::scoped(&pool, token).await?;
     let title = notebook::context(&mut tx, &edition, lang).await?;
-    let (revision, document) = current(&mut tx, &edition, &name)
+    let owner = Owner::Lesson {
+        edition: &edition,
+        provider: &name,
+    };
+    let (revision, document) = current(&mut tx, owner)
         .await?
         .unwrap_or_else(|| (0, provider.empty().into()));
-    tx.commit()
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    tx.commit().await.map_err(unavailable)?;
     let csrf = notebook::form_key(token, &format!("{edition}/{name}"));
     Ok(notebook::private(render(
         lang,
@@ -204,6 +326,7 @@ pub async fn open(
             revision,
             document,
             conflict: false,
+            drawing: None,
         },
     )))
 }
@@ -218,27 +341,15 @@ pub async fn download(
     let provider = Provider::parse(&name)?;
     let mut tx = notebook::scoped(&pool, token).await?;
     notebook::context(&mut tx, &edition, lang).await?;
-    let (_, document) = current(&mut tx, &edition, &name)
+    let owner = Owner::Lesson {
+        edition: &edition,
+        provider: &name,
+    };
+    let (_, document) = current(&mut tx, owner)
         .await?
         .ok_or(StatusCode::NOT_FOUND)?;
-    tx.commit()
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let attachment = match provider {
-        Provider::Excalidraw => "attachment; filename=diagram.excalidraw",
-        Provider::DrawIo => "attachment; filename=diagram.drawio",
-    };
-    Ok(notebook::private(
-        (
-            [
-                (header::CONTENT_TYPE, "application/octet-stream"),
-                (header::CONTENT_DISPOSITION, attachment),
-                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-            ],
-            document,
-        )
-            .into_response(),
-    ))
+    tx.commit().await.map_err(unavailable)?;
+    Ok(native(provider, "diagram", document))
 }
 
 #[derive(Deserialize)]
@@ -259,57 +370,226 @@ pub async fn save(
     let provider = Provider::parse(&name)?;
     let editor = provider.editor(&headers, &code)?;
     let csrf = notebook::form_key(token, &format!("{edition}/{name}"));
-    if !bool::from(csrf.as_bytes().ct_eq(edit.csrf.as_bytes())) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let document: String =
-        serde_json::from_str(&edit.document).map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
-    if edit.revision < 0 || edit.revision == i32::MAX || !provider.validate(&document) {
-        return Err(StatusCode::UNPROCESSABLE_ENTITY);
-    }
+    checked(&csrf, &edit.csrf)?;
+    let document = posted_document(provider, &edit.document, edit.revision)?;
     let mut tx = notebook::scoped(&pool, token).await?;
     let title = notebook::context(&mut tx, &edition, lang).await?;
-    // The per-owner composite primary key arbitrates concurrent inserts of the next revision.
-    let (head, previous) = current(&mut tx, &edition, &name).await?.unwrap_or_default();
-    if head == 0 || previous != document {
-        let inserted = if head == edit.revision {
-            sqlx::query("INSERT INTO workspace.diagram_revision(edition_id,provider,revision,document) VALUES($1::uuid,$2,$3,$4) ON CONFLICT DO NOTHING")
-                .bind(&edition).bind(&name).bind(head+1).bind(&document).execute(&mut *tx).await.map_err(|_|StatusCode::SERVICE_UNAVAILABLE)?.rows_affected()
-        } else {
-            0
-        };
-        if inserted == 0 {
-            let (latest, saved) = current(&mut tx, &edition, &name)
-                .await?
-                .ok_or(StatusCode::CONFLICT)?;
-            if document != saved {
-                return Ok(notebook::private(
-                    (
-                        StatusCode::CONFLICT,
-                        render(
-                            lang,
-                            Page::Diagram {
-                                edition,
-                                title,
-                                provider: name,
-                                editor,
-                                csrf,
-                                revision: latest,
-                                document,
-                                conflict: true,
-                            },
-                        ),
-                    )
-                        .into_response(),
-                ));
-            }
-        }
+    let owner = Owner::Lesson {
+        edition: &edition,
+        provider: &name,
+    };
+    if let Recorded::Conflict { latest } = record(&mut tx, owner, edit.revision, &document).await? {
+        return Ok(notebook::private(
+            (
+                StatusCode::CONFLICT,
+                render(
+                    lang,
+                    Page::Diagram {
+                        edition,
+                        title,
+                        provider: name,
+                        editor,
+                        csrf,
+                        revision: latest,
+                        document,
+                        conflict: true,
+                        drawing: None,
+                    },
+                ),
+            )
+                .into_response(),
+        ));
     }
-    tx.commit()
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    tx.commit().await.map_err(unavailable)?;
     Ok(notebook::private(
         Redirect::to(&format!("/{code}/lessons/{edition}/diagrams/{name}")).into_response(),
+    ))
+}
+
+/// The form key of a notebook drawing, bound to the session and the drawing.
+fn drawing_key(token: &str, id: &str) -> String {
+    notebook::form_key(token, &format!("drawing/{id}"))
+}
+
+fn drawing_id(id: &str) -> Result<String> {
+    Uuid::parse_str(id)
+        .map(|id| id.to_string())
+        .map_err(|_| StatusCode::NOT_FOUND)
+}
+
+/// A new notebook drawing: the editor opens empty and the first save creates
+/// the drawing under a fresh id.
+pub async fn new_drawing(
+    Path((code, name)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let lang = locale(&code)?;
+    let provider = Provider::parse(&name)?;
+    let editor = provider.editor(&headers, &code)?;
+    let id = Uuid::new_v4().to_string();
+    Ok(notebook::private(render(
+        lang,
+        Page::Diagram {
+            edition: String::new(),
+            title: String::new(),
+            provider: name,
+            editor,
+            csrf: drawing_key(token, &id),
+            revision: 0,
+            document: provider.empty().into(),
+            conflict: false,
+            drawing: Some(id),
+        },
+    )))
+}
+
+async fn drawing(tx: &mut Transaction<'_, Postgres>, id: &str) -> Result<(String, Option<String>)> {
+    sqlx::query_as("SELECT provider,title FROM workspace.drawing WHERE drawing_id=$1::uuid")
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(unavailable)?
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
+pub async fn open_drawing(
+    State(pool): State<PgPool>,
+    Path((code, id)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let lang = locale(&code)?;
+    let id = drawing_id(&id)?;
+    let mut tx = notebook::scoped(&pool, token).await?;
+    let (name, title) = drawing(&mut tx, &id).await?;
+    let provider = Provider::parse(&name)?;
+    let editor = provider.editor(&headers, &code)?;
+    let (revision, document) = current(&mut tx, Owner::Drawing { id: &id })
+        .await?
+        .unwrap_or_else(|| (0, provider.empty().into()));
+    tx.commit().await.map_err(unavailable)?;
+    Ok(notebook::private(render(
+        lang,
+        Page::Diagram {
+            edition: String::new(),
+            title: title.unwrap_or_default(),
+            provider: name,
+            editor,
+            csrf: drawing_key(token, &id),
+            revision,
+            document,
+            conflict: false,
+            drawing: Some(id),
+        },
+    )))
+}
+
+pub async fn download_drawing(
+    State(pool): State<PgPool>,
+    Path((code, id)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    locale(&code)?;
+    let id = drawing_id(&id)?;
+    let mut tx = notebook::scoped(&pool, token).await?;
+    let (name, title) = drawing(&mut tx, &id).await?;
+    let provider = Provider::parse(&name)?;
+    let (_, document) = current(&mut tx, Owner::Drawing { id: &id })
+        .await?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    tx.commit().await.map_err(unavailable)?;
+    let file =
+        learning_domain::notebook::file_stem(title.as_deref().unwrap_or_default(), "drawing");
+    Ok(native(provider, &file, document))
+}
+
+#[derive(Deserialize)]
+pub struct DrawingEdit {
+    revision: i32,
+    csrf: String,
+    document: String,
+    provider: String,
+    #[serde(default)]
+    title: String,
+}
+
+pub async fn save_drawing(
+    State(pool): State<PgPool>,
+    Path((code, id)): Path<(String, String)>,
+    headers: HeaderMap,
+    Form(edit): Form<DrawingEdit>,
+) -> Result<Response> {
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let lang = locale(&code)?;
+    let id = drawing_id(&id)?;
+    let csrf = drawing_key(token, &id);
+    checked(&csrf, &edit.csrf)?;
+    let provider = Provider::parse(&edit.provider)?;
+    let editor = provider.editor(&headers, &code)?;
+    let document = posted_document(provider, &edit.document, edit.revision)?;
+    let title = learning_domain::notebook::parse_title(&edit.title)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let mut tx = notebook::scoped(&pool, token).await?;
+    sqlx::query(
+        "INSERT INTO workspace.drawing(drawing_id,provider,title) VALUES($1::uuid,$2,$3) ON CONFLICT DO NOTHING",
+    )
+    .bind(&id)
+    .bind(&edit.provider)
+    .bind(&title)
+    .execute(&mut *tx)
+    .await
+    .map_err(unavailable)?;
+    let (stored, saved_title) = drawing(&mut tx, &id).await?;
+    if stored != edit.provider {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let touch = match record(
+        &mut tx,
+        Owner::Drawing { id: &id },
+        edit.revision,
+        &document,
+    )
+    .await?
+    {
+        Recorded::Conflict { latest } => {
+            return Ok(notebook::private(
+                (
+                    StatusCode::CONFLICT,
+                    render(
+                        lang,
+                        Page::Diagram {
+                            edition: String::new(),
+                            title: title.unwrap_or_default(),
+                            provider: edit.provider,
+                            editor,
+                            csrf,
+                            revision: latest,
+                            document,
+                            conflict: true,
+                            drawing: Some(id),
+                        },
+                    ),
+                )
+                    .into_response(),
+            ));
+        }
+        Recorded::Saved => true,
+        Recorded::Unchanged => saved_title != title,
+    };
+    // A new revision or a new title moves the drawing up the notebook.
+    if touch {
+        sqlx::query("UPDATE workspace.drawing SET title=$2 WHERE drawing_id=$1::uuid")
+            .bind(&id)
+            .bind(&title)
+            .execute(&mut *tx)
+            .await
+            .map_err(unavailable)?;
+    }
+    tx.commit().await.map_err(unavailable)?;
+    Ok(notebook::private(
+        Redirect::to(&format!("/{code}/notebook/drawings/{id}")).into_response(),
     ))
 }
 

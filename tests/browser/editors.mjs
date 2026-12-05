@@ -53,3 +53,53 @@ export async function verifyEditors(page, lesson, reader) {
   }
   return documents;
 }
+
+// A standalone notebook drawing (ADR 0028): created from the library, saved
+// with its title, listed, downloaded under its title and private to its author.
+export async function verifyNotebookDrawing(page, reader) {
+  const base = new URL(page.url()).origin;
+  await page.goto(new URL("/pt-BR/notebook", base).href);
+  await page.getByRole("link", {name: "Novo esboço"}).click();
+  await page.waitForURL(/\/pt-BR\/notebook\/drawings\/new\/excalidraw$/);
+  await page.getByLabel("Título").fill("Fluxo de checkout");
+  const frame = page.frameLocator("#diagram-editor");
+  await frame.locator(".excalidraw canvas").first().waitFor();
+  await frame.locator('label:has([data-testid="toolbar-rectangle"])').click();
+  const canvas = frame.locator("canvas.interactive");
+  const bounds = await canvas.boundingBox();
+  await page.mouse.move(bounds.x + 300, bounds.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 420, bounds.y + 290, {steps: 8});
+  await page.mouse.up();
+  await Promise.all([page.waitForURL(/\/pt-BR\/notebook\/drawings\/[0-9a-f-]{36}$/), page.locator("#serialize-diagram").click()]);
+  const url = page.url();
+  assert.equal(await page.locator("input[name=revision]").inputValue(), "1");
+  assert.equal(await page.getByLabel("Título").inputValue(), "Fluxo de checkout");
+  const scene = JSON.parse(JSON.parse(await page.locator("textarea[name=document]").inputValue()));
+  assert(scene.elements.some(element => element.type === "rectangle"));
+
+  // Enter in the title saves through the editor, keeping the drawing.
+  await frame.locator(".excalidraw canvas").first().waitFor();
+  await page.locator("#serialize-diagram:not([disabled])").waitFor();
+  await page.getByLabel("Título").fill("Fluxo de checkout v2");
+  await Promise.all([page.waitForNavigation(), page.getByLabel("Título").press("Enter")]);
+  assert.equal(await page.getByLabel("Título").inputValue(), "Fluxo de checkout v2");
+  const kept = JSON.parse(JSON.parse(await page.locator("textarea[name=document]").inputValue()));
+  assert(kept.elements.some(element => element.type === "rectangle"), "the title save keeps the drawing");
+
+  await page.goto(new URL("/pt-BR/notebook?kind=excalidraw", base).href);
+  const item = page.locator('.notebook-item[data-kind="excalidraw"]').filter({hasText: "Fluxo de checkout v2"});
+  assert.equal(await item.locator("a").getAttribute("href"), new URL(url).pathname);
+  const download = await page.request.get(url + "/native");
+  assert.equal(download.status(), 200);
+  assert.match(download.headers()["content-disposition"], /filename=fluxo-de-checkout-v2\.excalidraw/);
+  assert.equal(JSON.parse(await download.text()).type, "excalidraw");
+  assert.equal((await reader.request.get(url)).status(), 404, "another learner cannot open the drawing");
+  assert.equal((await reader.request.get(url + "/native")).status(), 404);
+  const forged = await page.request.post(url, {
+    form: {csrf: "forged", revision: "1", provider: "excalidraw", title: "", document: JSON.stringify("{}")},
+    maxRedirects: 0,
+  });
+  assert.equal(forged.status(), 403);
+  console.log("notebook drawing saved with its title, listed, downloaded and kept private.");
+}
