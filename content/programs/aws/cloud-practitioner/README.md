@@ -36,20 +36,23 @@ The inventory maps all **19/19 official task statements**. These objectives have
 | `1.2` Identify design principles of the AWS Cloud | [Use the AWS Well-Architected Framework: six pillars, design principles and reviews](lessons/well-architected-framework.en-US.json) | [Use o AWS Well-Architected Framework: seis pilares, princípios de design e revisões](lessons/well-architected-framework.pt-BR.json) | 60 / 60 | 35 / 35 |
 | `1.3` Understand the benefits of and strategies for migration to the AWS Cloud | [Plan a move to AWS: the Cloud Adoption Framework, the 7 Rs and migration services](lessons/cloud-adoption-migration.en-US.json) | [Planeje a ida para a AWS: o Cloud Adoption Framework, os 7 Rs e os serviços de migração](lessons/cloud-adoption-migration.pt-BR.json) | 61 / 61 | 37 / 37 |
 | `1.4` Understand concepts of cloud economics | [Understand cloud economics: fixed and variable costs, TCO, licensing and rightsizing](lessons/cloud-economics.en-US.json) | [Entenda a economia da nuvem: custos fixos e variáveis, TCO, licenciamento e redimensionamento](lessons/cloud-economics.pt-BR.json) | 57 / 57 | 34 / 34 |
-| `2.1` Understand the AWS shared responsibility model | [Place security work on the correct side of the AWS boundary](lessons/shared-responsibility.en-US.json) | [Coloque cada tarefa de segurança no lado correto da divisão com a AWS](lessons/shared-responsibility.pt-BR.json) | 1 / 1 | 0 / 0 |
+| `2.1` Understand the AWS shared responsibility model | [Place security work on the correct side of the AWS boundary](lessons/shared-responsibility.en-US.json) | [Aplique o modelo de responsabilidade compartilhada da AWS no EC2, RDS, Lambda e S3](lessons/shared-responsibility-r2.pt-BR.json) | 58 / 58 | 34 / 34 |
+| `2.2` Understand AWS Cloud security, governance, and compliance concepts | [Meet security, governance and compliance needs on AWS: Artifact, detection, encryption and logs](lessons/security-governance-compliance.en-US.json) | [Atenda a necessidades de segurança, governança e conformidade na AWS: Artifact, detecção, criptografia e logs](lessons/security-governance-compliance.pt-BR.json) | 57 / 57 | 35 / 35 |
+| `2.3` Identify AWS access management capabilities | [Control who can do what on AWS: the root user, IAM, Identity Center and credentials](lessons/identity-access-management.en-US.json) | [Controle quem pode fazer o quê na AWS: usuário raiz, IAM, Identity Center e credenciais](lessons/identity-access-management.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `2.4` Identify components and resources for security | [Layer AWS security components and find trusted security resources](lessons/security-components-resources.en-US.json) | [Combine os componentes de segurança da AWS em camadas e encontre recursos de segurança confiáveis](lessons/security-components-resources.pt-BR.json) | 51 / 51 | 33 / 33 |
 
 The [two-minute original sample blueprints](blueprints/en-US.json) ([pt-BR](blueprints/pt-BR.json)) still use only the original `2.1` practice item.
 
 Therefore the exact status is:
 
-- objectives with an English lesson: **5/19**;
-- objectives with a Brazilian Portuguese lesson: **5/19**;
-- objectives with a native-language question in each locale: **5/19** (240 questions and 142 flashcards per locale);
+- objectives with an English lesson: **8/19**;
+- objectives with a Brazilian Portuguese lesson: **8/19**;
+- objectives with a native-language question in each locale: **8/19** (460 questions and 279 flashcards per locale);
 - objectives with practical material: **0/19**;
 - independently approved objectives: **0/19**;
 - published objectives: **0/19**.
 
-The other 14 objective mappings are inventory only. There is no claim of full
+The other 11 objective mappings are inventory only. There is no claim of full
 theoretical, practical, or exam coverage.
 
 The two-minute blueprints contain only the single original practice item. They
