@@ -32,6 +32,9 @@ export async function captureScreens(author, dir) {
     const scope = await page.locator("#dashboard-scope option").nth(1).getAttribute("value");
     if (scope) await shot("statistics", `/pt-BR/dashboard?scope=${encodeURIComponent(scope)}&days=30`);
     await shot("exams", "/pt-BR/exams");
+    await shot("reviews", "/pt-BR/reviews");
+    await shot("notebook-documents", "/pt-BR/notebook");
+    await shot("highlights", "/pt-BR/highlights");
     await page.goto(new URL("/pt-BR/tracks", base).href);
     while (await page.locator(".track-card").count()) {
       await page.locator(".track-card").first().getByRole("button", {name: "Arquivar"}).click();
