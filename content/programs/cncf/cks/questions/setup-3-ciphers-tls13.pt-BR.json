@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-ciphers-tls13",
+    "stem": "Você remove todas as suítes AES-128 de `ssl-ciphers` no ConfigMap do ingress-nginx, mas um cliente TLS 1.3 ainda negocia `TLS_AES_128_GCM_SHA256`. Por quê?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "O NGINX mantém a lista antiga de cifras em memória até o Pod do controlador ser reiniciado"
+      },
+      {
+        "id": "client-wins",
+        "text": "O TLS 1.3 deixa o cliente sobrepor a escolha de cifra do servidor sempre que ambos a suportam"
+      },
+      {
+        "id": "separate",
+        "text": "O OpenSSL configura as suítes TLS 1.3 à parte da lista de cifras do TLS 1.2"
+      },
+      {
+        "id": "sni",
+        "text": "O SNI do cliente seleciona um bloco server que ignora a lista global de cifras do ConfigMap"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "separate",
+    "correct_feedback": "O OpenSSL configura as suítes de cifras do TLS 1.3 separadamente da string de cifras clássica usada pelo `ssl_ciphers` do NGINX. As cinco suítes do TLS 1.3 são AEAD e têm sigilo direto (forward secrecy), então o endurecimento de cifras diz respeito principalmente ao TLS 1.2; as versões são controladas por `ssl-protocols`.",
+    "incorrect_feedback": "O controlador recarrega o NGINX quando o ConfigMap muda, sem reinício. No TLS 1.3 o servidor continua escolhendo entre as opções oferecidas pelo cliente. O SNI não contorna a configuração global."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/",
+    "https://www.rfc-editor.org/rfc/rfc8446"
+  ]
+}

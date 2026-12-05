@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-resourcenames-create",
+    "stem": "A Role allows create on configmaps with resourceNames: [job-lock] for the ServiceAccount locker. Its Pod fails to create job-lock with 403. Why?",
+    "options": [
+      {
+        "id": "needs-list",
+        "text": "create also requires list on the same resource so the client can check for collisions"
+      },
+      {
+        "id": "needs-cluster-role",
+        "text": "ConfigMap creation can only be authorized by a ClusterRoleBinding"
+      },
+      {
+        "id": "case-sensitive",
+        "text": "resourceNames is matched against the object's UID, not its name"
+      },
+      {
+        "id": "names-unknown-at-create",
+        "text": "resourceNames cannot restrict create, because the name is not part of the request URL"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "names-unknown-at-create",
+    "correct_feedback": "For create, the object name is in the request body, not the URL, so authorization cannot match it against resourceNames and the rule never applies. Grant create without resourceNames, or restrict names with an admission policy.",
+    "incorrect_feedback": "RBAC does not couple create to list. RoleBindings can authorize ConfigMap creation in their namespace, and resourceNames matches names, not UIDs."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

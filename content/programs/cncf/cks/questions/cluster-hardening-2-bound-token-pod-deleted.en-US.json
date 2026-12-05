@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-bound-token-pod-deleted",
+    "stem": "An incident responder deletes a compromised Pod whose token was copied by an attacker. When does kube-apiserver start rejecting that Pod-bound token?",
+    "options": [
+      {
+        "id": "pod-gone-or-grace",
+        "text": "Once the Pod object is gone, or 60 s past its deletionTimestamp"
+      },
+      {
+        "id": "at-token-expiry",
+        "text": "Only when the token's exp claim is reached, even if the Pod is gone"
+      },
+      {
+        "id": "after-kubelet-refresh",
+        "text": "When the kubelet would have refreshed it, at 80% of its lifetime"
+      },
+      {
+        "id": "after-sa-deletion",
+        "text": "Only after the ServiceAccount itself is deleted and recreated"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-gone-or-grace",
+    "correct_feedback": "A bound token carries the Pod's name and UID. kube-apiserver rejects it as soon as the Pod no longer exists or has a different UID. If a deleted Pod object lingers, for example on a finalizer, the token fails from 60 seconds after its deletionTimestamp (the delete time plus the grace period).",
+    "incorrect_feedback": "Binding is what makes revocation faster than expiry. The kubelet's refresh schedule only replaces the file, it does not revoke copies. Deleting the ServiceAccount also revokes, but it is not required for a Pod-bound token."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+  ]
+}

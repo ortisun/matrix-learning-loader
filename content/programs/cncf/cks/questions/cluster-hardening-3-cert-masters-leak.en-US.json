@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-cert-masters-leak",
+    "stem": "A certificate with `O=system:masters` has leaked. Which action actually invalidates it before it expires?",
+    "options": [
+      {
+        "id": "rotate-ca",
+        "text": "Replace the client CA and reissue every client certificate"
+      },
+      {
+        "id": "remove-crb",
+        "text": "Delete the `cluster-admin` ClusterRoleBinding for `system:masters`"
+      },
+      {
+        "id": "disable-anon",
+        "text": "Set `--anonymous-auth=false` on every API server"
+      },
+      {
+        "id": "cert-subject-restriction",
+        "text": "Enable the `CertificateSubjectRestriction` admission plugin"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rotate-ca",
+    "correct_feedback": "`system:masters` bypasses authorization, so no RBAC change affects it. The certificate stays valid until the API server stops trusting its issuer, which requires a new client CA and new certificates for every client.",
+    "incorrect_feedback": "The group does not depend on a binding, anonymous settings do not affect certificate users, and `CertificateSubjectRestriction` only blocks new CSRs; it cannot touch a certificate that already exists."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+  ]
+}

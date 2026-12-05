@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 2,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "network-policy-peer-scope",
+    "stem": "Em um cluster de estudo isolado, Pods com role=api em cks-network-study devem aceitar novas conexões TCP 8080 somente de Pods com role=reader em cks-client-study. A saída da origem já permite essa conexão, o CNI aplica NetworkPolicy e nenhuma outra política de entrada concede acesso. Qual estrutura de pares de entrada expressa o escopo de origem pretendido?",
+    "options": [
+      {
+        "id": "combined-peer",
+        "text": "Uma entrada de from com namespaceSelector kubernetes.io/metadata.name=cks-client-study e podSelector role=reader juntos; manter TCP 8080 nessa regra."
+      },
+      {
+        "id": "separate-peers",
+        "text": "Duas entradas de from: namespaceSelector kubernetes.io/metadata.name=cks-client-study e, à parte, podSelector role=reader; manter TCP 8080 nessa regra."
+      },
+      {
+        "id": "pod-only",
+        "text": "Uma entrada de from só com podSelector role=reader, confiando que o rótulo reader é usado em um único namespace; manter TCP 8080 nessa regra."
+      },
+      {
+        "id": "namespace-only",
+        "text": "Uma entrada de from só com namespaceSelector kubernetes.io/metadata.name=cks-client-study para o namespace inteiro; manter TCP 8080 nessa regra."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "combined-peer",
+    "correct_feedback": "Os dois seletores no mesmo par formam uma interseção: somente Pods reader dentro de cks-client-study correspondem. A restrição de porta permanece na mesma regra de entrada. A saída da origem também precisa permitir a conexão, como informa o cenário.",
+    "incorrect_feedback": "Combine namespaceSelector e podSelector em uma única entrada de from. Entradas separadas formam uma união, admitindo todos os Pods em cks-client-study ou Pods reader no namespace da política. Um par somente de Pods fica em cks-network-study, não importa onde mais o rótulo seja usado; um par somente de namespace admite todos os Pods em cks-client-study. Nenhuma dessas alternativas expressa as duas restrições."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/",
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+  ]
+}

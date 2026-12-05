@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-pod-false-protects-shared-account",
+    "stem": "Vários times compartilham a ServiceAccount batch, que deixa automountServiceAccountToken sem valor. Você precisa garantir que um Pod, exporter, não carregue credencial da API, sem afetar os outros times. O que você muda?",
+    "options": [
+      {
+        "id": "pod-field-false",
+        "text": "Definir automountServiceAccountToken: false no spec do Pod exporter e recriar o Pod"
+      },
+      {
+        "id": "sa-field-false",
+        "text": "Definir automountServiceAccountToken: false em batch, para que exporter o herde ao reiniciar"
+      },
+      {
+        "id": "delete-bindings",
+        "text": "Excluir toda RoleBinding que nomeia batch, tornando inofensivo o token montado"
+      },
+      {
+        "id": "annotation-mountable",
+        "text": "Anotar batch com kubernetes.io/enforce-mountable-secrets: \"true\" para bloquear o token"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-field-false",
+    "correct_feedback": "Um false no nível do Pod impede o volume do token apenas para aquele Pod, seja qual for o valor da ServiceAccount. Como a admissão roda na criação, o Pod precisa ser recriado para que a mudança tenha efeito.",
+    "incorrect_feedback": "Alterar batch afetaria os Pods de todos os times (e só os novos). Excluir associações deixa a credencial montada e ainda capaz de se autenticar, além de quebrar os outros times. A anotação enforce-mountable-secrets, obsoleta desde a v1.32, restringia quais Secrets os Pods podiam montar; ela nunca controlou o volume do token."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

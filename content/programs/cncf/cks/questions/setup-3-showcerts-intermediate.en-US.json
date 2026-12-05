@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-showcerts-intermediate",
+    "stem": "Which command lets you count how many certificates the edge actually sends for `portal.example.test`, to diagnose a missing intermediate?",
+    "options": [
+      {
+        "id": "x509",
+        "text": "`openssl x509 -in tls.crt -noout -text | grep -c 'BEGIN CERTIFICATE'`"
+      },
+      {
+        "id": "showcerts",
+        "text": "`openssl s_client -connect ADDR:443 -servername portal.example.test -showcerts </dev/null`"
+      },
+      {
+        "id": "verify",
+        "text": "`openssl verify -CAfile ca.crt -untrusted intermediate.crt -show_chain tls.crt`"
+      },
+      {
+        "id": "describe",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -text`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "showcerts",
+    "correct_feedback": "`-showcerts` prints every certificate in the chain the server presented, so you see whether the intermediate is there as served by the edge.",
+    "incorrect_feedback": "`openssl x509` reads only the first certificate of its input, and both file-based commands inspect local or stored material, not what the server sends. `openssl verify` with `-untrusted` builds a chain from files you supply, which can succeed even when the edge omits the intermediate."
+  },
+  "references": [
+    "https://docs.openssl.org/3.0/man1/openssl-s_client/"
+  ]
+}

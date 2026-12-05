@@ -1,0 +1,498 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "deck": "setup-3-ingress-tls",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Terminação TLS em Ingress e Gateway",
+  "cards": [
+    {
+      "id": "create-secret-tls",
+      "front": "Qual comando cria um Secret TLS chamado `web-tls` no namespace `shop` a partir de `tls.crt` e `tls.key`?",
+      "back": "`kubectl -n shop create secret tls web-tls --cert=tls.crt --key=tls.key`",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+      ]
+    },
+    {
+      "id": "secret-tls-keys",
+      "front": "Quais duas chaves de dados um Secret `kubernetes.io/tls` precisa conter?",
+      "back": "`tls.crt` (a cadeia de certificados em PEM, com o certificado folha primeiro) e `tls.key` (a chave privada em PEM).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets"
+      ]
+    },
+    {
+      "id": "kubectl-validates-pair",
+      "front": "O `kubectl create secret tls` verifica se o certificado e a chave correspondem?",
+      "back": "Sim. O kubectl carrega localmente os dois arquivos como um par de chaves X.509 e se recusa a criar o Secret se eles não corresponderem.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+      ]
+    },
+    {
+      "id": "apiserver-warning",
+      "front": "O que o servidor de API faz com um Secret `kubernetes.io/tls` cuja chave não corresponde ao certificado?",
+      "back": "Ele o armazena e devolve um aviso (por exemplo, `tls: private key does not match public key`). Só a presença de `tls.crt` e `tls.key` é exigida; depois, o controlador falha ao carregar o par.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets"
+      ]
+    },
+    {
+      "id": "tls-crt-order",
+      "front": "Em que ordem os certificados devem aparecer em `tls.crt`?",
+      "back": "Primeiro o certificado folha (do servidor), depois cada certificado de CA intermediária. A raiz normalmente é omitida, porque os clientes já confiam nela.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/tls/"
+      ]
+    },
+    {
+      "id": "missing-intermediate-symptom",
+      "front": "Qual é o sintoma clássico de um intermediário ausente em `tls.crt`?",
+      "back": "Os navegadores funcionam (eles conseguem buscar ou ter intermediários em cache), enquanto clientes curl, Go e Java falham com um erro de emissor desconhecido, como `unable to get local issuer certificate`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/tls/",
+        "https://docs.openssl.org/3.0/man1/openssl-s_client/"
+      ]
+    },
+    {
+      "id": "ingress-secret-namespace",
+      "front": "Em qual namespace um Ingress procura o Secret indicado em `spec.tls[].secretName`?",
+      "back": "Somente no namespace do próprio Ingress. O campo não tem parte de namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "rotate-secret",
+      "front": "Como substituir o certificado de um Secret TLS existente sem excluí-lo?",
+      "back": "`kubectl create secret tls NAME --cert=new.crt --key=new.key --dry-run=client -o yaml | kubectl apply -f -`; os controladores observam o Secret e recarregam a configuração.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+      ]
+    },
+    {
+      "id": "read-cert-from-secret",
+      "front": "Como imprimir o SAN e a data de expiração do certificado armazenado no Secret `web-tls`?",
+      "back": "`kubectl get secret web-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName -enddate`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets",
+        "https://docs.openssl.org/3.0/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "list-secrets-exposure",
+      "front": "Por que a permissão RBAC `list` em Secrets é tão perigosa quanto `get` para chaves TLS?",
+      "back": "As respostas de list e watch contêm o `data` completo de cada Secret, então quem faz a chamada lê todo `tls.key` dentro do escopo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "ingress-tls-fields",
+      "front": "Quais dois campos compõem uma entrada TLS de Ingress?",
+      "back": "`spec.tls[].hosts` (nomes atendidos com este certificado) e `spec.tls[].secretName` (o Secret `kubernetes.io/tls`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "hosts-match-rules",
+      "front": "Que condição `spec.tls[].hosts` e `spec.rules[].host` precisam satisfazer?",
+      "back": "Eles precisam corresponder explicitamente, e o SAN do certificado precisa cobrir o mesmo nome que o cliente usa.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls"
+      ]
+    },
+    {
+      "id": "ingress-tls-port",
+      "front": "Qual porta TLS a API Ingress suporta?",
+      "back": "Uma única porta, a 443. Outras portas exigem configurações específicas do controlador ou a Gateway API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls"
+      ]
+    },
+    {
+      "id": "ingress-tls-assumption",
+      "front": "Onde o modelo TLS da API Ingress supõe que a criptografia termina?",
+      "back": "No ponto de entrada. O tráfego do controlador até o Service e os Pods trafega sem criptografia, a menos que seja configurado separadamente.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls"
+      ]
+    },
+    {
+      "id": "sni-multiplexing",
+      "front": "Como vários hosts TLS de Ingress podem compartilhar a porta 443?",
+      "back": "O controlador escolhe o certificado pelo nome SNI de cada ClientHello.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls",
+        "https://www.rfc-editor.org/rfc/rfc6066#section-3"
+      ]
+    },
+    {
+      "id": "sni-vs-host-conflict",
+      "front": "Se o SNI e o cabeçalho Host nomeiam hosts diferentes, para que a API Ingress usa cada um?",
+      "back": "O host do SNI escolhe o certificado para a terminação; o cabeçalho Host escolhe a regra para o roteamento.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "tls-without-secret",
+      "front": "O que faz uma entrada TLS com hosts, mas sem `secretName`?",
+      "back": "Ela pede ao controlador que atenda esses hosts na porta 443 com o certificado padrão dele. O `kubectl describe ingress` a mostra como `SNI routes`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "describe-terminates",
+      "front": "O que significa `TLS: web-tls terminates shop.example.test` no `kubectl describe ingress`?",
+      "back": "O Ingress associa o host `shop.example.test` ao Secret `web-tls`. A linha descreve a spec; não prova que o Secret existe nem que é carregado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+      ]
+    },
+    {
+      "id": "create-ingress-tls",
+      "front": "Como adicionar TLS com o Secret `web-tls` em um valor de `kubectl create ingress --rule`?",
+      "back": "Acrescente `,tls=web-tls`: `--rule=\"shop.example.test/*=web:80,tls=web-tls\"`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/"
+      ]
+    },
+    {
+      "id": "ingress-wildcard-depth",
+      "front": "Quantos rótulos DNS um host de Ingress `*.example.test` aceita?",
+      "back": "Exatamente um: `a.example.test` corresponde; `example.test` e `a.b.example.test`, não.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/#hostname-wildcards"
+      ]
+    },
+    {
+      "id": "fake-cert-subject",
+      "front": "Qual subject tem o certificado padrão gerado pelo ingress-nginx?",
+      "back": "`O=Acme Co, CN=Kubernetes Ingress Controller Fake Certificate`, autoassinado, com SAN `ingress.local` e validade de um ano.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/tls/"
+      ]
+    },
+    {
+      "id": "fake-cert-causes",
+      "front": "Quando o ingress-nginx apresenta o certificado padrão?",
+      "back": "Quando o ClientHello não tem SNI, quando o SNI não corresponde a nenhum host TLS ou quando o Secret referenciado não existe ou não pode ser carregado.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/tls/"
+      ]
+    },
+    {
+      "id": "default-ssl-cert-flag",
+      "front": "Qual flag do ingress-nginx substitui o certificado padrão falso?",
+      "back": "`--default-ssl-certificate=<namespace>/<secret>`, um argumento de linha de comando do controlador.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/cli-arguments/"
+      ]
+    },
+    {
+      "id": "cert-load-error-log",
+      "front": "Onde descobrir por que o ingress-nginx não usou um Secret TLS?",
+      "back": "Nos logs do Pod do controlador, por exemplo `Error obtaining X.509 certificate` ou uma chave privada que não corresponde à chave pública.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/tls/"
+      ]
+    },
+    {
+      "id": "ssl-redirect-default",
+      "front": "Qual é o padrão de `ssl-redirect` no ingress-nginx e quando ele age?",
+      "back": "`\"true\"`. Ele redireciona HTTP para HTTPS nos hosts que têm uma entrada TLS em um Ingress, mesmo uma sem `secretName`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/",
+        "https://kubernetes.github.io/ingress-nginx/user-guide/tls/"
+      ]
+    },
+    {
+      "id": "force-ssl-redirect",
+      "front": "Quando usar `nginx.ingress.kubernetes.io/force-ssl-redirect: \"true\"`?",
+      "back": "Para redirecionar para HTTPS mesmo quando o Ingress não tem entrada TLS, por exemplo quando o TLS termina em um balanceador de carga externo.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "disable-redirect-annotation",
+      "front": "Qual anotação desabilita o redirecionamento para HTTPS em um único Ingress?",
+      "back": "`nginx.ingress.kubernetes.io/ssl-redirect: \"false\"`. As auditorias devem procurá-la.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "http-redirect-code",
+      "front": "Qual código de status o ingress-nginx usa por padrão nos redirecionamentos, e por quê?",
+      "back": "308 (`http-redirect-code`), porque ele preserva o método e o corpo, de modo que um POST não vira GET.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+      ]
+    },
+    {
+      "id": "hsts-defaults",
+      "front": "Quais são os padrões de HSTS do ingress-nginx?",
+      "back": "`hsts: \"true\"`, `hsts-max-age: \"31536000\"` (um ano), `hsts-include-subdomains: \"true\"`, `hsts-preload: \"false\"`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+      ]
+    },
+    {
+      "id": "hsts-only-https",
+      "front": "Por que um cabeçalho HSTS enviado por HTTP simples é inútil?",
+      "back": "Os navegadores ignoram `Strict-Transport-Security` a menos que ele chegue por uma conexão segura, como exige a RFC 6797.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6797"
+      ]
+    },
+    {
+      "id": "ssl-protocols-default",
+      "front": "Qual é o padrão da chave `ssl-protocols` do ConfigMap do ingress-nginx?",
+      "back": "`TLSv1.2 TLSv1.3`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+      ]
+    },
+    {
+      "id": "tls13-only-config",
+      "front": "Como permitir apenas TLS 1.3 para todos os hosts atendidos pelo ingress-nginx?",
+      "back": "Defina `ssl-protocols: \"TLSv1.3\"` no ConfigMap do controlador (indicado pelo argumento `--configmap` dele).",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+      ]
+    },
+    {
+      "id": "ssl-ciphers-scope",
+      "front": "Quais versões de TLS a lista `ssl-ciphers` do ingress-nginx governa?",
+      "back": "O TLS 1.2 e as anteriores. Com o OpenSSL, as suítes do TLS 1.3 são configuradas separadamente e são todas AEAD.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+      ]
+    },
+    {
+      "id": "ssl-ciphers-annotation",
+      "front": "Existe um jeito, por Ingress, de definir as cifras voltadas aos clientes no ingress-nginx?",
+      "back": "Sim: `nginx.ingress.kubernetes.io/ssl-ciphers` as define no nível do server (host). Não existe anotação por Ingress para as versões de protocolo voltadas aos clientes.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "proxy-ssl-protocols",
+      "front": "O que `nginx.ingress.kubernetes.io/proxy-ssl-protocols` controla?",
+      "back": "As versões de TLS que o controlador usa em direção a um backend HTTPS, não as versões oferecidas aos clientes.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "configmap-name",
+      "front": "Como descobrir qual ConfigMap o ingress-nginx lê?",
+      "back": "Leia o argumento `--configmap=<namespace>/<name>` do controlador; os manifestos oficiais usam `ingress-nginx/ingress-nginx-controller`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/cli-arguments/"
+      ]
+    },
+    {
+      "id": "configmap-reload",
+      "front": "É preciso reiniciar o ingress-nginx depois de editar o ConfigMap dele?",
+      "back": "Não. O controlador observa o ConfigMap e recarrega o NGINX quando ele muda.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+      ]
+    },
+    {
+      "id": "backend-protocol",
+      "front": "Qual anotação faz o ingress-nginx falar TLS com o backend, e qual é o padrão dela?",
+      "back": "`nginx.ingress.kubernetes.io/backend-protocol: \"HTTPS\"`; o padrão é `HTTP`. Outros valores: `AUTO_HTTP`, `GRPC`, `GRPCS`, `FCGI`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "proxy-ssl-verify-default",
+      "front": "O ingress-nginx verifica por padrão o certificado de um backend HTTPS?",
+      "back": "Não. `proxy-ssl-verify` tem padrão `off`; defina-o como `\"on\"`, com `proxy-ssl-secret` apontando para um Secret que contenha `ca.crt`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "proxy-ssl-name",
+      "front": "O que `nginx.ingress.kubernetes.io/proxy-ssl-name` define?",
+      "back": "O nome usado para verificar o certificado do backend, também enviado como SNI ao backend quando `proxy-ssl-server-name` está ativado.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "ssl-passthrough-requirements",
+      "front": "Quais duas coisas o SSL passthrough do ingress-nginx exige?",
+      "back": "A flag de controlador `--enable-ssl-passthrough` (desativada por padrão) e a anotação `nginx.ingress.kubernetes.io/ssl-passthrough: \"true\"`.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/",
+        "https://kubernetes.github.io/ingress-nginx/user-guide/cli-arguments/"
+      ]
+    },
+    {
+      "id": "passthrough-annotations",
+      "front": "O que acontece com as demais anotações de um Ingress em passthrough?",
+      "back": "Elas são invalidadas: o passthrough opera na camada 4, pelo SNI, e nunca interpreta HTTP.",
+      "references": [
+        "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+      ]
+    },
+    {
+      "id": "gw-https-listener",
+      "front": "De quais campos um listener HTTPS da Gateway API precisa para o TLS?",
+      "back": "`protocol: HTTPS`, `tls.mode: Terminate` (o padrão) e pelo menos uma entrada em `tls.certificateRefs` (ou `tls.options` específicas da implementação).",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "gw-certificate-support",
+      "front": "Quantas referências de certificado por listener têm suporte core na Gateway API?",
+      "back": "Uma referência a um Secret `kubernetes.io/tls`. Vários certificados por listener são específicos da implementação.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "referencegrant-location",
+      "front": "Onde deve ficar a ReferenceGrant para um Gateway que usa um Secret de outro namespace?",
+      "back": "No namespace do Secret, com `from` indicando o kind `Gateway` e o namespace do Gateway, e `to` indicando o kind `Secret`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/"
+      ]
+    },
+    {
+      "id": "referencegrant-core-group",
+      "front": "Como o grupo de API core é escrito em uma entrada `to` de ReferenceGrant para um Secret?",
+      "back": "Como a string vazia: `group: \"\"`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/"
+      ]
+    },
+    {
+      "id": "refnotpermitted",
+      "front": "O que significa a condição de listener `ResolvedRefs=False` com o motivo `RefNotPermitted`?",
+      "back": "Uma entrada de `certificateRefs` aponta para outro namespace, e nenhuma ReferenceGrant lá a permite.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "invalidcertificateref",
+      "front": "O que significa o motivo de listener `InvalidCertificateRef`?",
+      "back": "A referência ao certificado é permitida, mas o objeto não existe, não é suportado ou está malformado.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "gw-wildcard-depth",
+      "front": "Em que um hostname de listener de Gateway `*.example.test` difere de um SAN de certificado `*.example.test`?",
+      "back": "O curinga do listener aceita um ou mais rótulos; o curinga do certificado aceita exatamente um.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/",
+        "https://www.rfc-editor.org/rfc/rfc9525"
+      ]
+    },
+    {
+      "id": "gw-redirect-route",
+      "front": "Como redirecionar HTTP para HTTPS com a Gateway API?",
+      "back": "Com uma HTTPRoute anexada por `sectionName` ao listener HTTP, com um filtro `RequestRedirect` `scheme: https` (status padrão 302; 301 também é core).",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/"
+      ]
+    },
+    {
+      "id": "gw-passthrough",
+      "front": "Qual combinação da Gateway API faz o passthrough de TLS pelo SNI?",
+      "back": "Um listener com `protocol: TLS` e `tls.mode: Passthrough`, mais uma TLSRoute cujos `hostnames` são comparados com o SNI.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/guides/user-guides/tls/",
+        "https://gateway-api.sigs.k8s.io/reference/api-types/tlsroute/"
+      ]
+    },
+    {
+      "id": "backendtlspolicy",
+      "front": "Qual objeto da Gateway API faz o gateway usar TLS verificado até um Service de backend?",
+      "back": "A BackendTLSPolicy (standard desde a v1.4.0), com `validation.hostname` e `caCertificateRefs` ou `wellKnownCACertificates: System`.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/policy/backendtlspolicy/"
+      ]
+    },
+    {
+      "id": "gw-tls-options",
+      "front": "Onde um listener da Gateway API define uma versão mínima de TLS?",
+      "back": "Em `tls.options`, com chaves específicas da implementação e prefixadas por domínio. Não há campo portável no canal standard.",
+      "references": [
+        "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+      ]
+    },
+    {
+      "id": "istio-min-version",
+      "front": "Qual campo do Gateway do Istio define a versão mínima de TLS, e qual é o padrão?",
+      "back": "`servers[].tls.minProtocolVersion`; o padrão é `TLSV1_2`.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/networking/gateway/"
+      ]
+    },
+    {
+      "id": "cert-manager-ingress-annotation",
+      "front": "Qual anotação faz o cert-manager emitir certificados para as entradas TLS de um Ingress?",
+      "back": "`cert-manager.io/cluster-issuer: <name>` (ou `cert-manager.io/issuer` para um Issuer com namespace).",
+      "references": [
+        "https://cert-manager.io/docs/usage/ingress/"
+      ]
+    },
+    {
+      "id": "cert-manager-renewal",
+      "front": "Quando o cert-manager renova um Certificate por padrão?",
+      "back": "Ao atingir dois terços da duração; a duração padrão é de 90 dias.",
+      "references": [
+        "https://cert-manager.io/docs/usage/certificate/"
+      ]
+    },
+    {
+      "id": "ingress-nginx-retirement",
+      "front": "Qual é a situação do controlador comunitário ingress-nginx?",
+      "back": "Descontinuado: anunciado em 11 de novembro de 2025, com manutenção de melhor esforço até março de 2026, versão final v1.15.1 e repositório arquivado. A API Ingress em si continua GA.",
+      "references": [
+        "https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/"
+      ]
+    },
+    {
+      "id": "controller-secret-access",
+      "front": "Por que o comprometimento de um controlador de Ingress expõe chaves de todo o cluster?",
+      "back": "Os controladores costumam ler Secrets em todos os namespaces para terminar TLS, então a execução de código neles revela todas as chaves e credenciais armazenadas.",
+      "references": [
+        "https://kubernetes.io/blog/2025/03/24/ingress-nginx-cve-2025-1974/"
+      ]
+    },
+    {
+      "id": "curl-resolve",
+      "front": "Como testar um host HTTPS em um endereço sem DNS, mantendo o SNI e o Host corretos?",
+      "back": "`curl -v --resolve HOST:443:ADDRESS https://HOST/` (adicione `--cacert ca.crt` para uma CA privada).",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "port-forward-test",
+      "front": "Como alcançar o ingress-nginx para um teste de TLS quando ele não tem endereço externo?",
+      "back": "`kubectl -n ingress-nginx port-forward service/ingress-nginx-controller 8443:443` e depois `curl --resolve HOST:8443:127.0.0.1 https://HOST:8443/`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_port-forward/"
+      ]
+    }
+  ]
+}

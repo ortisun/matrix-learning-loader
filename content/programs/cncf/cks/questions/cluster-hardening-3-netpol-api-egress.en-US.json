@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-netpol-api-egress",
+    "stem": "You write an egress NetworkPolicy that allows Pods in `apps` to reach only `10.96.0.1:443`, the `kubernetes` Service, and their API calls start failing. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "api-exempt",
+        "text": "NetworkPolicy cannot select traffic to the API server, so the policy blocks all egress"
+      },
+      {
+        "id": "translated-endpoint",
+        "text": "Many plugins evaluate the translated endpoint, so the policy must allow the API server addresses on 6443"
+      },
+      {
+        "id": "needs-ingress",
+        "text": "The policy also needs an ingress rule from the API server back to the Pods"
+      },
+      {
+        "id": "wrong-protocol",
+        "text": "API traffic uses UDP, so a TCP port rule never matches it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "translated-endpoint",
+    "correct_feedback": "The Service address is translated to the API server's host-network endpoint, and whether policy sees the Service IP or the endpoint depends on the CNI plugin. Allow the real endpoint addresses and port 6443, then test with your plugin.",
+    "incorrect_feedback": "NetworkPolicy can select this traffic, but the matching address is implementation specific. Return traffic of an allowed connection needs no ingress rule, and the API uses TCP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

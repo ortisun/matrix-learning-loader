@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-escalation-error",
+    "stem": "Uma administradora de namespace executa kubectl create role secret-writer --verb=create,update --resource=secrets -n team e recebe: user \"dana\" ... is attempting to grant RBAC permissions not currently held. Dana tem create em roles em team. Qual é a causa?",
+    "options": [
+      {
+        "id": "admission",
+        "text": "Uma política de admissão de validação proíbe Roles que mencionem secrets em qualquer namespace"
+      },
+      {
+        "id": "immutable",
+        "text": "Roles são imutáveis após a criação, então o nome precisa ser removido do cluster antes"
+      },
+      {
+        "id": "missing-create",
+        "text": "Falta a Dana o verbo create em roles.rbac.authorization.k8s.io no namespace team"
+      },
+      {
+        "id": "escalation-check",
+        "text": "Dana não detém a regra que está gravando e também não tem o verbo escalate em roles"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "escalation-check",
+    "correct_feedback": "A API de RBAC verifica se quem grava uma função já detém todas as permissões dela, a menos que tenha escalate. A mensagem lista a regra que falta a ela. O create comum em roles já estava atendido.",
+    "incorrect_feedback": "A falta de create em roles produziria um erro Forbidden comum, e não a mensagem 'not currently held'. Nenhuma política de admissão está envolvida nessa mensagem. As regras de uma Role são mutáveis, e esta é a criação de uma Role nova."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

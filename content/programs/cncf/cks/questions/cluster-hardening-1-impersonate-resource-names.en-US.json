@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-impersonate-resource-names",
+    "stem": "A test harness must run kubectl auth can-i --as=system:serviceaccount:payments:ci-deployer and nothing else. Which rule grants the smallest impersonation right that works?",
+    "options": [
+      {
+        "id": "sa-all",
+        "text": "apiGroups [\"rbac.authorization.k8s.io\"], resources [\"serviceaccounts\"], verbs [\"impersonate\"]"
+      },
+      {
+        "id": "users-all",
+        "text": "apiGroups [\"\"], resources [\"users\"], verbs [\"impersonate\"]"
+      },
+      {
+        "id": "sa-named",
+        "text": "apiGroups [\"\"], resources [\"serviceaccounts\"], verbs [\"impersonate\"], resourceNames [\"ci-deployer\"]"
+      },
+      {
+        "id": "groups-sa",
+        "text": "apiGroups [\"\"], resources [\"groups\"], verbs [\"impersonate\"], resourceNames [\"system:serviceaccounts\"]"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sa-named",
+    "correct_feedback": "Impersonating a ServiceAccount is authorized as impersonate on serviceaccounts in its namespace, and resourceNames narrows it to one account. Bind the rule in payments with a RoleBinding.",
+    "incorrect_feedback": "impersonate on all users lets the harness become anyone. Impersonating a group alone does not set a user name. ServiceAccounts belong to the core group, not rbac.authorization.k8s.io, so that rule matches nothing."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+  ]
+}

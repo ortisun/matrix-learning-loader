@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-probe-labels-namespace",
+    "stem": "Uma política em shop admite Pods app=web do namespace frontend em TCP 8080. Qual Pod descartável é um teste positivo válido dessa regra?",
+    "options": [
+      {
+        "id": "right",
+        "text": "kubectl -n frontend run t --rm -it --restart=Never --image=busybox:1.36 --labels=app=web -- wget -qO- -T 3 http://api.shop"
+      },
+      {
+        "id": "ns",
+        "text": "kubectl -n shop run t --rm -it --restart=Never --image=busybox:1.36 --labels=app=web -- wget -qO- -T 3 http://api.shop:80"
+      },
+      {
+        "id": "label",
+        "text": "kubectl -n frontend run web --rm -it --restart=Never --image=busybox:1.36 -- wget -qO- -T 3 http://api.shop:80"
+      },
+      {
+        "id": "exec",
+        "text": "kubectl -n shop exec deploy/api -- wget -qO- -T 3 http://localhost:8080 a partir do próprio Pod api protegido"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "right",
+    "correct_feedback": "O Pod de teste precisa ter os rótulos do par, no namespace do par. --labels define app=web; o nome do Pod é irrelevante. O Service api encaminha a porta 80 para a porta de contêiner 8080 citada na regra.",
+    "incorrect_feedback": "Um Pod em shop não corresponde a um par que cita frontend. Dar ao Pod o nome web não o rotula com app=web; o kubectl run o rotula com run=web. Uma requisição para localhost dentro do destino nunca passa pela política."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

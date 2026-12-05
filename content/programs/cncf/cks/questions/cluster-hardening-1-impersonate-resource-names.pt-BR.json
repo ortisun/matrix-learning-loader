@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-impersonate-resource-names",
+    "stem": "Um ambiente de testes precisa executar kubectl auth can-i --as=system:serviceaccount:payments:ci-deployer e nada mais. Qual regra concede o menor direito de personificação que funciona?",
+    "options": [
+      {
+        "id": "sa-all",
+        "text": "apiGroups [\"rbac.authorization.k8s.io\"], resources [\"serviceaccounts\"], verbs [\"impersonate\"]"
+      },
+      {
+        "id": "users-all",
+        "text": "apiGroups [\"\"], resources [\"users\"], verbs [\"impersonate\"]"
+      },
+      {
+        "id": "sa-named",
+        "text": "apiGroups [\"\"], resources [\"serviceaccounts\"], verbs [\"impersonate\"], resourceNames [\"ci-deployer\"]"
+      },
+      {
+        "id": "groups-sa",
+        "text": "apiGroups [\"\"], resources [\"groups\"], verbs [\"impersonate\"], resourceNames [\"system:serviceaccounts\"]"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sa-named",
+    "correct_feedback": "Personificar uma ServiceAccount é autorizado como impersonate em serviceaccounts no namespace dela, e resourceNames restringe isso a uma única conta. Associe a regra em payments com uma RoleBinding.",
+    "incorrect_feedback": "impersonate em todos os usuários permite que o ambiente de testes se torne qualquer pessoa. Personificar apenas um grupo não define um nome de usuário. ServiceAccounts pertencem ao grupo principal, não a rbac.authorization.k8s.io, então essa regra não corresponde a nada."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+  ]
+}

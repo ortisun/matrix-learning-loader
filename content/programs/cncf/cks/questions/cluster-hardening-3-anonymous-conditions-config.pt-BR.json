@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-anonymous-conditions-config",
+    "stem": "Você precisa recusar requisições anônimas em todo lugar, exceto nos endpoints de saúde usados pelas probes do kubeadm. Qual configuração faz isso na v1.37?",
+    "options": [
+      {
+        "id": "authn-config",
+        "text": "Uma `AuthenticationConfiguration` com `anonymous.enabled: true` e `conditions` para `/livez`, `/readyz` e `/healthz`"
+      },
+      {
+        "id": "rbac-only",
+        "text": "`--anonymous-auth=false` junto com uma ClusterRoleBinding de `system:public-info-viewer` para `system:anonymous`"
+      },
+      {
+        "id": "authz-config",
+        "text": "Uma `AuthorizationConfiguration` com um autorizador anônimo limitado a `/livez`, `/readyz` e `/healthz`"
+      },
+      {
+        "id": "probe-exec",
+        "text": "`--anonymous-auth=true`, trocando as probes do kubelet por probes `exec` que rodam `curl` no contêiner"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "authn-config",
+    "correct_feedback": "A configuração do autenticador anônimo, GA desde a v1.34, habilita a autenticação anônima apenas nos caminhos listados. Todos os outros caminhos passam a exigir credencial, mesmo que o RBAC permitisse acesso anônimo.",
+    "incorrect_feedback": "Com a autenticação anônima desabilitada, nenhuma associação faz uma requisição sem credencial se autenticar. `AuthorizationConfiguration` não tem um tipo de autorizador anônimo. A imagem do servidor de API não tem shell nem curl, e deixar o anônimo ligado não o restringe."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

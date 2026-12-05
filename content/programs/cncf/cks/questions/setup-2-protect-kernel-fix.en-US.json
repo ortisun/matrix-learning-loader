@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-2-protect-kernel-fix",
+    "stem": "After enabling protectKernelDefaults the kubelet exits, and journalctl shows 'invalid kernel flag: kernel/panic, expected value: 10, actual value: 0'. What is the durable fix?",
+    "options": [
+      {
+        "id": "sysctl-d",
+        "text": "Put kernel.panic=10 and the other expected values in /etc/sysctl.d/ and apply them"
+      },
+      {
+        "id": "disable",
+        "text": "Set protectKernelDefaults back to false, because the kernel's own default value is safer"
+      },
+      {
+        "id": "pod",
+        "text": "Run a privileged DaemonSet that writes 10 into /proc/sys/kernel/panic"
+      },
+      {
+        "id": "flag",
+        "text": "Add --kernel-panic=10 to KUBELET_EXTRA_ARGS so the kubelet sets it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sysctl-d",
+    "correct_feedback": "Configure the expected tunables in the host's sysctl configuration so they persist across reboots, apply them with sysctl -p or sysctl --system, then restart the kubelet.",
+    "incorrect_feedback": "Disabling the protection hides the drift instead of fixing it. A DaemonSet cannot run while the kubelet is down, and the kubelet has no --kernel-panic flag."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+    "https://man7.org/linux/man-pages/man5/proc_sys_kernel.5.html"
+  ]
+}

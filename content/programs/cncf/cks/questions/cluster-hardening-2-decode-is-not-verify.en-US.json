@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-decode-is-not-verify",
+    "stem": "A script decodes a JWT presented by a caller, reads sub: system:serviceaccount:kube-system:admin, and grants access. What is the flaw?",
+    "options": [
+      {
+        "id": "no-signature-check",
+        "text": "Decoding is not verification; anyone can write those claims without the issuer's key"
+      },
+      {
+        "id": "base64-encrypted",
+        "text": "The payload is encrypted, so the script read garbage that only looked like a subject"
+      },
+      {
+        "id": "sub-wrong-claim",
+        "text": "The identity is in the kid header field, not in sub, so it read the wrong claim"
+      },
+      {
+        "id": "needs-jti",
+        "text": "The script must compare jti with the token Secret's name before trusting sub"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-signature-check",
+    "correct_feedback": "A JWT's header and payload are only base64url-encoded. Trust requires verifying the signature with a key you trust, then checking iss, aud and the time claims, as RFC 7519 consumers must.",
+    "incorrect_feedback": "The payload is not encrypted in a signed JWT. sub is the subject claim, kid only identifies the signing key, and jti is a unique token ID that proves nothing on its own."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc7519"
+  ]
+}

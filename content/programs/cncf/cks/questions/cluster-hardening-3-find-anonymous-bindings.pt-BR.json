@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-find-anonymous-bindings",
+    "stem": "Qual comando encontra melhor todas as RoleBindings e ClusterRoleBindings que concedem algo a chamadores anônimos?",
+    "options": [
+      {
+        "id": "can-i-list",
+        "text": "`kubectl auth can-i --list --as=system:anonymous`, que imprime todas as regras concedidas a chamadores não autenticados"
+      },
+      {
+        "id": "grep-roles",
+        "text": "`kubectl get clusterroles -o yaml | grep anonymous`, que mostra todas as funções que mencionam o usuário anônimo"
+      },
+      {
+        "id": "jq-subjects",
+        "text": "`kubectl get clusterrolebindings,rolebindings -A -o json | jq` filtrando os sujeitos chamados `system:anonymous` ou `system:unauthenticated`"
+      },
+      {
+        "id": "describe-sa",
+        "text": "`kubectl describe serviceaccount default -A`, que lista as permissões anônimas de cada namespace"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jq-subjects",
+    "correct_feedback": "As concessões ficam nos sujeitos das associações. Filtrar as associações de todos os namespaces pelo usuário anônimo e pelo grupo de não autenticados encontra todas as concessões, inclusive RoleBindings de namespace.",
+    "incorrect_feedback": "`can-i --as=system:anonymous` faz o kubectl enviar uma SelfSubjectRulesReview como o usuário anônimo, o que normalmente é proibido. Funções não nomeiam sujeitos, e ServiceAccounts são identidades autenticadas, sem relação com o acesso anônimo."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-firewall-lockout",
+    "stem": "Você restringe a porta TCP 6443 no security group do plano de controle apenas à faixa da VPN de administração. Minutos depois, os nós ficam `NotReady`. O que a regra deixou de fora?",
+    "options": [
+      {
+        "id": "etcd-port",
+        "text": "A porta 2379 do etcd precisa estar aberta à VPN para o kubectl funcionar"
+      },
+      {
+        "id": "kubelet-port",
+        "text": "A porta 10250 do kubelet precisa estar aberta à internet para os nós enviarem seus heartbeats"
+      },
+      {
+        "id": "node-clients",
+        "text": "Kubelets e clientes internos também acessam a API e precisam da 6443 liberada para os nós"
+      },
+      {
+        "id": "dns-port",
+        "text": "O servidor de API precisa de UDP 53 de entrada vindo da VPN para resolver nomes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-clients",
+    "correct_feedback": "Os kubelets renovam seus Leases e informam o status pelo servidor de API, e Pods, controladores e o balanceador de carga também o acessam. Uma regra precisa permitir todos os clientes legítimos, não apenas as pessoas.",
+    "incorrect_feedback": "O kubectl nunca fala diretamente com o etcd, a porta do kubelet carrega tráfego do servidor de API para o kubelet, não heartbeats, e o servidor de API não precisa de DNS de entrada. Os heartbeats dos nós vão para a 6443."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/controlling-access/"
+  ]
+}

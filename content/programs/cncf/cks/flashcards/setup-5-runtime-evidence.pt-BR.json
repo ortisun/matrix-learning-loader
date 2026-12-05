@@ -1,0 +1,373 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-5",
+  "deck": "setup-5-runtime-evidence",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Verificação de componentes em execução e tratamento de evidências",
+  "cards": [
+    {
+      "id": "proc-exe",
+      "front": "Qual caminho permite calcular o resumo do executável que um processo em execução realmente usa?",
+      "back": "`/proc/PID/exe`, por exemplo `sha512sum /proc/$(pgrep -x kubelet)/exe`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "deleted-marker",
+      "front": "O que significa ` (deleted)` depois do destino de /proc/PID/exe?",
+      "back": "O arquivo que o processo carregou foi desvinculado depois do início; o processo continua executando o inode antigo, que ainda pode ser lido por /proc/PID/exe.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "disk-vs-running",
+      "front": "Por que calcular o resumo tanto de /usr/bin/kubelet quanto de /proc/$(pgrep -x kubelet)/exe?",
+      "back": "Eles diferem se o arquivo foi substituído ou atualizado em disco sem reiniciar o kubelet.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "kubelet-path",
+      "front": "Como descobrir pelo systemd o caminho do binário do kubelet?",
+      "back": "`systemctl cat kubelet` e leia a linha `ExecStart=`, ou `readlink /proc/$(pgrep -x kubelet)/exe`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "uname-mapping",
+      "front": "Como os valores de `uname -m` correspondem aos nomes de arquitetura do Kubernetes?",
+      "back": "`x86_64` é `amd64`; `aarch64` é `arm64`.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "version-not-evidence",
+      "front": "Por que `kubelet --version` não é evidência de integridade?",
+      "back": "A string de versão é compilada no binário; um build modificado pode imprimir qualquer coisa. Use-a apenas para escolher o resumo de referência.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "nodes-version",
+      "front": "De onde vem a coluna VERSION de `kubectl get nodes`?",
+      "back": "Do relatório de status de cada kubelet (`status.nodeInfo.kubeletVersion`), ou seja, é autodeclarada.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "api-version",
+      "front": "Qual comando mostra gitVersion, gitCommit e platform do servidor de API?",
+      "back": "`kubectl get --raw /version`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "apiserver-binary-hash",
+      "front": "Como calcular, a partir do nó, o resumo do binário kube-apiserver que roda em um Pod estático?",
+      "back": "`sha512sum /proc/$(pgrep -x kube-apiserver)/exe`; o link é resolvido dentro do namespace de montagem do contêiner.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "image-binary-match",
+      "front": "O binário kube-apiserver dentro da imagem v1.37.0 confere com o kube-apiserver.sha512 de dl.k8s.io?",
+      "back": "Sim, para a mesma versão e arquitetura; as imagens são construídas a partir dos binários publicados.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "tarball-binary-match",
+      "front": "O kube-apiserver extraído do tarball de servidor da v1.37.0 confere com o download avulso?",
+      "back": "Sim. Para linux/amd64, os resumos SHA-512 são idênticos.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.37.md"
+      ]
+    },
+    {
+      "id": "no-shell-image",
+      "front": "Por que não dá para rodar sha512sum com `kubectl exec` dentro do contêiner do kube-apiserver?",
+      "back": "A imagem é mínima (no estilo distroless) e não tem shell nem coreutils; calcule o resumo de /proc/PID/exe a partir do nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "dpkg-verify",
+      "front": "O que `dpkg --verify kubelet` confere, e qual é a força dessa evidência?",
+      "back": "Os arquivos instalados contra os resumos registrados na instalação; imprime apenas as diferenças. O banco de dados fica no mesmo host, então serve para triagem, não como prova independente.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "tag-vs-digest",
+      "front": "Por que identificar imagens em execução pelo digest e não pela tag?",
+      "back": "Um digest é o endereço de conteúdo SHA-256 de um manifesto; uma tag é um nome que pode ser movido para outro conteúdo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "imageid-field",
+      "front": "Qual campo do Pod mostra o digest da imagem que um contêiner realmente executa?",
+      "back": "`status.containerStatuses[].imageID`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "spec-image-field",
+      "front": "O que `spec.containers[].image` mostra em comparação com imageID?",
+      "back": "A referência solicitada, muitas vezes uma tag, e não necessariamente o que foi resolvido e executado.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "three-digests",
+      "front": "Quais três digests podem descrever uma mesma imagem multiarquitetura?",
+      "back": "O digest do índice (lista de manifestos), o digest do manifesto da plataforma e o digest da configuração (ID da imagem).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "cosign-image-digest",
+      "front": "Qual digest `cosign verify registry.k8s.io/kube-apiserver:v1.37.0` informa?",
+      "back": "`critical.image.docker-manifest-digest`, o digest do índice (`sha256:d1045e5c…` para a v1.37.0).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "verify-image-cmd",
+      "front": "Qual comando verifica a assinatura da imagem kube-apiserver v1.37.0?",
+      "back": "`cosign verify registry.k8s.io/kube-apiserver:v1.37.0 --certificate-identity krel-trust@k8s-releng-prod.iam.gserviceaccount.com --certificate-oidc-issuer https://accounts.google.com`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "arch-images-signed",
+      "front": "As imagens do Kubernetes de arquitetura única também são assinadas?",
+      "back": "Sim. A página de lançamentos informa que elas são assinadas da mesma forma que as listas de manifestos multiarquitetura.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "arch-suffix",
+      "front": "Como nomear explicitamente uma imagem do Kubernetes de arquitetura única?",
+      "back": "Acrescente o sufixo da arquitetura, por exemplo `registry.k8s.io/kube-apiserver-arm64:v1.37.0`.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "crictl-digests",
+      "front": "Qual comando do crictl lista as imagens com seus digests de repositório?",
+      "back": "`crictl images --digests`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-image-id",
+      "front": "O que a coluna IMAGE ID de `crictl images` mostra?",
+      "back": "O digest abreviado da configuração da imagem, que se mantém após nova tag e nova importação.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "kind-import",
+      "front": "Por que o imageID do kube-apiserver em um nó kind começa com docker.io/library/import-…?",
+      "back": "O kind pré-carrega as imagens a partir de arquivos, então o containerd registra um digest de importação local. Compare o digest da configuração (ID da imagem).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "static-pod-pin",
+      "front": "Como fixar a imagem de um Pod estático em um digest?",
+      "back": "Use `image: registry.k8s.io/kube-apiserver:v1.37.0@sha256:<digest>` no manifesto; o runtime baixa pelo digest.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "kubeadm-rewrites",
+      "front": "O que acontece com um digest fixado à mão em um manifesto de Pod estático durante `kubeadm upgrade apply`?",
+      "back": "O kubeadm regenera o manifesto a partir da própria configuração, então a fixação precisa ser reaplicada e revisada.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-bypass",
+      "front": "Por que uma política de admissão não consegue impedir que um Pod estático rode?",
+      "back": "O kubelet inicia Pods estáticos a partir de manifestos locais; o servidor de API só vê os Pods espelho depois.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "kubeadm-images-list",
+      "front": "Qual comando lista as imagens que o kubeadm usa para uma determinada versão?",
+      "back": "`kubeadm config images list --kubernetes-version v1.37.0`",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "mismatch-stop",
+      "front": "O que não pode acontecer depois de uma divergência de resumo?",
+      "back": "Não execute o arquivo, não ative o bit de execução, não o mova para o PATH ou para um diretório do sistema e não o instale mesmo assim.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "mismatch-causes",
+      "front": "Cite causas não maliciosas para uma divergência no resumo de um lançamento.",
+      "back": "Versão errada, arquitetura errada, download truncado, uma página de erro salva como binário, um cache de proxy desatualizado.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "mismatch-wording",
+      "front": "Como um registro de incidente deve descrever uma soma de verificação que falhou?",
+      "back": "Como uma observação: o resumo do arquivo não conferiu com o valor publicado para a versão e a plataforma informadas, sem afirmar uma causa.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "quarantine",
+      "front": "Como guardar um candidato reprovado para investigação?",
+      "back": "Registre o resumo dele, mova-o para um diretório restrito com modo 0400 e mantenha-o fora do PATH.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "record-fields",
+      "front": "O que deve constar em um registro de verificação?",
+      "back": "URL, versão, SO/arquitetura, origem da referência, resumos esperado e calculado, versões das ferramentas, códigos de saída, horário e ID da mudança.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "record-location",
+      "front": "Onde as evidências de verificação devem ser guardadas?",
+      "back": "Fora do nó, por exemplo no chamado de mudança ou em um armazenamento de gravação única, para que quem tem root no nó não consiga alterá-las.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "both-digests",
+      "front": "Por que guardar os dois resumos completos mesmo quando eles conferem?",
+      "back": "Dois valores completos iguais são evidência; \"soma de verificação OK\" é só uma afirmação.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "exit-code-contract",
+      "front": "Por que scripts devem decidir pelo status de saída em vez de procurar OK com grep?",
+      "back": "Os códigos de saída são o contrato estável; o texto pode ser enganado por nomes de arquivo e muda entre versões.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "pipefail",
+      "front": "Qual configuração do shell interrompe um script de bootstrap quando um download ou uma verificação em um pipeline falha?",
+      "back": "`set -euo pipefail`, combinado com `curl -f`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "staging-dir",
+      "front": "Onde um binário candidato deve ficar antes da verificação?",
+      "back": "Em um diretório de preparação fora do PATH e dos caminhos do sistema, sem bit de execução.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "dont-run-candidate",
+      "front": "Por que não executar um binário candidato para conferir a versão antes da verificação?",
+      "back": "Executá-lo roda código não confiável com os seus privilégios, e a string de versão não prova nada.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "manual-kubeadm",
+      "front": "Como o método manual do guia do kubeadm baixa o kubeadm e o kubelet?",
+      "back": "`curl -L --remote-name-all https://dl.k8s.io/release/${RELEASE}/bin/linux/${ARCH}/{kubeadm,kubelet}` e depois `chmod +x`. Acrescente a preparação e a verificação antes do chmod.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "exam-check-file",
+      "front": "Em uma tarefa do exame com vários valores SHA-512 esperados, qual é o método confiável mais rápido?",
+      "back": "Grave linhas `<digest>  <name>` em um arquivo e execute `sha512sum --check FILE`; trate cada arquivo marcado como FAILED.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "exam-single-compare",
+      "front": "Como comparar um resumo calculado com um valor fornecido sem conferir a olho?",
+      "back": "`[ \"$(sha512sum kubelet | cut -d' ' -f1)\" = \"$EXPECTED\" ] && echo MATCH`",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "mirror-ingest",
+      "front": "Como manter a verificação significativa com um espelho interno?",
+      "back": "Verifique somas de verificação e assinaturas quando os artefatos entram no espelho e confira os nós contra resumos fixados em uma configuração revisada.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "periodic-reverify",
+      "front": "O que o cálculo periódico do resumo de /proc/PID/exe nos nós detecta?",
+      "back": "Desvio (drift): um binário substituído ou modificado depois de passar pela barreira de instalação.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "verify-cosign-itself",
+      "front": "Por que verificar o próprio binário do cosign?",
+      "back": "Um verificador comprometido pode relatar sucesso para qualquer coisa; instale-o a partir de um lançamento verificado e registre a versão dele.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    }
+  ]
+}

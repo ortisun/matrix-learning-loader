@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-fine-grained-kubelet",
+    "stem": "On a v1.37 cluster, you want to remove nodes/proxy from a metrics agent that scrapes kubelet /metrics and /stats and reads the kubelet /pods endpoint. Which grant is the least-privilege replacement?",
+    "options": [
+      {
+        "id": "proxy-get",
+        "text": "get on nodes/proxy with resourceNames set to the metrics paths that the agent scrapes"
+      },
+      {
+        "id": "fine",
+        "text": "get on nodes/metrics, nodes/stats and nodes/pods"
+      },
+      {
+        "id": "nodes-only",
+        "text": "get, list and watch on nodes, because the kubelet accepts any caller that can read Node objects"
+      },
+      {
+        "id": "cluster-reader",
+        "text": "the built-in view ClusterRole bound cluster-wide, which covers kubelet subresources"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "fine",
+    "correct_feedback": "The kubelet maps /metrics to nodes/metrics and /stats to nodes/stats, and with KubeletFineGrainedAuthz (stable since v1.36) /pods to nodes/pods. The agent no longer needs nodes/proxy.",
+    "incorrect_feedback": "resourceNames for nodes subresources name Nodes, not URL paths. Reading Node objects does not authorize kubelet API calls. view does not include node subresources and is a namespaced read role."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

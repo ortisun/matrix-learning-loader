@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-anon-health-only-version",
+    "stem": "Anonymous access is configured with an `AuthenticationConfiguration` whose conditions list `/livez`, `/readyz` and `/healthz`. The default `system:public-info-viewer` binding is unchanged. What does an unauthenticated `GET /version` return?",
+    "options": [
+      {
+        "id": "v401",
+        "text": "401, because `/version` is not one of the anonymous paths"
+      },
+      {
+        "id": "v200",
+        "text": "200, because `system:public-info-viewer` still allows `/version`"
+      },
+      {
+        "id": "v403",
+        "text": "403, because RBAC evaluates the anonymous request and refuses it"
+      },
+      {
+        "id": "v404",
+        "text": "404, because the path is hidden from anonymous callers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "v401",
+    "correct_feedback": "Paths outside the conditions are not reachable anonymously at all: the request does not authenticate, so it fails with 401 before RBAC is consulted. A v1.37 kind test returned 200 for `/livez` and 401 for `/version`.",
+    "incorrect_feedback": "The RBAC binding only matters for requests that authenticate, so it cannot make `/version` anonymous again. A 403 would require the request to pass authentication first, and the API server does not hide paths with 404."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

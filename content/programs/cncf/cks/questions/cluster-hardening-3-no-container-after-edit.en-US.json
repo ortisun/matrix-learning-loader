@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-no-container-after-edit",
+    "stem": "After editing the API server manifest, `crictl ps -a --name kube-apiserver` shows only the old exited container and no new one, even after two minutes. Where do you look first?",
+    "options": [
+      {
+        "id": "crictl-logs",
+        "text": "`crictl logs` on the old exited container, which records the error message for the new flag"
+      },
+      {
+        "id": "kubectl-events",
+        "text": "`kubectl get events -n kube-system`, for the scheduler's placement decision"
+      },
+      {
+        "id": "etcd-logs",
+        "text": "The etcd container logs, for the rejected write of the new Pod spec"
+      },
+      {
+        "id": "kubelet-journal",
+        "text": "`journalctl -u kubelet`, for the error the kubelet hit while reading the manifest"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet-journal",
+    "correct_feedback": "If no container is created, the kubelet could not turn the file into a Pod, usually because of a YAML or field error. The kubelet journal shows the parse or validation message.",
+    "incorrect_feedback": "The old container's logs predate your change. `kubectl` does not work without an API server, static Pods are not scheduled, and the kubelet does not write static Pod specs to etcd."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

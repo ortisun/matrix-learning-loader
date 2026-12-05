@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "network-policy-peer-scope",
+    "stem": "In an isolated study cluster, role=api Pods in cks-network-study must accept new TCP 8080 connections only from role=reader Pods in cks-client-study. Source egress already permits this connection, the CNI enforces NetworkPolicy, and no other ingress policy grants access. Which ingress peer structure expresses the intended source scope?",
+    "options": [
+      {
+        "id": "combined-peer",
+        "text": "One from entry with both namespaceSelector kubernetes.io/metadata.name=cks-client-study and podSelector role=reader; keep TCP 8080 in that rule."
+      },
+      {
+        "id": "separate-peers",
+        "text": "Two from entries: namespaceSelector kubernetes.io/metadata.name=cks-client-study, then podSelector role=reader on its own; keep TCP 8080 in that rule."
+      },
+      {
+        "id": "pod-only",
+        "text": "One from entry with only podSelector role=reader, relying on the reader label being used in a single namespace; keep TCP 8080 in that rule."
+      },
+      {
+        "id": "namespace-only",
+        "text": "One from entry with only namespaceSelector kubernetes.io/metadata.name=cks-client-study for the whole namespace; keep TCP 8080 in that rule."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "combined-peer",
+    "correct_feedback": "Both selectors in the same peer form an intersection: only reader Pods within cks-client-study match. The port restriction stays in the same ingress rule. Source egress must also permit the connection, as the scenario states.",
+    "incorrect_feedback": "Combine namespaceSelector and podSelector in one from entry. Separate entries form a union, admitting all Pods in cks-client-study or reader Pods in the policy namespace. A Pod-only peer stays in cks-network-study no matter where else the label is used; a namespace-only peer admits every Pod in cks-client-study. None of those alternatives expresses both restrictions."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/",
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+  ]
+}

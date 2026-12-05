@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-rotate-in-place",
+    "stem": "A renewed certificate must replace the one in Secret `portal-tls` without deleting the Secret, so the Ingress never points at a missing object. Which command does that?",
+    "options": [
+      {
+        "id": "create-overwrite",
+        "text": "`kubectl -n portal create secret tls portal-tls --cert=new.crt --key=new.key --overwrite=true`"
+      },
+      {
+        "id": "delete-create",
+        "text": "`kubectl -n portal delete secret portal-tls && kubectl -n portal create secret tls portal-tls --cert=new.crt --key=new.key`"
+      },
+      {
+        "id": "dry-run-apply",
+        "text": "`kubectl -n portal create secret tls portal-tls --cert=new.crt --key=new.key --dry-run=client -o yaml | kubectl apply -f -`"
+      },
+      {
+        "id": "annotate",
+        "text": "`kubectl -n portal annotate secret portal-tls tls.crt=\"$(cat new.crt)\" tls.key=\"$(cat new.key)\" --overwrite`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dry-run-apply",
+    "correct_feedback": "Generating the manifest client-side (which still validates the pair) and piping it to `kubectl apply` updates the existing object in place. Controllers watch Secrets and reload the new certificate.",
+    "incorrect_feedback": "`kubectl create` has no `--overwrite` flag and fails when the object exists. Delete-then-create leaves a window in which the controller serves its default certificate. Annotations are metadata; they do not change the `data` keys that hold the certificate."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/",
+    "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-legacy-token-still-used",
+    "stem": "Antes de excluir o Secret de token old-deployer, você quer evidência de que algo ainda o usa ou não. Qual fonte é confiável?",
+    "options": [
+      {
+        "id": "last-used-and-audit",
+        "text": "O rótulo kubernetes.io/legacy-token-last-used e os eventos de auditoria anotados com legacy-token-manual-secret"
+      },
+      {
+        "id": "creation-timestamp",
+        "text": "O metadata.creationTimestamp dele comparado com a data da última atualização do cluster"
+      },
+      {
+        "id": "resource-version",
+        "text": "O metadata.resourceVersion dele, que o kube-apiserver incrementa a cada uso do token"
+      },
+      {
+        "id": "sa-events",
+        "text": "Os eventos da ServiceAccount, nos quais o kube-apiserver registra toda autenticação feita com qualquer um dos tokens dela"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "last-used-and-audit",
+    "correct_feedback": "Desde que o rastreamento de tokens legados se tornou estável na v1.28, o kube-apiserver atualiza o rótulo de último uso (com granularidade de dia) e acrescenta anotações de auditoria como authentication.k8s.io/legacy-token-manual-secret quando o token se autentica. Juntos, eles mostram se o token é usado e por quem.",
+    "incorrect_feedback": "A data de criação não diz nada sobre uso. resourceVersion muda a cada escrita, inclusive na atualização diária do rótulo, então não é evidência de um uso específico. ServiceAccounts não registram eventos de autenticação."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-cnp-fqdn-needs-dns",
+    "stem": "Uma CiliumNetworkPolicy seleciona app=reporter com apenas uma regra de saída toFQDNs matchName api.vendor.example em TCP 443. O Pod não consegue nem resolver o nome. O que está faltando?",
+    "options": [
+      {
+        "id": "world",
+        "text": "Uma regra toEntities world em TCP 443, pois toFQDNs só filtra depois que a entidade world permite"
+      },
+      {
+        "id": "ccnp",
+        "text": "Uma CiliumClusterwideNetworkPolicy, pois toFQDNs é ignorado em políticas do Cilium com namespace"
+      },
+      {
+        "id": "dns-rule",
+        "text": "Uma regra de saída ao kube-dns na porta 53 com rules.dns, para as consultas passarem pelo proxy"
+      },
+      {
+        "id": "cidr",
+        "text": "Uma regra toCIDR com os endereços atuais do fornecedor, pois toFQDNs precisa de uma lista inicial"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dns-rule",
+    "correct_feedback": "A seção de saída isola o Pod, então o DNS fica bloqueado, e toFQDNs só aprende endereços a partir das respostas DNS que o proxy DNS do Cilium vê. Uma regra de DNS para o kube-dns com rules.dns (por exemplo, matchPattern \"*\") resolve as duas coisas.",
+    "incorrect_feedback": "Acrescentar world permitiria qualquer host externo e anularia a restrição por FQDN. toFQDNs funciona em políticas com namespace. Ele não precisa de CIDRs iniciais; aprende os endereços pelo DNS."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/policy/layer3/",
+    "https://docs.cilium.io/en/stable/security/policy/layer7/"
+  ]
+}

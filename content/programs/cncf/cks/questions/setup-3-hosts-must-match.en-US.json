@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-hosts-must-match",
+    "stem": "An Ingress has `spec.tls[0].hosts: [shop.example.test]` with a valid Secret, and its only rule has `host: www.shop.example.test`. Users browse to `https://www.shop.example.test/`. What happens, and what is the fix?",
+    "options": [
+      {
+        "id": "default-cert",
+        "text": "No TLS entry matches the SNI, so users get the default certificate; add the host to `tls.hosts` and the SAN"
+      },
+      {
+        "id": "works",
+        "text": "It works, because the controller copies each rule host into the matching TLS entry automatically when it reconciles"
+      },
+      {
+        "id": "404",
+        "text": "TLS succeeds with the shop certificate, but the request then gets a 404 because the rule host differs from the TLS host"
+      },
+      {
+        "id": "rejected",
+        "text": "The API server rejects the Ingress at creation because TLS hosts and rule hosts must be identical"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "default-cert",
+    "correct_feedback": "The controller selects the certificate by SNI from the names in `tls.hosts`. `www.shop.example.test` is not listed, so the handshake falls back to the default certificate. The Kubernetes docs say the TLS hosts must explicitly match the rule hosts, and the certificate SAN must cover the name too.",
+    "incorrect_feedback": "Controllers do not invent TLS entries from rules. The rule itself matches `www.shop.example.test`, so routing is not the failure. The API server does not cross-check the two lists, which is why the mistake reaches production."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls",
+    "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+  ]
+}

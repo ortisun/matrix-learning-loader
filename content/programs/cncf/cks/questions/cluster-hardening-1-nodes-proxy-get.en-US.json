@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-nodes-proxy-get",
+    "stem": "A monitoring ClusterRole grants get on nodes/proxy 'so the agent can read kubelet metrics'. Why does the RBAC good practices guide treat this as dangerous?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "It lets the agent restart the kubelet through the proxy, which evicts all Pods from the node"
+      },
+      {
+        "id": "secrets",
+        "text": "It grants get on every Secret mounted on the node, because the kubelet proxies the Secret API for its Pods"
+      },
+      {
+        "id": "metrics-only",
+        "text": "It exposes kubelet metrics with Pod names, which leaks the workload inventory of the cluster"
+      },
+      {
+        "id": "exec",
+        "text": "The kubelet's exec endpoints accept WebSocket GET requests, so get is enough to run commands in Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exec",
+    "correct_feedback": "nodes/proxy covers every kubelet path not mapped to a narrower subresource, including exec and attach. Those endpoints accept WebSocket upgrades sent as HTTP GET, which the kubelet authorizes with the get verb. The calls bypass API admission and API audit.",
+    "incorrect_feedback": "Metric exposure is a minor concern compared with command execution. The kubelet proxy does not restart the kubelet, and it does not proxy the Secret API; reading Secrets would go through the API server."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

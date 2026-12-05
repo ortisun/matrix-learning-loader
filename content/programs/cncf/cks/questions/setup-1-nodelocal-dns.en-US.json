@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-nodelocal-dns",
+    "stem": "A cluster runs NodeLocal DNSCache. After default-deny egress plus an allow-dns rule for the CoreDNS Pods, lookups from shop Pods time out. Which addition usually fixes it?",
+    "options": [
+      {
+        "id": "kube-proxy",
+        "text": "An egress rule to the kube-proxy Pods in kube-system, which forward DNS for each node"
+      },
+      {
+        "id": "coredns-9153",
+        "text": "An egress rule to the CoreDNS Pods on TCP 9153, which the cache uses for its lookups"
+      },
+      {
+        "id": "link-local",
+        "text": "An ipBlock egress rule for the node-local DNS address, commonly 169.254.20.10/32, on port 53"
+      },
+      {
+        "id": "hostport",
+        "text": "An egress rule to the node's hostPort 53 selected with a podSelector for node-local-dns"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "link-local",
+    "correct_feedback": "With NodeLocal DNSCache, Pods query a link-local address on their own node, not the CoreDNS Pods, so the policy needs an ipBlock for that address on UDP and TCP 53. Check the address your distribution configures.",
+    "incorrect_feedback": "kube-proxy does not forward DNS. Port 9153 is CoreDNS's metrics port. The cache runs with host networking, so a podSelector usually cannot match it; an ipBlock is the reliable form."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

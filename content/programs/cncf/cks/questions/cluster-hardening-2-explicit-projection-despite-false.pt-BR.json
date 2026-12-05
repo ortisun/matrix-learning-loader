@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-explicit-projection-despite-false",
+    "stem": "Um Pod define automountServiceAccountToken: false, mas uma auditoria encontra um token de ServiceAccount em /var/run/secrets/tokens/vault-token em um contêiner. Qual é a causa mais provável?",
+    "options": [
+      {
+        "id": "explicit-projection",
+        "text": "A spec do Pod declara o próprio volume projetado com uma fonte serviceAccountToken"
+      },
+      {
+        "id": "admission-ignores-false",
+        "text": "A admissão ignora o campo do Pod sempre que a ServiceAccount define automount como true"
+      },
+      {
+        "id": "legacy-secret",
+        "text": "A ServiceAccount ainda lista um Secret gerado automaticamente, que o kubelet monta ali"
+      },
+      {
+        "id": "kubelet-fallback",
+        "text": "O kubelet acrescenta um token reserva em /var/run/secrets/tokens para cada contêiner"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "explicit-projection",
+    "correct_feedback": "automountServiceAccountToken controla apenas o volume que a admissão acrescenta automaticamente. Um volume projetado escrito na spec do Pod é uma solicitação explícita, e o kubelet o preenche pela API TokenRequest no caminho em que o Pod o montar.",
+    "incorrect_feedback": "O campo do Pod prevalece sobre a ServiceAccount. O kubelet nunca monta por conta própria os Secrets listados em uma ServiceAccount, e não existe caminho de token reserva."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/projected-volumes/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+  ]
+}

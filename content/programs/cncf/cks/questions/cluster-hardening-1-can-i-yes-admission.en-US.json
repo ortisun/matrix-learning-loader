@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-can-i-yes-admission",
+    "stem": "kubectl auth can-i create pods -n web --as=system:serviceaccount:web:deployer answers yes, yet the deployer's privileged Pod is rejected. The error mentions violates PodSecurity \"baseline:latest\". Which conclusion is correct?",
+    "options": [
+      {
+        "id": "dry-run",
+        "text": "can-i uses dry-run admission, so a yes means that the API server will also admit the same Pod"
+      },
+      {
+        "id": "rbac-wrong",
+        "text": "The can-i answer is wrong, because can-i does not evaluate ServiceAccount group bindings"
+      },
+      {
+        "id": "admission",
+        "text": "Both controls worked: RBAC allowed the request and Pod Security admission rejected the spec"
+      },
+      {
+        "id": "missing-verb",
+        "text": "The ServiceAccount also needs the escalate verb on pods to create privileged containers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "admission",
+    "correct_feedback": "can-i checks authorization only. Admission runs afterwards and judged the Pod spec against the namespace's Baseline level.",
+    "incorrect_feedback": "can-i includes group grants when you impersonate the full ServiceAccount name. There is no escalate verb on pods. can-i does not run admission at all."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+  ]
+}

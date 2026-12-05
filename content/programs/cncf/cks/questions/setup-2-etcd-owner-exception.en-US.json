@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-2-etcd-owner-exception",
+    "stem": "On a kubeadm cluster, kube-bench FAILs 1.1.12 (etcd data directory owned by etcd:etcd). There is no etcd user and the directory is 700 root:root. What is the best handling?",
+    "options": [
+      {
+        "id": "exception",
+        "text": "Record an exception: etcd runs as root and 700 already protects it"
+      },
+      {
+        "id": "useradd",
+        "text": "Create an etcd system user and chown the directory to it"
+      },
+      {
+        "id": "777",
+        "text": "Set mode 777 so that any etcd user identity can reach the data"
+      },
+      {
+        "id": "ignore",
+        "text": "Ignore it without any record, because kubeadm defaults are always considered safe"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exception",
+    "correct_feedback": "kubeadm runs etcd as root in a static Pod, so the recommendation's assumption does not hold. The directory is already private to root. A recorded exception with this rationale is accurate and auditable.",
+    "incorrect_feedback": "A new user that etcd does not run as adds nothing and can break expectations of the static Pod. 777 would expose the database, and an unrecorded decision cannot be reviewed."
+  },
+  "references": [
+    "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md",
+    "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

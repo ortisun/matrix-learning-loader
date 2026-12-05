@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-421-misdirected",
+    "stem": "An HTTP/2 browser reuses a connection opened for `a.example.test` to send a request for `b.example.test`, which the same wildcard certificate covers but which the edge serves with a different TLS configuration. What should a correct edge answer?",
+    "options": [
+      {
+        "id": "421",
+        "text": "`421 Misdirected Request`, so the client opens a new connection for `b`"
+      },
+      {
+        "id": "301",
+        "text": "`301` to `https://b.example.test/` on a new port"
+      },
+      {
+        "id": "495",
+        "text": "`495 SSL Certificate Error`, so the client reloads its trust store"
+      },
+      {
+        "id": "200",
+        "text": "`200` from `a`'s backend, because the connection belongs to `a`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "421",
+    "correct_feedback": "421 tells the client that this connection cannot serve that authority, and the client retries on a fresh connection with the right SNI. This is the connection coalescing case Gateway API's overlapping TLS conditions warn about.",
+    "incorrect_feedback": "A redirect to the same URL does not change the connection. 495 is an NGINX-specific code for client certificate errors. Serving `a`'s backend would misroute the request."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc9110#name-421-misdirected-request",
+    "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+  ]
+}

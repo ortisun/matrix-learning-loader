@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" role="img" aria-labelledby="title desc">
+  <title id="title">Paths from Pods to node metadata and node endpoints</title>
+  <desc id="desc">A Pod on the Pod network leaves the node through routing and source NAT; an egress NetworkPolicy with an ipBlock except drops its connection to the instance metadata address. A hostNetwork Pod shares the node's network namespace, so the policy does not apply and it reaches metadata. The kubelet on port 10250 authenticates and authorizes every request through the API server, the read-only port 10255 is disabled, and NodePorts listen on the node addresses that kube-proxy is told to use.</desc>
+  <defs>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+    <marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c2410c"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="16" y="16" width="568" height="508" rx="12" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="36" y="44" font-weight="700">Worker node</text>
+    <text x="140" y="44" font-size="13" fill="#6b7280">host network namespace, node IP 10.0.1.20</text>
+
+    <rect x="36" y="64" width="250" height="112" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="52" y="90" font-weight="700">Pod app</text>
+    <text x="52" y="110" font-size="13" fill="#6b7280">Pod network, own IP 10.244.1.7</text>
+    <text x="52" y="134" font-size="13">egress to 0.0.0.0/0</text>
+    <text x="52" y="154" font-size="13">except 169.254.169.254/32</text>
+
+    <rect x="314" y="64" width="250" height="112" rx="10" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="7 4"/>
+    <text x="330" y="90" font-weight="700">Pod agent</text>
+    <text x="330" y="110" font-size="13" fill="#6b7280">hostNetwork: true</text>
+    <text x="330" y="134" font-size="13">uses the node IP 10.0.1.20</text>
+    <text x="330" y="154" font-size="13" fill="#c2410c">NetworkPolicy usually skips it</text>
+
+    <path d="M160 176 L160 222" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-accent)"/>
+
+    <rect x="36" y="226" width="528" height="62" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="52" y="252" font-weight="700">Node routing, policy datapath and SNAT</text>
+    <text x="52" y="274" font-size="13" fill="#6b7280">the CNI checks the Pod's egress rules here, then the packet leaves as the node</text>
+
+    <rect x="36" y="318" width="250" height="84" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="52" y="344" font-weight="700">kubelet :10250 (HTTPS)</text>
+    <text x="52" y="366" font-size="13">anonymous off, x509 and webhook</text>
+    <text x="52" y="386" font-size="13">authorization mode Webhook</text>
+
+    <rect x="314" y="318" width="250" height="84" rx="10" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="7 4"/>
+    <text x="330" y="344" font-weight="700" fill="#6b7280">:10255 read-only (HTTP)</text>
+    <text x="330" y="366" font-size="13" fill="#6b7280">no authentication at all</text>
+    <text x="330" y="386" font-size="13" fill="#6b7280">keep readOnlyPort: 0</text>
+
+    <rect x="36" y="428" width="528" height="76" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="52" y="454" font-weight="700">NodePorts 30000–32767, kube-proxy :10256, :10249 on 127.0.0.1</text>
+    <text x="52" y="476" font-size="13" fill="#6b7280">reachable from anything that can route to the node IP; limit with</text>
+    <text x="52" y="494" font-size="13" fill="#6b7280">nodePortAddresses, host firewalls and cloud security groups</text>
+
+    <rect x="626" y="64" width="258" height="112" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="642" y="90" font-weight="700">Instance metadata</text>
+    <text x="642" y="110" font-size="13" fill="#6b7280">169.254.169.254, link-local</text>
+    <text x="642" y="134" font-size="13">node role credentials,</text>
+    <text x="642" y="154" font-size="13">user data, identity tokens</text>
+
+    <path d="M564 112 L620 112" stroke="#c2410c" stroke-width="2" fill="none" marker-end="url(#arrow-warn)"/>
+    <path d="M564 246 L622 180" stroke="#2f6fde" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+    <g stroke="#0f8a6a" stroke-width="3">
+      <path d="M584 202 L604 222"/>
+      <path d="M604 202 L584 222"/>
+    </g>
+
+    <text x="626" y="206" font-size="13" fill="#0f8a6a">Pod app: dropped by policy</text>
+    <text x="626" y="226" font-size="13" fill="#c2410c">Pod agent: reaches metadata</text>
+
+    <rect x="626" y="318" width="258" height="84" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="642" y="344" font-weight="700">kube-apiserver</text>
+    <text x="642" y="366" font-size="13">TokenReview for bearer tokens</text>
+    <text x="642" y="386" font-size="13">SubjectAccessReview: nodes/*</text>
+
+    <path d="M161 402 L161 414 L604 414 L604 360 L620 360" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow-muted)"/>
+    <text x="626" y="438" font-size="13" fill="#6b7280">every kubelet request is</text>
+    <text x="626" y="458" font-size="13" fill="#6b7280">authenticated, then authorized</text>
+    <text x="626" y="478" font-size="13" fill="#6b7280">as verb on nodes/subresource</text>
+  </g>
+</svg>

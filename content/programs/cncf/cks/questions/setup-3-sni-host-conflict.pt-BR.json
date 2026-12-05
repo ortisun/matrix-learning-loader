@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-sni-host-conflict",
+    "stem": "Um cliente se conecta com SNI `a.example.test` e depois envia `Host: b.example.test` na mesma conexão TLS. Os dois nomes têm entradas TLS e regras em Ingresses servidos pelo mesmo controlador. Segundo a referência da API Ingress, como os dois nomes são usados?",
+    "options": [
+      {
+        "id": "host-both",
+        "text": "O cabeçalho Host seleciona o certificado e a regra, então o SNI é ignorado depois do handshake"
+      },
+      {
+        "id": "sni-both",
+        "text": "O SNI seleciona o certificado e a regra, então a requisição é roteada para o backend `a`"
+      },
+      {
+        "id": "reject",
+        "text": "O controlador precisa rejeitar com 400 toda requisição cujo cabeçalho Host difira do SNI"
+      },
+      {
+        "id": "sni-cert-host-route",
+        "text": "O SNI seleciona o certificado usado na terminação, e o cabeçalho Host seleciona a regra usada no roteamento"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sni-cert-host-route",
+    "correct_feedback": "A documentação de `secretName` afirma que, quando o host do SNI conflita com o cabeçalho Host, o host do SNI é usado na terminação e o cabeçalho Host, no roteamento. Por isso as duas consultas precisam ser mantidas consistentes desde o projeto.",
+    "incorrect_feedback": "O certificado é definido durante o handshake, antes de existir qualquer cabeçalho Host. O roteamento usa dados HTTP, então o SNI não escolhe a regra. Alguns proxies respondem 421 a requisições mal direcionadas, mas a API Ingress não exige um 400."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/",
+    "https://www.rfc-editor.org/rfc/rfc9110#name-421-misdirected-request"
+  ]
+}

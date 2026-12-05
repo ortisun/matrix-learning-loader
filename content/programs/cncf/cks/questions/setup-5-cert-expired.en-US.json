@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-5-cert-expired",
+    "stem": "The certificate in kubectl.cert for v1.37.0 was valid for only ten minutes in August 2026, yet verification in December succeeds. Why?",
+    "options": [
+      {
+        "id": "cosign-ignores",
+        "text": "Cosign does not check certificate validity periods for blob signatures"
+      },
+      {
+        "id": "rekor-time",
+        "text": "Rekor's signed timestamp shows the signature was made while the certificate was valid"
+      },
+      {
+        "id": "renewed",
+        "text": "Fulcio silently renews release certificates while the release is supported"
+      },
+      {
+        "id": "root",
+        "text": "Only the Fulcio root certificate's validity matters, not the leaf certificate"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rekor-time",
+    "correct_feedback": "Keyless signing uses a short-lived Fulcio certificate. The transparency log records when the signature was made; verification checks that this time falls inside the certificate's validity window.",
+    "incorrect_feedback": "Cosign does check validity, against the log time rather than the current time. Fulcio certificates are never renewed; a new signature would get a new certificate. The leaf certificate's window matters, which is exactly why the log timestamp is needed."
+  },
+  "references": [
+    "https://docs.sigstore.dev/cosign/verifying/verify/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-workload-create-escalation",
+    "stem": "In namespace payments, the CI ServiceAccount can create and patch Deployments but has no other permissions. The namespace also holds a ServiceAccount backup-admin bound to a ClusterRole that reads Secrets cluster-wide. No Pod Security level is enforced. What can a stolen CI token achieve?",
+    "options": [
+      {
+        "id": "nothing",
+        "text": "Nothing beyond Deployments, because RBAC checks the creator's permissions for every Pod the controller makes"
+      },
+      {
+        "id": "logs",
+        "text": "Only reading Pod logs, because a Deployment's Pods inherit the CI account's permissions"
+      },
+      {
+        "id": "use-sa",
+        "text": "Run a Pod as backup-admin by setting serviceAccountName, then read Secrets in every namespace"
+      },
+      {
+        "id": "quota",
+        "text": "Only exhaust quota, because a Pod template cannot choose a ServiceAccount other than default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "use-sa",
+    "correct_feedback": "A Pod can run as any ServiceAccount in its namespace. The Deployment controller creates the Pods from the attacker's template, and the Pod receives backup-admin's token and therefore its cluster-wide Secret access. Workload creation must be reviewed like Pod creation.",
+    "incorrect_feedback": "The controller, not the CI account, creates the Pods, and RBAC does not check whether the Deployment's author could use the ServiceAccount. Pods do not inherit their creator's permissions, and templates can name any ServiceAccount in the namespace."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/concepts/security/service-accounts/"
+  ]
+}

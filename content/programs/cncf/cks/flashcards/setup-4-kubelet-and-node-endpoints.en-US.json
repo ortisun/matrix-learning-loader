@@ -1,0 +1,317 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "deck": "setup-4-kubelet-and-node-endpoints",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Kubelet API and node endpoints: authentication, authorization and exposure",
+  "cards": [
+    {
+      "id": "kubelet-port",
+      "front": "Which port does the kubelet API listen on, and over which protocol?",
+      "back": "TCP 10250, HTTPS, on all addresses by default (address: 0.0.0.0).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-endpoints",
+      "front": "Which kubelet endpoints allow running commands in containers?",
+      "back": "/exec, /run and /attach (plus /portForward for tunnels). Anyone authorized for them controls every container on the node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "anon-default-file",
+      "front": "What is the default of authentication.anonymous.enabled in KubeletConfiguration?",
+      "back": "false.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "anon-default-flag",
+      "front": "What is the default of the legacy kubelet flag --anonymous-auth?",
+      "back": "true. Flags override the configuration file, so check both.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kubelet/"
+      ]
+    },
+    {
+      "id": "anon-identity",
+      "front": "Which identity does the kubelet give an anonymous request?",
+      "back": "User system:anonymous in group system:unauthenticated.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "anon-off-401",
+      "front": "What does the kubelet return to unauthenticated requests when anonymous auth is disabled?",
+      "back": "401 Unauthorized.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "webhook-authn",
+      "front": "What does authentication.webhook.enabled: true let the kubelet do?",
+      "back": "Authenticate bearer tokens, including ServiceAccount tokens, by sending a TokenReview to the API server. Default: true.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "x509-authn",
+      "front": "Which kubelet field verifies client certificates such as the API server's?",
+      "back": "authentication.x509.clientCAFile (flag --client-ca-file).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "authz-modes",
+      "front": "Which values does KubeletConfiguration accept for authorization.mode?",
+      "back": "AlwaysAllow and Webhook (case-sensitive). The configuration file default is Webhook.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "authz-flag-default",
+      "front": "What is the default of the legacy kubelet flag --authorization-mode?",
+      "back": "AlwaysAllow, which allows every authenticated request, including anonymous ones if anonymous auth is enabled.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "authz-sar",
+      "front": "How does the kubelet authorize requests in Webhook mode?",
+      "back": "It sends a SubjectAccessReview to the API server, so RBAC decides.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "verb-map",
+      "front": "How does the kubelet map HTTP methods to authorization verbs?",
+      "back": "POST to create; GET and HEAD to get; PUT to update; PATCH to patch; DELETE to delete.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "path-map",
+      "front": "Which nodes subresources do /stats, /metrics and /logs map to?",
+      "back": "stats, metrics and log respectively.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "path-proxy",
+      "front": "Which nodes subresource covers /exec, /run, /attach and /containerLogs?",
+      "back": "proxy (every path without a more specific mapping).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "fine-grained",
+      "front": "What does KubeletFineGrainedAuthz add, and what is its status in v1.37?",
+      "back": "Checks for nodes/pods (/pods, /runningPods/), nodes/healthz and nodes/configz before falling back to proxy. Stable since v1.36, on by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "proxy-get-exec",
+      "front": "Why is get on nodes/proxy not read-only?",
+      "back": "Some kubelet endpoints accept WebSocket upgrades over HTTP GET, authorized as get, which allows executing commands in containers.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "kubelet-api-admin",
+      "front": "Which ClusterRole does kubeadm bind to the API server's kubelet client identity?",
+      "back": "system:kubelet-api-admin, bound to user kube-apiserver-kubelet-client by kubeadm:apiserver-kubelet-client.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "apiserver-client-flags",
+      "front": "Which kube-apiserver flags set its client certificate for kubelet connections?",
+      "back": "--kubelet-client-certificate and --kubelet-client-key.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "apiserver-kubelet-ca",
+      "front": "Which kube-apiserver flag verifies kubelet serving certificates?",
+      "back": "--kubelet-certificate-authority. It needs CA-signed kubelet serving certificates (serverTLSBootstrap plus approved kubernetes.io/kubelet-serving CSRs).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "server-tls-bootstrap",
+      "front": "What does serverTLSBootstrap: true change for the kubelet?",
+      "back": "The kubelet requests its serving certificate from the certificates API instead of self-signing; someone must approve the CSRs. Default: false.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "readonly-port",
+      "front": "What does the kubelet read-only port expose, and what is its default?",
+      "back": "Pod specs (/pods) and metrics over plain HTTP with no authentication. readOnlyPort defaults to 0 (disabled) in KubeletConfiguration; the legacy flag defaults to 10255.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "healthz-port",
+      "front": "Where does the kubelet healthz endpoint listen by default?",
+      "back": "127.0.0.1:10248 (healthzBindAddress and healthzPort).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "configz",
+      "front": "How do you see a kubelet's live configuration from kubectl?",
+      "back": "kubectl get --raw /api/v1/nodes/NODE/proxy/configz | jq .kubeletconfig",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "kubelet-files",
+      "front": "On a kubeadm node, where are the kubelet's configuration file and extra flags?",
+      "back": "/var/lib/kubelet/config.yaml and /var/lib/kubelet/kubeadm-flags.env; systemctl cat kubelet shows the unit and drop-ins.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "kubelet-reload",
+      "front": "What must you do after editing /var/lib/kubelet/config.yaml?",
+      "back": "Restart the kubelet (systemctl restart kubelet), then confirm with configz and that the node is Ready.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "node-authorizer",
+      "front": "What limits a stolen kubelet client certificate's reads?",
+      "back": "The Node authorizer: system:node:NAME may read only Secrets, ConfigMaps and volumes for Pods bound to that node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "noderestriction",
+      "front": "What does the NodeRestriction admission plugin prevent?",
+      "back": "A kubelet modifying other Node objects, Pods bound to other nodes, or labels with the node-restriction.kubernetes.io/ prefix.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "kp-ports",
+      "front": "Which ports does kube-proxy use by default for health and metrics?",
+      "back": "Healthz on 0.0.0.0:10256 and metrics on 127.0.0.1:10249.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    },
+    {
+      "id": "nodeport-range",
+      "front": "What is the default NodePort range?",
+      "back": "30000–32767, TCP and UDP.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "nodeport-addresses",
+      "front": "What is the default of kube-proxy nodePortAddresses?",
+      "back": "all in iptables and ipvs mode, primary in nftables mode. It also accepts CIDRs and localhost.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    },
+    {
+      "id": "lb-nodeport",
+      "front": "How do you stop a LoadBalancer Service from allocating NodePorts?",
+      "back": "Set spec.allocateLoadBalancerNodePorts: false, where the load balancer implementation routes to Pods directly.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "cp-ports",
+      "front": "Which loopback-bound ports do the kubeadm controller manager and scheduler use?",
+      "back": "10257 (kube-controller-manager) and 10259 (kube-scheduler), served over HTTPS.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "own-node",
+      "front": "Can a NetworkPolicy reliably stop a Pod from reaching its own node?",
+      "back": "No. The documentation lists own-node traffic as always allowed and resident-node blocking as unsupported; plugin behaviour varies.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "psa-host",
+      "front": "Which Pod Security level first forbids hostNetwork, hostPID and hostIPC?",
+      "back": "baseline (and therefore restricted). Enforce it with pod-security.kubernetes.io/enforce=baseline.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "hostport-baseline",
+      "front": "Which hostPort values does the baseline Pod Security Standard allow?",
+      "back": "Undefined or 0 only.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "hostnet-selector",
+      "front": "Which kubectl command lists Pods running on the host network?",
+      "back": "kubectl get pods -A --field-selector spec.hostNetwork=true -o wide",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "hostnet-loopback",
+      "front": "Which node services can a hostNetwork Pod reach that a Pod-network Pod cannot?",
+      "back": "Everything bound to the node's loopback, such as kubelet healthz on 10248 and kube-proxy metrics on 10249.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/reference/config-api/kube-proxy-config.v1alpha1/"
+      ]
+    }
+  ]
+}

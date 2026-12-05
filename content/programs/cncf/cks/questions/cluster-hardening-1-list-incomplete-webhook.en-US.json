@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-list-incomplete-webhook",
+    "stem": "A cluster uses --authorization-mode=Node,Webhook,RBAC. kubectl auth can-i --list for a user shows no right to read ConfigMaps, but kubectl auth can-i get configmaps for the same user answers yes. Why?",
+    "options": [
+      {
+        "id": "webhook-list",
+        "text": "--list collects rules each authorizer can enumerate, and a webhook usually cannot"
+      },
+      {
+        "id": "rbac-first",
+        "text": "--list consults only RBAC because RBAC is the last authorizer in the configured chain"
+      },
+      {
+        "id": "cache",
+        "text": "The single check reads a decision cached from an earlier request by the same user"
+      },
+      {
+        "id": "namespace",
+        "text": "--list ignores the namespace flag and always reports the default namespace only"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "webhook-list",
+    "correct_feedback": "--list sends a SelfSubjectRulesReview, which asks authorizers to enumerate rules. RBAC can; a webhook authorizer generally cannot, so its grants are missing from the list. A single check goes through the whole chain.",
+    "incorrect_feedback": "--list is not limited to the last authorizer. The single check is evaluated on request; any webhook caching does not explain a missing rule in --list. --list honors -n."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

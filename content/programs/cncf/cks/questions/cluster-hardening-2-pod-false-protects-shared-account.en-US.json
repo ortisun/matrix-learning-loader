@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-pod-false-protects-shared-account",
+    "stem": "Several teams share the ServiceAccount batch, which leaves automountServiceAccountToken unset. You must guarantee that one Pod, exporter, carries no API credential without affecting the other teams. What do you change?",
+    "options": [
+      {
+        "id": "pod-field-false",
+        "text": "Set automountServiceAccountToken: false in the exporter Pod spec and recreate the Pod"
+      },
+      {
+        "id": "sa-field-false",
+        "text": "Set automountServiceAccountToken: false on batch, so exporter inherits it on restart"
+      },
+      {
+        "id": "delete-bindings",
+        "text": "Delete every RoleBinding that names batch, so the mounted token becomes harmless"
+      },
+      {
+        "id": "annotation-mountable",
+        "text": "Annotate batch with kubernetes.io/enforce-mountable-secrets: \"true\" to block the token"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-field-false",
+    "correct_feedback": "A Pod-level false prevents the token volume for that Pod only, whatever the ServiceAccount says. Because admission runs at creation, the Pod has to be recreated for the change to take effect.",
+    "incorrect_feedback": "Changing batch would affect every team's Pods (and only new ones). Deleting bindings leaves the credential mounted and still able to authenticate, and breaks other teams. The enforce-mountable-secrets annotation, deprecated since v1.32, restricted which Secrets Pods may mount; it never controlled the token volume."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

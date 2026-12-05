@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-sni-host-conflict",
+    "stem": "A client connects with SNI `a.example.test` and then sends `Host: b.example.test` over the same TLS connection. Both names have TLS entries and rules in Ingresses served by one controller. According to the Ingress API reference, how are the two names used?",
+    "options": [
+      {
+        "id": "host-both",
+        "text": "The Host header selects both the certificate and the rule, so SNI is ignored after the handshake"
+      },
+      {
+        "id": "sni-both",
+        "text": "SNI selects both the certificate and the rule, so the request is routed to the `a` backend"
+      },
+      {
+        "id": "reject",
+        "text": "The controller must reject any request whose Host header differs from SNI with a 400"
+      },
+      {
+        "id": "sni-cert-host-route",
+        "text": "SNI selects the certificate used for termination, and the Host header selects the rule used for routing"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sni-cert-host-route",
+    "correct_feedback": "The `secretName` documentation states that when the SNI host conflicts with the Host header, the SNI host is used for termination and the Host header for routing. That is why the two lookups must be kept consistent by design.",
+    "incorrect_feedback": "The certificate is fixed during the handshake, before any Host header exists. Routing uses HTTP data, so SNI does not choose the rule. Some proxies answer 421 for misdirected requests, but the Ingress API does not mandate a 400."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/",
+    "https://www.rfc-editor.org/rfc/rfc9110#name-421-misdirected-request"
+  ]
+}

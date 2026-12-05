@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-cilium-default-deny",
+    "stem": "You add a CiliumClusterwideNetworkPolicy with endpointSelector: {} and only an egressDeny rule for 169.254.169.254/32. Which extra field keeps it from cutting all other egress on endpoints that had no egress policy?",
+    "options": [
+      {
+        "id": "egress-allow-all",
+        "text": "egress: [{toEntities: [all]}], which also overrides every namespace's egress restrictions"
+      },
+      {
+        "id": "policy-mode",
+        "text": "policyEnforcementMode: never on the policy, so only its deny rules are programmed"
+      },
+      {
+        "id": "priority",
+        "text": "priority: 0 on the policy, so its deny rule runs before every default-deny decision"
+      },
+      {
+        "id": "enable-default-deny",
+        "text": "enableDefaultDeny with egress: false, so this policy does not switch endpoints to default-deny"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "enable-default-deny",
+    "correct_feedback": "In Cilium, the first policy selecting an endpoint for a direction normally switches it to default-deny. With enableDefaultDeny.egress set to false, the policy is ignored for that decision and only removes the metadata address. Deny rules still take precedence over any allow.",
+    "incorrect_feedback": "An allow-all egress rule would union with namespace policies and reopen everything they restrict. Enforcement mode is an agent setting, not a policy field, and Cilium policies have no priority field."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/policy/intro/",
+    "https://docs.cilium.io/en/stable/security/policy/deny/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-linklocal-overblock",
+    "stem": "To be safe, an engineer changes the except entry from 169.254.169.254/32 to 169.254.0.0/16 on an EKS cluster. Shortly after, several applications lose AWS access. Most likely cause?",
+    "options": [
+      {
+        "id": "pod-identity",
+        "text": "EKS Pod Identity credentials come from the agent on 169.254.170.23, now blocked"
+      },
+      {
+        "id": "irsa-sts",
+        "text": "IRSA tokens are exchanged with STS on a link-local endpoint, now blocked"
+      },
+      {
+        "id": "vpc-dns",
+        "text": "All AWS API endpoints resolve to link-local addresses inside the VPC when private DNS is on"
+      },
+      {
+        "id": "imdsv2",
+        "text": "IMDSv2 tokens are now required to be fetched on a different link-local address"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-identity",
+    "correct_feedback": "EKS Pod Identity injects AWS_CONTAINER_CREDENTIALS_FULL_URI=http://169.254.170.23/v1/credentials, served by a node agent. Blocking all of 169.254.0.0/16 cuts it off. Block exactly 169.254.169.254/32.",
+    "incorrect_feedback": "IRSA exchanges tokens with the public or regional STS endpoint, AWS APIs do not resolve to link-local addresses, and IMDSv2 uses the same address as IMDSv1."
+  },
+  "references": [
+    "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html",
+    "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
+  ]
+}

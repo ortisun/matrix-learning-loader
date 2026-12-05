@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-insecure-port-risk",
+    "stem": "An old runbook warns about `curl http://127.0.0.1:8080/api` on control plane nodes. What made the historic insecure port so dangerous?",
+    "options": [
+      {
+        "id": "anonymous-only",
+        "text": "It only accepted anonymous requests, which RBAC then evaluated normally"
+      },
+      {
+        "id": "public-bind",
+        "text": "It listened on all interfaces by default, so it was reachable from the internet"
+      },
+      {
+        "id": "read-only",
+        "text": "It exposed a read-only copy of etcd that included every Secret"
+      },
+      {
+        "id": "skipped-authn-authz",
+        "text": "It served plain HTTP and skipped authentication and authorization entirely"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "skipped-authn-authz",
+    "correct_feedback": "Requests to the insecure port bypassed both authentication and authorization, so any local process on the node had full control. It bound to 127.0.0.1 by default, which limited it to the host but not to trusted users.",
+    "incorrect_feedback": "Its requests were not treated as anonymous and evaluated by RBAC; they were not authorized at all. The default bind address was loopback, and it served the full read-write API rather than an etcd copy."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.24.md",
+    "https://kubernetes.io/docs/concepts/security/controlling-access/"
+  ]
+}

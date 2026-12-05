@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-ephemeral-containers",
+    "stem": "A namespace's debug Role grants get and list on pods and patch on pods/ephemeralcontainers, but no pods/exec. Why should a reviewer treat it as roughly as powerful as exec?",
+    "options": [
+      {
+        "id": "read-only",
+        "text": "It is not powerful: ephemeral containers run read-only and cannot reach the Pod's network or volumes"
+      },
+      {
+        "id": "restart",
+        "text": "It restarts the Pod with the debug image, which replaces the application container and its mounted ServiceAccount token"
+      },
+      {
+        "id": "node",
+        "text": "It lets the caller schedule the debug container on any node, outside the Pod's own node selector"
+      },
+      {
+        "id": "same-sa",
+        "text": "kubectl debug can add a container of the caller's choice to a running Pod, with that Pod's identity and volumes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "same-sa",
+    "correct_feedback": "kubectl debug patches the ephemeralcontainers subresource to inject a new container into an existing Pod. That container shares the Pod's namespaces and can mount its volumes, including the ServiceAccount token, so the grant is close to exec.",
+    "incorrect_feedback": "Ephemeral containers are not forced read-only and share the Pod's network namespace. Adding one does not restart the Pod or move it; it runs on the Pod's current node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

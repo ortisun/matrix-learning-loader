@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-passthrough-annotations",
+    "stem": "An Ingress uses SSL passthrough and also has `force-ssl-redirect`, `whitelist-source-range` and `configuration-snippet` annotations. Which statement is correct?",
+    "options": [
+      {
+        "id": "all-apply",
+        "text": "All annotations still apply, because NGINX processes each connection after the TCP proxy has routed it by SNI"
+      },
+      {
+        "id": "none-apply",
+        "text": "The other annotations are invalidated, because passthrough works at layer 4 and never parses HTTP"
+      },
+      {
+        "id": "redirect-only",
+        "text": "Only the redirect still applies, since it runs before TLS"
+      },
+      {
+        "id": "rejected",
+        "text": "The controller's admission webhook rejects the combination"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "none-apply",
+    "correct_feedback": "The annotations documentation warns that passthrough invalidates all other annotations on the Ingress: the controller pipes the encrypted stream by SNI and never sees requests.",
+    "incorrect_feedback": "NGINX does not process passthrough traffic for matched hosts. The redirect is an HTTP feature, so it cannot run on a stream it never decrypts. The combination is accepted, just ineffective."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/"
+  ]
+}

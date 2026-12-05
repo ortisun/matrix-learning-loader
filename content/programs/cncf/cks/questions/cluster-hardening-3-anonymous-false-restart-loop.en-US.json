@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-anonymous-false-restart-loop",
+    "stem": "You add `--anonymous-auth=false` to a kubeadm API server. It starts and answers `kubectl`, but every few minutes the container is killed and restarted. What is the most likely cause?",
+    "options": [
+      {
+        "id": "flag-unknown",
+        "text": "The flag no longer exists in v1.37, so the process exits during startup"
+      },
+      {
+        "id": "probes-401",
+        "text": "The kubelet's HTTPS probes on `/livez` and `/readyz` carry no credentials and now get 401"
+      },
+      {
+        "id": "etcd-auth",
+        "text": "etcd refuses the API server's client certificate once anonymous access is turned off on the server"
+      },
+      {
+        "id": "admin-locked",
+        "text": "`admin.conf` relied on anonymous access and its requests are now rejected"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probes-401",
+    "correct_feedback": "kubeadm's startup, liveness and readiness probes call the health paths without credentials. With anonymous authentication off they receive 401, fail, and the kubelet restarts the container after the failure threshold.",
+    "incorrect_feedback": "`--anonymous-auth` is still a valid flag; an unknown flag would make the process exit immediately, not after minutes. etcd uses its own client certificate, and `admin.conf` authenticates with a client certificate, not anonymously."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

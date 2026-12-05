@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-legacy-token-still-used",
+    "stem": "Before deleting the token Secret old-deployer, you want evidence of whether anything still uses it. Which source is authoritative?",
+    "options": [
+      {
+        "id": "last-used-and-audit",
+        "text": "Its kubernetes.io/legacy-token-last-used label and audit events annotated legacy-token-manual-secret"
+      },
+      {
+        "id": "creation-timestamp",
+        "text": "Its metadata.creationTimestamp compared with the cluster's last upgrade date"
+      },
+      {
+        "id": "resource-version",
+        "text": "Its metadata.resourceVersion, which kube-apiserver bumps on every token use"
+      },
+      {
+        "id": "sa-events",
+        "text": "The ServiceAccount's events, where kube-apiserver records every authentication made with any of its tokens"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "last-used-and-audit",
+    "correct_feedback": "Since legacy token tracking became stable in v1.28, kube-apiserver updates the last-used label (with day granularity) and adds audit annotations such as authentication.k8s.io/legacy-token-manual-secret when the token authenticates. Together they show whether and by whom it is used.",
+    "incorrect_feedback": "Creation time says nothing about use. resourceVersion changes on any write, including the once-a-day label update, so it is not evidence of a specific use. ServiceAccounts do not record authentication events."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

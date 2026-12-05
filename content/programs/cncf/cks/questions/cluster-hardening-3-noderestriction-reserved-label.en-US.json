@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-noderestriction-reserved-label",
+    "stem": "An attacker with a node's kubelet credential runs `kubectl label node $(hostname) node-restriction.kubernetes.io/pci=true` on a cluster with `NodeRestriction` enabled. What happens, and why does it matter?",
+    "options": [
+      {
+        "id": "refused",
+        "text": "It is forbidden: that prefix is reserved for administrators to steer sensitive workloads"
+      },
+      {
+        "id": "allowed-own",
+        "text": "It succeeds: a kubelet may set any label on its own Node object"
+      },
+      {
+        "id": "rbac-denies",
+        "text": "RBAC denies it, because kubelets have no permission to patch Node objects"
+      },
+      {
+        "id": "allowed-scheduler",
+        "text": "It succeeds, but the scheduler ignores labels that a kubelet set itself"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "refused",
+    "correct_feedback": "`NodeRestriction` forbids kubelets from setting labels with the `node-restriction.kubernetes.io/` prefix. Administrators use the prefix in node selectors so that a compromised node cannot attract workloads meant for trusted nodes.",
+    "incorrect_feedback": "Kubelets may patch their own Node, so this is not an RBAC denial; the admission plugin restricts which labels they may set. The scheduler does not track who set a label, which is exactly why the prefix must be protected."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+  ]
+}

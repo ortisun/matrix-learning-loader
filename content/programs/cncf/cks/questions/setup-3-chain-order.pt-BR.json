@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-chain-order",
+    "stem": "Clientes que usam curl falham com `unable to get local issuer certificate`, enquanto navegadores funcionam. O `tls.crt` do Secret contém apenas o certificado folha. Como você deve reconstruir o `tls.crt`?",
+    "options": [
+      {
+        "id": "leaf-intermediate",
+        "text": "Folha primeiro, seguida do certificado da CA intermediária, tudo em PEM, com a raiz opcional"
+      },
+      {
+        "id": "root-first",
+        "text": "Primeiro a CA raiz, depois a intermediária, depois a folha, para que os clientes vejam antes a âncora de confiança"
+      },
+      {
+        "id": "intermediate-in-ca",
+        "text": "Deixar o `tls.crt` como está e adicionar a intermediária na chave `ca.crt` do mesmo Secret"
+      },
+      {
+        "id": "key-included",
+        "text": "Anexar a chave privada depois da folha no `tls.crt`, para o controlador poder assinar a cadeia"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "leaf-intermediate",
+    "correct_feedback": "O servidor envia a cadeia na ordem em que foi configurada: a folha e depois cada intermediária. Clientes como o curl não buscam intermediárias ausentes, enquanto muitos navegadores buscam, o que explica a diferença. A raiz já está no repositório de confiança do cliente. O guia de TLS do ingress-nginx alerta que uma ordem errada impede a importação do certificado.",
+    "incorrect_feedback": "A ordem com a raiz primeiro quebra a cadeia que o servidor envia. Pelo contrato TLS do Ingress, uma chave `ca.crt` em um Secret de servidor não é enviada aos clientes. A chave privada pertence apenas ao `tls.key`, e colocá-la no `tls.crt` arrisca expô-la."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/tls/",
+    "https://www.rfc-editor.org/rfc/rfc5280"
+  ]
+}

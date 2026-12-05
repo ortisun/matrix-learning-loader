@@ -1,0 +1,428 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "deck": "cluster-hardening-1-rbac-audit",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Auditing, reducing and verifying RBAC",
+  "cards": [
+    {
+      "id": "can-i-basic",
+      "front": "What does kubectl auth can-i VERB RESOURCE answer, and what does it not check?",
+      "back": "Whether the authorizers would allow the request. It does not run admission, so yes does not mean the request will be accepted.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "can-i-exit",
+      "front": "Which exit codes and flag make kubectl auth can-i scriptable?",
+      "back": "Exit 0 for yes and 1 for no; -q or --quiet suppresses the printed answer.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "can-i-list-scope",
+      "front": "Which grants does kubectl auth can-i --list -n NS show?",
+      "back": "Rules from RoleBindings in NS plus all cluster-wide grants. Namespaced grants in other namespaces are not shown.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "can-i-list-webhook",
+      "front": "Why can can-i --list be incomplete?",
+      "back": "It uses a SelfSubjectRulesReview; RBAC can enumerate its rules, but webhook authorizers usually cannot.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "as-user-groups",
+      "front": "Does --as=alice include the groups of alice's real credential?",
+      "back": "No. Add --as-group for each group, or grants made to her groups stay invisible.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "as-sa-groups",
+      "front": "What groups does --as=system:serviceaccount:NS:NAME use?",
+      "back": "Without --as-group, the API server adds the ServiceAccount groups. With any --as-group, only the listed groups are used.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "can-i-subresource",
+      "front": "How do you check a subresource with kubectl auth can-i?",
+      "back": "Use --subresource, for example get pods --subresource=log. Writing pods/log means a Pod named log.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "can-i-named",
+      "front": "How do you check a permission on one named object?",
+      "back": "Use TYPE/NAME, for example kubectl auth can-i update configmaps/app-config -n app.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "can-i-everything",
+      "front": "Which check asks whether an identity is effectively a cluster administrator?",
+      "back": "kubectl auth can-i '*' '*' --all-namespaces --as=... (add --as-group as needed).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "impersonate-needed",
+      "front": "What must your own identity hold to use --as in an audit?",
+      "back": "The impersonate permission for the user, groups or ServiceAccount you name. An impersonation error is a test failure, not an answer.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "whoami",
+      "front": "Which command shows the user name and groups your current credential produces?",
+      "back": "kubectl auth whoami, which sends a SelfSubjectReview.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_whoami/"
+      ]
+    },
+    {
+      "id": "crb-wide",
+      "front": "Which command lists every ClusterRoleBinding with its role and subjects?",
+      "back": "kubectl get clusterrolebindings -o wide, which adds the ROLE, USERS, GROUPS and SERVICEACCOUNTS columns.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cluster-admin-holders",
+      "front": "Which subjects hold cluster-admin by default on a kubeadm or kind cluster?",
+      "back": "Group system:masters (binding cluster-admin) and group kubeadm:cluster-admins (binding kubeadm:cluster-admins).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "default-authenticated",
+      "front": "Which ClusterRoles are bound to system:authenticated by default?",
+      "back": "system:basic-user, system:discovery and system:public-info-viewer.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "default-unauthenticated",
+      "front": "Which ClusterRole is bound to system:unauthenticated by default?",
+      "back": "system:public-info-viewer, which reads /healthz, /livez, /readyz and /version.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "who-can-plugins",
+      "front": "Which tools answer 'who can do this' in reverse, and what is their exam caveat?",
+      "back": "kubectl who-can (krew who-can) and rbac-tool who-can walk the bindings. They are third-party, may not be installed and are outside the exam's permitted docs.",
+      "references": [
+        "https://github.com/aquasecurity/kubectl-who-can",
+        "https://github.com/alcideio/rbac-tool"
+      ]
+    },
+    {
+      "id": "rbac-tool-cmds",
+      "front": "Which rbac-tool subcommands support an RBAC review?",
+      "back": "who-can, lookup (roles bound to a subject), policy-rules (rules of a subject), analysis (risky grants) and viz (graph).",
+      "references": [
+        "https://github.com/alcideio/rbac-tool"
+      ]
+    },
+    {
+      "id": "audit-annotations",
+      "front": "Which audit annotations record an authorization decision?",
+      "back": "authorization.k8s.io/decision (allow or forbid) and authorization.k8s.io/reason, which names the binding and role for RBAC.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-impersonated",
+      "front": "Where does an audit event record impersonation?",
+      "back": "In impersonatedUser, next to user, which keeps the authenticated caller.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "system-roles-review",
+      "front": "How should you review powerful system: ClusterRoles found by a rule search?",
+      "back": "Check that their bindings name only the intended component identities. Do not edit or delete them.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "auto-reconcile",
+      "front": "What happens to edits of default ClusterRoles and ClusterRoleBindings?",
+      "back": "At startup the API server re-adds missing permissions and subjects, unless rbac.authorization.kubernetes.io/autoupdate is \"false\".",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "crb-to-rb",
+      "front": "How do you confine a ClusterRoleBinding of edit to one namespace?",
+      "back": "Create a RoleBinding to the same ClusterRole in that namespace, verify it, then delete the ClusterRoleBinding.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_rolebinding/"
+      ]
+    },
+    {
+      "id": "roleref-immutable",
+      "front": "Can you change a binding's roleRef?",
+      "back": "No, roleRef is immutable. Delete and recreate the binding, or let kubectl auth reconcile do it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "remove-subject",
+      "front": "How do you remove one subject from a shared binding?",
+      "back": "A JSON patch that removes /subjects/<index>, after listing the subjects to confirm the index.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/"
+      ]
+    },
+    {
+      "id": "narrow-first",
+      "front": "In which order do you replace a broad grant for a running workload?",
+      "back": "Create and verify the narrow grant first, then delete the broad one. RBAC is additive, so both can coexist briefly.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "rbac-no-restart",
+      "front": "When do RBAC changes take effect?",
+      "back": "On the next request. There is nothing to restart or reload.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "stale-subjects",
+      "front": "Why delete bindings whose subjects no longer exist?",
+      "back": "RBAC does not check that subjects exist, so a new identity with the same name inherits the old binding.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "default-sa",
+      "front": "Why not bind permissions to the default ServiceAccount?",
+      "back": "Every Pod in the namespace that names no ServiceAccount runs as default and inherits the grant.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "reconcile",
+      "front": "Which command makes RBAC match a file and removes extras?",
+      "back": "kubectl auth reconcile -f FILE --remove-extra-permissions --remove-extra-subjects.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_reconcile/"
+      ]
+    },
+    {
+      "id": "resource-names-create",
+      "front": "Can resourceNames restrict create or deletecollection?",
+      "back": "No. A new object's name is unknown at authorization, and deletecollection has no single name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "resource-names-list",
+      "front": "How must a client list an object restricted by resourceNames?",
+      "back": "With a metadata.name field selector, for example --field-selector=metadata.name=app-config.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "create-role-flags",
+      "front": "Which kubectl create role flag adds resourceNames?",
+      "back": "--resource-name, repeated for each name, for example --resource-name=app-config.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_role/"
+      ]
+    },
+    {
+      "id": "aggregation-labels",
+      "front": "Which labels feed the built-in view, edit and admin ClusterRoles?",
+      "back": "rbac.authorization.k8s.io/aggregate-to-view, aggregate-to-edit and aggregate-to-admin set to \"true\".",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "aggregation-chain",
+      "front": "Why does a rule aggregated into view also reach edit and admin?",
+      "back": "view is labeled aggregate-to-edit and edit is labeled aggregate-to-admin, so the rules flow upward.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "aggregation-silent",
+      "front": "Why is aggregation a review concern?",
+      "back": "A new labeled ClusterRole changes the rules of every holder of the aggregated role without any binding change.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "aggregation-rules-overwritten",
+      "front": "What happens if you edit the rules of an aggregated ClusterRole?",
+      "back": "The aggregation controller overwrites them. Remove the rule at its source: delete or relabel the contributing ClusterRole.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "aggregation-sources",
+      "front": "How do you list the ClusterRoles that feed view?",
+      "back": "kubectl get clusterroles -l rbac.authorization.k8s.io/aggregate-to-view=true",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "groups-not-objects",
+      "front": "Where does group membership come from?",
+      "back": "From the credential: certificate O fields, an OIDC claim or a webhook response. Groups are not API objects, so kubectl cannot list members.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "bind-groups",
+      "front": "Why bind roles to groups for people?",
+      "back": "Membership is managed in the identity provider with its own controls, and RBAC stays a short list of reviewable bindings.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "oidc-prefix",
+      "front": "How do you stop OIDC groups from colliding with system: groups?",
+      "back": "Configure a groups prefix (for example oidc:) for the OIDC authenticator or in the claim mappings of a structured authentication configuration.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "cert-no-revoke",
+      "front": "Can Kubernetes revoke a client certificate?",
+      "back": "No. It stays valid until expiry. Remove the bindings of its user and groups, or rotate the CA if it carries system:masters.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "admin-conf",
+      "front": "Which identity does kubeadm's admin.conf carry since v1.29?",
+      "back": "User kubernetes-admin in group kubeadm:cluster-admins, which is bound to cluster-admin by a ClusterRoleBinding and can therefore be withdrawn.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "super-admin-conf",
+      "front": "What is kubeadm's super-admin.conf and how should it be kept?",
+      "back": "A credential in system:masters that bypasses RBAC. Keep it offline as a break-glass credential.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "cluster-admin-crb-masters",
+      "front": "Does deleting the cluster-admin ClusterRoleBinding affect system:masters?",
+      "back": "No. The bypass does not depend on it, and auto-reconciliation recreates the binding at the next API server start.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "break-glass",
+      "front": "What are the elements of a break-glass procedure for system:masters?",
+      "back": "Offline storage with approval, alerting on retrieval, use only when normal access is broken, audit review, then restore RBAC and rotate the credential.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "csr-subject-check",
+      "front": "How do you read a CSR's requested subject before approving it?",
+      "back": "kubectl get csr NAME -o jsonpath='{.spec.request}' | base64 -d | openssl req -noout -subject",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "negative-checks",
+      "front": "Which negative checks prove least privilege after narrowing a workload's role?",
+      "back": "Secret reads, Pod creation, exec, token minting, the same action in another namespace and kube-system, bind, escalate, impersonate and '*' '*'.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+      ]
+    },
+    {
+      "id": "real-token-proof",
+      "front": "How do you test a ServiceAccount without your admin credential?",
+      "back": "kubectl create token NAME --duration=10m, put it in a separate kubeconfig user and context, and make the real requests with --context.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "forbidden-reading",
+      "front": "What does a Forbidden error from RBAC tell you?",
+      "back": "The user, verb, resource and subresource, API group and namespace that were denied: exactly the rule that is missing.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "informer-watch",
+      "front": "Which verbs does a client-go informer need on its resource?",
+      "back": "list and watch (get too if it reads single objects).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "scale-subresource",
+      "front": "Which rule does kubectl scale need?",
+      "back": "patch on the scale subresource, for example deployments/scale in apps, which kubectl scale writes. Grant get on it too so clients can read the current scale.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    }
+  ]
+}

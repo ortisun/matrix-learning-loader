@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-create-pods-escalation",
+    "stem": "A ServiceAccount has only create on pods in namespace build, where the ServiceAccount deployer can modify Deployments cluster-wide. What can a holder of the first token do?",
+    "options": [
+      {
+        "id": "nothing-extra",
+        "text": "Nothing more, because creating Pods does not include reading their logs or exec"
+      },
+      {
+        "id": "needs-use-verb",
+        "text": "Use deployer only if it also holds the use verb on serviceaccounts/deployer"
+      },
+      {
+        "id": "run-as-deployer",
+        "text": "Create a Pod that runs as deployer and use deployer's token from inside it"
+      },
+      {
+        "id": "needs-psa",
+        "text": "Use deployer only if the namespace has no Pod Security Admission labels"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "run-as-deployer",
+    "correct_feedback": "Pods can run as any ServiceAccount in their namespace, and the new Pod mounts deployer's token. The attacker's code in that Pod then calls the API as deployer. Workload creation implicitly grants the API access of every ServiceAccount in the namespace.",
+    "incorrect_feedback": "The attacker does not need logs or exec; the Pod's own command can use the token. RBAC has no use verb for ServiceAccounts, and Pod Security Admission does not restrict serviceAccountName."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

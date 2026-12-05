@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-sidecar-only-needs-token",
+    "stem": "In Pod sync, the container app never calls the Kubernetes API, but the sidecar watcher reads ConfigMaps through it. How do you give only watcher an API token?",
+    "options": [
+      {
+        "id": "container-level-field",
+        "text": "Set automountServiceAccountToken: false in the app container's securityContext and keep the default"
+      },
+      {
+        "id": "pod-false-plus-projection",
+        "text": "Set the Pod's automount to false and mount a projected serviceAccountToken volume only in watcher"
+      },
+      {
+        "id": "two-serviceaccounts",
+        "text": "Set serviceAccountName separately on each container, choosing a ServiceAccount without a token for app"
+      },
+      {
+        "id": "readonly-mount",
+        "text": "Keep the default mount and set readOnlyRootFilesystem: true on app so it cannot read the token"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-false-plus-projection",
+    "correct_feedback": "Automounting is per Pod: when on, every container gets the token. Disabling it for the Pod and adding an explicit projected volume with a serviceAccountToken source, mounted only in watcher, limits the credential to the container that needs it.",
+    "incorrect_feedback": "automountServiceAccountToken is not a securityContext field, and serviceAccountName is a Pod-level field, not per container. A read-only root filesystem prevents writes, not reads, so app could still read the token."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/projected-volumes/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+  ]
+}

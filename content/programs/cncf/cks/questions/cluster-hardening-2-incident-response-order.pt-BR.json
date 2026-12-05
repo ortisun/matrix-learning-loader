@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-incident-response-order",
+    "stem": "Vazou um token de uma montagem padrão kube-api-access do Pod web-1. A ServiceAccount tinha list em secrets. Qual ordem de resposta limita melhor o dano?",
+    "options": [
+      {
+        "id": "rotate-key-first",
+        "text": "Rotacionar sa.key e reiniciar o kube-apiserver, deixando o kubelet remontar todos os tokens"
+      },
+      {
+        "id": "wait-for-expiry",
+        "text": "Esperar a expiração de uma hora do token e depois rotacionar os Secrets lidos"
+      },
+      {
+        "id": "disable-automount",
+        "text": "Definir automount como false na ServiceAccount e reiniciar web-1 no lugar"
+      },
+      {
+        "id": "delete-narrow-audit",
+        "text": "Excluir web-1, remover a concessão em secrets e buscar no log de auditoria as requisições dessa identidade"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "delete-narrow-audit",
+    "correct_feedback": "Excluir o Pod revoga o token vinculado a ele assim que o objeto Pod some; remover a concessão limita qualquer outra credencial dessa identidade; o log de auditoria (filtrado pelo nome de usuário e pelo ID da credencial) mostra o que foi lido, para que você rotacione esses Secrets.",
+    "incorrect_feedback": "Rotacionar a chave de assinatura invalida todos os tokens do cluster e raramente é proporcional. O token padrão é estendido para até um ano, então esperar não ajuda. Desabilitar a montagem automática não revoga um token que já foi copiado."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

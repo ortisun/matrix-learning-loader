@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-apply-mismatch-warning",
+    "stem": "You apply a hand-edited `kubernetes.io/tls` Secret manifest and kubectl prints `Warning: tls: private key does not match public key`, then `secret/portal-tls configured`. What is the state of the cluster?",
+    "options": [
+      {
+        "id": "rejected",
+        "text": "The API server rejected the update with a validation error and kept the previous Secret contents unchanged"
+      },
+      {
+        "id": "auto-fixed",
+        "text": "The API server regenerated a matching key from the certificate before storing the Secret"
+      },
+      {
+        "id": "pending",
+        "text": "The Secret is stored but hidden from controllers until someone approves the warning"
+      },
+      {
+        "id": "stored-broken",
+        "text": "The mismatched pair is stored; the controller will fail to load it and serve its default certificate"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stored-broken",
+    "correct_feedback": "For `kubernetes.io/tls` Secrets the API server only requires the two keys and returns a warning when `tls.X509KeyPair` fails; the object is still written. A controller that cannot load the pair falls back to its default certificate, so the warning means the change has broken TLS for that host.",
+    "incorrect_feedback": "Warnings never block a write; only validation errors do. The API server cannot derive a private key from a certificate, since that would defeat public-key cryptography. There is no approval step for warnings."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/"
+  ]
+}

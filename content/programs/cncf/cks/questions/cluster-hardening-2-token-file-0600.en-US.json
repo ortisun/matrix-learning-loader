@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-token-file-0600",
+    "stem": "In a Pod, the token file in the kube-api-access volume has mode 0600 and is owned by UID 1000. What made the kubelet set that?",
+    "options": [
+      {
+        "id": "same-runasuser",
+        "text": "All containers in the Pod run with the same runAsUser, 1000"
+      },
+      {
+        "id": "default-mode-384",
+        "text": "The admission controller sets defaultMode 384 for every token volume"
+      },
+      {
+        "id": "fsgroup-set",
+        "text": "The Pod sets fsGroup: 1000, which forces 0600 on all projected files"
+      },
+      {
+        "id": "restricted-psa",
+        "text": "The namespace enforces the restricted Pod Security level"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "same-runasuser",
+    "correct_feedback": "By default the volume's defaultMode is 420 (0644). When all containers share the same runAsUser, the kubelet makes the token owned by that user with mode 0600, so other users in the container cannot read it.",
+    "incorrect_feedback": "Admission sets defaultMode 420, not 384. fsGroup changes group ownership but is not what triggers the 0600 token rule, and Pod Security levels do not alter file modes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+  ]
+}

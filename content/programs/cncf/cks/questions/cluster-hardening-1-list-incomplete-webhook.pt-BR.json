@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-list-incomplete-webhook",
+    "stem": "Um cluster usa --authorization-mode=Node,Webhook,RBAC. kubectl auth can-i --list para um usuário não mostra direito de ler ConfigMaps, mas kubectl auth can-i get configmaps para o mesmo usuário responde yes. Por quê?",
+    "options": [
+      {
+        "id": "webhook-list",
+        "text": "--list reúne as regras que cada autorizador consegue enumerar, e um webhook geralmente não consegue"
+      },
+      {
+        "id": "rbac-first",
+        "text": "--list consulta só o RBAC, porque o RBAC é o último autorizador da cadeia configurada"
+      },
+      {
+        "id": "cache",
+        "text": "A verificação isolada lê uma decisão armazenada em cache de uma requisição anterior do mesmo usuário"
+      },
+      {
+        "id": "namespace",
+        "text": "--list ignora a opção de namespace e sempre informa apenas o namespace default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "webhook-list",
+    "correct_feedback": "--list envia uma SelfSubjectRulesReview, que pede aos autorizadores que enumerem regras. O RBAC consegue; um autorizador webhook geralmente não, então as concessões dele não aparecem na lista. Uma verificação isolada passa pela cadeia inteira.",
+    "incorrect_feedback": "--list não se limita ao último autorizador. A verificação isolada é avaliada a cada requisição; um eventual cache do webhook não explica a regra ausente em --list. --list respeita -n."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

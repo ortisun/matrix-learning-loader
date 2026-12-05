@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-stale-binding",
+    "stem": "A ServiceAccount analytics:exporter was deleted months ago, but its ClusterRoleBinding to a Secret-reading ClusterRole remains. Why is that a risk?",
+    "options": [
+      {
+        "id": "none",
+        "text": "No risk: RBAC removes bindings automatically when a subject is deleted"
+      },
+      {
+        "id": "recreate",
+        "text": "Anyone who creates a ServiceAccount with that name in analytics inherits the binding"
+      },
+      {
+        "id": "ghost-token",
+        "text": "The deleted account's old tokens remain valid for as long as the binding exists"
+      },
+      {
+        "id": "orphan",
+        "text": "The orphaned binding now grants its role to every ServiceAccount in the analytics namespace"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "recreate",
+    "correct_feedback": "RBAC does not check whether subjects exist. A new ServiceAccount with the same namespace and name matches the old binding and receives its permissions. Delete bindings when you delete their subjects.",
+    "incorrect_feedback": "Bindings are not garbage-collected with their subjects. Bound tokens of a deleted ServiceAccount stop validating because the account's UID is gone, not because of the binding. An orphaned binding still names one specific subject."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

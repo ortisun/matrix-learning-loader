@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 460" role="img" aria-labelledby="title desc">
+  <title id="title">How an ingress controller selects a certificate and then a route</title>
+  <desc id="desc">The ClientHello's SNI name is looked up in the controller's table built from tls.hosts. A match with a loadable Secret presents that certificate. No SNI, an unknown name, or a missing or invalid Secret falls back to the default certificate. After decryption the Host header and the path select the Ingress rule and the Service.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="28" font-weight="700" fill="#2f6fde">Lookup 1: before decryption (SNI)</text>
+
+    <rect x="20" y="44" width="190" height="62" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="115" y="70" text-anchor="middle" font-weight="700">ClientHello</text>
+    <text x="115" y="92" text-anchor="middle" font-size="13">SNI: portal.example.test</text>
+
+    <path d="M210 75 L268 75" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="272" y="44" width="250" height="62" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="397" y="70" text-anchor="middle" font-weight="700">SNI table</text>
+    <text x="397" y="92" text-anchor="middle" font-size="13">built from every spec.tls[].hosts</text>
+
+    <path d="M522 75 L580 75" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="551" y="66" text-anchor="middle" font-size="13" fill="#0f8a6a">match</text>
+
+    <rect x="584" y="44" width="296" height="62" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="732" y="68" text-anchor="middle" font-size="13">Secret portal-tls in the Ingress</text>
+    <text x="732" y="88" text-anchor="middle" font-size="13">namespace, loads, key pairs</text>
+
+    <path d="M397 106 L397 156" stroke="#c2410c" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="405" y="136" font-size="13" fill="#c2410c">no SNI, unknown name</text>
+    <path d="M640 106 L640 132 L600 132 L600 156" stroke="#c2410c" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="648" y="126" font-size="13" fill="#c2410c">invalid Secret</text>
+
+    <rect x="272" y="160" width="390" height="62" rx="8" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="467" y="184" text-anchor="middle" font-weight="700" fill="#c2410c">Default certificate</text>
+    <text x="467" y="206" text-anchor="middle" font-size="13">CN=Kubernetes Ingress Controller Fake Certificate</text>
+
+    <rect x="690" y="160" width="190" height="62" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="785" y="184" text-anchor="middle" font-weight="700" fill="#0f8a6a">Your certificate</text>
+    <text x="785" y="206" text-anchor="middle" font-size="13">client verifies SAN, chain</text>
+    <path d="M850 106 L850 156" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <line x1="20" y1="250" x2="880" y2="250" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 4"/>
+    <text x="20" y="280" font-weight="700" fill="#2f6fde">Lookup 2: after decryption (Host header and path)</text>
+
+    <rect x="20" y="296" width="190" height="62" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="115" y="322" text-anchor="middle" font-weight="700">HTTP request</text>
+    <text x="115" y="344" text-anchor="middle" font-size="13">Host: portal.example.test</text>
+
+    <path d="M210 327 L268 327" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="272" y="296" width="250" height="62" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="397" y="322" text-anchor="middle" font-weight="700">spec.rules[].host</text>
+    <text x="397" y="344" text-anchor="middle" font-size="13">then the longest matching path</text>
+
+    <path d="M522 327 L580 327" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="584" y="296" width="296" height="62" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="732" y="322" text-anchor="middle" font-weight="700">Service portal-web:8080</text>
+    <text x="732" y="344" text-anchor="middle" font-size="13">plain HTTP unless re-encrypted</text>
+
+    <path d="M397 358 L397 392" stroke="#c2410c" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="272" y="396" width="250" height="44" rx="8" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="397" y="423" text-anchor="middle" font-size="13">no rule: default backend, 404</text>
+
+    <text x="584" y="412" font-size="13" fill="#6b7280">Keep the URL host, tls.hosts, rules.host</text>
+    <text x="584" y="432" font-size="13" fill="#6b7280">and the certificate SAN identical.</text>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-noderestriction-reserved-label",
+    "stem": "Um atacante com a credencial do kubelet de um nó executa `kubectl label node $(hostname) node-restriction.kubernetes.io/pci=true` em um cluster com o `NodeRestriction` habilitado. O que acontece e por que isso importa?",
+    "options": [
+      {
+        "id": "refused",
+        "text": "É proibido: esse prefixo é reservado para administradores direcionarem cargas sensíveis"
+      },
+      {
+        "id": "allowed-own",
+        "text": "Funciona: um kubelet pode definir qualquer rótulo no próprio objeto Node"
+      },
+      {
+        "id": "rbac-denies",
+        "text": "O RBAC nega, porque kubelets não têm permissão para alterar objetos Node"
+      },
+      {
+        "id": "allowed-scheduler",
+        "text": "Funciona, mas o scheduler ignora rótulos que o próprio kubelet definiu"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "refused",
+    "correct_feedback": "O `NodeRestriction` proíbe kubelets de definir rótulos com o prefixo `node-restriction.kubernetes.io/`. Administradores usam esse prefixo em seletores de nó para que um nó comprometido não atraia cargas de trabalho destinadas a nós confiáveis.",
+    "incorrect_feedback": "Kubelets podem aplicar patch ao próprio Node, então não é uma negação do RBAC; o plugin de admissão restringe quais rótulos eles podem definir. O scheduler não registra quem definiu um rótulo, e é justamente por isso que o prefixo precisa ser protegido."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+  ]
+}
