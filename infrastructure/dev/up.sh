@@ -254,6 +254,25 @@ SQL
     mark openai:essays
 fi
 
+# Optional: the conversation partner through OpenAI (ADR 0027).
+conversation_snapshot=${CONVERSATION_OPENAI_SNAPSHOT:-$openai_snapshot}
+if [[ -n ${MATRIX_AI_API_KEY:-} ]] && ! seeded openai:conversation; then
+    db -v model="$conversation_snapshot" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES (gen_random_uuid(),:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    'conversation-partner/1',repeat('0',64),repeat('0',64),repeat('0',64),repeat('0',64),
+    'Local development - not evaluated');
+INSERT INTO workspace.conversation_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+SELECT 'conversation-partner','openai',:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    approval.approval_id,true
+FROM retrieval.generation_model_approval AS approval
+WHERE approval.provider_model=:'model' AND approval.prompt_policy='conversation-partner/1'
+ORDER BY approval.approved_at DESC LIMIT 1;
+SQL
+    mark openai:conversation
+fi
+
 pids=()
 stop() {
     trap - INT TERM EXIT
@@ -285,7 +304,7 @@ server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_
     LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false)
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter ESSAY_GRADING_MODEL=essay-grader
-        SPEECH_TRANSCRIPTION_ENABLED=true)
+        SPEECH_TRANSCRIPTION_ENABLED=true CONVERSATION_MODEL=conversation-partner)
 fi
 start server env "${server_env[@]}" target/debug/learning-server
 start lab-worker env DATABASE_URL="$app_url" LAB_TERMINAL_REGISTRATION_ENABLED=true LAB_HOST_ID="$host_id" \
@@ -304,6 +323,7 @@ if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     start laboratory-drafts env DATABASE_URL="$app_url" target/debug/laboratory-draft-worker
     start essay-grading env DATABASE_URL="$app_url" target/debug/essay-grading-worker
     start speech-transcription env DATABASE_URL="$app_url" target/debug/speech-transcription-worker
+    start conversation-partner env DATABASE_URL="$app_url" target/debug/conversation-partner-worker
 fi
 start proxy node infrastructure/dev/proxy.mjs "$public_port" "$app_port" "$gateway_port"
 

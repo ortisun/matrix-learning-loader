@@ -4,6 +4,7 @@ pub mod authoring;
 pub mod citation_diagram;
 pub mod citation_flashcard;
 pub mod coach;
+pub mod conversation;
 pub mod deck;
 pub mod essay;
 pub mod examination;

@@ -35,6 +35,10 @@ impl SpeechTranscription {
             Ok(_) => Err("SPEECH_TRANSCRIPTION_ENABLED must be true or false"),
         }
     }
+
+    pub(super) fn enabled(&self) -> bool {
+        self.0
+    }
 }
 
 pub(super) fn router() -> Router<PgPool> {

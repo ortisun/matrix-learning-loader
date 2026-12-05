@@ -9,6 +9,7 @@ pub mod authoring;
 pub mod blueprint_studio;
 #[cfg(feature = "ssr")]
 pub mod catalog_admin;
+pub mod conversation_page;
 #[cfg(feature = "ssr")]
 pub mod editorial;
 #[cfg(feature = "ssr")]
@@ -286,6 +287,12 @@ pub enum Page {
     Agents(Box<agents_page::AgentsPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
+    Conversations(Box<conversation_page::ConversationsPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Conversation(Box<conversation_page::ConversationPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
     Speaking(Box<speaking_page::SpeakingPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
@@ -536,6 +543,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::Agents(_) => "/agents".to_owned(),
         #[cfg(feature = "ssr")]
+        Page::Conversations(_) => "/conversation".to_owned(),
+        #[cfg(feature = "ssr")]
+        Page::Conversation(page) => format!("/conversation/{}", page.session),
+        #[cfg(feature = "ssr")]
         Page::Speaking(_) => "/speaking".to_owned(),
         #[cfg(feature = "ssr")]
         Page::SpeakingRecording(page) => format!("/speaking/{}", page.recording),
@@ -693,6 +704,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         Page::Essay(page) => essays_page::essay_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Agents(page) => agents_page::agents_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::Conversations(page) => conversation_page::conversations_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::Conversation(page) => conversation_page::conversation_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Speaking(page) => speaking_page::speaking_screen(locale, *page),
         #[cfg(feature = "ssr")]
