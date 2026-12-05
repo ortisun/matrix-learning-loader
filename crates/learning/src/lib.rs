@@ -1,6 +1,7 @@
 pub mod agent_tools;
 pub mod assessment;
 pub mod authoring;
+pub mod chart;
 pub mod citation_diagram;
 pub mod citation_flashcard;
 pub mod coach;

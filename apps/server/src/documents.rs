@@ -5,12 +5,15 @@
 use super::{locale, notebook, render, session_token};
 use axum::{
     Form, Router,
-    extract::{DefaultBodyLimit, Path, Query, State},
+    extract::{DefaultBodyLimit, Multipart, Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
-use learning_domain::notebook::{display_title, parse_tags};
+use learning_domain::{
+    chart::ChartKind,
+    notebook::{display_title, export_file_name, exported_note, imported_note, parse_tags},
+};
 use learning_web::{
     Locale, Page,
     notebook_page::{KINDS, NoteEditor, NotebookIndex, NotebookItem},
@@ -26,7 +29,9 @@ pub(super) fn router() -> Router<PgPool> {
     Router::new()
         .route("/{locale}/notebook", get(index).post(create))
         .route("/{locale}/notebook/new", get(new))
+        .route("/{locale}/notebook/import", axum::routing::post(import))
         .route("/{locale}/notebook/{id}", get(edit).post(save))
+        .route("/{locale}/notebook/{id}/export", get(export))
         .layer(DefaultBodyLimit::max(80 * 1024))
 }
 
@@ -175,6 +180,7 @@ async fn index(
             query,
             tag,
             tags,
+            import_csrf: notebook::form_key(token, "notebook/import"),
         })),
     )))
 }
@@ -242,6 +248,7 @@ fn rejected(form: NoteForm, conflict: bool, revision: i32) -> NoteEditor {
         csrf: form.csrf,
         conflict,
         invalid: !conflict,
+        import_failed: false,
     }
 }
 
@@ -301,6 +308,124 @@ async fn create(
     ))
 }
 
+/// Opens an imported Markdown, text or CSV file as a new note for the
+/// learner to review; nothing is saved until the editor's form is posted.
+async fn import(
+    Path(code): Path<String>,
+    headers: HeaderMap,
+    mut form: Multipart,
+) -> Result<Response> {
+    let lang = locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let (mut csrf, mut chart, mut file) = (None, ChartKind::Bar, None);
+    while let Some(field) = form
+        .next_field()
+        .await
+        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?
+    {
+        match field.name().unwrap_or_default() {
+            "csrf" => {
+                csrf = Some(
+                    field
+                        .text()
+                        .await
+                        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?,
+                )
+            }
+            "chart" => {
+                chart = match field
+                    .text()
+                    .await
+                    .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?
+                    .as_str()
+                {
+                    "bar" => ChartKind::Bar,
+                    "line" => ChartKind::Line,
+                    "pie" => ChartKind::Pie,
+                    _ => return Err(StatusCode::UNPROCESSABLE_ENTITY),
+                }
+            }
+            "file" => {
+                let name = field.file_name().unwrap_or_default().to_owned();
+                let bytes = field
+                    .bytes()
+                    .await
+                    .map_err(|_| StatusCode::PAYLOAD_TOO_LARGE)?;
+                file = Some((name, bytes));
+            }
+            _ => return Err(StatusCode::UNPROCESSABLE_ENTITY),
+        }
+    }
+    let expected = notebook::form_key(token, "notebook/import");
+    if !bool::from(
+        expected
+            .as_bytes()
+            .ct_eq(csrf.unwrap_or_default().as_bytes()),
+    ) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let (name, bytes) = file.ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let id = Uuid::new_v4().to_string();
+    let mut editor = NoteEditor {
+        csrf: key(token, &id),
+        id,
+        ..Default::default()
+    };
+    match imported_note(&name, &bytes, chart) {
+        Ok((title, body)) => {
+            editor.title = title;
+            editor.body = body;
+            Ok(editor_page(lang, editor, StatusCode::OK))
+        }
+        Err(_) => {
+            editor.import_failed = true;
+            Ok(editor_page(lang, editor, StatusCode::UNPROCESSABLE_ENTITY))
+        }
+    }
+}
+
+/// A standalone note as a Markdown file.
+async fn export(
+    State(pool): State<PgPool>,
+    Path((code, id)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| StatusCode::NOT_FOUND)?
+        .to_string();
+    let mut tx = notebook::scoped(&pool, token).await?;
+    let row = sqlx::query(
+        "SELECT title, body FROM workspace.note WHERE note_id=$1::uuid AND edition_id IS NULL",
+    )
+    .bind(&id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(unavailable)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+    tx.commit().await.map_err(unavailable)?;
+    let title: Option<String> = row.get("title");
+    let body: String = row.get("body");
+    let file = export_file_name(&display_title(title.as_deref(), None, &body));
+    Ok(notebook::private(
+        (
+            [
+                (
+                    axum::http::header::CONTENT_TYPE,
+                    "text/markdown; charset=utf-8".to_owned(),
+                ),
+                (
+                    axum::http::header::CONTENT_DISPOSITION,
+                    format!("attachment; filename=\"{file}\""),
+                ),
+            ],
+            exported_note(title.as_deref(), &body),
+        )
+            .into_response(),
+    ))
+}
+
 async fn edit(
     State(pool): State<PgPool>,
     Path((code, id)): Path<(String, String)>,
@@ -335,6 +460,7 @@ async fn edit(
             revision: row.get("revision"),
             conflict: false,
             invalid: false,
+            import_failed: false,
         },
         StatusCode::OK,
     ))

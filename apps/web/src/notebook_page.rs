@@ -27,6 +27,9 @@ pub struct NotebookIndex {
     pub query: String,
     pub tag: Option<String>,
     pub tags: Vec<(String, i64)>,
+    /// The key of the import form.
+    #[serde(default)]
+    pub import_csrf: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -43,6 +46,9 @@ pub struct NoteEditor {
     pub conflict: bool,
     /// The form could not be saved: an empty body or invalid tags.
     pub invalid: bool,
+    /// An imported file could not be read as a note.
+    #[serde(default)]
+    pub import_failed: bool,
 }
 
 pub fn kind_label(locale: Locale, kind: &str) -> &'static str {
@@ -94,6 +100,7 @@ pub fn NotebookScreen(locale: Locale, index: NotebookIndex) -> impl IntoView {
         query,
         tag,
         tags,
+        import_csrf,
     } = index;
     let filters = std::iter::once(None)
         .chain(KINDS.into_iter().map(Some))
@@ -144,6 +151,22 @@ pub fn NotebookScreen(locale: Locale, index: NotebookIndex) -> impl IntoView {
                 <h1>{locale.text("Notebook", "Caderno")}</h1>
                 <a class="notebook-new" href=format!("/{}/notebook/new", locale.code())>{locale.text("New note", "Nova nota")}</a>
             </header>
+            <details class="notebook-import">
+                <summary>{locale.text("Import a file", "Importar arquivo")}</summary>
+                <form method="post" enctype="multipart/form-data" action=format!("/{}/notebook/import", locale.code())>
+                    <input type="hidden" name="csrf" value=import_csrf/>
+                    <label for="notebook-file">{locale.text("Markdown, text or CSV file", "Arquivo Markdown, texto ou CSV")}</label>
+                    <input type="file" id="notebook-file" name="file" accept=".md,.markdown,.txt,.csv,text/markdown,text/plain,text/csv" required/>
+                    <label for="notebook-chart">{locale.text("A CSV becomes a chart:", "Um CSV vira um gráfico:")}</label>
+                    <select id="notebook-chart" name="chart">
+                        <option value="bar">{locale.text("Bars", "Barras")}</option>
+                        <option value="line">{locale.text("Line", "Linhas")}</option>
+                        <option value="pie">{locale.text("Pie", "Pizza")}</option>
+                    </select>
+                    <button type="submit">{locale.text("Open as a new note", "Abrir como nova nota")}</button>
+                    <small>{locale.text("You review the note before saving it.", "Você revisa a nota antes de salvar.")}</small>
+                </form>
+            </details>
             <form class="notebook-search" method="get" action=format!("/{}/notebook", locale.code())>
                 {kind.clone().map(|kind| view! { <input type="hidden" name="kind" value=kind/> })}
                 {tag.clone().map(|tag| view! { <input type="hidden" name="tag" value=tag/> })}
@@ -174,6 +197,17 @@ pub fn NoteEditorScreen(locale: Locale, editor: NoteEditor) -> impl IntoView {
     } else {
         format!("/{}/notebook/{}", locale.code(), editor.id)
     };
+    // The saved note as it reads, with the lesson markup: tables, callouts,
+    // code and ```chart fences.
+    let preview = (editor.revision > 0 && !editor.conflict && !editor.invalid).then(|| {
+        view! {
+            <section class="note-preview" aria-labelledby="note-preview-title">
+                <h2 id="note-preview-title">{locale.text("Preview", "Visualização")}</h2>
+                <div class="lesson-copy">{crate::lesson_text::render_lesson_text(&editor.body, locale, "")}</div>
+            </section>
+        }
+        .into_any()
+    });
     view! {
         <div class="notebook-editor">
             <a href=format!("/{}/notebook", locale.code())>{locale.text("Notebook", "Caderno")}</a>
@@ -181,6 +215,13 @@ pub fn NoteEditorScreen(locale: Locale, editor: NoteEditor) -> impl IntoView {
             {editor.conflict.then(|| view! { <p role="alert">{locale.text(
                 "Another revision was saved. Your text is below; save again to make it the next revision.",
                 "Outra revisão foi salva. Seu texto está abaixo; salve de novo para torná-lo a próxima revisão.")}</p> })}
+            {editor.import_failed.then(|| view! { <p role="alert">{locale.text(
+                "The file could not be imported. Use a .md, .txt or .csv file up to 64 KB; a CSV needs labels and numbers.",
+                "Não foi possível importar o arquivo. Use um arquivo .md, .txt ou .csv de até 64 KB; um CSV precisa de rótulos e números.")}</p> })}
+            {(editor.revision > 0).then(|| view! {
+                <a class="note-export" href=format!("/{}/notebook/{}/export", locale.code(), editor.id) download="">
+                    {locale.text("Export as .md", "Exportar .md")}</a>
+            })}
             {editor.invalid.then(|| view! { <p role="alert">{locale.text(
                 "Write some text and use tags with letters, digits and hyphens (at most 12).",
                 "Escreva algum texto e use tags com letras, números e hífens (no máximo 12).")}</p> })}
@@ -195,9 +236,13 @@ pub fn NoteEditorScreen(locale: Locale, editor: NoteEditor) -> impl IntoView {
                     aria-describedby="note-tags-help"/>
                 <small id="note-tags-help">{locale.text("Separate with spaces, for example: etcd exam", "Separe por espaços, por exemplo: etcd exame")}</small>
                 <label for="note-body">{locale.text("Note (Markdown)", "Nota (Markdown)")}</label>
-                <textarea id="note-body" name="body" rows="16" required maxlength="65536">{editor.body}</textarea>
+                <small id="note-body-help">{locale.text(
+                    "Draw a chart from a table with a ```chart fence: bar, line or pie on the first line, then one \"label, value\" per line.",
+                    "Desenhe um gráfico a partir de uma tabela com um bloco ```chart: bar, line ou pie na primeira linha e um \"rótulo, valor\" por linha.")}</small>
+                <textarea id="note-body" name="body" rows="16" required maxlength="65536" aria-describedby="note-body-help">{editor.body}</textarea>
                 <button type="submit">{locale.text("Save note", "Salvar nota")}</button>
             </form>
+            {preview}
         </div>
     }
 }
@@ -233,6 +278,7 @@ mod tests {
             query: "etcd".into(),
             tag: None,
             tags: vec![("etcd".into(), 1)],
+            import_csrf: "i".into(),
         };
         let html = view! { <NotebookScreen locale=Locale::Portuguese index/> }.to_html();
         assert!(html.contains("<h1>Caderno</h1>"));
@@ -268,5 +314,34 @@ mod tests {
         let html = view! { <NoteEditorScreen locale=Locale::English editor/> }.to_html();
         assert!(html.contains("action=\"/en-US/notebook/n1\""));
         assert!(html.contains("Another revision was saved."));
+    }
+
+    #[test]
+    fn a_saved_note_previews_its_markup_with_charts() {
+        let editor = NoteEditor {
+            id: "n1".into(),
+            title: "Pesos".into(),
+            body: "Pesos do exame.\n\n```chart\npie\nTroubleshooting, 30\nArquitetura, 25\n```"
+                .into(),
+            tags: String::new(),
+            revision: 2,
+            csrf: "c".into(),
+            conflict: false,
+            invalid: false,
+            import_failed: false,
+        };
+        let html =
+            view! { <NoteEditorScreen locale=Locale::Portuguese editor=editor.clone()/> }.to_html();
+        assert!(html.contains("Visualização") && html.contains("data-chart=\"pie\""));
+        let new = NoteEditor {
+            revision: 0,
+            ..editor
+        };
+        let html = view! { <NoteEditorScreen locale=Locale::Portuguese editor=new/> }.to_html();
+        assert!(
+            !html.contains("Visualização"),
+            "a new note has nothing saved to preview"
+        );
+        assert!(html.contains("bloco ```chart"));
     }
 }

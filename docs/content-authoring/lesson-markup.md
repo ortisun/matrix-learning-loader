@@ -18,6 +18,7 @@ Lesson bodies are plain text with a small markup. The renderer interprets only t
 | `# (1)` or `// (1)` at the end of a code line | Numbered marker on that line. An ordered list right after the block explains the markers in order |
 | Fenced ` ```flow ` block: caption line, then 2–8 `Step \| detail` lines | Step diagram |
 | Fenced ` ```simulation ` block: `rolling-update`, then `replicas`, `max-surge`, `max-unavailable` and `readiness` (`passes` or `fails`) as `key: value` lines | Interactive Deployment rolling-update simulation ([ADR 0014](../adr/0014-interactive-simulations.md)) |
+| Fenced ` ```chart ` block: `bar`, `line` or `pie`, optional `title:` and `unit:` lines, then one `label, value` row per line | A chart drawn from the table, with its numbers kept in a table for screen readers |
 
 The learner page lifts two parts of the body into the lesson header:
 
@@ -95,6 +96,21 @@ policy: shop/allow-scraper on tier=payments from namespaces team=obs pods app=pr
 ````
 
 Selectors are `*` or `key=value[,key=value]`. A policy line without `from` only isolates; `from all` admits every source; `port N` may repeat; `off` starts the policy switched off; lines with the same policy name add rules. At most 8 policies and 12 Pods.
+
+## Charts
+
+A chart fence draws a small table as bars, a line or a pie. Lessons and notebook notes both accept it. Put the kind on the first line, then optional `title:` and `unit:` lines, then one row per line. A comma, semicolon or tab separates the label from the value. A label may contain commas when a semicolon or tab separates the value, and `10,5` after a comma reads as 10.5. A chart holds 1 to 24 rows, labels of up to 60 characters, a title of up to 120 and a unit of up to 12. Pie slices must be positive. An invalid block shows as code.
+
+````text
+```chart
+bar
+title: CKA exam weights
+unit: %
+Troubleshooting, 30
+Cluster architecture, 25
+Services and networking, 20
+```
+````
 
 ## Figures
 
