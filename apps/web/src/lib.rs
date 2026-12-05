@@ -39,6 +39,7 @@ mod lab;
 mod lab_policy;
 #[cfg(feature = "ssr")]
 pub mod learner_dashboard;
+mod lesson_chart;
 mod lesson_code;
 pub mod lesson_page;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]

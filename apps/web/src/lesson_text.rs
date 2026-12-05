@@ -67,6 +67,8 @@ pub(crate) enum Block {
     },
     /// An interactive simulation (ADR 0014).
     Simulation(crate::lesson_simulation::Simulation),
+    /// A chart drawn from a small table (`learning_domain::chart`).
+    Chart(learning_domain::chart::Chart),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -459,6 +461,14 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
                     file: None,
                     text,
                 }),
+                Some("chart") => match learning_domain::chart::parse(&text) {
+                    Ok(chart) => Block::Chart(chart),
+                    Err(_) => Block::Code {
+                        language,
+                        file,
+                        text,
+                    },
+                },
                 Some("simulation") => match crate::lesson_simulation::parse_simulation(&text) {
                     Some(simulation) => Block::Simulation(simulation),
                     None => Block::Code {
@@ -731,6 +741,7 @@ fn render_block(block: Block, render: &Render) -> AnyView {
         Block::Simulation(crate::lesson_simulation::Simulation::Rolling(update)) => {
             simulation_figure(locale, update)
         }
+        Block::Chart(chart) => crate::lesson_chart::figure(locale, chart),
         Block::Simulation(crate::lesson_simulation::Simulation::Network(network)) => {
             network_figure(locale, network)
         }
@@ -1019,6 +1030,22 @@ mod tests {
     }
 
     #[cfg(feature = "ssr")]
+    #[test]
+    fn chart_fences_draw_charts_and_invalid_ones_stay_code() {
+        let html = render_lesson_text(
+            "```chart\nbar\ntitle: Weights\nTroubleshooting, 30\nStorage, 10\n```\n\n```chart\ndonut\na, 1\n```",
+            crate::Locale::English,
+            "e1",
+        )
+        .to_html();
+        assert_eq!(html.matches("class=\"lesson-chart\"").count(), 1);
+        assert!(html.contains("<figcaption>Weights</figcaption>"));
+        assert!(
+            html.contains("donut"),
+            "an invalid chart shows as its source"
+        );
+    }
+
     #[test]
     fn simulation_fences_render_the_full_scenario() {
         let html = render_lesson_text(

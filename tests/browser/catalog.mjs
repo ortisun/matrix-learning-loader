@@ -366,6 +366,36 @@ async function verifyNotebook(context, base) {
       maxRedirects: 0,
     });
     assert.equal(bad.status(), 403);
+
+    // A CSV opens as a chart note to review; saved, it previews the chart and
+    // exports as Markdown. Other files are refused.
+    await page.goto(new URL("/pt-BR/notebook", base).href);
+    await page.getByText("Importar arquivo").click();
+    await page.getByLabel("Arquivo Markdown, texto ou CSV").setInputFiles({
+      name: "pesos-cka.csv", mimeType: "text/csv", buffer: Buffer.from("Domínio,Peso\nTroubleshooting,30\nArquitetura,25\nRedes,20\n"),
+    });
+    await page.getByLabel("Um CSV vira um gráfico:").selectOption("pie");
+    await page.getByRole("button", {name: "Abrir como nova nota"}).click();
+    await page.getByRole("heading", {name: "Nova nota"}).waitFor();
+    assert.equal(await page.getByLabel("Título").inputValue(), "pesos cka");
+    assert.match(await page.getByLabel("Nota (Markdown)").inputValue(), /^```chart\npie\ntitle: pesos cka\nunit: Peso\n/);
+    await page.getByRole("button", {name: "Salvar nota"}).click();
+    await page.getByRole("heading", {name: "Editar nota"}).waitFor();
+    const chart = page.locator('.note-preview figure[data-chart="pie"]');
+    await chart.waitFor();
+    assert.equal(await chart.locator(".chart-slice").count(), 3);
+    await (await import("./screens.mjs")).captureScreen(page, "note-chart", page.url());
+    const exported = await page.request.get(new URL(await page.getByRole("link", {name: "Exportar .md"}).getAttribute("href"), base).href);
+    assert.equal(exported.status(), 200);
+    assert.match(exported.headers()["content-disposition"], /filename="pesos-cka\.md"/);
+    assert.match(await exported.text(), /^# pesos cka\n\n```chart\npie/);
+    await page.goto(new URL("/pt-BR/notebook", base).href);
+    await page.getByText("Importar arquivo").click();
+    await page.getByLabel("Arquivo Markdown, texto ou CSV").setInputFiles({
+      name: "diagram.drawio", mimeType: "application/xml", buffer: Buffer.from("<mxfile/>"),
+    });
+    await page.getByRole("button", {name: "Abrir como nova nota"}).click();
+    await page.getByRole("alert").filter({hasText: "Não foi possível importar o arquivo."}).waitFor();
   } finally {
     await page.close();
   }
