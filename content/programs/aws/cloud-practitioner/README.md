@@ -28,25 +28,28 @@ do not silently replace this snapshot under `clf-c02-v1.3`.
 
 ## Exact draft coverage
 
-The inventory maps all **19/19 official task statements**. Only objective
-`2.1`, “Understand the AWS shared responsibility model,” has learning material:
+The inventory maps all **19/19 official task statements**. These objectives have original learning material in both locales:
 
-| Material | English | Brazilian Portuguese |
-| --- | --- | --- |
-| Original lesson draft | [Shared responsibility](lessons/shared-responsibility.en-US.json) | [Responsabilidade compartilhada](lessons/shared-responsibility.pt-BR.json) |
-| Original native-language practice draft | [Responsibility boundary](questions/responsibility-boundary.en-US.json) | [Limite de responsabilidade](questions/responsibility-boundary.pt-BR.json) |
-| Two-minute original sample blueprint | [English rehearsal](blueprints/en-US.json) | [Ensaio em português](blueprints/pt-BR.json) |
+| Task statement | English lesson | Brazilian Portuguese lesson | Questions (en-US / pt-BR) | Flashcards (en-US / pt-BR) |
+| --- | --- | --- | --- | --- |
+| `1.1` Define the benefits of the AWS Cloud | [Explain what the AWS Cloud gives a business: six advantages, global reach and resilient design](lessons/cloud-benefits.en-US.json) | [Explique o que a Nuvem AWS oferece a um negócio: seis vantagens, alcance global e projeto resiliente](lessons/cloud-benefits.pt-BR.json) | 61 / 61 | 36 / 36 |
+| `1.2` Identify design principles of the AWS Cloud | [Use the AWS Well-Architected Framework: six pillars, design principles and reviews](lessons/well-architected-framework.en-US.json) | [Use o AWS Well-Architected Framework: seis pilares, princípios de design e revisões](lessons/well-architected-framework.pt-BR.json) | 60 / 60 | 35 / 35 |
+| `1.3` Understand the benefits of and strategies for migration to the AWS Cloud | [Plan a move to AWS: the Cloud Adoption Framework, the 7 Rs and migration services](lessons/cloud-adoption-migration.en-US.json) | [Planeje a ida para a AWS: o Cloud Adoption Framework, os 7 Rs e os serviços de migração](lessons/cloud-adoption-migration.pt-BR.json) | 61 / 61 | 37 / 37 |
+| `1.4` Understand concepts of cloud economics | [Understand cloud economics: fixed and variable costs, TCO, licensing and rightsizing](lessons/cloud-economics.en-US.json) | [Entenda a economia da nuvem: custos fixos e variáveis, TCO, licenciamento e redimensionamento](lessons/cloud-economics.pt-BR.json) | 57 / 57 | 34 / 34 |
+| `2.1` Understand the AWS shared responsibility model | [Place security work on the correct side of the AWS boundary](lessons/shared-responsibility.en-US.json) | [Coloque cada tarefa de segurança no lado correto da divisão com a AWS](lessons/shared-responsibility.pt-BR.json) | 1 / 1 | 0 / 0 |
+
+The [two-minute original sample blueprints](blueprints/en-US.json) ([pt-BR](blueprints/pt-BR.json)) still use only the original `2.1` practice item.
 
 Therefore the exact status is:
 
-- objectives with an English lesson: **1/19**;
-- objectives with a Brazilian Portuguese lesson: **1/19**;
-- objectives with a native-language question in each locale: **1/19**;
+- objectives with an English lesson: **5/19**;
+- objectives with a Brazilian Portuguese lesson: **5/19**;
+- objectives with a native-language question in each locale: **5/19** (240 questions and 142 flashcards per locale);
 - objectives with practical material: **0/19**;
 - independently approved objectives: **0/19**;
 - published objectives: **0/19**.
 
-The other 18 objective mappings are inventory only. There is no claim of full
+The other 14 objective mappings are inventory only. There is no claim of full
 theoretical, practical, or exam coverage.
 
 The two-minute blueprints contain only the single original practice item. They
