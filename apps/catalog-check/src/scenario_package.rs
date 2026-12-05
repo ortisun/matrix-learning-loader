@@ -588,6 +588,38 @@ mod tests {
     }
 
     #[test]
+    fn kind_lab_packages_list_every_kubernetes_task_of_their_program() {
+        for program in ["cka", "ckad", "cks"] {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("../../content/programs/cncf/{program}"));
+            let package = load(
+                "123e4567-e89b-12d3-a456-426614174000",
+                &root.join("kind-labs-package.json"),
+            )
+            .unwrap();
+            let tasks = std::fs::read_dir(root.join("labs"))
+                .unwrap()
+                .filter_map(|entry| {
+                    let path = entry.ok()?.path();
+                    let raw = std::fs::read_to_string(&path).ok()?;
+                    raw.contains("\"kubernetes-task/v1\"").then_some(path)
+                })
+                .count();
+            assert_eq!(
+                package.scenarios.len(),
+                tasks,
+                "{program}: every kind task is published"
+            );
+            assert!(
+                package
+                    .scenarios
+                    .iter()
+                    .all(|scenario| (300..=7200).contains(&scenario.ttl_seconds))
+            );
+        }
+    }
+
+    #[test]
     fn legacy_adoption_canonicalizes_ids_and_reuses_the_passive_document_boundary() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../content/programs/cncf/cks/labs/binary-integrity.json");

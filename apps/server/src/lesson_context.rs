@@ -5,7 +5,7 @@
 
 use super::{assessment, editorial, highlights, lesson_completion, lesson_decks, notebook};
 use learning_web::lesson_page::{
-    Completion, DrawingSummary, LessonContext, NoteSummary, Outline, note_excerpt,
+    Completion, DrawingSummary, LessonContext, NoteSummary, Outline, TopicLab, note_excerpt,
 };
 use sqlx::PgPool;
 
@@ -56,6 +56,30 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
     .fetch_one(&mut *tx)
     .await
     .ok()?;
+    // The labs of this lesson's objective, launched with the lab list's form.
+    let canonical = editorial::canonical_id(edition).unwrap_or_else(|_| edition.to_owned());
+    let topic_labs: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id::text,title FROM simulation.lesson_lab WHERE edition_id=$1::uuid ORDER BY title,id LIMIT 3",
+    )
+    .bind(edition)
+    .fetch_all(&mut *tx)
+    .await
+    .ok()?;
+    let topic_labs = topic_labs
+        .into_iter()
+        .map(|(scenario, title)| {
+            let request = uuid::Uuid::new_v4().to_string();
+            TopicLab {
+                csrf: notebook::form_key(
+                    token,
+                    &format!("launch/{canonical}/{scenario}/{request}"),
+                ),
+                scenario,
+                request,
+                title,
+            }
+        })
+        .collect();
     let quiz = assessment::lesson_questions(&mut tx, token, edition)
         .await
         .unwrap_or_default();
@@ -81,6 +105,7 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
         pending_cards: 0,
         decks: Vec::new(),
         deck_key: String::new(),
+        topic_labs,
     })
 }
 

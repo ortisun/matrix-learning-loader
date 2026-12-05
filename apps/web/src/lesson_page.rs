@@ -235,6 +235,19 @@ pub struct LessonContext {
     pub decks: Vec<LessonDeck>,
     #[serde(default)]
     pub deck_key: String,
+    /// The laboratories of this lesson's topic, ready to launch from the page.
+    #[serde(default)]
+    pub topic_labs: Vec<TopicLab>,
+}
+
+/// One laboratory of the lesson's objective with the key of its launch form,
+/// the same form the lesson's lab list posts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TopicLab {
+    pub scenario: String,
+    pub request: String,
+    pub csrf: String,
+    pub title: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -650,6 +663,7 @@ pub fn LessonScreen(
         pending_cards,
         decks,
         deck_key,
+        topic_labs,
     } = context;
     let place = outline.as_ref().and_then(Outline::place);
     let module = outline
@@ -791,19 +805,48 @@ pub fn LessonScreen(
         }
         .into_any()
     });
-    let lab = (labs > 0).then(|| {
-        view! {
-            <section class="lesson-lab" aria-labelledby="lesson-lab-title">
-                <div>
-                    <p class="lesson-lab-eyebrow">{locale.text("Hands-on lab · automatic checks", "Lab prático · correção automática")}</p>
-                    <h2 id="lesson-lab-title">{locale.text("Practise on a real cluster", "Pratique num cluster real")}</h2>
-                    <p>{count_label(locale, labs, ("laboratory for this lesson", "laboratório para esta aula"),
-                        ("laboratories for this lesson", "laboratórios para esta aula"))}</p>
-                </div>
-                <a class="lesson-lab-start" href=format!("{base}/labs")>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_LAB></path></svg>
-                    {locale.text("Open the labs", "Abrir os labs")}
+    // Right after the lesson: questions on its topic, then the laboratory of
+    // the same topic, opened with one click.
+    let next_step = (questions > 0 || labs > 0).then(|| {
+        let question_option = (questions > 0).then(|| view! {
+            <a class="lesson-next-option" href=format!("{base}/assessments")>
+                <span class="lesson-next-kind">{locale.text("Questions", "Questões")}</span>
+                <b>{count_label(locale, questions, ("question on this lesson", "questão desta aula"),
+                    ("questions on this lesson", "questões desta aula"))}</b>
+                <small>{locale.text("Answer now, with the key and the explanation after each one.",
+                    "Responda agora, com gabarito e explicação depois de cada uma.")}</small>
+                <span class="lesson-next-action">{locale.text("Answer the questions", "Responder as questões")}</span>
+            </a>
+        });
+        let lab_options = if topic_labs.is_empty() {
+            (labs > 0).then(|| view! {
+                <a class="lesson-next-option" data-kind="lab" href=format!("{base}/labs")>
+                    <span class="lesson-next-kind">{locale.text("Lab on this topic", "Lab deste tema")}</span>
+                    <b>{count_label(locale, labs, ("laboratory", "laboratório"), ("laboratories", "laboratórios"))}</b>
+                    <span class="lesson-next-action">{locale.text("Open the labs", "Abrir os labs")}</span>
                 </a>
+            }.into_any())
+        } else {
+            Some(topic_labs.into_iter().map(|lab| view! {
+                <form class="lesson-next-option" data-kind="lab" method="post" action=format!("{base}/labs")>
+                    <input type="hidden" name="scenario" value=lab.scenario/>
+                    <input type="hidden" name="request" value=lab.request/>
+                    <input type="hidden" name="csrf" value=lab.csrf/>
+                    <span class="lesson-next-kind">{locale.text("Lab on this topic · automatic grading", "Lab deste tema · correção automática")}</span>
+                    <b>{lab.title}</b>
+                    <small>{locale.text("Opens an environment with only this lesson's case.",
+                        "Abre um ambiente só com o caso desta aula.")}</small>
+                    <button type="submit" class="lesson-next-action">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_LAB></path></svg>
+                        {locale.text("Open the environment", "Abrir o ambiente")}</button>
+                </form>
+            }).collect_view().into_any())
+        };
+        view! {
+            <section class="lesson-next" id="lesson-next" aria-labelledby="lesson-next-title">
+                <p class="lesson-next-eyebrow">{locale.text("Next step", "Próximo passo")}</p>
+                <h2 id="lesson-next-title">{locale.text("Practise what you just studied", "Pratique agora o que estudou")}</h2>
+                <div class="lesson-next-options">{question_option}{lab_options}</div>
             </section>
         }
         .into_any()
@@ -925,9 +968,9 @@ pub fn LessonScreen(
                     {reading}
                     {quiz}
                     {decks}
-                    {lab}
-                    {practice}
                     {completion}
+                    {next_step.unwrap_or_else(|| view! { <div id="lesson-next"></div> }.into_any())}
+                    {practice}
                     {pager}
                 </article>
             </div>
@@ -1013,6 +1056,44 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_lesson_opens_the_lab_of_its_topic() {
+        let context = LessonContext {
+            labs: 1,
+            questions: 4,
+            topic_labs: vec![TopicLab {
+                scenario: "scenario-1".into(),
+                request: "request-1".into(),
+                csrf: "launch-seal".into(),
+                title: "Deny egress by default but keep DNS".into(),
+            }],
+            ..Default::default()
+        };
+        let html = view! {
+            <LessonScreen locale=Locale::Portuguese edition="edition-uuid".into()
+                program=Link { id: "program-uuid".into(), title: "CKS".into() }
+                title="NetworkPolicy".into() revision=1 study=None highlights=None context
+                body="Texto.".into() sources=vec![]/>
+        }
+        .to_html();
+        assert!(
+            html.contains("Pratique agora o que estudou") && html.contains("4 questões desta aula")
+        );
+        assert!(html.contains("action=\"/pt-BR/lessons/edition-uuid/labs\""));
+        assert!(
+            html.contains("name=\"scenario\" value=\"scenario-1\"")
+                && html.contains("name=\"csrf\" value=\"launch-seal\"")
+        );
+        assert!(
+            html.contains("Deny egress by default but keep DNS")
+                && html.contains("Abrir o ambiente")
+        );
+        assert!(
+            !html.contains("Abrir os labs"),
+            "a launchable lab replaces the list link"
+        );
+    }
+
+    #[test]
     fn lesson_page_has_outline_header_notes_and_practice() {
         let context = LessonContext {
             outline: Some(outline()),
@@ -1050,6 +1131,7 @@ mod tests {
                 },
             ],
             deck_key: "deck-seal".into(),
+            topic_labs: vec![],
         };
         let html = view! {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
@@ -1091,6 +1173,11 @@ mod tests {
         assert!(!html.contains("insecure.example"));
         assert!(html.contains("href=\"/en-US/lessons/edition-uuid/labs\""));
         assert!(html.contains("Open the labs"));
+        assert!(
+            html.contains("Practise what you just studied")
+                && html.contains("6 questions on this lesson")
+        );
+        assert!(html.contains("href=\"/en-US/lessons/edition-uuid/assessments\""));
         // Study timer.
         assert!(html.contains("id=\"study-timer\""));
         assert!(html.contains("data-csrf=\"seal\""));

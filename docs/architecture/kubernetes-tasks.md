@@ -28,7 +28,7 @@ Every `kubernetes-task/v1` file under `content/programs/*/*/labs/` is validated 
 
 ## Publish a task
 
-A task is published as a scenario ([ADR 0018](../adr/0018-kubernetes-task-attempts-on-kind.md)). List it in a scenario package manifest with `ttl_seconds` equal to the task's own value and import it with `catalog-check --scenario-package`. The qualification worker verifies it on a disposable cluster and records contract `kubernetes-task/v1`. An independent reviewer then approves the revision, which also allows terminals for its exact document.
+A task is published as a scenario ([ADR 0018](../adr/0018-kubernetes-task-attempts-on-kind.md)). The CKA, CKAD and CKS tasks are listed in each program's `kind-labs-package.json`; a `catalog-check` test fails when a task in `labs/` is missing from it. List it in a scenario package manifest with `ttl_seconds` equal to the task's own value and import it with `catalog-check --scenario-package`. The qualification worker verifies it on a disposable cluster and records contract `kubernetes-task/v1`. An independent reviewer then approves the revision, which also allows terminals for its exact document.
 
 ## Learner attempts
 
