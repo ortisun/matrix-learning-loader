@@ -135,14 +135,29 @@ SQL
 }
 seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
 seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
+seed_program content/programs/cncf/ckad 'Certified Kubernetes Application Developer'
 seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
 seed_program content/programs/concursos/analista-ti 'Analista de TI (modelo Cebraspe)'
-# Questions and decks added after a program was first seeded. Both imports
-# are replay-safe, so seeded programs pick up new content on every start.
+# Lessons, questions and decks added after a program was first seeded. The
+# imports are replay-safe, so seeded programs pick up new content (such as a
+# new lesson revision) on every start; only editions not yet approved are
+# approved.
 for package in content/programs/*/*; do
     [[ -f $package/coverage.json ]] || continue
     program=$(jq -er '.program' "$package/coverage.json")
     seeded "program:$program" || continue
+    for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
+    while read -r edition; do
+        [[ -n $edition ]] && review --approve "$edition" "$rationale"
+    done < <(db -v program="$program" <<'SQL'
+SELECT l.edition_id FROM content.lesson l
+WHERE l.program_id=:'program' AND NOT EXISTS (
+  SELECT FROM content.approval a
+  WHERE (a.program_id,a.curriculum_version,a.lesson_id,a.locale,a.revision)
+      =(l.program_id,l.curriculum_version,l.lesson_id,l.locale,l.revision))
+ORDER BY l.lesson_id,l.locale,l.revision;
+SQL
+)
     if [[ -d $package/questions ]]; then
         catalog --practice-dir "$package/questions"
         review --approve-practice-dir "$package/questions" "$rationale"
