@@ -1,7 +1,8 @@
-// Deterministic loopback stand-in for a pinned local Ollama grading model.
-// It serves the manifest pin and grades every criterion the schema names with
-// half of its points, recording each request so the drill can check that the
-// answer arrived as data in the user message.
+// Deterministic loopback stand-in for pinned local Ollama models. It serves
+// the manifest pin, grades every essay criterion the schema names with half
+// of its points, answers conversation partner turns, and records each
+// request so the drill can check that the answer arrived as data in the user
+// message.
 import http from "node:http";
 import {appendFileSync} from "node:fs";
 
@@ -25,6 +26,22 @@ const server = http.createServer((request, response) => {
       const parsed = JSON.parse(body);
       const user = JSON.parse(parsed.messages[1].content);
       appendFileSync(logPath, JSON.stringify({system: parsed.messages[0].content, user}) + "\n");
+      if (typeof user.learner_last_message === "string") {
+        // ADR 0027: answer as the conversation partner, correcting "I has".
+        const wrong = user.learner_last_message.includes("I has");
+        const reply = {
+          reply: `Turn ${user.conversation.length + 1}: thanks, tell me more.`,
+          reply_translation: `Fala ${user.conversation.length + 1}: obrigado, conte mais.`,
+          correction: {has_error: wrong, original: wrong ? "I has" : "", corrected: wrong ? "I have" : "",
+            explanation: wrong ? "Com I, use have." : ""},
+          vocabulary: [{term: "rollout", meaning: "implantação gradual"}],
+        };
+        response.end(JSON.stringify({
+          model, created_at: new Date().toISOString(),
+          message: {role: "assistant", content: JSON.stringify(reply)}, done: true, done_reason: "stop",
+        }));
+        return;
+      }
       const grade = {
         criteria: user.criteria.map(criterion => ({
           id: criterion.id, score: criterion.points / 2, comment: `Metade dos pontos em ${criterion.id}.`,

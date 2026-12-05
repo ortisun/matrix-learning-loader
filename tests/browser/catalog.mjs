@@ -179,6 +179,7 @@ try {
   await (await import("./questions.mjs")).verifyQuestions(author, reader);
   await (await import("./essays.mjs")).verifyEssays(author, reader);
   await (await import("./speaking.mjs")).verifySpeaking(author, reader);
+  await (await import("./conversation.mjs")).verifyConversation(author, reader);
   await (await import("./agents.mjs")).verifyAgents(author);
   if (process.env.TEST_SCREENS_DIR) {
     await (await import("./screens.mjs")).captureScreens(author, process.env.TEST_SCREENS_DIR);

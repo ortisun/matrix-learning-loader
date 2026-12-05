@@ -352,17 +352,17 @@ fn agents(locale: Locale, page: &AgentsPage) -> Vec<Agent> {
         Agent {
             name: locale.text("Conversation partner", "Parceiro de conversação"),
             description: locale.text(
-                "Will talk with you by voice in the track's language, at your level.",
-                "Vai conversar com você por voz no idioma da trilha, no seu nível.",
+                "Role-plays work situations with you in English or Portuguese, by voice or text, and corrects one thing at a time.",
+                "Encena situações de trabalho com você em inglês ou português, por voz ou texto, e corrige uma coisa de cada vez.",
             ),
-            state: locale.text("Soon", "Em breve"),
-            tone: "quiet",
+            state: locale.text("Ready", "Pronto"),
+            tone: "accent",
             status: locale
-                .text("Coming soon (voice)", "Em breve (voz)")
+                .text("Replies, translations and corrections", "Respostas, traduções e correções")
                 .to_owned(),
-            href: None,
-            cta: "",
-            soon: true,
+            href: Some(format!("/{code}/conversation")),
+            cta: locale.text("Talk now", "Conversar agora"),
+            soon: false,
         },
         Agent {
             name: locale.text("Speaking coach", "Coach de oratória e dicção"),
@@ -621,7 +621,10 @@ mod tests {
         assert!(html.contains("2 rascunhos citados · 1 em preparo"));
         assert!(html.contains("1 ajustes sugeridos") && html.contains(">Atenção<"));
         assert!(html.contains("Foco: CKA 1.37 · 9 h por semana nas trilhas"));
-        assert!(html.contains("Em breve (voz)"));
+        assert!(
+            html.contains("Respostas, traduções e correções")
+                && html.contains("/pt-BR/conversation")
+        );
         assert!(html.contains("4 erros em “Licitações” nos últimos 14 dias"));
         assert!(html.contains("Proposta:</strong> montar um caderno de questões"));
         assert!(html.contains("name=\"decision\" value=\"applied\""));

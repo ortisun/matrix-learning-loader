@@ -1,3 +1,4 @@
+pub mod conversation;
 pub mod essay;
 pub mod laboratory;
 mod ollama;

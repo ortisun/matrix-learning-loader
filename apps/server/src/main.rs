@@ -4,6 +4,7 @@ mod assessment;
 mod authoring;
 mod blueprint_studio;
 mod catalog_admin;
+mod conversation;
 mod dev_login;
 mod diagrams;
 mod documents;
@@ -188,6 +189,10 @@ fn render(locale: Locale, page: Page) -> Response {
         }
         Page::Speaking(_) => r#"<script type="module" src="/speaking.js"></script>"#.to_owned(),
         Page::SpeakingRecording(_) => String::new(),
+        Page::Conversation(_) => {
+            r#"<script type="module" src="/conversation.js"></script>"#.to_owned()
+        }
+        Page::Conversations(_) => String::new(),
         Page::ExamIndex(_)
         | Page::ExamSession(_)
         | Page::ExamAccess { .. }
@@ -390,6 +395,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(question_bank::router())
         .merge(agents::router())
         .merge(speaking::router())
+        .merge(conversation::router())
         .merge(essays::router())
         .merge(practical_exam_review::router())
         .merge(generated_flashcards::router())
@@ -528,6 +534,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let router = router.layer(axum::Extension(
         speaking::SpeechTranscription::from_environment()?,
     ));
+    let router = if let Some(model) = conversation::ConversationModel::from_environment()? {
+        router.layer(axum::Extension(model))
+    } else {
+        router
+    };
     let router = if let Some(model) = essays::EssayGradingModel::from_environment()? {
         router.layer(axum::Extension(model))
     } else {
@@ -560,6 +571,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 Router::new()
             },
+        )
+        .route(
+            "/conversation.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../../web/conversation.js"),
+                )
+            }),
         )
         .route(
             "/speaking.js",

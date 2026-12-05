@@ -96,6 +96,7 @@ GRANT SELECT ON curriculum.objective TO author_test;
 GRANT SELECT, INSERT ON content.lesson TO author_test;
 GRANT SELECT, INSERT ON content.deck_version TO author_test;
 GRANT EXECUTE ON FUNCTION content.store_deck_draft(text,text,text,text,integer,text,text,jsonb) TO author_test;
+GRANT EXECUTE ON FUNCTION content.attach_lesson_asset(uuid,text,text,bytea) TO author_test;
 GRANT INSERT, SELECT ON curriculum.inventory TO author_test;
 GRANT EXECUTE ON FUNCTION curriculum.store_inventory(text,text,jsonb),
     content.store_lesson_draft(text,text,text,text,integer,text,text,text,text[]) TO author_test;
@@ -352,6 +353,11 @@ GRANT EXECUTE ON FUNCTION workspace.capture_notebook_mistake(text,uuid,integer) 
 GRANT EXECUTE ON FUNCTION workspace.submit_speech_recording(text,uuid,text,text,text,bytea),
     workspace.speech_recordings(text), workspace.read_speech_recording(text,uuid),
     workspace.delete_speech_recording(text,uuid) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.start_conversation(text,uuid,text,text,text,text,text,text),
+    workspace.conversations(text), workspace.read_conversation(text,uuid),
+    workspace.submit_conversation_turn(text,uuid,uuid,text,text,bytea,boolean),
+    workspace.end_conversation(text,uuid), workspace.delete_conversation(text,uuid),
+    memory.create_conversation_card(text,uuid,uuid,text,text,smallint) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.agents_overview(text,text),
     workspace.decide_coach_insight(text,text,text), workspace.set_coach_fact_hidden(text,text,boolean),
     workspace.set_coach_enabled(text,boolean) TO web_test;
@@ -516,6 +522,24 @@ cargo build --locked -p generation-worker --bin speech-transcription-worker
 export TEST_SPEECH_WORKER_BIN="$PWD/target/debug/speech-transcription-worker"
 export TEST_SPEECH_WORKER_DATABASE_URL="postgres://speech_worker_test:$password@127.0.0.1:$dbport/postgres"
 export SPEECH_TRANSCRIPTION_ENABLED=true
+# ADR 0027: the conversation partner replies through the same loopback model
+# under its own approval, and transcribes recorded turns through the stand-in.
+db -v pw="$password" -v model="$essay_model" -v digest="$essay_digest" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES ('27270000-0000-4000-8000-000000000027',:'model',:'digest','conversation-partner/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic conversation reviewer');
+INSERT INTO workspace.conversation_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+VALUES ('conversation-partner','ollama',:'model',:'digest','27270000-0000-4000-8000-000000000027',true);
+CREATE ROLE conversation_worker_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA workspace TO conversation_worker_test;
+GRANT EXECUTE ON FUNCTION workspace.claim_conversation_turn(),
+    workspace.finish_conversation_turn(uuid,uuid,text,text,jsonb,real,jsonb) TO conversation_worker_test;
+SQL
+cargo build --locked -p generation-worker --bin conversation-partner-worker
+export TEST_CONVERSATION_WORKER_BIN="$PWD/target/debug/conversation-partner-worker"
+export TEST_CONVERSATION_WORKER_DATABASE_URL="postgres://conversation_worker_test:$password@127.0.0.1:$dbport/postgres"
+export CONVERSATION_MODEL=conversation-partner
 db < infrastructure/web/examination-fixture.sql
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/blueprint-studio.sql
 if [[ ${VERIFY_SCENARIO_STUDIO:-0} == 1 ]]; then
@@ -566,6 +590,7 @@ db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learne
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/question-notebooks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/essay-grading.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/speech-recordings.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/conversation.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/agents-coach.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
