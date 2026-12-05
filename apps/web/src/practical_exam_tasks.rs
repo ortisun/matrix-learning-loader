@@ -136,7 +136,7 @@ pub fn task_panel(locale: Locale, route: &str, tasks: &[ExamTask], current: u32)
                         {locale.text("Flag this task to come back later", "Sinalizar para voltar depois")}
                     </label>
                     <label for="exam-task-draft">{locale.text("Task notes", "Rascunho da tarefa")}</label>
-                    <textarea id="exam-task-draft" name="draft" rows="5" maxlength="16384">{task.draft.clone()}</textarea>
+                    <textarea id="exam-task-draft" name="draft" rows="5" maxlength="16384">{crate::textarea_text(&task.draft)}</textarea>
                     <button type="submit">{locale.text("Save notes", "Salvar rascunho")}</button>
                 </form>
             })}

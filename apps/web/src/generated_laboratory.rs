@@ -303,7 +303,7 @@ fn receipt_screen(
                     </div>
                     <div class="scenario-field">
                         <label for="generation-document">{locale.text("Scenario document", "Documento do cenário")}</label>
-                        <textarea id="generation-document" name="document" rows="16" required spellcheck="false">{save.document}</textarea>
+                        <textarea id="generation-document" name="document" rows="16" required spellcheck="false">{crate::textarea_text(&save.document)}</textarea>
                     </div>
                     <button class="exam-primary" type="submit">{locale.text(
                         "Save as scenario draft",

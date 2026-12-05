@@ -239,7 +239,7 @@ pub fn NoteEditorScreen(locale: Locale, editor: NoteEditor) -> impl IntoView {
                 <small id="note-body-help">{locale.text(
                     "Draw a chart from a table with a ```chart fence: bar, line or pie on the first line, then one \"label, value\" per line.",
                     "Desenhe um gráfico a partir de uma tabela com um bloco ```chart: bar, line ou pie na primeira linha e um \"rótulo, valor\" por linha.")}</small>
-                <textarea id="note-body" name="body" rows="16" required maxlength="65536" aria-describedby="note-body-help">{editor.body}</textarea>
+                <textarea id="note-body" name="body" rows="16" required maxlength="65536" aria-describedby="note-body-help">{crate::textarea_text(&editor.body)}</textarea>
                 <button type="submit">{locale.text("Save note", "Salvar nota")}</button>
             </form>
             {preview}

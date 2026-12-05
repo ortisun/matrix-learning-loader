@@ -198,7 +198,7 @@ pub fn essay_screen(locale: Locale, page: EssayPage) -> AnyView {
                 {problem.map(|problem| view! { <p class="essay-problem" role="alert">{problem}</p> })}
                 <label for="essay-answer">{format!("{} ({} {} {})", locale.text("Your answer", "Sua resposta"),
                     locale.text("up to", "até"), max_lines, locale.text("lines", "linhas"))}</label>
-                <textarea id="essay-answer" name="answer" rows="18" required maxlength="12000">{draft}</textarea>
+                <textarea id="essay-answer" name="answer" rows="18" required maxlength="12000">{crate::textarea_text(draft.as_deref().unwrap_or_default())}</textarea>
                 <label class="essay-consent">
                     <input type="checkbox" name="consent" value="1" required/>
                     {format!("{} {model}.", locale.text(
