@@ -467,6 +467,7 @@ async function verifyCodeBlocks(context, lessonPage, base) {
     assert.equal(await page.locator(".code-panel:not([hidden])").count(), 1);
     await page.getByRole("button", {name: /^Cop(y|ied)$/}).click();
     await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "kind: NetworkPolicy");
+    await (await import("./screens.mjs")).captureScreen(page, "simulation", page.url());
     await verifySimulation(page);
     await verifyNetworkSimulation(page);
   } finally {
