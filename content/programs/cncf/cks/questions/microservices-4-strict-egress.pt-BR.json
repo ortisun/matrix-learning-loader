@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-4-strict-egress",
+    "stem": "Um Pod novo no nó B é acessado por um cliente no nó A segundos após a criação, e os primeiros pacotes saem do nó A sem criptografia. Qual recurso do Cilium fecha essa janela?",
+    "options": [
+      {
+        "id": "ingress-strict",
+        "text": "encryption.strictMode.ingress.enabled no nó A, que verifica os pacotes quando saem do nó"
+      },
+      {
+        "id": "strict-egress",
+        "text": "encryption.strictMode.egress.enabled com o CIDR IPv4 dos Pods"
+      },
+      {
+        "id": "keepalive",
+        "text": "encryption.wireguard.persistentKeepalive, que mantém todo túnel aberto antes de os Pods serem criados"
+      },
+      {
+        "id": "node-encryption",
+        "text": "encryption.nodeEncryption=true, que criptografa todo pacote que o nó A envia ao nó B"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "strict-egress",
+    "correct_feedback": "Até que o IP do novo endpoint seja conhecido, o Cilium o trata como fora do cluster. O modo estrito de saída descarta o tráfego para o CIDR de Pods configurado que sairia sem criptografia. O CIDR precisa ser IPv4; o IPv6 não é protegido.",
+    "incorrect_feedback": "A criptografia de nó cobre os caminhos do tráfego do host, mas não resolve sozinha a janela do endpoint não descoberto. O modo estrito de entrada descarta tráfego sem criptografia que chega aos Pods locais, não o que sai. O keepalive mantém os túneis vivos; não consegue criptografar para um destino desconhecido."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/network/encryption/"
+  ]
+}

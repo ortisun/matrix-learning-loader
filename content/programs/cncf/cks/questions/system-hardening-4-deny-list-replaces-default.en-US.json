@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-deny-list-replaces-default",
+    "stem": "A team replaces RuntimeDefault with a Localhost profile whose defaultAction is SCMP_ACT_ALLOW and that denies only mkdir and mkdirat. What happens to calls such as keyctl and kexec_load in that container?",
+    "options": [
+      {
+        "id": "still-blocked",
+        "text": "They stay blocked, because the Localhost profile is applied on top of the runtime default"
+      },
+      {
+        "id": "killed",
+        "text": "They kill the process, because calls missing from a profile get SCMP_ACT_KILL_PROCESS"
+      },
+      {
+        "id": "audited",
+        "text": "They run but are logged, because the runtime adds SCMP_ACT_LOG for calls outside the profile"
+      },
+      {
+        "id": "allowed",
+        "text": "They are no longer filtered, because the Localhost profile replaces the runtime default filter"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "allowed",
+    "correct_feedback": "A container gets one seccomp profile. With defaultAction SCMP_ACT_ALLOW, every call not listed, including keyctl and kexec_load, passes the filter and is limited only by capabilities and other controls.",
+    "incorrect_feedback": "Kubernetes does not stack the runtime default under a Localhost profile. Unlisted calls get the profile's own defaultAction, here ALLOW; the runtime adds neither kill nor log rules."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/node/seccomp/",
+    "https://kubernetes.io/docs/tutorials/security/seccomp/"
+  ]
+}

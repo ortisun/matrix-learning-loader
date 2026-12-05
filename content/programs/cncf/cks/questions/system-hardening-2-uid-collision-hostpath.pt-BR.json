@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-uid-collision-hostpath",
+    "stem": "Um contêiner roda como UID 1000 sem user namespace e monta `/home` com `hostPath`. O usuário de nuvem `ubuntu` do nó tem UID 1000. O que o contêiner consegue fazer?",
+    "options": [
+      {
+        "id": "ubuntu",
+        "text": "Alterar arquivos de ubuntu, como ~/.ssh/authorized_keys, como o UID 1000 do host"
+      },
+      {
+        "id": "nothing",
+        "text": "Nada nos arquivos de ubuntu, porque o usuário do contêiner se chama app"
+      },
+      {
+        "id": "read",
+        "text": "Só ler os arquivos de ubuntu, porque montagens hostPath são somente leitura por padrão"
+      },
+      {
+        "id": "root",
+        "text": "Agir como root em /home, porque hostPath sempre mapeia o contêiner para UID 0"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ubuntu",
+    "correct_feedback": "Sem um user namespace, os UIDs do contêiner são UIDs do host. Os nomes vêm de arquivos /etc/passwd diferentes, mas o kernel compara números, então o contêiner é dono de tudo o que ubuntu possui no caminho montado, incluindo as chaves SSH. Use UIDs que nenhuma conta do host usa, evite hostPath ou defina hostUsers: false.",
+    "incorrect_feedback": "O nome dentro da imagem não importa para o kernel. hostPath é de leitura e escrita, a menos que readOnly esteja definido. hostPath não altera o UID do processo."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath"
+  ]
+}

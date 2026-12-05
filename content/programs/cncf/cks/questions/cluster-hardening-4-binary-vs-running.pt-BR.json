@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-4-binary-vs-running",
+    "stem": "Em um worker, `kubelet --version` imprime `Kubernetes v1.37.3`, mas `kubectl get nodes` ainda mostra `v1.37.1` para ele dez minutos depois. Qual é a causa provável?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "O servidor de API guarda as versões dos nós em cache até a próxima renovação do lease"
+      },
+      {
+        "id": "restart",
+        "text": "O pacote do kubelet foi atualizado, mas o kubelet em execução não foi reiniciado"
+      },
+      {
+        "id": "skew",
+        "text": "A política de diferença de versões oculta os patches do kubelet até o plano de controle ser atualizado"
+      },
+      {
+        "id": "hold",
+        "text": "O pacote está em hold, então o binário em disco nunca foi substituído"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restart",
+    "correct_feedback": "O `kubelet --version` executa o binário novo em disco, enquanto o status do nó é informado pelo processo que continua em memória. Execute `systemctl daemon-reload` e `systemctl restart kubelet`.",
+    "incorrect_feedback": "As atualizações de status do nó chegam segundos depois de um reinício; nenhuma lógica de lease as atrasa. A política de diferença de versões não oculta nada, e um pacote em hold deixaria o binário antigo em disco, então `kubelet --version` imprimiria a versão antiga."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

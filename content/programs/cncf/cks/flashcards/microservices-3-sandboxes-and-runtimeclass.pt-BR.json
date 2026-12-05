@@ -1,0 +1,430 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-3",
+  "deck": "microservices-3-sandboxes-and-runtimeclass",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Runtimes em sandbox, RuntimeClass e user namespaces",
+  "cards": [
+    {
+      "id": "sandbox-definition",
+      "front": "O que é um runtime de contêiner em sandbox?",
+      "back": "Um runtime que coloca mais uma camada, como um kernel em espaço de usuário ou uma VM com kernel próprio, entre as chamadas de sistema de um contêiner e o kernel do host.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/",
+        "https://gvisor.dev/docs/architecture_guide/intro/"
+      ]
+    },
+    {
+      "id": "cri-handler",
+      "front": "Como o kubelet informa ao containerd qual runtime usar para um Pod?",
+      "back": "Ele passa um nome de handler de runtime na chamada RunPodSandbox da CRI; o containerd o procura na configuração de runtimes. Um handler vazio significa o runtime padrão.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "sentry",
+      "front": "O que é o Sentry do gVisor?",
+      "back": "Um kernel de aplicação escrito em Go que roda em espaço de usuário e implementa a interface de chamadas de sistema do Linux para a aplicação em sandbox.",
+      "references": [
+        "https://gvisor.dev/docs/architecture_guide/intro/"
+      ]
+    },
+    {
+      "id": "sentry-host-calls",
+      "front": "O gVisor repassa as chamadas de sistema da aplicação ao kernel do host?",
+      "back": "Não. O Sentry as trata ele mesmo e faz apenas um pequeno conjunto de chamadas de sistema ao host para o próprio trabalho, restrito por um filtro seccomp.",
+      "references": [
+        "https://gvisor.dev/docs/architecture_guide/intro/"
+      ]
+    },
+    {
+      "id": "gofer",
+      "front": "O que faz o Gofer do gVisor?",
+      "back": "Ele prepara o sistema de arquivos do contêiner fora do Sentry e entrega descritores de arquivo a ele; com o directfs, o padrão, o Sentry passa a acessar os arquivos diretamente.",
+      "references": [
+        "https://gvisor.dev/docs/architecture_guide/intro/"
+      ]
+    },
+    {
+      "id": "gvisor-platforms",
+      "front": "Qual plataforma do gVisor é a padrão, e qual é adequada para bare metal?",
+      "back": "systrap é a padrão e funciona dentro de VMs sem virtualização aninhada; KVM é adequada para bare metal. ptrace não é mais suportada.",
+      "references": [
+        "https://gvisor.dev/docs/architecture_guide/platforms/"
+      ]
+    },
+    {
+      "id": "runsc",
+      "front": "Como se chamam o binário de runtime OCI e o shim do containerd do gVisor?",
+      "back": "`runsc`, e o shim `containerd-shim-runsc-v1`, com tipo de runtime `io.containerd.runsc.v1`.",
+      "references": [
+        "https://gvisor.dev/docs/user_guide/containerd/quick_start/"
+      ]
+    },
+    {
+      "id": "gvisor-tradeoffs",
+      "front": "Cite dois custos de rodar uma carga sob gVisor.",
+      "back": "Lacunas de compatibilidade para chamadas de sistema, ioctls ou arquivos de /proc que o Sentry não implementa, e lentidão em cargas intensivas em chamadas de sistema e E/S.",
+      "references": [
+        "https://gvisor.dev/docs/user_guide/compatibility/",
+        "https://gvisor.dev/docs/architecture_guide/intro/"
+      ]
+    },
+    {
+      "id": "kata-model",
+      "front": "Como o Kata Containers isola um Pod?",
+      "back": "Ele executa o Pod dentro de uma VM leve com o próprio kernel convidado; o kata-agent, dentro da VM, cria os contêineres.",
+      "references": [
+        "https://github.com/kata-containers/kata-containers/blob/main/docs/design/architecture/README.md"
+      ]
+    },
+    {
+      "id": "kata-granularity",
+      "front": "Dois contêineres de um mesmo Pod Kata recebem VMs separadas?",
+      "back": "Não. O primeiro contêiner cria a VM do Pod, e todos os outros contêineres desse Pod rodam dentro dela.",
+      "references": [
+        "https://github.com/kata-containers/kata-containers/blob/main/docs/design/architecture/README.md"
+      ]
+    },
+    {
+      "id": "kata-shim",
+      "front": "Quais são o shim do containerd e o tipo de runtime do Kata?",
+      "back": "`containerd-shim-kata-v2`, com tipo de runtime `io.containerd.kata.v2`.",
+      "references": [
+        "https://github.com/kata-containers/kata-containers/blob/main/docs/design/architecture/README.md"
+      ]
+    },
+    {
+      "id": "kata-hypervisors",
+      "front": "Quais hypervisors ou VMMs o Kata Containers pode usar?",
+      "back": "QEMU, Cloud Hypervisor, Firecracker, Dragonball e StratoVirt, sobre o KVM.",
+      "references": [
+        "https://github.com/kata-containers/kata-containers/blob/main/docs/hypervisors.md"
+      ]
+    },
+    {
+      "id": "kata-requirement",
+      "front": "O que um nó precisa oferecer para o Kata Containers rodar?",
+      "back": "Virtualização de hardware via KVM (/dev/kvm): bare metal, ou instâncias de nuvem com virtualização aninhada ativada.",
+      "references": [
+        "https://github.com/kata-containers/kata-containers/blob/main/docs/design/architecture/README.md"
+      ]
+    },
+    {
+      "id": "runtimeclass-api",
+      "front": "Qual grupo e versão de API a RuntimeClass usa, e ela tem namespace?",
+      "back": "`node.k8s.io/v1`, estável desde a v1.20. Ela tem escopo de cluster.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "runtimeclass-handler",
+      "front": "O que é o campo handler de uma RuntimeClass?",
+      "back": "O nome da configuração de runtime da CRI no nó, como runsc. Precisa ser um rótulo DNS em minúsculas e é imutável.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/runtime-class-v1/"
+      ]
+    },
+    {
+      "id": "name-vs-handler",
+      "front": "Qual valor vai no runtimeClassName de um Pod: o nome da RuntimeClass ou o handler dela?",
+      "back": "O metadata.name do objeto RuntimeClass. Pods nunca referenciam um handler diretamente.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "runtimeclass-minimal",
+      "front": "Qual é uma RuntimeClass mínima para o gVisor com handler runsc?",
+      "back": "`apiVersion: node.k8s.io/v1`, `kind: RuntimeClass`, `metadata.name: gvisor`, `handler: runsc`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/",
+        "https://gvisor.dev/docs/user_guide/containerd/quick_start/"
+      ]
+    },
+    {
+      "id": "containerd-v3-table",
+      "front": "Em uma configuração do containerd com version = 3, onde se declara um handler chamado runsc?",
+      "back": "Em `[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc]`, com `runtime_type = 'io.containerd.runsc.v1'`.",
+      "references": [
+        "https://gvisor.dev/docs/user_guide/containerd/quick_start/"
+      ]
+    },
+    {
+      "id": "containerd-v2-table",
+      "front": "Qual ID de plugin as configurações do containerd versão 2 usam para runtimes da CRI?",
+      "back": "`io.containerd.grpc.v1.cri`, como em `[plugins.\"io.containerd.grpc.v1.cri\".containerd.runtimes.runsc]`. O containerd 2.x migra esses arquivos na inicialização.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/",
+        "https://gvisor.dev/docs/user_guide/containerd/quick_start/"
+      ]
+    },
+    {
+      "id": "crio-table",
+      "front": "Onde o CRI-O declara um handler de runtime?",
+      "back": "Em `/etc/crio/crio.conf` (ou em um arquivo drop-in), em `[crio.runtime.runtimes.<handler>]`, com `runtime_path` apontando para o binário.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "missing-rc",
+      "front": "O que acontece quando um Pod cita uma RuntimeClass que não existe?",
+      "back": "O plugin de admissão RuntimeClass o rejeita: `pods \"x\" is forbidden: pod rejected: RuntimeClass \"y\" not found`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "missing-handler",
+      "front": "O que acontece quando o handler de um Pod não está configurado no nó em que ele foi agendado?",
+      "back": "O Pod fica em ContainerCreating com eventos FailedCreatePodSandBox; o containerd informa que nenhum runtime está configurado para o handler.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "rc-scheduling-selector",
+      "front": "O que faz o scheduling.nodeSelector de uma RuntimeClass?",
+      "back": "Na admissão, ele é mesclado ao nodeSelector do Pod, para que os Pods que usam a classe só caiam em nós com esses rótulos. Uma chave conflitante faz o Pod ser rejeitado.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/runtime-class-v1/"
+      ]
+    },
+    {
+      "id": "rc-scheduling-tolerations",
+      "front": "O que faz o scheduling.tolerations de uma RuntimeClass?",
+      "back": "Na admissão, as tolerations dele são acrescentadas às do Pod, sem duplicatas, para que os Pods possam usar nós de sandbox com taint.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/runtime-class-v1/"
+      ]
+    },
+    {
+      "id": "rc-no-scheduling",
+      "front": "O que o Kubernetes presume quando uma RuntimeClass não tem o campo scheduling?",
+      "back": "Que todos os nós suportam o handler.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "overhead-field",
+      "front": "Onde o overhead de Pod é definido e onde ele vai parar?",
+      "back": "Na RuntimeClass, em `overhead.podFixed`; o plugin de admissão RuntimeClass o copia para o `spec.overhead` do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-overhead/"
+      ]
+    },
+    {
+      "id": "overhead-effects",
+      "front": "Quais três coisas incluem o overhead de um Pod?",
+      "back": "O agendamento (requests mais overhead precisam caber no nó), o uso da ResourceQuota e o tamanho do cgroup do Pod no nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-overhead/"
+      ]
+    },
+    {
+      "id": "overhead-manual",
+      "front": "O que acontece se um manifesto de Pod define spec.overhead com valor diferente do da RuntimeClass?",
+      "back": "O plugin de admissão RuntimeClass rejeita o Pod. Deixe spec.overhead de fora e deixe a admissão defini-lo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-overhead/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "overhead-check",
+      "front": "Como ver o overhead aplicado a um Pod em execução?",
+      "back": "`kubectl get pod NAME -o jsonpath='{.spec.overhead}'`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-overhead/"
+      ]
+    },
+    {
+      "id": "omitted-rc",
+      "front": "Qual runtime um Pod sem runtimeClassName usa?",
+      "back": "O handler padrão do nó, normalmente o runc. O Kubernetes não tem RuntimeClass padrão por namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "enforce-rc",
+      "front": "Como tornar uma RuntimeClass de sandbox obrigatória em um namespace?",
+      "back": "Com uma regra de admissão, como uma ValidatingAdmissionPolicy associada por namespaceSelector que exija runtimeClassName, ou uma política do Kyverno ou do Gatekeeper.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-create-only",
+      "front": "Por que uma política que exige runtimeClassName pode corresponder apenas a CREATE em Pods?",
+      "back": "Porque runtimeClassName é imutável em um Pod existente, então um UPDATE não consegue alterá-lo.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "patch-deployment",
+      "front": "Como definir uma RuntimeClass em todos os Pods do Deployment api no namespace shop?",
+      "back": "`kubectl -n shop patch deployment api -p '{\"spec\":{\"template\":{\"spec\":{\"runtimeClassName\":\"gvisor\"}}}}'`; o rollout substitui os Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "hostusers-field",
+      "front": "Qual campo do Pod dá a ele o próprio user namespace?",
+      "back": "`spec.hostUsers: false`. O padrão, true ou ausente, mantém o Pod no user namespace do host.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-status",
+      "front": "Qual é o status de user namespaces para Pods no Kubernetes v1.37?",
+      "back": "Estável desde a v1.36; o feature gate UserNamespacesSupport está travado como ativo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-ids",
+      "front": "Quantos IDs do host cada Pod com user namespace recebe por padrão?",
+      "back": "65.536, em uma faixa que nenhum outro Pod do nó usa. `userNamespaces.idsPerPod` na configuração do kubelet (v1.33+) pode aumentar isso em múltiplos de 65.536.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "uid-map-format",
+      "front": "O que significam os três números de uma linha de /proc/self/uid_map?",
+      "back": "O primeiro ID dentro do namespace, o primeiro ID no host e o tamanho da faixa.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/user_namespaces.7.html",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/user-namespaces/"
+      ]
+    },
+    {
+      "id": "uid-map-host",
+      "front": "O que /proc/self/uid_map mostra para um processo no user namespace do host?",
+      "back": "`0 0 4294967295`: cada ID é mapeado para ele mesmo.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/user_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "userns-requirements",
+      "front": "Do que os nós precisam para Pods com hostUsers: false?",
+      "back": "Linux com idmap mounts nos sistemas de arquivos usados (na prática 6.3+ por causa do tmpfs), containerd 2.0+ ou CRI-O 1.25+, e runc 1.2+ ou crun 1.9+.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-incompatible",
+      "front": "Quais configurações de Pod não podem ser combinadas com hostUsers: false por padrão?",
+      "back": "hostNetwork, hostPID, hostIPC e volumeDevices. Um feature gate alfa adicionado na v1.35 pode liberar hostNetwork.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-nfs",
+      "front": "Qual tipo de volume não funciona com user namespaces, e por quê?",
+      "back": "NFS, porque o cliente NFS do Linux não suporta idmapped mounts.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-psa",
+      "front": "Quais verificações do Pod Security são flexibilizadas para Pods com hostUsers: false?",
+      "back": "runAsNonRoot e runAsUser não são aplicados em baseline nem em restricted, porque o root de dentro é mapeado para um usuário sem privilégios no host.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "userns-limit",
+      "front": "Por que hostUsers: false não substitui o gVisor ou o Kata?",
+      "back": "O Pod continua chamando diretamente o kernel compartilhado do host, e alguns caminhos do kernel só são alcançáveis de dentro de um user namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "verify-api",
+      "front": "Quais campos da API mostram o runtime que um Pod pediu e para onde ele foi?",
+      "back": "`.spec.runtimeClassName`, `.spec.nodeName` e `.spec.overhead`; `kubectl get runtimeclass` mostra o handler de cada classe.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+      ]
+    },
+    {
+      "id": "dmesg-gvisor",
+      "front": "O que o dmesg imprime dentro de um Pod gVisor?",
+      "back": "Um log de boot sintético que começa com `Starting gVisor...`, seguido de linhas bem-humoradas como `Reticulating splines...`, e termina com `Ready!`.",
+      "references": [
+        "https://gvisor.dev/docs/user_guide/containerd/quick_start/"
+      ]
+    },
+    {
+      "id": "dmesg-runc",
+      "front": "O que o dmesg normalmente imprime em um contêiner runc sem privilégios?",
+      "back": "Um erro de permissão, porque ler o log do kernel do host exige CAP_SYSLOG, e os padrões do runtime negam isso.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "dmesg-trust",
+      "front": "Por que uma aplicação nunca deve confiar no dmesg para decidir se está em sandbox?",
+      "back": "A documentação do gVisor observa que um atacante consegue reproduzir essa saída com facilidade.",
+      "references": [
+        "https://gvisor.dev/docs/user_guide/containerd/quick_start/"
+      ]
+    },
+    {
+      "id": "uname-check",
+      "front": "Como o uname -r dentro de um Pod ajuda a identificar o runtime?",
+      "back": "O runc mostra o kernel do nó, igual a .status.nodeInfo.kernelVersion; o gVisor mostra uma string de versão fixa que anuncia; o Kata mostra o kernel convidado.",
+      "references": [
+        "https://gvisor.dev/docs/user_guide/containerd/quick_start/",
+        "https://github.com/kata-containers/kata-containers/blob/main/docs/design/architecture/README.md"
+      ]
+    },
+    {
+      "id": "gvisor-release",
+      "front": "Qual versão de kernel o gVisor anuncia ao uname?",
+      "back": "Uma string fixa definida no código-fonte do gVisor: por muito tempo `4.4.0`, e `4.19.0-gvisor` no código recente. Depende da versão e nunca é o kernel do nó.",
+      "references": [
+        "https://gvisor.dev/docs/architecture_guide/intro/"
+      ]
+    },
+    {
+      "id": "crictl-runtime",
+      "front": "Qual comando no nó mostra o handler de runtime que o sandbox de um Pod usa?",
+      "back": "`crictl pods --name POD` (coluna RUNTIME) ou `crictl inspectp ID`, campo `.status.runtimeHandler`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "node-runtimehandlers",
+      "front": "Qual campo de status do Node lista os handlers de runtime que a CRI informa?",
+      "back": "`.status.runtimeHandlers`, com os recursos de cada handler, como userNamespaces e recursiveReadOnlyMounts.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/node-v1/"
+      ]
+    }
+  ]
+}

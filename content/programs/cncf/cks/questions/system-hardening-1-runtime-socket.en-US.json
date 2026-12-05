@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-1-runtime-socket",
+    "stem": "ss -xlp shows /run/containerd/containerd.sock. Why is that socket one of the most sensitive files on the node?",
+    "options": [
+      {
+        "id": "kubelet-cert",
+        "text": "It stores the kubelet's client certificate in an unencrypted form"
+      },
+      {
+        "id": "cluster-dns",
+        "text": "It answers DNS queries for every Pod that is scheduled on that node"
+      },
+      {
+        "id": "cri-control",
+        "text": "Write access lets a caller create containers, including privileged ones"
+      },
+      {
+        "id": "api-proxy",
+        "text": "It proxies kubectl requests from the node to the API server"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cri-control",
+    "correct_feedback": "Anything that can talk to the runtime socket can start a container with host namespaces and mounts, which is root on the node. Keep it root-only and never mount it into Pods except reviewed node agents.",
+    "incorrect_feedback": "The socket is a gRPC endpoint for the CRI; it holds no certificates, answers no DNS and does not proxy API traffic."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/architecture/cri/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath"
+  ]
+}

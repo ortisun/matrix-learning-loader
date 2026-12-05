@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-chmod-recursive-risk",
+    "stem": "To fix several findings quickly, a teammate wants to run `chmod -R 600 /etc/kubernetes`. Why is this a bad idea?",
+    "options": [
+      {
+        "id": "apiserver",
+        "text": "The API server stops at once, because it runs as an unprivileged user on kubeadm"
+      },
+      {
+        "id": "audit",
+        "text": "chmod -R is not recorded in the audit log, so the change cannot be reviewed"
+      },
+      {
+        "id": "dirs",
+        "text": "Directories lose their search bit, breaking traversal for readers"
+      },
+      {
+        "id": "selinux",
+        "text": "SELinux labels are reset by chmod, so the control plane loses its policy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dirs",
+    "correct_feedback": "Mode 600 removes execute from directories, so non-root readers can no longer traverse them, and public certificates become unreadable. Use exact commands per file type, for example `find /etc/kubernetes/pki -name '*.key' -exec chmod 600 {} +`.",
+    "incorrect_feedback": "kubeadm control plane components run as root by default, so they would not stop. Linux file mode changes are not part of the Kubernetes audit log in any case. chmod does not change SELinux labels."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/path_resolution.7.html",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+  ]
+}

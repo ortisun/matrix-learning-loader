@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" role="img" aria-labelledby="title desc">
+  <title id="title">Onde os controles de origem e de assinatura de imagens atuam sobre uma requisição de Pod</title>
+  <desc id="desc">Requisições de Pod vindas do kubectl, dos controladores de cargas de trabalho e do kubectl debug passam pelo servidor de API: autenticação e autorização, admissão de mutação, em que um verificador de assinaturas pode resolver tags para digests, validação do objeto e, por fim, admissão de validação, em que decidem o plugin ImagePolicyWebhook, a ValidatingAdmissionPolicy e webhooks de validação como Kyverno, Gatekeeper e Sigstore policy-controller. Só Pods admitidos chegam ao etcd, ao kubelet e ao runtime de contêiner, que faz o pull no registry pela referência. Pods estáticos que o kubelet lê do disco, Pods que já estavam em execução e a configuração de espelhos de registry do runtime ficam fora da admissão.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="40" y="32" font-weight="700">Requisições que criam ou alteram Pods</text>
+    <g font-size="13">
+      <rect x="40" y="44" width="250" height="40" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="165" y="69" text-anchor="middle">kubectl apply: Deployment, Pod</text>
+      <rect x="325" y="44" width="250" height="40" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="450" y="69" text-anchor="middle">Controladores ReplicaSet, Job: Pods</text>
+      <rect x="610" y="44" width="250" height="40" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+      <text x="735" y="69" text-anchor="middle">kubectl debug: contêiner efêmero</text>
+    </g>
+    <path d="M165 84 L300 118" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M450 84 L450 116" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M735 84 L600 118" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="40" y="122" width="820" height="300" rx="12" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="60" y="148" font-weight="700">kube-apiserver</text>
+    <text x="200" y="148" font-size="13" fill="#6b7280">vê só strings de imagem; nunca os bytes da imagem</text>
+
+    <rect x="60" y="164" width="170" height="70" rx="8" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="145" y="194" text-anchor="middle">Autenticação</text>
+    <text x="145" y="214" text-anchor="middle">Autorização</text>
+    <path d="M230 199 L262 199" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="266" y="164" width="270" height="70" rx="8" fill="none" stroke="#0f8a6a" stroke-width="1.5"/>
+    <text x="401" y="188" text-anchor="middle" font-weight="700">Admissão de mutação</text>
+    <text x="401" y="208" text-anchor="middle" font-size="13">verificadores podem trocar tag → digest</text>
+    <text x="401" y="225" text-anchor="middle" font-size="13" fill="#6b7280">Kyverno mutateDigest, policy-controller</text>
+    <path d="M536 199 L568 199" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="572" y="164" width="268" height="70" rx="8" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="706" y="194" text-anchor="middle">Validação do schema do objeto</text>
+    <text x="706" y="214" text-anchor="middle" font-size="13" fill="#6b7280">padrões, campos obrigatórios</text>
+    <path d="M706 234 L706 256" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="60" y="260" width="780" height="146" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="80" y="284" font-weight="700">Admissão de validação: uma única negação rejeita a requisição</text>
+    <rect x="80" y="296" width="236" height="96" rx="6" fill="none" stroke="#0f8a6a" stroke-width="1.5"/>
+    <text x="198" y="318" text-anchor="middle" font-weight="700">ImagePolicyWebhook</text>
+    <text x="198" y="338" text-anchor="middle" font-size="13">plugin embutido, só Pods</text>
+    <text x="198" y="356" text-anchor="middle" font-size="13">ImageReview → backend HTTPS</text>
+    <text x="198" y="376" text-anchor="middle" font-size="13" fill="#c2410c">defaultAllow decide nas quedas</text>
+    <rect x="332" y="296" width="236" height="96" rx="6" fill="none" stroke="#0f8a6a" stroke-width="1.5"/>
+    <text x="450" y="318" text-anchor="middle" font-weight="700">ValidatingAdmissionPolicy</text>
+    <text x="450" y="338" text-anchor="middle" font-size="13">CEL no servidor de API</text>
+    <text x="450" y="356" text-anchor="middle" font-size="13">política + associação</text>
+    <text x="450" y="376" text-anchor="middle" font-size="13" fill="#c2410c">sem associação, sem efeito</text>
+    <rect x="584" y="296" width="236" height="96" rx="6" fill="none" stroke="#0f8a6a" stroke-width="1.5"/>
+    <text x="702" y="318" text-anchor="middle" font-weight="700">Webhooks de validação</text>
+    <text x="702" y="338" text-anchor="middle" font-size="13">Kyverno, Gatekeeper,</text>
+    <text x="702" y="356" text-anchor="middle" font-size="13">policy-controller</text>
+    <text x="702" y="376" text-anchor="middle" font-size="13" fill="#c2410c">failurePolicy decide nas quedas</text>
+
+    <path d="M450 422 L450 450" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="320" y="454" width="260" height="44" rx="8" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="450" y="481" text-anchor="middle">etcd → scheduler → kubelet</text>
+    <path d="M580 476 L618 476" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="622" y="454" width="238" height="44" rx="8" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="741" y="474" text-anchor="middle">pull pelo runtime de contêiner</text>
+    <text x="741" y="491" text-anchor="middle" font-size="13" fill="#6b7280">confere os bytes com o digest</text>
+
+    <rect x="40" y="520" width="820" height="88" rx="10" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="60" y="544" font-weight="700" fill="#c2410c">Fora da admissão: verifique à parte</text>
+    <text x="60" y="566" font-size="13">Pods estáticos de /etc/kubernetes/manifests rodam mesmo se o Pod espelho for rejeitado · Pods admitidos</text>
+    <text x="60" y="584" font-size="13">antes da política continuam rodando · espelhos de registry na configuração do runtime mudam a origem</text>
+    <text x="60" y="602" font-size="13">dos bytes · imagens usadas como volumes de imagem exigem regra própria em toda política que verifica contêineres</text>
+  </g>
+</svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 660" role="img" aria-labelledby="title desc">
+  <title id="title">Como uma solicitação de perfil de kernel vai da especificação do Pod até o processo</title>
+  <desc id="desc">Seis etapas, de cima para baixo. O servidor de API com o Pod Security Admission valida os campos de securityContext e rejeita um Pod que viola o nível aplicado no namespace. O escalonador posiciona o Pod sem saber quais perfis cada nó tem. A admissão do kubelet rejeita um Pod cujos sysctls não estão liberados ou que solicita AppArmor em um nó sem ele, marcando o Pod como Failed com o motivo SysctlForbidden ou AppArmor. O kubelet e o runtime CRI resolvem o arquivo seccomp Localhost no diretório raiz do kubelet e verificam o perfil AppArmor nomeado, e a criação do contêiner falha quando algum deles está ausente. O runtime OCI, como o runc, define as capabilities, o no_new_privs e o rótulo AppArmor e instala o filtro seccomp antes de iniciar a aplicação. Por fim, o kernel aplica os controles ao processo em execução, onde um perfil restritivo demais aparece como erros de permissão e reinicializações. Uma caixa separada lista a preparação do nó feita fora do Kubernetes: arquivos JSON de perfil, apparmor_parser e configurações do kubelet.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="28" font-weight="700" font-size="16">Etapa e o que ela verifica</text>
+    <text x="560" y="28" font-weight="700" font-size="16">O que você vê quando ela falha</text>
+
+    <rect x="20" y="44" width="510" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="68" font-weight="700">1 Servidor de API e Pod Security Admission</text>
+    <text x="38" y="90" font-size="13">valida os campos; restricted exige RuntimeDefault ou Localhost</text>
+    <rect x="560" y="44" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="68" font-size="13">criação rejeitada: violates PodSecurity</text>
+    <text x="576" y="90" font-size="13" fill="#6b7280">nenhum objeto Pod é criado</text>
+
+    <path d="M275 112 L275 126" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="130" width="510" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="154" font-weight="700">2 Escalonador</text>
+    <text x="38" y="176" font-size="13">não sabe quais perfis cada nó tem</text>
+    <rect x="560" y="130" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="154" font-size="13">o Pod cai em um nó não preparado</text>
+    <text x="576" y="176" font-size="13" fill="#6b7280">correção: rótulos de nó e nodeSelector</text>
+
+    <path d="M275 198 L275 212" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="216" width="510" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="240" font-weight="700">3 Admissão do kubelet</text>
+    <text x="38" y="262" font-size="13">sysctls liberados; AppArmor habilitado no host?</text>
+    <rect x="560" y="216" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="240" font-size="13">Pod Failed: SysctlForbidden</text>
+    <text x="576" y="262" font-size="13">ou motivo AppArmor</text>
+
+    <path d="M275 284 L275 298" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="302" width="510" height="84" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="326" font-weight="700">4 Kubelet e runtime CRI (containerd, CRI-O)</text>
+    <text x="38" y="348" font-size="13">lê &lt;root-dir&gt;/seccomp/&lt;localhostProfile&gt;</text>
+    <text x="38" y="368" font-size="13">verifica se o perfil AppArmor nomeado está carregado</text>
+    <rect x="560" y="302" width="320" height="84" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="326" font-size="13">CreateContainerError</text>
+    <text x="576" y="348" font-size="13">falha ao carregar o perfil seccomp</text>
+    <text x="576" y="368" font-size="13">apparmor profile not found</text>
+
+    <path d="M275 388 L275 402" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="406" width="510" height="84" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="430" font-weight="700">5 Runtime OCI (runc, crun)</text>
+    <text x="38" y="452" font-size="13">define capabilities, no_new_privs e o rótulo AppArmor,</text>
+    <text x="38" y="472" font-size="13">instala o filtro seccomp e então inicia a aplicação</text>
+    <rect x="560" y="406" width="320" height="84" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="430" font-size="13">StartError ou RunContainerError</text>
+    <text x="576" y="452" font-size="13">quando o filtro bloqueia uma chamada</text>
+    <text x="576" y="472" font-size="13">de que o próprio runtime precisa</text>
+
+    <path d="M275 492 L275 506" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="510" width="510" height="66" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2.5"/>
+    <text x="38" y="534" font-weight="700">6 Processo em execução: o kernel aplica</text>
+    <text x="38" y="556" font-size="13">evidência: Seccomp: 2, CapEff, /proc/1/attr/current</text>
+    <rect x="560" y="510" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="534" font-size="13">Operation not permitted nos logs</text>
+    <text x="576" y="556" font-size="13">CrashLoopBackOff, registros de auditoria</text>
+
+    <rect x="20" y="590" width="860" height="60" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="38" y="614" font-size="13">A preparação do nó acontece fora da API: arquivos JSON de perfil em /var/lib/kubelet/seccomp,</text>
+    <text x="38" y="636" font-size="13">perfis AppArmor carregados com apparmor_parser, seccompDefault e allowedUnsafeSysctls do kubelet</text>
+  </g>
+</svg>

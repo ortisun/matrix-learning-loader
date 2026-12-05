@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title desc">
+  <title id="title">Barreiras do kernel em uma chamada de sistema de um contêiner</title>
+  <desc id="desc">Um processo de contêiner faz uma chamada de sistema ao kernel compartilhado do nó. A chamada passa por quatro barreiras, em ordem: o filtro seccomp, que vê apenas o número da chamada, a arquitetura e os valores brutos dos argumentos e pode permitir, registrar, devolver um erro ou matar; o controle de acesso discricionário e as capabilities do Linux, que comparam UID, GID e o conjunto efetivo de capabilities do processo com o objeto; o perfil AppArmor, que aplica regras de caminho, capability, rede e montagem; e por fim o próprio objeto do kernel. Ao lado de cada barreira está a evidência que prova que ela está ativa: a linha Seccomp no arquivo de status do processo e registros de auditoria do tipo 1326, a linha CapEff decodificada com capsh, o nome e o modo do perfil em /proc/1/attr/current e registros apparmor DENIED do tipo 1400. Um rodapé lembra que o no_new_privs bloqueia o ganho de privilégios no exec e que os sysctls do Pod ajustam apenas parâmetros do kernel com namespace.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="28" font-weight="700" font-size="16">Barreira no kernel</text>
+    <text x="600" y="28" font-weight="700" font-size="16">Evidência de que está ativa</text>
+
+    <rect x="20" y="44" width="540" height="56" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="68" font-weight="700">Processo do contêiner (por exemplo, UID 10001)</text>
+    <text x="40" y="88" font-size="13" fill="#6b7280">chama mkdir, openat, unshare, mount, socket ... pela interface de syscalls</text>
+
+    <path d="M290 102 L290 128" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="10" y="132" width="560" height="384" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="30" y="152" font-size="13" fill="#6b7280">Kernel Linux do nó, compartilhado por todos os contêineres escalonados nele</text>
+
+    <rect x="20" y="162" width="540" height="72" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="186" font-weight="700">1 Filtro seccomp (entrada da chamada)</text>
+    <text x="40" y="206" font-size="13">vê só o número da chamada, a arquitetura e os valores brutos dos argumentos</text>
+    <text x="40" y="224" font-size="13" fill="#c2410c">ALLOW · LOG · ERRNO (EPERM por padrão) · TRAP · KILL_PROCESS</text>
+
+    <path d="M290 236 L290 254" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="258" width="540" height="72" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="282" font-weight="700">2 Permissões e capabilities do Linux</text>
+    <text x="40" y="302" font-size="13">UID, GID e modo do arquivo; operações privilegiadas exigem um bit CAP_*</text>
+    <text x="40" y="320" font-size="13" fill="#c2410c">capability ou permissão ausente: EPERM ou EACCES</text>
+
+    <path d="M290 332 L290 350" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="354" width="540" height="72" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="378" font-weight="700">3 Perfil AppArmor (hooks de LSM)</text>
+    <text x="40" y="398" font-size="13">regras sobre caminhos de arquivo, capabilities, rede e montagens</text>
+    <text x="40" y="416" font-size="13" fill="#c2410c">modo enforce bloqueia · modo complain só registra</text>
+
+    <path d="M290 428 L290 446" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="450" width="540" height="56" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2.5"/>
+    <text x="40" y="474" font-weight="700">4 Objeto do kernel</text>
+    <text x="40" y="494" font-size="13">arquivo, socket, namespace, módulo, keyring, relógio ...</text>
+
+    <rect x="590" y="162" width="290" height="72" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="606" y="186" font-size="13">grep Seccomp /proc/1/status</text>
+    <text x="606" y="206" font-size="13">Seccomp: 2 indica modo filter</text>
+    <text x="606" y="224" font-size="13" fill="#6b7280">registro de auditoria type=1326</text>
+
+    <rect x="590" y="258" width="290" height="72" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="606" y="282" font-size="13">grep Cap /proc/1/status</text>
+    <text x="606" y="302" font-size="13">capsh --decode=&lt;CapEff&gt;</text>
+    <text x="606" y="320" font-size="13" fill="#6b7280">drop ALL resulta em 0000000000000000</text>
+
+    <rect x="590" y="354" width="290" height="72" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="606" y="378" font-size="13">cat /proc/1/attr/current</text>
+    <text x="606" y="398" font-size="13">nome-do-perfil (enforce)</text>
+    <text x="606" y="416" font-size="13" fill="#6b7280">apparmor="DENIED" type=1400</text>
+
+    <path d="M562 198 L586 198" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <path d="M562 294 L586 294" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <path d="M562 390 L586 390" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="530" width="860" height="56" rx="10" fill="none" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="40" y="553" font-size="13">no_new_privs (allowPrivilegeEscalation: false): o exec não ganha privilégios via bits setuid ou capabilities de arquivo</text>
+    <text x="40" y="573" font-size="13">sysctls do Pod alteram só parâmetros do kernel com namespace; privileged: true descarta seccomp e AppArmor</text>
+  </g>
+</svg>

@@ -1,0 +1,423 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "deck": "system-hardening-2-accounts-sudo-ssh",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Host accounts, groups, sudo and SSH",
+  "cards": [
+    {
+      "id": "uid-not-name",
+      "front": "Does the kernel decide privileges by account name or by number?",
+      "back": "By number. Processes and inodes carry numeric UIDs and GIDs; names are resolved in user space through NSS. Any account with UID 0 is root, whatever it is called.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/credentials.7.html",
+        "https://man7.org/linux/man-pages/man5/passwd.5.html"
+      ]
+    },
+    {
+      "id": "find-uid-zero",
+      "front": "Which one-liner lists every account with UID 0?",
+      "back": "`awk -F: '$3 == 0 {print $1}' /etc/passwd`. Only `root` should appear.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/passwd.5.html"
+      ]
+    },
+    {
+      "id": "find-empty-password",
+      "front": "Which one-liner lists accounts whose shadow password field is empty?",
+      "back": "`awk -F: '$2 == \"\" {print $1}' /etc/shadow`. An empty field means no password is required.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/shadow.5.html"
+      ]
+    },
+    {
+      "id": "passwd-fields",
+      "front": "What are the seven fields of an /etc/passwd line?",
+      "back": "`name:password:UID:GID:GECOS:home:shell`. The password field is normally `x`, meaning the hash is in /etc/shadow.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/passwd.5.html"
+      ]
+    },
+    {
+      "id": "shadow-fields",
+      "front": "What are the fields of an /etc/shadow line?",
+      "back": "`name:hash:lastchg:min:max:warn:inactive:expire:reserved`. Dates are days since 1 January 1970; `expire` disables the whole account after that day.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/shadow.5.html"
+      ]
+    },
+    {
+      "id": "shadow-markers",
+      "front": "In /etc/shadow, what do a leading `!`, a `*` and an empty hash field mean?",
+      "back": "`!` before a hash: password locked (for example by `usermod -L`). `*`: no usable password was ever set. Empty: no password required.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/shadow.5.html",
+        "https://man7.org/linux/man-pages/man8/usermod.8.html"
+      ]
+    },
+    {
+      "id": "shadow-modes",
+      "front": "What owner and mode does /etc/shadow usually have?",
+      "back": "`root:shadow` with mode 640 on Debian and Ubuntu; `root:root` with mode 000 on the Red Hat family. It must never be world-readable.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/shadow.5.html"
+      ]
+    },
+    {
+      "id": "group-members-supplementary",
+      "front": "Why can `getent group docker` show no members while a user still has the group?",
+      "back": "The member list in /etc/group holds supplementary members only. A user whose primary GID (passwd field 4) is the group is not listed. `id USER` shows both.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/group.5.html",
+        "https://man7.org/linux/man-pages/man5/passwd.5.html"
+      ]
+    },
+    {
+      "id": "getent-why",
+      "front": "Why inventory accounts with `getent passwd` rather than `cat /etc/passwd`?",
+      "back": "`getent` queries every NSS source in /etc/nsswitch.conf, including SSSD or LDAP, so it also shows directory accounts that are not in the local file.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/getent.1.html",
+        "https://man7.org/linux/man-pages/man5/nsswitch.conf.5.html"
+      ]
+    },
+    {
+      "id": "uid-status-columns",
+      "front": "In /proc/PID/status, what are the four values on the `Uid:` line?",
+      "back": "Real, effective, saved set and filesystem UID. File access checks use the filesystem UID, which normally follows the effective UID.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html",
+        "https://docs.kernel.org/security/credentials.html"
+      ]
+    },
+    {
+      "id": "groups-at-login",
+      "front": "You remove a user from a group. When does their running session lose it?",
+      "back": "Only when the processes exit. Supplementary groups are set at login and inherited; end sessions with `loginctl terminate-user USER` and verify from a fresh login.",
+      "references": [
+        "https://docs.kernel.org/security/credentials.html",
+        "https://www.freedesktop.org/software/systemd/man/latest/loginctl.html"
+      ]
+    },
+    {
+      "id": "one-class-check",
+      "front": "A process owns a file. Are the group and other bits also considered?",
+      "back": "No. The kernel picks one class: owner if the UID matches, else group, else other. Only that class's bits apply.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+      ]
+    },
+    {
+      "id": "dir-controls-delete",
+      "front": "What permission decides whether you can delete or replace a file?",
+      "back": "Write and search permission on the containing directory (and the sticky bit, if set), not the file's own mode.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/path_resolution.7.html",
+        "https://man7.org/linux/man-pages/man7/inode.7.html"
+      ]
+    },
+    {
+      "id": "usermod-lock",
+      "front": "What exactly does `usermod -L USER` do?",
+      "back": "It puts `!` in front of the password hash, disabling password authentication. The account itself stays enabled; SSH keys can still work.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/usermod.8.html"
+      ]
+    },
+    {
+      "id": "usermod-lock-account",
+      "front": "How do you lock an account, not only its password, with usermod?",
+      "back": "`usermod -L -e 1 USER`: lock the password and set the account expiry date to day 1. `chage -E 0 USER` sets the expiry alone.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/usermod.8.html",
+        "https://man7.org/linux/man-pages/man1/chage.1.html"
+      ]
+    },
+    {
+      "id": "ssh-key-after-lock",
+      "front": "Does a locked password stop SSH key logins when sshd uses `UsePAM yes`?",
+      "back": "No. Key authentication ignores the hash, and PAM's account check passes unless the account is expired. Expire it and remove its authorized_keys.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/usermod.8.html",
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "nologin-gap",
+      "front": "What does a `/usr/sbin/nologin` shell not stop over SSH?",
+      "back": "Port forwarding such as `ssh -N -L`, which never starts the shell. Lock and expire the account, or set `DisableForwarding yes`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/nologin.8.html",
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "passwd-status",
+      "front": "What does `passwd -S USER` report in its second field?",
+      "back": "`L` for a locked password, `P` for a usable password, `NP` for no password.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/passwd.1.html"
+      ]
+    },
+    {
+      "id": "chage-list",
+      "front": "Which command shows an account's password and account expiry dates?",
+      "back": "`chage -l USER`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/chage.1.html"
+      ]
+    },
+    {
+      "id": "userdel-r",
+      "front": "What does `userdel -r USER` remove, and what does it leave?",
+      "back": "It removes the account, its home directory and mail spool. Files elsewhere keep the numeric UID and become orphaned.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/userdel.8.html"
+      ]
+    },
+    {
+      "id": "find-orphans",
+      "front": "Which command finds files whose owner or group no longer exists?",
+      "back": "`find / -xdev \\( -nouser -o -nogroup \\)`. A new account given the same UID would silently own them.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/userdel.8.html",
+        "https://man7.org/linux/man-pages/man7/inode.7.html"
+      ]
+    },
+    {
+      "id": "userdel-busy",
+      "front": "Why does `userdel` fail on a duplicate UID 0 account?",
+      "back": "userdel refuses while processes run with the account's UID, and UID 0 always has processes. Remove the lines with `vipw` and `vipw -s` instead.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/userdel.8.html"
+      ]
+    },
+    {
+      "id": "usermod-g-trap",
+      "front": "What does `usermod -G adm bob` do to bob's other supplementary groups?",
+      "back": "Removes them. Without `-a`, `-G` replaces the whole list. Use `usermod -aG adm bob` to append.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/usermod.8.html"
+      ]
+    },
+    {
+      "id": "gpasswd-d",
+      "front": "Which command removes one user from one group?",
+      "back": "`gpasswd -d USER GROUP` (on Debian also `deluser USER GROUP`).",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/gpasswd.1.html"
+      ]
+    },
+    {
+      "id": "docker-group",
+      "front": "Why is membership of the `docker` group root-equivalent?",
+      "back": "It grants the Docker socket, and the root daemon behind it will start a privileged container that mounts the host's /.",
+      "references": [
+        "https://docs.docker.com/engine/install/linux-postinstall/"
+      ]
+    },
+    {
+      "id": "containerd-socket",
+      "front": "Who should be able to connect to /run/containerd/containerd.sock?",
+      "back": "Only root: `root:root` mode 660 with no extra group. Socket access means control of every container and Pod Secret on the node.",
+      "references": [
+        "https://github.com/containerd/containerd/blob/main/docs/ops.md"
+      ]
+    },
+    {
+      "id": "disk-group",
+      "front": "Why is the `disk` group dangerous?",
+      "back": "Its members read (and often write) raw block devices, bypassing every file permission on the filesystems they hold.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/security-checklist/"
+      ]
+    },
+    {
+      "id": "sudo-group-names",
+      "front": "Which groups get full sudo by default on Ubuntu and on the Red Hat family?",
+      "back": "`sudo` on Debian and Ubuntu (`%sudo ALL=(ALL:ALL) ALL`) and `wheel` on the Red Hat family (`%wheel ALL=(ALL) ALL`).",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "sudoers-skip",
+      "front": "Which files in /etc/sudoers.d does sudo skip?",
+      "back": "Names that end in `~` or contain a `.`. A rule in `ops.conf` is silently ignored; name it `90-ops`.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "includedir",
+      "front": "Is `#includedir /etc/sudoers.d` a comment?",
+      "back": "No. It is a directive (newer sudo also accepts `@includedir`). Removing it stops sudo from reading the drop-in files.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "sudoers-last-match",
+      "front": "When several sudoers entries match, which one decides?",
+      "back": "The last match, which is not necessarily the most specific. Grants from every matching rule also accumulate.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "sudoers-syntax",
+      "front": "Read this rule: `ops ALL=(root) /usr/bin/systemctl restart kubelet`.",
+      "back": "User ops, on any host, may run exactly `/usr/bin/systemctl restart kubelet` as root, after authenticating.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "sudo-args",
+      "front": "In sudoers, what does a command with no arguments allow, and how do you allow none?",
+      "back": "A command without arguments allows any arguments. Write `\"\"` as the argument list to allow none.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "sudo-wildcard",
+      "front": "Why is `/usr/bin/cat /var/log/*` a dangerous sudo rule?",
+      "back": "Wildcards in sudoers arguments match slashes and `..`, so `/var/log/../../etc/shadow` matches too.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "sudo-pager",
+      "front": "Why can `sudo journalctl -u kubelet` give a root shell?",
+      "back": "journalctl opens a pager running as root, and the pager can run commands. Allow `journalctl --no-pager -u kubelet` instead.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "sudoedit",
+      "front": "How does `sudoedit` keep editing safe?",
+      "back": "It copies the file, runs the user's editor unprivileged on the copy, and writes it back as root. Listed without a path in sudoers.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "noexec-tag",
+      "front": "What does the sudoers `NOEXEC` tag do?",
+      "back": "Stops a dynamically linked program from executing further commands, which blocks many shell escapes.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/"
+      ]
+    },
+    {
+      "id": "visudo-check",
+      "front": "How do you check one sudoers drop-in and then the whole policy?",
+      "back": "`visudo -cf /etc/sudoers.d/90-ops` for one file; `visudo -c` for the main file and every include.",
+      "references": [
+        "https://www.sudo.ws/docs/man/visudo.man/"
+      ]
+    },
+    {
+      "id": "sudo-list-user",
+      "front": "As root, how do you see a user's effective sudo rights?",
+      "back": "`sudo -l -U USER`. It uses sudo's own parser, groups and include files.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudo.man/"
+      ]
+    },
+    {
+      "id": "sudoers-mode",
+      "front": "What owner and mode should sudoers files have?",
+      "back": "`root:root` with mode 0440, as visudo creates them.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudoers.man/",
+        "https://www.sudo.ws/docs/man/visudo.man/"
+      ]
+    },
+    {
+      "id": "sudo-root-shell",
+      "front": "After you remove a user's sudo rule, can they still be root?",
+      "back": "Yes, in a root shell opened earlier with `sudo -i`. Rules are read per invocation; end their sessions.",
+      "references": [
+        "https://www.sudo.ws/docs/man/sudo.man/"
+      ]
+    },
+    {
+      "id": "permitrootlogin-default",
+      "front": "What is the default of `PermitRootLogin`, and what does it allow?",
+      "back": "`prohibit-password`: root may log in with keys or other non-password methods. Set `no` to refuse root entirely.",
+      "references": [
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "passwordauth-default",
+      "front": "What are the defaults of `PasswordAuthentication` and `KbdInteractiveAuthentication`?",
+      "back": "Both `yes`. Set both to `no`; keyboard-interactive lets PAM prompt for the password.",
+      "references": [
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "sshd-first-value",
+      "front": "If a keyword appears twice in sshd's configuration, which value is used?",
+      "back": "For most keywords, the first one read. An Include of sshd_config.d at the top makes drop-ins win over later lines.",
+      "references": [
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "sshd-test-modes",
+      "front": "What do `sshd -t` and `sshd -T` do?",
+      "back": "`-t` checks syntax silently. `-T` prints the effective value of every keyword after includes and defaults.",
+      "references": [
+        "https://man.openbsd.org/sshd"
+      ]
+    },
+    {
+      "id": "sshd-match-check",
+      "front": "How do you see sshd settings for a specific connection, including Match blocks?",
+      "back": "`sshd -T -C user=NAME,host=HOST,addr=IP`.",
+      "references": [
+        "https://man.openbsd.org/sshd"
+      ]
+    },
+    {
+      "id": "allowusers-host",
+      "front": "How do you allow only `ops` from 10.20.0.0/16 to log in over SSH?",
+      "back": "`AllowUsers ops@10.20.0.0/16`. In the USER@HOST form both parts are checked; HOST may be a CIDR range.",
+      "references": [
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "deny-before-allow",
+      "front": "In which order does sshd check its user and group lists?",
+      "back": "DenyUsers, AllowUsers, DenyGroups, AllowGroups. A deny match refuses the user regardless of the allow lists.",
+      "references": [
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "strictmodes",
+      "front": "What does `StrictModes yes` (the default) check?",
+      "back": "That the user's key files, ~/.ssh and home directory are not writable by others; otherwise sshd refuses the keys.",
+      "references": [
+        "https://man.openbsd.org/sshd_config"
+      ]
+    },
+    {
+      "id": "ssh-reload-safe",
+      "front": "How do you apply sshd changes without risking a lockout?",
+      "back": "`sshd -t`, reload the service (`ssh` or `sshd`), keep the current session open and test a second login first.",
+      "references": [
+        "https://man.openbsd.org/sshd"
+      ]
+    }
+  ]
+}

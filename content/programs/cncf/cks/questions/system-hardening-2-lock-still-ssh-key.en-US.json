@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-lock-still-ssh-key",
+    "stem": "A departed engineer's account was locked with `usermod -L carol`. sshd uses `UsePAM yes`. The next day, the logs show carol logging in. Which method did she most likely use, and what closes it?",
+    "options": [
+      {
+        "id": "key",
+        "text": "Her SSH key; expire the account with `usermod -e 1`, remove her keys"
+      },
+      {
+        "id": "password",
+        "text": "Her old password, because -L only takes effect after the next reboot; reboot the node"
+      },
+      {
+        "id": "sudo",
+        "text": "A sudo rule, which reactivates locked accounts; delete her file in /etc/sudoers.d"
+      },
+      {
+        "id": "console",
+        "text": "The serial console, which ignores shadow; set her shell to /usr/sbin/nologin"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "key",
+    "correct_feedback": "`usermod -L` puts `!` in front of the hash, which disables password authentication only. Public key authentication does not use the hash, and with PAM the account check passes unless the account is expired. The usermod manual says to also set the expiry date to lock the account. Removing authorized_keys closes the path directly.",
+    "incorrect_feedback": "-L takes effect immediately. sudo rules do not reactivate accounts or authenticate logins. A nologin shell is a useful extra, but the log shows an SSH login, and a nologin shell would still allow forwarding."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/usermod.8.html",
+    "https://man.openbsd.org/sshd_config"
+  ]
+}

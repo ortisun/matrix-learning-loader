@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 2,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "pod-encryption-evidence",
+    "stem": "Uma API de razão contábil fictícia exige tráfego criptografado entre Pods, identidade de workload autenticada e rejeição de texto claro mesmo quando cliente e servidor compartilham um nó. O namespace está hoje em PERMISSIVE no Istio, e o WireGuard padrão do Cilium está habilitado. Qual conclusão e qual próxima barreira estão corretas?",
+    "options": [
+      {
+        "id": "identity-aware-strict-evidence",
+        "text": "Manter o WireGuard nos caminhos entre nós, verificar o principal Istio de cada chamador, passar um destino para STRICT e exigir um fluxo da malha permitido e um fluxo fora da malha recusado."
+      },
+      {
+        "id": "wireguard-proves-workload-identity",
+        "text": "Aceitar o estado dos pares WireGuard como prova da ServiceAccount chamadora e da criptografia no mesmo nó, já que a chave de túnel de cada nó representa as identidades dos workloads daquele nó."
+      },
+      {
+        "id": "permissive-guarantees-mtls",
+        "text": "Manter o PERMISSIVE e aceitar qualquer requisição bem-sucedida como prova de mTLS, já que um destino no modo PERMISSIVE nunca recebe texto claro."
+      },
+      {
+        "id": "success-only-no-scope",
+        "text": "Registrar uma requisição bem-sucedida entre nós e estendê-la aos caminhos no mesmo nó, de rede do host e de balanceador sem conferir versões nem nenhum fluxo recusado."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "identity-aware-strict-evidence",
+    "correct_feedback": "O mTLS do Istio fornece identidade de workload e cobre o tráfego incluído na malha no mesmo nó, enquanto o STRICT rejeita texto claro. O WireGuard padrão do Cilium é uma camada complementar do datapath dos nós para caminhos entre Pods gerenciados pelo Cilium em nós diferentes; as chaves de nó e as exceções documentadas não substituem evidência no nível do workload. Um canário com evidência pareada de permissão e de negação distingue STRICT de PERMISSIVE.",
+    "incorrect_feedback": "Separe as alegações. O PERMISSIVE aceita texto claro, uma chave de nó WireGuard não é identidade de workload e o WireGuard ignora o tráfego no mesmo nó, e um sucesso entre nós não diz nada sobre caminhos no mesmo nó, de rede do host ou de balanceador. Exija os principais do Istio, um canário STRICT, evidência pareada de permissão e de negação e evidência do Cilium com escopo próprio."
+  },
+  "references": [
+    "https://istio.io/latest/docs/reference/config/security/peer_authentication/",
+    "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/",
+    "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+  ]
+}

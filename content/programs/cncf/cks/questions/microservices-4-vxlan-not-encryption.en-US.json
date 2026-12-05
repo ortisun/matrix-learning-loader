@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-vxlan-not-encryption",
+    "stem": "Cilium runs in its default tunnel mode. A reviewer says Pod traffic is already protected because it is encapsulated between nodes. You capture on a node's eth0 with tcpdump -A while a Pod sends a request containing a marker string. What do you expect to see?",
+    "options": [
+      {
+        "id": "esp-only",
+        "text": "ESP packets with an SPI, because the overlay wraps each Pod packet in IPsec by default"
+      },
+      {
+        "id": "nothing",
+        "text": "No packets at all"
+      },
+      {
+        "id": "udp-51871",
+        "text": "Only WireGuard datagrams on UDP port 51871, because tunnel mode always encrypts the payload"
+      },
+      {
+        "id": "marker-visible",
+        "text": "The marker inside VXLAN datagrams on UDP 8472"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "marker-visible",
+    "correct_feedback": "Encapsulation is not encryption. In tunnel mode Cilium wraps Pod packets in VXLAN (UDP 8472 in Cilium) and the inner HTTP request, marker included, is readable in an ASCII dump.",
+    "incorrect_feedback": "UDP 51871 appears only after WireGuard is enabled, and ESP only after IPsec is enabled. VXLAN datagrams leave through the node's uplink like any other UDP traffic, so the capture does see them."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/",
+    "https://kubernetes.io/docs/concepts/services-networking/"
+  ]
+}

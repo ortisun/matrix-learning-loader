@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-4-replicas-split-by-node",
+    "stem": "Um Deployment com três réplicas usa um perfil seccomp Localhost. Uma réplica está Running; as outras duas mostram CreateContainerError com uma mensagem que termina em 'no such file or directory'. Todos os Pods foram admitidos. Qual é a causa mais provável?",
+    "options": [
+      {
+        "id": "node-file",
+        "text": "O arquivo de perfil só existe no nó que roda a réplica saudável, e o escalonador colocou as outras em outros nós"
+      },
+      {
+        "id": "psa",
+        "text": "O Pod Security Admission rejeitou duas réplicas porque Localhost não é permitido no nível Restricted"
+      },
+      {
+        "id": "json",
+        "text": "O JSON do perfil é inválido, então o runtime o rejeita em todo nó onde uma réplica tenta iniciar"
+      },
+      {
+        "id": "quota",
+        "text": "A ResourceQuota do namespace permite um Pod, então o runtime se recusa a criar os outros dois contêineres"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-file",
+    "correct_feedback": "O runtime lê o arquivo Localhost na criação do contêiner, no nó onde o Pod caiu. O escalonador não sabe quais nós têm o arquivo, então as réplicas em nós não preparados falham com CreateContainerError enquanto a do nó preparado roda.",
+    "incorrect_feedback": "O Restricted permite Localhost, e uma rejeição na admissão não deixaria Pod nenhum. Um JSON inválido quebraria todas as réplicas, inclusive a que está rodando. Uma rejeição por cota acontece no servidor de API, antes de qualquer contêiner ser criado."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/node/seccomp/",
+    "https://kubernetes.io/docs/tutorials/security/seccomp/"
+  ]
+}

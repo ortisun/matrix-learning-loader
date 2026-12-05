@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-4-same-node-gap",
+    "stem": "O WireGuard está habilitado no modo padrão. Uma captura na interface lxc do Pod servidor mostra uma requisição em texto claro de um Pod cliente no mesmo nó. Por quê?",
+    "options": [
+      {
+        "id": "strict",
+        "text": "A criptografia só vale depois que encryption.strictMode.egress.enabled é definido como true para o cluster"
+      },
+      {
+        "id": "by-design",
+        "text": "O tráfego no mesmo nó nunca sai do nó, então o Cilium não o criptografa"
+      },
+      {
+        "id": "bug",
+        "text": "O Pod cliente subiu antes de o WireGuard ser habilitado e mantém uma rota antiga que pula o túnel"
+      },
+      {
+        "id": "hostnet",
+        "text": "O cliente deve ser um Pod hostNetwork, porque só o tráfego do host contorna a cilium_wg0 em um nó"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "by-design",
+    "correct_feedback": "As páginas do WireGuard e do IPsec afirmam que pacotes destinados ao mesmo nó não são criptografados. É preciso mTLS da malha ou TLS da aplicação se o tráfego no mesmo nó estiver no escopo.",
+    "incorrect_feedback": "Reiniciar o cliente não mudaria o comportamento no mesmo nó. O modo estrito impede saída sem criptografia para nós remotos, não a entrega no mesmo nó. Pods comuns no mesmo nó mostram o mesmo resultado; a rede do host não é necessária."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/",
+    "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+  ]
+}

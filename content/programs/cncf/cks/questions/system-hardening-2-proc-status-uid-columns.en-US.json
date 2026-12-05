@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-proc-status-uid-columns",
+    "stem": "While a user runs a setuid-root program, its `/proc/PID/status` shows `Uid: 1001 0 0 0`. Which identity does the kernel use when the program opens a file?",
+    "options": [
+      {
+        "id": "real",
+        "text": "UID 1001, because the first column is the real UID that started the program"
+      },
+      {
+        "id": "filesystem",
+        "text": "UID 0, because the fourth column is the filesystem UID used for file access"
+      },
+      {
+        "id": "saved",
+        "text": "UID 0 in the saved column, which the kernel consults only when the real UID lacks access"
+      },
+      {
+        "id": "both",
+        "text": "Both UIDs in turn: 1001 first, and UID 0 only if the first check is denied"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "filesystem",
+    "correct_feedback": "The columns are real, effective, saved and filesystem UID. File permission checks use the filesystem UID, which follows the effective UID, so this process accesses files as root. This is why setuid-root binaries are part of a host identity review.",
+    "incorrect_feedback": "The real UID records who started the process but does not decide file access, the saved UID only allows switching back later, and the kernel does not try several UIDs in sequence."
+  },
+  "references": [
+    "https://docs.kernel.org/security/credentials.html",
+    "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html"
+  ]
+}

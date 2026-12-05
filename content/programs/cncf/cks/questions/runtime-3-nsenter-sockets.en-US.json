@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-nsenter-sockets",
+    "stem": "You want the compromised container's open network connections without running any binary from its image. You have root on the node and the container's PID. Which command does that?",
+    "options": [
+      {
+        "id": "nsenter",
+        "text": "`nsenter -t <pid> -n ss -tanp`"
+      },
+      {
+        "id": "exec-ss",
+        "text": "`kubectl exec web-1 -- ss -tanp`"
+      },
+      {
+        "id": "crictl-exec",
+        "text": "`crictl exec <id> ss -tanp`"
+      },
+      {
+        "id": "host-ss",
+        "text": "`ss -tanp` in the node's own namespace"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "nsenter",
+    "correct_feedback": "`nsenter -t <pid> -n` enters only the container's network namespace and runs the node's `ss`, so the result does not depend on binaries an attacker could have replaced in the image.",
+    "incorrect_feedback": "`kubectl exec` and `crictl exec` both run `ss` from the container image, which may be replaced or absent. Running `ss` in the node's own network namespace shows the node's sockets, not the container's."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc3227",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+  ]
+}

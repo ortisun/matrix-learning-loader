@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-containerd-socket-chgrp",
+    "stem": "To let operators run `crictl ps` without sudo, a teammate proposes `chgrp node-ops /run/containerd/containerd.sock`. What is the most accurate assessment?",
+    "options": [
+      {
+        "id": "read-only",
+        "text": "Acceptable, because crictl can only list containers and cannot change anything on the node"
+      },
+      {
+        "id": "root",
+        "text": "Unsafe, because the socket's API can create privileged containers, making node-ops root"
+      },
+      {
+        "id": "reset",
+        "text": "Harmless, because the kubelet resets the socket's group on its next sync loop"
+      },
+      {
+        "id": "tls",
+        "text": "Acceptable, provided containerd is configured to require TLS on its gRPC socket"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "root",
+    "correct_feedback": "The containerd API behind the socket can create containers with host mounts, host namespaces and every capability. Group access to it is root on the node and access to the Secrets of every Pod there. Keep the socket root:root 660 and use sudo with a narrow rule if operators need read-only commands.",
+    "incorrect_feedback": "crictl is a client; the socket itself accepts far more than list calls. The kubelet does not manage the socket's group. TLS on the socket does not change which local group can connect to it."
+  },
+  "references": [
+    "https://github.com/containerd/containerd/blob/main/docs/ops.md",
+    "https://kubernetes.io/docs/concepts/security/security-checklist/"
+  ]
+}

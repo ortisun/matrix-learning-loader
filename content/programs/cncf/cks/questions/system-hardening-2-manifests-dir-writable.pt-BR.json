@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-manifests-dir-writable",
+    "stem": "Em um nó do plano de controle, `/etc/kubernetes/manifests` tem modo `0777`. Por que esse é um achado crítico?",
+    "options": [
+      {
+        "id": "staticpod",
+        "text": "Qualquer usuário local pode colocar ali um Pod estático que o kubelet executa, com montagens do host e privilégios"
+      },
+      {
+        "id": "drift",
+        "text": "Mudanças nos manifestos não são registradas, então o desvio de configuração passa despercebido"
+      },
+      {
+        "id": "api",
+        "text": "O servidor de API lê o diretório a cada requisição, então escritas deixam o plano de controle lento"
+      },
+      {
+        "id": "etcd",
+        "text": "O etcd guarda seus dados ali, então qualquer usuário pode corromper diretamente o estado do cluster"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "staticpod",
+    "correct_feedback": "O kubelet executa todo manifesto que encontra no caminho de Pods estáticos, e a admissão nunca vê esses Pods. Um Pod estático privilegiado que monta / dá ao autor root em um nó do plano de controle e a chave da CA do cluster. Mantenha o diretório de propriedade do root e não gravável por outros, e os arquivos em 600.",
+    "incorrect_feedback": "O desvio (drift) é uma preocupação, mas não é o motivo de o achado ser crítico. O servidor de API não lê esse diretório. Os dados do etcd ficam em /var/lib/etcd."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-debug-node-baseline",
+    "stem": "A developer can create Pods in namespace `tools`. They run `kubectl debug node/worker-2 -it -n tools --image=busybox:1.36`. Which namespace setting stops this from giving them a shell with the node's root filesystem?",
+    "options": [
+      {
+        "id": "quota",
+        "text": "A ResourceQuota on the tools namespace that limits Pods to two"
+      },
+      {
+        "id": "baseline",
+        "text": "pod-security.kubernetes.io/enforce: baseline on the tools namespace"
+      },
+      {
+        "id": "netpol",
+        "text": "A default-deny NetworkPolicy for all ingress and egress traffic in tools"
+      },
+      {
+        "id": "sa",
+        "text": "automountServiceAccountToken: false on the default ServiceAccount"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "baseline",
+    "correct_feedback": "A node debug Pod uses the host's PID, network and IPC namespaces and mounts the node's root filesystem at /host. Baseline forbids host namespaces and hostPath, so admission rejects the Pod. RBAC on Pod creation is the other half.",
+    "incorrect_feedback": "A quota limits counts, not privileges. NetworkPolicy does not affect host namespaces or mounts. Disabling token mounts protects API credentials, not host access."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

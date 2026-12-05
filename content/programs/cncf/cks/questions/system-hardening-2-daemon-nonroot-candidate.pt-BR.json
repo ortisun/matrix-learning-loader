@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-daemon-nonroot-candidate",
+    "stem": "Qual processo de um worker kubeadm padrão é o melhor candidato a deixar de rodar como root e passar a usar uma conta dedicada sem privilégios?",
+    "options": [
+      {
+        "id": "kubelet",
+        "text": "O kubelet, porque ele só conversa com o servidor de API"
+      },
+      {
+        "id": "containerd",
+        "text": "O containerd, porque o kubelet faz o trabalho privilegiado"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "O kube-proxy, porque o CNI cuida dos Services"
+      },
+      {
+        "id": "exporter",
+        "text": "Um exporter de métricas que lê /proc e serve HTTP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exporter",
+    "correct_feedback": "Um exporter que lê dados de /proc legíveis por todos e serve métricas não precisa de root, então deve rodar como um usuário dedicado (ou um DynamicUser) sem capabilities. O kubelet e o runtime gerenciam montagens, cgroups e namespaces e rodam como root em um nó padrão.",
+    "incorrect_feedback": "O kubelet executa operações privilegiadas no host. O containerd cria namespaces e montagens para cada contêiner. O kube-proxy programa regras de iptables, nftables ou IPVS e precisa de privilégios de administração de rede, a menos que um CNI o substitua."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html",
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+  ]
+}

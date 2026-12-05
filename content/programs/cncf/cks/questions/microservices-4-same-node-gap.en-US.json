@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-same-node-gap",
+    "stem": "WireGuard is enabled in default mode. A capture on the server Pod's lxc interface shows a plaintext request from a client Pod on the same node. Why?",
+    "options": [
+      {
+        "id": "strict",
+        "text": "Encryption applies only after encryption.strictMode.egress.enabled is set to true for the cluster"
+      },
+      {
+        "id": "by-design",
+        "text": "Same-node traffic never leaves the node, so Cilium does not encrypt it"
+      },
+      {
+        "id": "bug",
+        "text": "The client Pod started before WireGuard was enabled and keeps an old route that skips the tunnel"
+      },
+      {
+        "id": "hostnet",
+        "text": "The client must be a hostNetwork Pod, because only host traffic bypasses cilium_wg0 on a node"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "by-design",
+    "correct_feedback": "The WireGuard and IPsec pages both state that packets destined to the same node are not encrypted. Mesh mTLS or application TLS is needed if same-node traffic is in scope.",
+    "incorrect_feedback": "Restarting the client would not change same-node behavior. Strict mode prevents unencrypted egress to remote nodes, not same-node delivery. Ordinary Pods on the same node show the same result; host networking is not required."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/",
+    "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+  ]
+}

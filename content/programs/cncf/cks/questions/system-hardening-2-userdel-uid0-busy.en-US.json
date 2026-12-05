@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-userdel-uid0-busy",
+    "stem": "To remove the extra UID 0 account `toor`, you run `userdel toor`. It fails with `userdel: user toor is currently used by process 1`. What is the safe way to remove the entry?",
+    "options": [
+      {
+        "id": "vipw",
+        "text": "Delete toor's lines with vipw and vipw -s, which lock the files while you edit them"
+      },
+      {
+        "id": "force",
+        "text": "Run userdel -f -r toor, which ignores running processes and cleans up its home directory"
+      },
+      {
+        "id": "kill",
+        "text": "Kill process 1 and every other process running as toor, then run userdel again"
+      },
+      {
+        "id": "usermod",
+        "text": "Run usermod -u 0 root first, so that the kernel stops counting toor's processes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "vipw",
+    "correct_feedback": "userdel checks for running processes by UID, and UID 0 always has them, so it refuses. Editing with vipw and vipw -s removes just the two lines safely. Because toor shares root's home, options such as -r or -f could remove /root.",
+    "incorrect_feedback": "-f -r risks deleting root's home directory. Process 1 is init: killing it brings the node down. usermod -u 0 root changes nothing, since root already has UID 0, and processes are counted by number, not by name."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/userdel.8.html",
+    "https://man7.org/linux/man-pages/man5/passwd.5.html"
+  ]
+}

@@ -1,0 +1,431 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-2",
+  "deck": "supply-chain-2-sbom-formats-and-tools",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "SBOMs: formatos, ferramentas e consultas",
+  "cards": [
+    {
+      "id": "sbom-definition",
+      "front": "O que é uma lista de materiais de software (SBOM)?",
+      "back": "Um inventário formal, legível por máquina, dos componentes de um software e das relações entre eles, como quais pacotes uma imagem contém e em quais versões.",
+      "references": [
+        "https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom",
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "sbom-not-verdict",
+      "front": "Um SBOM diz se uma imagem é vulnerável?",
+      "back": "Não. Ele é um inventário. O status de vulnerabilidade vem da comparação desse inventário com um banco de vulnerabilidades, e a resposta muda à medida que novos avisos são publicados.",
+      "references": [
+        "https://trivy.dev/latest/docs/target/sbom/"
+      ]
+    },
+    {
+      "id": "ntia-minimum-elements",
+      "front": "Quais campos de dados os elementos mínimos da NTIA de 2021 definiram para um SBOM?",
+      "back": "Fornecedor, nome do componente, versão, outros identificadores únicos, relações de dependência, o autor dos dados do SBOM e um carimbo de data e hora.",
+      "references": [
+        "https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom"
+      ]
+    },
+    {
+      "id": "analyzed-sbom",
+      "front": "O que é um SBOM analisado?",
+      "back": "Um SBOM produzido depois, inspecionando um artefato pronto, por exemplo lendo os bancos de pacotes, os lockfiles e os metadados dos binários de uma imagem, como fazem o bom, o Trivy e o Syft.",
+      "references": [
+        "https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom",
+        "https://trivy.dev/latest/docs/supply-chain/sbom/"
+      ]
+    },
+    {
+      "id": "static-blind-spot",
+      "front": "Por que um SBOM analisado pode deixar passar uma biblioteca vinculada estaticamente?",
+      "back": "As ferramentas deduzem componentes a partir de bancos de pacotes, lockfiles e metadados embutidos. Uma biblioteca C vinculada estaticamente ou um binário copiado com COPY ou curl não deixa esse registro.",
+      "references": [
+        "https://github.com/anchore/syft"
+      ]
+    },
+    {
+      "id": "purl-format",
+      "front": "Qual é a estrutura de um package URL (purl)?",
+      "back": "`pkg:<type>/<namespace>/<name>@<version>?<qualifiers>#<subpath>`, por exemplo `pkg:apk/alpine/libcrypto3@3.3.2-r0?arch=x86_64`.",
+      "references": [
+        "https://github.com/package-url/purl-spec"
+      ]
+    },
+    {
+      "id": "purl-why",
+      "front": "Por que os scanners preferem purls a nomes simples de pacotes?",
+      "back": "O tipo do purl (apk, deb, maven, golang, oci) diz ao scanner qual ecossistema e qual fonte de avisos se aplicam, então um pacote do Alpine é avaliado com dados do Alpine, não com uma faixa do upstream.",
+      "references": [
+        "https://github.com/package-url/purl-spec"
+      ]
+    },
+    {
+      "id": "cpe-meaning",
+      "front": "O que é um CPE?",
+      "back": "Um nome Common Platform Enumeration, como `cpe:2.3:a:apache:log4j:2.14.1:*:*:*:*:*:*:*`, o esquema de nomes que o National Vulnerability Database dos EUA usa para produtos.",
+      "references": [
+        "https://nvd.nist.gov/products/cpe"
+      ]
+    },
+    {
+      "id": "backport",
+      "front": "Por que um pacote de distribuição com versão de upstream mais antiga pode já estar corrigido?",
+      "back": "As distribuições fazem backport de patches de segurança sem mudar o número da versão do upstream. Avalie-o com os avisos da distribuição ou com um scanner que os use.",
+      "references": [
+        "https://trivy.dev/latest/docs/target/sbom/"
+      ]
+    },
+    {
+      "id": "spdx-steward",
+      "front": "Quem mantém o SPDX, e qual versão é a ISO/IEC 5962:2021?",
+      "back": "A Linux Foundation mantém o SPDX. O SPDX 2.2.1 foi publicado como ISO/IEC 5962:2021; a maioria das ferramentas hoje grava SPDX 2.3.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "spdx3",
+      "front": "O que mudou no SPDX 3.0?",
+      "back": "Lançado em 2024, o SPDX 3.0 reorganiza o modelo em perfis como Core, Software, Security e Build, serializados como JSON-LD.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v3.0.1/"
+      ]
+    },
+    {
+      "id": "spdx-serializations",
+      "front": "Quais duas serializações do SPDX 2.x você vai encontrar com mais frequência?",
+      "back": "Tag-value, um formato de texto orientado a linhas, normalmente salvo como `.spdx`, e JSON, normalmente salvo como `.spdx.json`.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "spdx-first-line",
+      "front": "Como reconhecer um arquivo SPDX tag-value à primeira vista?",
+      "back": "A primeira linha é `SPDXVersion: SPDX-2.3` (ou outra versão), não uma chave de JSON.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "spdx-packages-path",
+      "front": "Onde o SPDX JSON lista os componentes e suas versões?",
+      "back": "Em `packages[]`, com a versão em `versionInfo` e o purl nas entradas de `externalRefs[]` cujo `referenceType` é `purl`.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "spdx-describes",
+      "front": "Como um documento SPDX diz do que ele trata?",
+      "back": "Com um relacionamento `DESCRIBES` de `SPDXRef-DOCUMENT` para o elemento que é o sujeito, como o pacote da imagem de contêiner.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "spdx-relationships",
+      "front": "Cite três tipos comuns de relacionamento SPDX.",
+      "back": "`DESCRIBES` (documento para o sujeito), `CONTAINS` (imagem para pacote) e `DEPENDS_ON` (pacote para pacote).",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "spdx-creation-info",
+      "front": "Qual campo SPDX registra quem produziu um documento e quando?",
+      "back": "`creationInfo`, com `creators` (ferramenta e organização) e `created` (carimbo de data e hora).",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "cdx-steward",
+      "front": "Quem mantém o CycloneDX, e como ele foi padronizado?",
+      "back": "A OWASP mantém o CycloneDX. A versão 1.6 foi ratificada como padrão ECMA-424 da Ecma International em 2024.",
+      "references": [
+        "https://cyclonedx.org/specification/overview/"
+      ]
+    },
+    {
+      "id": "cdx-components-path",
+      "front": "Onde o CycloneDX lista os componentes e suas versões?",
+      "back": "Em `components[]`, cada um com `type`, `name`, `version`, `purl` e um `bom-ref` local.",
+      "references": [
+        "https://cyclonedx.org/docs/1.6/json/"
+      ]
+    },
+    {
+      "id": "cdx-subject",
+      "front": "Qual campo CycloneDX nomeia o sujeito do BOM?",
+      "back": "`metadata.component`, por exemplo a imagem de contêiner com seu purl.",
+      "references": [
+        "https://cyclonedx.org/docs/1.6/json/"
+      ]
+    },
+    {
+      "id": "cdx-header",
+      "front": "Quais campos de primeiro nível identificam um documento CycloneDX?",
+      "back": "`bomFormat` (sempre `CycloneDX`), `specVersion`, `serialNumber` (um `urn:uuid`) e `version`.",
+      "references": [
+        "https://cyclonedx.org/docs/1.6/json/"
+      ]
+    },
+    {
+      "id": "cdx-vex",
+      "front": "O que o CycloneDX pode carregar além de um inventário?",
+      "back": "Dados de vulnerabilidade em `vulnerabilities[]`, incluindo análise VEX como `not_affected`, além de serviços, ativos criptográficos e modelos de machine learning.",
+      "references": [
+        "https://cyclonedx.org/specification/overview/"
+      ]
+    },
+    {
+      "id": "vex-meaning",
+      "front": "O que é VEX?",
+      "back": "Vulnerability Exploitability eXchange: uma declaração sobre se um produto é afetado por uma vulnerabilidade, por exemplo não afetado porque o código vulnerável não é alcançável.",
+      "references": [
+        "https://cyclonedx.org/specification/overview/"
+      ]
+    },
+    {
+      "id": "bom-project",
+      "front": "O que é o bom, e qual formato ele grava?",
+      "back": "Uma ferramenta do SIG Release do Kubernetes (`sigs.k8s.io/bom`) usada nos SBOMs dos lançamentos do Kubernetes. Grava apenas SPDX: tag-value, JSON e, a partir da v0.8.0, SPDX 3 JSON experimental.",
+      "references": [
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "bom-image-cmd",
+      "front": "Escreva o comando do bom que grava em um arquivo um SBOM SPDX JSON de uma imagem.",
+      "back": "`bom generate --image IMAGE --format json --output FILE`.",
+      "references": [
+        "https://kubernetes-sigs.github.io/bom/cli-reference/"
+      ]
+    },
+    {
+      "id": "bom-default-format",
+      "front": "Qual é o formato de saída padrão do bom?",
+      "back": "Tag-value até a v0.7.x; SPDX 2.3 JSON a partir da v0.8.0. Passe sempre `--format` explicitamente.",
+      "references": [
+        "https://kubernetes-sigs.github.io/bom/cli-reference/",
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "bom-image-archive",
+      "front": "Como o bom descreve uma imagem salva com docker save?",
+      "back": "`bom generate --image-archive /path/to/image.tar --format json -o FILE`.",
+      "references": [
+        "https://kubernetes-sigs.github.io/bom/cli-reference/"
+      ]
+    },
+    {
+      "id": "bom-namespace",
+      "front": "O que `bom generate -n URI` define?",
+      "back": "O `documentNamespace` do SPDX, um URI único para o documento.",
+      "references": [
+        "https://kubernetes-sigs.github.io/bom/cli-reference/"
+      ]
+    },
+    {
+      "id": "bom-index",
+      "front": "O que o bom faz com uma tag que aponta para um índice multiplataforma?",
+      "back": "Adiciona ao documento cada imagem de plataforma listada no índice, cada uma identificada pelo digest do manifesto da plataforma.",
+      "references": [
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "bom-outline-find",
+      "front": "Qual comando do bom desenha só os ramos que levam a um pacote com determinado nome?",
+      "back": "`bom document outline --find NAME FILE`.",
+      "references": [
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "bom-query",
+      "front": "Como listar nomes e versões correspondentes com bom document query?",
+      "back": "`bom document query FILE 'name:REGEX' --fields name,version`. Por padrão, só os nomes são impressos.",
+      "references": [
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "bom-query-purl",
+      "front": "Qual expressão de query do bom lista todos os pacotes do Alpine?",
+      "back": "`bom document query FILE 'purl:pkg:apk/*'`.",
+      "references": [
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "bom-validate",
+      "front": "O que o bom validate faz?",
+      "back": "Confere os arquivos em disco contra os checksums registrados em um documento SPDX, por exemplo `bom validate sbom.spdx.json --dir .`.",
+      "references": [
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "bom-no-input",
+      "front": "O que significa o erro do bom 'to generate a SPDX BOM you have to provide at least one image or file'?",
+      "back": "Nenhuma fonte foi informada. Adicione `--image`, `--image-archive`, `-d`, `-f`, um diretório como argumento ou um arquivo de configuração.",
+      "references": [
+        "https://github.com/kubernetes-sigs/bom"
+      ]
+    },
+    {
+      "id": "trivy-spdx-json",
+      "front": "Qual valor de flag do Trivy grava SPDX JSON, e qual grava tag-value?",
+      "back": "`--format spdx-json` grava JSON; `--format spdx` grava tag-value.",
+      "references": [
+        "https://trivy.dev/latest/docs/supply-chain/sbom/"
+      ]
+    },
+    {
+      "id": "trivy-cdx",
+      "front": "Qual comando do Trivy grava um SBOM CycloneDX em um arquivo?",
+      "back": "`trivy image --format cyclonedx --output FILE IMAGE`. O Trivy grava CycloneDX apenas como JSON.",
+      "references": [
+        "https://trivy.dev/latest/docs/supply-chain/sbom/"
+      ]
+    },
+    {
+      "id": "trivy-cdx-scanning",
+      "front": "Por que um SBOM CycloneDX do Trivy não tem vulnerabilidades por padrão?",
+      "back": "Formatos de SBOM desligam a varredura de vulnerabilidades. Adicione `--scanners vuln` para incluir os achados, ou varra o arquivo depois com `trivy sbom`.",
+      "references": [
+        "https://trivy.dev/latest/docs/supply-chain/sbom/"
+      ]
+    },
+    {
+      "id": "trivy-sbom-target",
+      "front": "Qual subcomando do Trivy varre um arquivo SBOM existente?",
+      "back": "`trivy sbom FILE`. Ele detecta CycloneDX, SPDX JSON e SPDX tag-value e faz uma varredura de vulnerabilidades por padrão.",
+      "references": [
+        "https://trivy.dev/latest/docs/target/sbom/"
+      ]
+    },
+    {
+      "id": "trivy-platform",
+      "front": "Qual plataforma o Trivy analisa em uma imagem multiplataforma, e como mudá-la?",
+      "back": "`linux/amd64` por padrão; `--platform linux/arm64` (por exemplo) escolhe outra.",
+      "references": [
+        "https://trivy.dev/latest/docs/target/container_image/"
+      ]
+    },
+    {
+      "id": "trivy-containerd-ns",
+      "front": "Como fazer o Trivy ler uma imagem do repositório do containerd usado pelo kubelet?",
+      "back": "Defina `CONTAINERD_NAMESPACE=k8s.io`; caso contrário, o Trivy lê o namespace `default` do containerd. `--image-src containerd` restringe a busca ao containerd.",
+      "references": [
+        "https://trivy.dev/latest/docs/target/container_image/"
+      ]
+    },
+    {
+      "id": "trivy-input",
+      "front": "Como o Trivy lê uma imagem de um arquivo tar?",
+      "back": "`trivy image --input /path/to/image.tar`.",
+      "references": [
+        "https://trivy.dev/latest/docs/target/container_image/"
+      ]
+    },
+    {
+      "id": "syft-outputs",
+      "front": "Como gravar SPDX JSON e CycloneDX JSON em uma única execução do Syft?",
+      "back": "`syft IMAGE -o spdx-json=a.spdx.json -o cyclonedx-json=a.cdx.json`.",
+      "references": [
+        "https://github.com/anchore/syft"
+      ]
+    },
+    {
+      "id": "syft-version-pin",
+      "front": "Como fixar a versão do schema que o Syft grava?",
+      "back": "Acrescente `@versão` ao formato, por exemplo `-o cyclonedx-json@1.5` ou `-o spdx-json@2.2`.",
+      "references": [
+        "https://github.com/anchore/syft"
+      ]
+    },
+    {
+      "id": "syft-scope",
+      "front": "O que os escopos squashed e all-layers do Syft catalogam?",
+      "back": "`squashed` (padrão) cataloga o sistema de arquivos final que um contêiner enxerga; `all-layers` cataloga também arquivos presentes em camadas anteriores e apagados depois.",
+      "references": [
+        "https://github.com/anchore/syft"
+      ]
+    },
+    {
+      "id": "grype-sbom",
+      "front": "Como o Grype varre um SBOM existente?",
+      "back": "`grype sbom:./file.spdx.json`.",
+      "references": [
+        "https://github.com/anchore/grype"
+      ]
+    },
+    {
+      "id": "jq-spdx",
+      "front": "Qual filtro jq imprime a versão de um pacote em SPDX JSON?",
+      "back": "`.packages[] | select(.name == \"PKG\") | .versionInfo`.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "jq-cdx",
+      "front": "Qual filtro jq imprime a versão de um componente em CycloneDX JSON?",
+      "back": "`.components[] | select(.name == \"PKG\") | .version`.",
+      "references": [
+        "https://cyclonedx.org/docs/1.6/json/"
+      ]
+    },
+    {
+      "id": "jq-exact-match",
+      "front": "Por que usar `.name == \"libssl3\"` em vez de `test(\"libssl\")`?",
+      "back": "Uma expressão regular casa substrings, então `libssl` também encontra `libssl1.1` e qualquer outro nome que a contenha.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/"
+      ]
+    },
+    {
+      "id": "check-format",
+      "front": "Como conferir o formato de um arquivo SBOM que você acabou de gravar?",
+      "back": "`jq -r .spdxVersion FILE` para SPDX JSON, `jq -r .bomFormat FILE` para CycloneDX, `head -1 FILE` para tag-value.",
+      "references": [
+        "https://spdx.github.io/spdx-spec/v2.3/",
+        "https://cyclonedx.org/docs/1.6/json/"
+      ]
+    },
+    {
+      "id": "buildx-sbom",
+      "front": "Qual flag do docker buildx build anexa uma atestação de SBOM, e qual scanner a produz?",
+      "back": "`--sbom=true`; o scanner Syft do BuildKit grava um SBOM SPDX do estágio final.",
+      "references": [
+        "https://docs.docker.com/build/metadata/attestations/sbom/"
+      ]
+    },
+    {
+      "id": "buildx-inspect-sbom",
+      "front": "Como ler o SBOM que o BuildKit anexou a uma imagem em um registry?",
+      "back": "`docker buildx imagetools inspect IMAGE --format '{{ json .SBOM.SPDX }}'`.",
+      "references": [
+        "https://docs.docker.com/build/metadata/attestations/sbom/"
+      ]
+    },
+    {
+      "id": "sbom-image-not-container",
+      "front": "O SBOM de uma imagem reflete um pacote instalado com kubectl exec?",
+      "back": "Não. O SBOM está vinculado ao digest da imagem; escritas no contêiner não mudam a imagem. O desvio em tempo de execução exige controles de runtime.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-runasnonroot-non-numeric",
+    "stem": "A Pod sets `runAsNonRoot: true` and no `runAsUser`. The image has `USER appuser`. The Pod is in `CreateContainerConfigError`. What is the reason and fix?",
+    "options": [
+      {
+        "id": "root",
+        "text": "The appuser account has UID 0 in the image; rebuild the image with a different user"
+      },
+      {
+        "id": "psa",
+        "text": "Pod Security Admission rejected the Pod; label the namespace as privileged"
+      },
+      {
+        "id": "fsgroup",
+        "text": "runAsNonRoot requires fsGroup to be set; add fsGroup with the same value"
+      },
+      {
+        "id": "numeric",
+        "text": "The kubelet cannot verify a non-numeric user is non-root; set runAsUser to a number"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "numeric",
+    "correct_feedback": "The kubelet checks runAsNonRoot against a numeric UID. With a user name it cannot resolve the number, so it refuses with `image has non-numeric user (appuser), cannot verify user is non-root`. Set a numeric runAsUser or a numeric USER in the image.",
+    "incorrect_feedback": "If the user were UID 0 the message would say the image will run as root. Admission rejections stop the Pod from being created at all, so no container error appears. fsGroup is unrelated to the runAsNonRoot check."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

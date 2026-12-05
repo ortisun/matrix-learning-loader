@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-runasnonroot-root-image",
+    "stem": "A Deployment sets `runAsNonRoot: true` and uses an image whose default user is root. What do you observe?",
+    "options": [
+      {
+        "id": "rejected",
+        "text": "The API server rejects the Deployment at once with a validation error naming the image"
+      },
+      {
+        "id": "silently",
+        "text": "Containers start as UID 65534, because the kubelet substitutes nobody for root"
+      },
+      {
+        "id": "created",
+        "text": "Containers fail with CreateContainerConfigError: image will run as root"
+      },
+      {
+        "id": "pending",
+        "text": "Pods stay Pending, because the scheduler only places them on nodes with a nonroot label"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "created",
+    "correct_feedback": "runAsNonRoot is enforced by the kubelet when it creates the container, not by API validation. The Pod exists, and its container stays in CreateContainerConfigError with an event saying the image will run as root. Add a numeric non-zero runAsUser.",
+    "incorrect_feedback": "The API server cannot know an image's user at admission time. The kubelet never substitutes another UID. The scheduler does not consider runAsNonRoot."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

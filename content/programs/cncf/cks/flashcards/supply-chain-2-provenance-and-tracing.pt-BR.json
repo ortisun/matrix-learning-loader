@@ -1,0 +1,446 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-2",
+  "deck": "supply-chain-2-provenance-and-tracing",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Proveniência, atestações e rastreamento de um Pod até o build",
+  "cards": [
+    {
+      "id": "digest-definition",
+      "front": "O que é um digest OCI?",
+      "back": "Um hash de bytes exatos qualificado pelo algoritmo, como `sha256:` seguido de 64 caracteres hexadecimais. Os registries guardam os objetos sob o digest para que os clientes possam verificar o que recebem.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md"
+      ]
+    },
+    {
+      "id": "descriptor-fields",
+      "front": "Quais três campos formam um descriptor OCI?",
+      "back": "`mediaType`, `digest` e `size`, opcionalmente com `platform`, `annotations` e `artifactType`.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md"
+      ]
+    },
+    {
+      "id": "tag-mutable",
+      "front": "Por que uma tag não é uma unidade de rastreabilidade?",
+      "back": "Uma tag é um ponteiro mutável: quem tem permissão de push pode movê-la para outro conteúdo. Só um digest nomeia bytes fixos.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "merkle",
+      "front": "Por que um digest no topo do grafo da imagem se compromete com cada camada?",
+      "back": "Cada documento lista os digests dos filhos, então mudar um byte em uma camada muda o digest da camada, o do manifesto e o do índice acima dele.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md",
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md"
+      ]
+    },
+    {
+      "id": "index-digest",
+      "front": "O que o digest de um índice de imagem identifica?",
+      "back": "A lista de manifestos por plataforma. Uma tag multiplataforma normalmente resolve para ele.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md"
+      ]
+    },
+    {
+      "id": "manifest-digest",
+      "front": "O que o digest de um manifesto de plataforma identifica?",
+      "back": "A imagem executável de uma plataforma: sua config e suas camadas. SBOMs e proveniência normalmente nomeiam esse digest como sujeito.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md"
+      ]
+    },
+    {
+      "id": "config-digest",
+      "front": "O que os runtimes chamam de ID da imagem?",
+      "back": "O digest do JSON de configuração da imagem, mostrado como IMAGE ID em `crictl images` e como `.status.id` em `crictl inspecti`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "diff-id",
+      "front": "O que é um diff ID?",
+      "back": "O digest do tar de uma camada descomprimida, listado em `rootfs.diff_ids` da config. O manifesto lista, em vez disso, os digests das camadas comprimidas.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md"
+      ]
+    },
+    {
+      "id": "tag-and-digest",
+      "front": "O que o Kubernetes baixa para `api:2.8.1@sha256:...`?",
+      "back": "Só o digest é usado no pull; a tag fica como uma dica legível.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "referrers",
+      "front": "Como os referrers do OCI 1.1 anexam evidências sem mudar uma imagem?",
+      "back": "O manifesto da evidência traz um descriptor `subject` que nomeia a imagem, e o registry o lista por `GET /v2/<name>/referrers/<digest>`. A imagem em si não é tocada.",
+      "references": [
+        "https://github.com/opencontainers/distribution-spec/blob/main/spec.md"
+      ]
+    },
+    {
+      "id": "buildkit-storage",
+      "front": "Como o BuildKit guarda atestações de SBOM e proveniência?",
+      "back": "Como manifestos de atestação dentro do índice da imagem, com plataforma `unknown/unknown`, a anotação `vnd.docker.reference.type: attestation-manifest` e `vnd.docker.reference.digest` nomeando o manifesto descrito.",
+      "references": [
+        "https://docs.docker.com/build/metadata/attestations/attestation-storage/"
+      ]
+    },
+    {
+      "id": "buildkit-index-change",
+      "front": "Qual digest muda quando atestações do BuildKit são adicionadas?",
+      "back": "O digest do índice, porque manifestos de atestação são adicionados ao índice. Os digests dos manifestos de plataforma continuam iguais.",
+      "references": [
+        "https://docs.docker.com/build/metadata/attestations/attestation-storage/"
+      ]
+    },
+    {
+      "id": "pod-imageid",
+      "front": "Qual campo do Pod mostra a imagem que o runtime de fato iniciou?",
+      "back": "`.status.containerStatuses[].imageID`, normalmente `repositório@sha256:<digest>` com o containerd.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "pod-spec-image",
+      "front": "O que `.spec.containers[].image` informa durante um rastreamento?",
+      "back": "O que o Pod solicitou, muitas vezes uma tag. Isso não prova quais bytes executaram.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "imageid-index",
+      "front": "Para uma tag multiplataforma, qual digest o imageID do Pod costuma trazer?",
+      "back": "O digest para o qual a tag resolveu, que é o digest do índice, não o do manifesto de plataforma que o nó desempacotou.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/",
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md"
+      ]
+    },
+    {
+      "id": "imageid-empty",
+      "front": "Por que o imageID pode estar vazio?",
+      "back": "A imagem ainda não foi baixada e o contêiner ainda não foi criado, por exemplo em ImagePullBackOff.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "cluster-imageids",
+      "front": "Qual comando kubectl lista os imageIDs de todos os Pods?",
+      "back": "`kubectl get pods -A -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,IMAGE_ID:.status.containerStatuses[*].imageID'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/jsonpath/"
+      ]
+    },
+    {
+      "id": "crictl-imageref",
+      "front": "Qual comando do crictl mostra a imagem a partir da qual um contêiner foi criado?",
+      "back": "`crictl inspect <container-id>`, lendo `.status.image.image` e `.status.imageRef`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-inspecti",
+      "front": "O que `crictl inspecti IMAGE` acrescenta a um rastreamento?",
+      "back": "O ID da imagem (digest da config) em `.status.id` e os digests de repositório em `.status.repoDigests`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "kind-digests",
+      "front": "Por que um nó kind pode informar um digest de imageID que nenhum registry tem?",
+      "back": "Imagens carregadas de arquivos recebem um manifesto gravado localmente. Compare os digests de config, que continuam idênticos, e diga em que nível você comparou.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "node-platform",
+      "front": "Como descobrir qual plataforma um nó escolhe em um índice?",
+      "back": "`kubectl get node NODE -o jsonpath='{.status.nodeInfo.operatingSystem}/{.status.nodeInfo.architecture}'`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/"
+      ]
+    },
+    {
+      "id": "crane-platform",
+      "front": "Como resolver uma tag para o digest do manifesto de uma plataforma?",
+      "back": "`crane digest --platform linux/arm64 REF`; `docker buildx imagetools inspect` e `skopeo inspect --raw` mostram as mesmas entradas do índice.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md"
+      ]
+    },
+    {
+      "id": "owner-chain",
+      "front": "Como ir de um Pod afetado até o objeto a corrigir?",
+      "back": "Siga `metadata.ownerReferences`: Pod, ReplicaSet, Deployment. Corrija o controlador, não os Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/"
+      ]
+    },
+    {
+      "id": "per-platform-evidence",
+      "front": "Evidência do manifesto amd64 cobre o manifesto arm64 sob o mesmo índice?",
+      "back": "Não. São objetos diferentes, com digests diferentes. Exija evidência cujo sujeito seja cada plataforma que você executa.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md",
+        "https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md"
+      ]
+    },
+    {
+      "id": "pin-digest",
+      "front": "Como fixar a imagem de uma carga de trabalho mantendo uma tag legível?",
+      "back": "Use `image: REPO:TAG@sha256:DIGEST`; só o digest é usado no pull.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "oci-annotations",
+      "front": "As anotações `org.opencontainers.image.source` e `.revision` provam a origem?",
+      "back": "Não. O build as grava e nada as assina. São dicas; a evidência é a proveniência assinada.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md"
+      ]
+    },
+    {
+      "id": "intoto-statement",
+      "front": "Quais são os quatro campos de uma in-toto Statement v1?",
+      "back": "`_type` (`https://in-toto.io/Statement/v1`), `subject`, `predicateType` e `predicate`.",
+      "references": [
+        "https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md"
+      ]
+    },
+    {
+      "id": "intoto-subject",
+      "front": "O que o subject de uma declaração in-toto vincula?",
+      "back": "O predicado a artefatos específicos, cada um nomeado com um mapa de digests como `{\"sha256\": \"...\"}`.",
+      "references": [
+        "https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md"
+      ]
+    },
+    {
+      "id": "dsse",
+      "front": "O que um envelope DSSE contém?",
+      "back": "Um `payload` em base64, seu `payloadType` (`application/vnd.in-toto+json` para in-toto) e `signatures`, cada uma calculada sobre uma codificação do tipo e do payload.",
+      "references": [
+        "https://github.com/secure-systems-lab/dsse/blob/master/envelope.md"
+      ]
+    },
+    {
+      "id": "signature-limits",
+      "front": "O que uma assinatura válida de atestação prova, e o que não prova?",
+      "back": "Prova que quem detém uma chave ou identidade assinou esses bytes. Não prova que o signer está autorizado para aquele builder nem que a afirmação é verdadeira.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/verifying-artifacts"
+      ]
+    },
+    {
+      "id": "slsa-name",
+      "front": "O que é o SLSA?",
+      "back": "Supply-chain Levels for Software Artifacts, uma especificação da OpenSSF para proveniência e níveis de garantia da cadeia de suprimentos.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-track-basics"
+      ]
+    },
+    {
+      "id": "slsa-predicate-type",
+      "front": "Qual é o predicateType da proveniência SLSA v1?",
+      "back": "`https://slsa.dev/provenance/v1`.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-provenance"
+      ]
+    },
+    {
+      "id": "slsa-l1",
+      "front": "O que o SLSA Build L1 exige e oferece?",
+      "back": "Que a proveniência exista e que o processo de build seja consistente. Ajuda contra erros, mas é fácil de forjar.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-track-basics"
+      ]
+    },
+    {
+      "id": "slsa-l2",
+      "front": "O que o SLSA Build L2 acrescenta?",
+      "back": "Uma plataforma de build hospedada que gera e assina a proveniência, que os consumidores verificam. Protege contra adulteração depois do build.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-track-basics"
+      ]
+    },
+    {
+      "id": "slsa-l3",
+      "front": "O que o SLSA Build L3 acrescenta?",
+      "back": "Uma plataforma endurecida: as execuções ficam isoladas umas das outras e o segredo que assina a proveniência fica fora do alcance dos passos definidos pelo usuário. Protege contra adulteração durante o build.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-track-basics"
+      ]
+    },
+    {
+      "id": "slsa-source-track",
+      "front": "O que o SLSA v1.2 acrescentou ao lado da trilha Build?",
+      "back": "Uma trilha Source, que cobre como as revisões do código-fonte são protegidas. Os níveis Build não mudaram.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-track-basics"
+      ]
+    },
+    {
+      "id": "build-type",
+      "front": "O que é `buildDefinition.buildType`?",
+      "back": "Um URI que nomeia o template de build e diz como interpretar seus parâmetros e dependências.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-provenance"
+      ]
+    },
+    {
+      "id": "external-params",
+      "front": "Como quem verifica deve tratar `externalParameters`?",
+      "back": "Como entradas não confiáveis, a conferir contra o esperado, rejeitando campos não reconhecidos ou inesperados.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-provenance"
+      ]
+    },
+    {
+      "id": "resolved-deps",
+      "front": "Onde a proveniência SLSA registra o commit do código-fonte e o digest da imagem base?",
+      "back": "Em `buildDefinition.resolvedDependencies`, como descritores de recurso com `uri` e `digest`.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-provenance"
+      ]
+    },
+    {
+      "id": "builder-id",
+      "front": "O que é `runDetails.builder.id`?",
+      "back": "O URI da plataforma de build que produziu a proveniência e responde por ela. A política só aceita builders confiáveis, pareados com signers autorizados.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-provenance"
+      ]
+    },
+    {
+      "id": "run-metadata",
+      "front": "O que `runDetails.metadata` guarda?",
+      "back": "`invocationId`, `startedOn` e `finishedOn`, que ligam o artefato a uma execução específica do build.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/build-provenance"
+      ]
+    },
+    {
+      "id": "cosign-attest",
+      "front": "O que `cosign attest --predicate FILE --type TYPE IMAGE@DIGEST` faz?",
+      "back": "Empacota o predicado em uma declaração in-toto cujo sujeito é o digest, assina e a anexa à imagem no registry.",
+      "references": [
+        "https://github.com/sigstore/cosign/blob/main/doc/cosign_attest.md"
+      ]
+    },
+    {
+      "id": "cosign-attest-digest",
+      "front": "Por que atestar um digest e não uma tag?",
+      "back": "O sujeito é aquilo para que a referência resolve naquele momento. Se a tag mudou, a atestação descreve a imagem errada.",
+      "references": [
+        "https://github.com/sigstore/cosign/blob/main/doc/cosign_attest.md"
+      ]
+    },
+    {
+      "id": "cosign-types",
+      "front": "Quais predicateTypes os tipos spdxjson, cyclonedx e slsaprovenance1 do cosign produzem?",
+      "back": "`https://spdx.dev/Document`, `https://cyclonedx.org/bom` e `https://slsa.dev/provenance/v1`.",
+      "references": [
+        "https://github.com/sigstore/cosign/blob/main/doc/cosign_attest.md"
+      ]
+    },
+    {
+      "id": "cosign-default-type",
+      "front": "Qual tipo de predicado o cosign attest usa quando --type é omitido?",
+      "back": "`custom`, que corresponde a `https://cosign.sigstore.dev/attestation/v1`.",
+      "references": [
+        "https://github.com/sigstore/cosign/blob/main/doc/cosign_attest.md"
+      ]
+    },
+    {
+      "id": "cosign-verify-payload",
+      "front": "Como ler a declaração na saída do cosign verify-attestation?",
+      "back": "Encadeie em `jq '.payload | @base64d | fromjson'` e leia `.subject` e `.predicate`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "cosign-storage",
+      "front": "Onde o Cosign 2 e o Cosign 3 guardam atestações por padrão?",
+      "back": "O Cosign 3 usa o formato de bundle do Sigstore anexado como OCI referrers. O Cosign 2 usava uma tag `.att` derivada do digest e precisa de `--new-bundle-format` para encontrar referrers.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "cosign-download",
+      "front": "A saída de `cosign download attestation` é evidência?",
+      "back": "Não sozinha: ela obtém sem verificar. Use `cosign verify-attestation` com uma chave ou identidade fixada e compare o sujeito.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/attestation/"
+      ]
+    },
+    {
+      "id": "k8s-provenance",
+      "front": "Quais lançamentos do Kubernetes trazem proveniência SLSA assinada?",
+      "back": "Os lançamentos a partir da v1.38.0-beta.0, incluindo patches de minors mais antigos publicados desde então: `provenance.json` para binários e OCI referrers nas imagens.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "k8s-sbom",
+      "front": "Onde o SBOM de um lançamento do Kubernetes é publicado?",
+      "back": "Em `https://sbom.k8s.io/<version>/release`, com arquivos `.sha256`, `.sha512`, `.sig` e `.cert` para verificação.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "k8s-vsa",
+      "front": "O que é o resumo de verificação SLSA que o image promoter do Kubernetes publica?",
+      "back": "Uma atestação assinada que registra que o promoter verificou a proveniência de uma imagem e qual nível SLSA Build ele verificou.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "trace-record",
+      "front": "Quais valores pertencem a um registro de rastreamento do Pod até o build?",
+      "back": "Carga de trabalho e Pod, plataforma do nó, referência da imagem, digests completos do índice e do manifesto de plataforma, conferência dos sujeitos, builder.id, commit do código-fonte, gerador do SBOM, momento da verificação e decisão.",
+      "references": [
+        "https://slsa.dev/spec/v1.2/verifying-artifacts"
+      ]
+    },
+    {
+      "id": "full-digests",
+      "front": "Por que guardar digests completos nas evidências?",
+      "back": "Prefixos podem colidir e não podem ser verificados. Guarde o algoritmo e o valor hexadecimal completo.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md"
+      ]
+    },
+    {
+      "id": "exam-docs",
+      "front": "Qual documentação de ferramenta da cadeia de suprimentos está na lista permitida do CKS?",
+      "back": "A referência da CLI do bom. As documentações do Trivy e do Syft não estão na lista, então use o `--help` delas.",
+      "references": [
+        "https://docs.linuxfoundation.org/tc-docs/certification/certification-resources-allowed"
+      ]
+    }
+  ]
+}

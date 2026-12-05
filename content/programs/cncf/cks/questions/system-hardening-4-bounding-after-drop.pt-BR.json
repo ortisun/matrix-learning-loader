@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-4-bounding-after-drop",
+    "stem": "Um contêiner remove ALL as capabilities e roda como UID 1000. A imagem contém uma cópia setuid-root de um shell. allowPrivilegeEscalation não está definido. Por que o shell ainda assim não consegue carregar um módulo do kernel?",
+    "options": [
+      {
+        "id": "seccomp",
+        "text": "O seccomp Unconfined bloqueia init_module para todo processo que não é o PID 1 do contêiner"
+      },
+      {
+        "id": "bounding",
+        "text": "O conjunto limitante está vazio, então nem um programa setuid-root obtém CAP_SYS_MODULE"
+      },
+      {
+        "id": "nnp",
+        "text": "O no_new_privs é definido por padrão quando capabilities são removidas, então bits setuid são ignorados"
+      },
+      {
+        "id": "uid",
+        "text": "O UID 1000 é mapeado para nobody no host, então o kernel rejeita toda chamada privilegiada"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bounding",
+    "correct_feedback": "Remover ALL esvazia o conjunto limitante. Executar um binário setuid-root pode tornar o processo root, mas nenhuma capability fora do conjunto limitante pode ser obtida, então CAP_SYS_MODULE fica fora de alcance.",
+    "incorrect_feedback": "Unconfined significa nenhum filtro seccomp. Remover capabilities não define o no_new_privs; isso exige allowPrivilegeEscalation: false. Sem namespaces de usuário, o UID 1000 não é remapeado."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

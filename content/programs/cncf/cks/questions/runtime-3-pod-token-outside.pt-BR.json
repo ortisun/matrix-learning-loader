@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-3-pod-token-outside",
+    "stem": "Um evento de auditoria tem em `user.extra` `authentication.kubernetes.io/pod-name: [\"web-1\"]`, e `sourceIPs` termina com `198.51.100.77`. O IP do Pod web-1 é `10.244.2.17`. O que você conclui?",
+    "options": [
+      {
+        "id": "from-pod",
+        "text": "A requisição veio do web-1, porque pod-name indica de onde foi enviada"
+      },
+      {
+        "id": "stolen",
+        "text": "O token foi emitido para o web-1, mas usado de fora; ele foi copiado"
+      },
+      {
+        "id": "snat",
+        "text": "A requisição veio do web-1 após SNAT do nó para o endereço público"
+      },
+      {
+        "id": "forged",
+        "text": "O pod-name foi forjado pelo cliente, então o evento não tem valor"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stolen",
+    "correct_feedback": "`pod-name` registra a qual Pod o token foi vinculado na emissão, não de onde veio a requisição. Uma requisição de um endereço externo com um token vinculado a um Pod significa que o token saiu do Pod; por isso a contenção precisa cortar a identidade, e não só a rede do Pod.",
+    "incorrect_feedback": "Pod-name é uma propriedade do token, não da conexão. O tráfego de um Pod para o servidor de API dentro do cluster normalmente mantém o IP do Pod; alegar SNAT exige evidência, como a configuração de saída do nó. Os campos extra vêm das claims verificadas do token, que o cliente não consegue alterar sem quebrar a assinatura."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

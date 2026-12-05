@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-pager-shell-escape",
+    "stem": "The rule `ops ALL=(root) /usr/bin/journalctl -u kubelet` was meant to let ops read kubelet logs. A reviewer marks it as a root shell. Why?",
+    "options": [
+      {
+        "id": "unit",
+        "text": "The -u option lets ops read the logs of any unit, including sudo's own"
+      },
+      {
+        "id": "pager",
+        "text": "journalctl opens a pager running as root, and the pager can start a shell"
+      },
+      {
+        "id": "binary",
+        "text": "journalctl is setuid root, so the rule adds nothing that ops did not have"
+      },
+      {
+        "id": "env",
+        "text": "journalctl reads LD_PRELOAD from the caller, which sudo always passes through"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pager",
+    "correct_feedback": "Without `--no-pager`, journalctl pipes its output into a pager such as less, which runs as root and can execute commands. Write the rule with the exact arguments `--no-pager -u kubelet`, and prefer read-only access through log groups or central logging where possible.",
+    "incorrect_feedback": "The rule's arguments fix the unit to kubelet; reading other units would be a disclosure, not a shell. journalctl is not setuid. sudo's default env_reset removes variables such as LD_PRELOAD."
+  },
+  "references": [
+    "https://www.sudo.ws/docs/man/sudoers.man/"
+  ]
+}

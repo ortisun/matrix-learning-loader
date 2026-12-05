@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-replicas-split-by-node",
+    "stem": "A Deployment with three replicas uses a Localhost seccomp profile. One replica is Running; the other two show CreateContainerError with a message ending in 'no such file or directory'. All Pods were admitted. What is the most likely cause?",
+    "options": [
+      {
+        "id": "node-file",
+        "text": "The profile file exists only on the node running the healthy replica, and the scheduler placed the others elsewhere"
+      },
+      {
+        "id": "psa",
+        "text": "Pod Security Admission rejected two replicas because Localhost is not allowed at the Restricted level"
+      },
+      {
+        "id": "json",
+        "text": "The profile JSON is invalid, so the runtime rejects it on every node where a replica tries to start"
+      },
+      {
+        "id": "quota",
+        "text": "The namespace ResourceQuota allows one Pod, so the runtime refuses to create the other two containers"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-file",
+    "correct_feedback": "The runtime reads the Localhost file at container creation on the node the Pod landed on. The scheduler does not know which nodes have the file, so replicas on unprepared nodes fail with CreateContainerError while the one on the prepared node runs.",
+    "incorrect_feedback": "Restricted allows Localhost, and an admission rejection would leave no Pod at all. Invalid JSON would break every replica, including the running one. A quota rejection happens at the API server, before any container is created."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/node/seccomp/",
+    "https://kubernetes.io/docs/tutorials/security/seccomp/"
+  ]
+}

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 760" role="img" aria-labelledby="title desc">
+  <title id="title">Where kube-apiserver produces audit events and where they go</title>
+  <desc id="desc">A request passes authentication, the audit filter, impersonation, authorization, admission and storage. The audit filter evaluates the policy once and may emit RequestReceived. Failed authentication is recorded by a separate handler with status 401. Authorization adds decision and reason annotations, and denied requests are still audited. ResponseStarted is emitted for long-running requests, ResponseComplete at the end and Panic on a crash. Events go to the log backend, a rotated JSON Lines file written in blocking mode by default, and to the webhook backend, which sends batches to a collector.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="170" y="12" width="300" height="48" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="320" y="33" text-anchor="middle" font-weight="700">Client request</text>
+    <text x="320" y="51" text-anchor="middle" font-size="13" fill="#6b7280">kubectl, a Pod's token, a kubelet</text>
+    <path d="M320 60 L320 84" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="16" y="88" width="608" height="468" rx="12" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="32" y="112" font-weight="700" fill="#2f6fde">kube-apiserver handler chain</text>
+
+    <g fill="none" stroke="#6b7280" stroke-width="2">
+      <rect x="32" y="124" width="330" height="56" rx="8"/>
+      <rect x="32" y="196" width="330" height="56" rx="8" stroke="#2f6fde"/>
+      <rect x="32" y="268" width="330" height="56" rx="8"/>
+      <rect x="32" y="340" width="330" height="56" rx="8"/>
+      <rect x="32" y="412" width="330" height="56" rx="8"/>
+      <rect x="32" y="484" width="330" height="56" rx="8"/>
+    </g>
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M197 180 L197 192" marker-end="url(#arrow)"/>
+      <path d="M197 252 L197 264" marker-end="url(#arrow)"/>
+      <path d="M197 324 L197 336" marker-end="url(#arrow)"/>
+      <path d="M197 396 L197 408" marker-end="url(#arrow)"/>
+      <path d="M197 468 L197 480" marker-end="url(#arrow)"/>
+    </g>
+
+    <text x="46" y="148" font-weight="700">1 · Authentication</text>
+    <text x="46" y="168" font-size="13" fill="#6b7280">credential becomes user and groups</text>
+    <text x="46" y="220" font-weight="700">2 · Audit filter</text>
+    <text x="46" y="240" font-size="13" fill="#6b7280">policy evaluated once: level, omitStages</text>
+    <text x="46" y="292" font-weight="700">3 · Impersonation</text>
+    <text x="46" y="312" font-size="13" fill="#6b7280">Impersonate-* headers checked</text>
+    <text x="46" y="364" font-weight="700">4 · Authorization</text>
+    <text x="46" y="384" font-size="13" fill="#6b7280">Node, RBAC, webhook authorizers</text>
+    <text x="46" y="436" font-weight="700">5 · Admission</text>
+    <text x="46" y="456" font-size="13" fill="#6b7280">mutating, validating, Pod Security</text>
+    <text x="46" y="508" font-weight="700">6 · Storage and response</text>
+    <text x="46" y="528" font-size="13" fill="#6b7280">etcd read or write, body returned</text>
+
+    <g font-size="13">
+      <path d="M362 152 L380 152" stroke="#c2410c" stroke-width="2" fill="none"/>
+      <rect x="380" y="134" width="232" height="38" rx="6" fill="none" stroke="#c2410c" stroke-width="2"/>
+      <text x="392" y="158" fill="#c2410c">fails: 401, own audit handler</text>
+
+      <path d="M362 224 L380 224" stroke="#2f6fde" stroke-width="2" fill="none"/>
+      <rect x="380" y="206" width="232" height="38" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+      <text x="392" y="230" fill="#2f6fde">stage RequestReceived</text>
+
+      <path d="M362 296 L380 296" stroke="#6b7280" stroke-width="2" fill="none"/>
+      <rect x="380" y="278" width="232" height="38" rx="6" fill="none" stroke="#6b7280" stroke-width="2"/>
+      <text x="392" y="302">records impersonatedUser</text>
+
+      <path d="M362 368 L380 368" stroke="#6b7280" stroke-width="2" fill="none"/>
+      <rect x="380" y="350" width="232" height="38" rx="6" fill="none" stroke="#6b7280" stroke-width="2"/>
+      <text x="392" y="374">decision and reason; 403 kept</text>
+
+      <path d="M362 440 L380 440" stroke="#6b7280" stroke-width="2" fill="none"/>
+      <rect x="380" y="422" width="232" height="38" rx="6" fill="none" stroke="#6b7280" stroke-width="2"/>
+      <text x="392" y="446">admission annotations</text>
+
+      <path d="M362 512 L380 512" stroke="#2f6fde" stroke-width="2" fill="none"/>
+      <rect x="380" y="476" width="232" height="72" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+      <text x="392" y="496" fill="#2f6fde">ResponseStarted (watch, exec)</text>
+      <text x="392" y="516" fill="#2f6fde">ResponseComplete (status)</text>
+      <text x="392" y="536" fill="#c2410c">Panic (handler crashed)</text>
+    </g>
+
+    <path d="M200 556 L140 600" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M440 556 L500 600" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="320" y="584" text-anchor="middle" font-size="13" fill="#6b7280">events at the policy's level</text>
+
+    <rect x="16" y="604" width="296" height="140" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="32" y="630" font-weight="700">Log backend</text>
+    <text x="32" y="654" font-size="13" fill="#6b7280">--audit-log-path, JSON Lines file</text>
+    <text x="32" y="676" font-size="13" fill="#6b7280">rotated by maxsize, kept by</text>
+    <text x="32" y="696" font-size="13" fill="#6b7280">maxage and maxbackup</text>
+    <text x="32" y="722" font-size="13" fill="#0f8a6a">default mode: blocking</text>
+
+    <rect x="328" y="604" width="296" height="140" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="344" y="630" font-weight="700">Webhook backend</text>
+    <text x="344" y="654" font-size="13" fill="#6b7280">--audit-webhook-config-file</text>
+    <text x="344" y="676" font-size="13" fill="#6b7280">kubeconfig format, EventList POSTs</text>
+    <text x="344" y="696" font-size="13" fill="#6b7280">drops: apiserver_audit_error_total</text>
+    <text x="344" y="722" font-size="13" fill="#0f8a6a">default mode: batch</text>
+  </g>
+</svg>

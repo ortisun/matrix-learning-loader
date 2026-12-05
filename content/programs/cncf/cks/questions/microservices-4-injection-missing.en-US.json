@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-injection-missing",
+    "stem": "Namespace payments was labeled istio-injection=enabled yesterday. Today ledger went STRICT and some payments Pods fail to call it while others succeed. What do you check?",
+    "options": [
+      {
+        "id": "sa-token",
+        "text": "Whether the failing Pods mount a ServiceAccount token, since mTLS reads it at each connection"
+      },
+      {
+        "id": "restart",
+        "text": "Whether the failing Pods have an istio-proxy container; Pods created before the label have none"
+      },
+      {
+        "id": "label-value",
+        "text": "Whether the label value is true rather than enabled, since Istio reads only boolean values"
+      },
+      {
+        "id": "dns",
+        "text": "Whether CoreDNS returns the sidecar address for ledger-api, since STRICT servers need a new name"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restart",
+    "correct_feedback": "Injection happens at Pod creation through a mutating webhook. Pods that existed before the label keep running without a sidecar until restarted, and they cannot originate mTLS.",
+    "incorrect_feedback": "The documented value is enabled. The agent uses the token when it requests a certificate, not per connection, and injected Pods get it. STRICT does not change service names or DNS."
+  },
+  "references": [
+    "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/",
+    "https://istio.io/latest/docs/concepts/security/"
+  ]
+}

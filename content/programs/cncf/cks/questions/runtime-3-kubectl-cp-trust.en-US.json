@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-kubectl-cp-trust",
+    "stem": "Why do investigators avoid `kubectl cp` from a container they believe is compromised, even when the image contains `tar`?",
+    "options": [
+      {
+        "id": "slow",
+        "text": "It streams through the API server and is too slow for large layers"
+      },
+      {
+        "id": "alters-uid",
+        "text": "It changes file ownership inside the container during the copy"
+      },
+      {
+        "id": "no-audit",
+        "text": "It bypasses the audit log, so the collection leaves no record"
+      },
+      {
+        "id": "trusts-tar",
+        "text": "It runs the container's own `tar`, which an attacker may control"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "trusts-tar",
+    "correct_feedback": "`kubectl cp` executes `tar` in the target container and unpacks its output locally. A replaced `tar` can hide files or produce a malicious archive, and past kubectl CVEs involved crafted `tar` output writing outside the destination. Collect from the node instead.",
+    "incorrect_feedback": "Speed is a practical concern, not the trust problem. Copying out of a container reads files; ownership changes apply only to copies into a container. The underlying exec is an API request and is audited like any other."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/",
+    "https://www.rfc-editor.org/rfc/rfc3227"
+  ]
+}

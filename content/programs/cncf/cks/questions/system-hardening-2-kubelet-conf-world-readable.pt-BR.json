@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-kubelet-conf-world-readable",
+    "stem": "Um worker adicionado por um script personalizado tem um `/etc/kubernetes/kubelet.conf` que embute `client-certificate-data` e `client-key-data`. `stat -c '%a %U:%G'` imprime `644 root:root`. O que qualquer conta local pode fazer, e qual é a correção?",
+    "options": [
+      {
+        "id": "nothing",
+        "text": "Nada, porque o arquivo só aponta para o caminho de um certificado; mantenha o modo padrão"
+      },
+      {
+        "id": "admin",
+        "text": "Agir como cluster-admin, porque o kubelet.conf embute o certificado de admin; exclua o arquivo"
+      },
+      {
+        "id": "restart",
+        "text": "Reiniciar o kubelet com novas flags; torne o arquivo imutável com chattr +i"
+      },
+      {
+        "id": "node-identity",
+        "text": "Usar as credenciais do nó como system:node:<name>; definir o arquivo como 600 root:root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-identity",
+    "correct_feedback": "Com a chave embutida, ler o arquivo basta para se autenticar como o nó, e o autorizador Node permite que ele leia os Secrets e ConfigMaps dos Pods agendados ali. O kubeadm grava o kubelet.conf com 0600; restaure esse modo e verifique da mesma forma os arquivos PEM do kubelet em /var/lib/kubelet/pki.",
+    "incorrect_feedback": "Aqui o arquivo não é um simples ponteiro; ele carrega a chave privada. Ele guarda a identidade do nó, não a de cluster-admin, então excluí-lo só quebraria o kubelet. Ler um kubeconfig não permite que um usuário reinicie o kubelet, e chattr +i impede alterações, não leituras."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+  ]
+}

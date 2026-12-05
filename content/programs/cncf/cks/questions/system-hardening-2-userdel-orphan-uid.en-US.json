@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-userdel-orphan-uid",
+    "stem": "You delete a former employee with `userdel -r erin` (UID 1004). A month later a new account `frank` is created and receives UID 1004. What security problem can appear?",
+    "options": [
+      {
+        "id": "home",
+        "text": "Frank inherits erin's old home directory, because -r only archives it under /var"
+      },
+      {
+        "id": "files",
+        "text": "Frank owns every file outside erin's home that still carries UID 1004"
+      },
+      {
+        "id": "sudo",
+        "text": "Frank inherits erin's sudo rules, because sudoers entries are stored by UID"
+      },
+      {
+        "id": "ssh",
+        "text": "Frank can log in with erin's SSH key, because keys are bound to the UID"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "files",
+    "correct_feedback": "Ownership is stored as a number. `userdel -r` removes the home directory and mail spool, but files elsewhere keep UID 1004 and become owned by whoever gets that UID next. Find them first with `find / -xdev -user erin`, and afterwards with `find / -xdev -nouser`.",
+    "incorrect_feedback": "With -r the home directory is deleted, not archived. sudoers rules name users, groups or `#uid` entries; a name-based rule for erin no longer matches anyone. erin's authorized_keys file was in the deleted home directory."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/userdel.8.html",
+    "https://man7.org/linux/man-pages/man7/inode.7.html"
+  ]
+}

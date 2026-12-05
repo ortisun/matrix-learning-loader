@@ -1,0 +1,424 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-1",
+  "deck": "system-hardening-1-host-reduction",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Reduce and verify a node's host footprint",
+  "cards": [
+    {
+      "id": "minimal-os-principle",
+      "front": "What design principle do Bottlerocket, Flatcar, Talos and COS share?",
+      "back": "The node image is the unit of change: no package manager, a read-only or verified system partition, and whole-image updates, so every node built from an image has the same small footprint.",
+      "references": [
+        "https://github.com/bottlerocket-os/bottlerocket",
+        "https://docs.siderolabs.com/talos/latest/learn-more/philosophy"
+      ]
+    },
+    {
+      "id": "bottlerocket-access",
+      "front": "How do you get a shell on a Bottlerocket node?",
+      "back": "The host image has no shell or SSH. Enable the admin container, which is disabled by default; the control container, enabled by default, runs the SSM agent.",
+      "references": [
+        "https://github.com/bottlerocket-os/bottlerocket"
+      ]
+    },
+    {
+      "id": "bottlerocket-dmverity",
+      "front": "How does Bottlerocket protect its root filesystem?",
+      "back": "It is read-only and verified with dm-verity, so changes do not persist across a reboot; updates swap whole images between A/B partitions.",
+      "references": [
+        "https://github.com/bottlerocket-os/bottlerocket"
+      ]
+    },
+    {
+      "id": "talos-no-shell",
+      "front": "How is a Talos Linux node managed?",
+      "back": "Through an API, usually with talosctl, by applying a declarative machine configuration. Talos has no shell and no SSH and runs from a SquashFS image.",
+      "references": [
+        "https://docs.siderolabs.com/talos/latest/learn-more/philosophy"
+      ]
+    },
+    {
+      "id": "flatcar",
+      "front": "What are Flatcar Container Linux's key traits?",
+      "back": "Community successor of CoreOS Container Linux: read-only `/usr`, no package manager, A/B image updates, and provisioning with Ignition at first boot.",
+      "references": [
+        "https://www.flatcar.org/docs/latest/"
+      ]
+    },
+    {
+      "id": "cos",
+      "front": "What are the key traits of Container-Optimized OS?",
+      "back": "Google's ChromiumOS-based node image, default on GKE: read-only root filesystem, no package manager, verified boot, and a toolbox container for debugging tools.",
+      "references": [
+        "https://cloud.google.com/container-optimized-os/docs/concepts/features-and-benefits"
+      ]
+    },
+    {
+      "id": "apt-purge",
+      "front": "What is the difference between `apt remove` and `apt purge`?",
+      "back": "remove deletes the package's files but keeps its configuration files (state rc); purge deletes the configuration too.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apt/apt-get.8.en.html"
+      ]
+    },
+    {
+      "id": "apt-simulate",
+      "front": "How do you preview what an apt removal would do without changing anything?",
+      "back": "`apt-get -s purge PACKAGE` (simulate). It prints Purg or Remv lines for every package that would be affected.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apt/apt-get.8.en.html"
+      ]
+    },
+    {
+      "id": "autoremove",
+      "front": "What does `apt autoremove --purge` remove?",
+      "back": "Automatically installed packages that nothing depends on any more, together with their configuration files.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apt/apt-get.8.en.html"
+      ]
+    },
+    {
+      "id": "removed-list",
+      "front": "What do you do if apt says kubelet will be REMOVED along with the package you named?",
+      "back": "Answer no. The package is a dependency of the node agent; keep it, or choose a narrower control such as masking its service.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apt/apt-get.8.en.html"
+      ]
+    },
+    {
+      "id": "dnf-remove",
+      "front": "What else can `dnf remove PKG` remove with default settings?",
+      "back": "Dependencies that were installed only for PKG, because clean_requirements_on_remove is enabled by default. Read the transaction summary first.",
+      "references": [
+        "https://dnf.readthedocs.io/en/latest/command_ref.html"
+      ]
+    },
+    {
+      "id": "rpmsave",
+      "front": "What happens to a modified configuration file when an RPM package is removed?",
+      "back": "RPM keeps it with an `.rpmsave` suffix; RPM has no purge.",
+      "references": [
+        "https://rpm.org/docs/latest/man/rpm.8"
+      ]
+    },
+    {
+      "id": "remove-tools",
+      "front": "Which tool categories should not stay installed on a Kubernetes node?",
+      "back": "Compilers and build tools, debuggers and tracers, packet capture tools, scanners and relays such as nmap, nc and socat, and legacy remote-access servers and clients.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "debug-node",
+      "front": "What does `kubectl debug node/NODE -it --image=IMAGE` create?",
+      "back": "A Pod on that node in the host's network, PID and IPC namespaces, with the node's root filesystem mounted at `/host`. Tools come from the image, not the node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "debug-node-cleanup",
+      "front": "What happens to a node debugging Pod when you exit its shell?",
+      "back": "It stays in Completed state. Delete it with `kubectl delete pod NAME`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "debug-profiles",
+      "front": "Which kubectl debug profiles exist?",
+      "back": "legacy, general, baseline, restricted, netadmin and sysadmin. The docs say legacy is the default for now, plan to deprecate it, and recommend general.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-sysadmin",
+      "front": "Which kubectl debug profile makes the debugging Pod privileged?",
+      "back": "`--profile=sysadmin`. The default node debugging Pod is not privileged, so `chroot /host` fails without it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "stop-vs-disable",
+      "front": "What does `systemctl stop` change, and what does `systemctl disable` change?",
+      "back": "stop ends the running unit now but leaves boot links; disable removes boot links but does not stop the running unit.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "disable-now",
+      "front": "Which single command stops a service and keeps it from starting at boot?",
+      "back": "`systemctl disable --now UNIT`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "mask",
+      "front": "What does `systemctl mask UNIT` do?",
+      "back": "It links the unit file to `/dev/null` so the unit cannot be started at all: not at boot, by hand, as a dependency or by a socket. Add `--now` to stop it too.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "mask-error",
+      "front": "What error do you get when starting a masked unit?",
+      "back": "`Failed to start UNIT: Unit UNIT is masked.` Remove the mask with `systemctl unmask UNIT`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "mask-runtime",
+      "front": "What does `systemctl mask --runtime` change?",
+      "back": "The mask is placed under /run and lasts only until the next reboot.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "mask-or-purge",
+      "front": "When should you mask a service instead of purging its package?",
+      "back": "When you must keep the package (for a binary or library it ships) but its daemon must never run. Otherwise purge, so the code and its vulnerabilities leave the node.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "socket-pair",
+      "front": "How do you fully turn off a socket-activated service?",
+      "back": "Disable or mask both units: `systemctl disable --now foo.socket foo.service`. Disabling only the service leaves the socket listening.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html",
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "stop-warning",
+      "front": "What does systemctl warn about when you stop a socket-activated service?",
+      "back": "That the service can still be activated by the named triggering units, such as its .socket.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "handwritten-unit",
+      "front": "How do you remove a hand-written unit in /etc/systemd/system completely?",
+      "back": "`systemctl disable --now UNIT`, delete the unit file, then `systemctl daemon-reload` so systemd forgets it.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "no-unit-process",
+      "front": "A listener's process belongs to no unit. What must you do besides killing it?",
+      "back": "Delete its executable and remove what starts it: crontab entries, /etc/cron.d files, timers, rc.local or shell profile lines.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/crontab.5.html"
+      ]
+    },
+    {
+      "id": "kubepods-process",
+      "front": "A killed listener comes back at once and its cgroup path contains kubepods. Why?",
+      "back": "It is a container; the kubelet restarts it according to the Pod's restartPolicy. Fix the workload, not the process.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/cgroups.7.html"
+      ]
+    },
+    {
+      "id": "keep-services",
+      "front": "Name host services you must not disable on a Kubernetes node.",
+      "back": "kubelet, containerd or CRI-O, journald, udev, D-Bus, time synchronization, the host resolver, and storage or cloud agents your cluster uses.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/components/"
+      ]
+    },
+    {
+      "id": "chmod-us",
+      "front": "How do you remove a setuid bit from a file?",
+      "back": "`chmod u-s FILE` (and `chmod g-s FILE` for setgid). For packaged files, an upgrade restores the mode, so change the package or image instead.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/chmod.1.html"
+      ]
+    },
+    {
+      "id": "setuid-find",
+      "front": "Why is a setuid-root copy of find dangerous?",
+      "back": "Its `-exec` action runs commands with root's effective user ID, so anyone who can run it gets root.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/find.1.html"
+      ]
+    },
+    {
+      "id": "nosuid",
+      "front": "What does the `nosuid` mount option do?",
+      "back": "The kernel ignores setuid and setgid bits and file capabilities for programs on that filesystem.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/mount.8.html"
+      ]
+    },
+    {
+      "id": "no-new-privs",
+      "front": "What does `allowPrivilegeEscalation: false` do for a container?",
+      "back": "It sets no_new_privs on the container process, so setuid, setgid and file capabilities cannot raise its privileges. It does not protect host processes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://docs.kernel.org/userspace-api/no_new_privs.html"
+      ]
+    },
+    {
+      "id": "module-autoload",
+      "front": "How can an unprivileged container cause a kernel module to load?",
+      "back": "By creating a socket of a protocol whose module is not loaded; the kernel loads it on demand, exposing that module's bugs to the container.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/"
+      ]
+    },
+    {
+      "id": "k8s-blacklist-file",
+      "front": "Which file does the Kubernetes security guide use to block unwanted modules?",
+      "back": "A file such as `/etc/modprobe.d/kubernetes-blacklist.conf` with lines like `blacklist sctp`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/"
+      ]
+    },
+    {
+      "id": "blacklist-scope",
+      "front": "What does `blacklist MODULE` in modprobe.d block, and what not?",
+      "back": "It makes modprobe ignore the module's aliases for automatic loading. An explicit `modprobe MODULE` and loading as a dependency still work.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/modprobe.d.5.html"
+      ]
+    },
+    {
+      "id": "install-false",
+      "front": "How do you make every attempt to load a module fail through modprobe?",
+      "back": "Add `install MODULE /bin/false` in `/etc/modprobe.d/*.conf`; modprobe runs that command instead of inserting the module.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/modprobe.d.5.html"
+      ]
+    },
+    {
+      "id": "modprobe-r",
+      "front": "A blocked module is still in lsmod output. What do you run?",
+      "back": "`modprobe -r MODULE` to unload it (it fails while in use), or reboot. modprobe.d rules apply only to future loads.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/modprobe.8.html"
+      ]
+    },
+    {
+      "id": "modprobe-n",
+      "front": "How do you check what modprobe would do for a module without loading it?",
+      "back": "`modprobe -n -v MODULE`. With a block in place it prints the install command.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/modprobe.8.html"
+      ]
+    },
+    {
+      "id": "initramfs",
+      "front": "Why regenerate the initramfs after changing /etc/modprobe.d?",
+      "back": "Early boot loads modules from the initramfs, which has its own copy of the configuration. Use `update-initramfs -u` or `dracut -f`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/modprobe.8.html"
+      ]
+    },
+    {
+      "id": "modules-disabled",
+      "front": "What does `kernel.modules_disabled=1` do?",
+      "back": "No module can be loaded or unloaded afterwards, and the setting cannot be set back to 0 until reboot.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/sysctl/kernel.html"
+      ]
+    },
+    {
+      "id": "sctp-caution",
+      "front": "Why should you not block sctp on every node blindly?",
+      "back": "Kubernetes supports SCTP for Services, Pod ports and NetworkPolicy, and telecom workloads depend on it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "dccp-616",
+      "front": "Why might `modinfo dccp` find nothing on a current node?",
+      "back": "DCCP was removed from the mainline kernel in Linux 6.16; older kernels may still ship the module.",
+      "references": [
+        "https://en.wikipedia.org/wiki/Datagram_Congestion_Control_Protocol"
+      ]
+    },
+    {
+      "id": "lsm-module-request",
+      "front": "How can module loading for containers be denied more generically?",
+      "back": "With a Linux Security Module such as SELinux that denies the `module_request` permission to containers.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/"
+      ]
+    },
+    {
+      "id": "verify-checklist",
+      "front": "Which checks prove a service was removed for good?",
+      "back": "`systemctl is-active` and `is-enabled`, no socket or timer activating it, no listener in `ss`, the package absent in `dpkg -l` or `rpm -q`, and the same results after a reboot.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html",
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ready-limit",
+      "front": "Why is Node Ready not enough after removing host packages?",
+      "back": "It does not exercise helpers used only for volume mounts, image pulls or other events. Run the workload operations the removed software could affect.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/nodes/"
+      ]
+    },
+    {
+      "id": "firewall-vs-removal",
+      "front": "Why is a firewall rule not a substitute for removing a service?",
+      "back": "The code stays installed and patchable, reachable locally and through rule gaps. Filtering reduces reachability; removal reduces footprint.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "golden-image",
+      "front": "Why harden the node image instead of running nodes?",
+      "back": "New nodes come from the image or template, so hand fixes become drift. Bake removals into the image and roll nodes to it.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "canary-change",
+      "front": "Why change one class of footprint at a time on a canary node?",
+      "back": "So a failure points to its cause and the rollback is small.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "os-benchmark",
+      "front": "Which benchmark covers host services, modules and file permissions, as opposed to kube-bench?",
+      "back": "The CIS benchmark for the node's Linux distribution; tools such as OpenSCAP can evaluate it. kube-bench covers the CIS Kubernetes Benchmark.",
+      "references": [
+        "https://www.cisecurity.org/cis-benchmarks"
+      ]
+    },
+    {
+      "id": "exam-become-root",
+      "front": "What do you do first after you ssh to a node in a CKS task?",
+      "back": "Become root with `sudo -i`, so that `ss -p`, `lsof` and systemctl changes work, and remember to exit back to the base host afterwards.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    }
+  ]
+}

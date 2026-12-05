@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-1-immutable-root-persistence",
+    "stem": "An attacker gains root on a node and replaces /usr/bin/kubelet with a backdoored copy. Why is this attack much harder to make persistent on a node whose system partition is read-only and verified, such as Bottlerocket or Talos?",
+    "options": [
+      {
+        "id": "kubelet-signature",
+        "text": "The kubelet verifies its own signature at start and refuses to run if changed"
+      },
+      {
+        "id": "verified-image",
+        "text": "The system image is never modified in place, so a reboot restores it"
+      },
+      {
+        "id": "api-checksum",
+        "text": "The API server compares the kubelet binary's checksum at node registration"
+      },
+      {
+        "id": "selinux-label",
+        "text": "SELinux labels prevent root from writing any file under the /usr directory"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "verified-image",
+    "correct_feedback": "With dm-verity on Bottlerocket or a never-modified SquashFS image on Talos, changes to the system partition do not persist, and blocks that fail verification are rejected. Persistence is pushed into the small writable data partitions.",
+    "incorrect_feedback": "The kubelet does not check its own signature, the API server never sees the kubelet binary, and SELinux policies differ by system; none of them is the mechanism that defeats persistence here."
+  },
+  "references": [
+    "https://github.com/bottlerocket-os/bottlerocket",
+    "https://docs.siderolabs.com/talos/latest/learn-more/philosophy"
+  ]
+}

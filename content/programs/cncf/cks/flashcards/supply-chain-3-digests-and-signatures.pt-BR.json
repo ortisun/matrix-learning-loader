@@ -1,0 +1,372 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-3",
+  "deck": "supply-chain-3-digests-and-signatures",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Digests de imagem, cosign e aplicação de assinaturas",
+  "cards": [
+    {
+      "id": "reference-grammar",
+      "front": "Quais são as partes de uma referência de imagem completa?",
+      "back": "`[registry-host[:port]/]repository[:tag][@algorithm:digest]`, por exemplo `registry.example.com:5000/payments/api:v2.4.1@sha256:<64 hex>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "host-rule",
+      "front": "Quando o primeiro componente do nome de uma imagem é tratado como host de registry?",
+      "back": "Quando contém um ponto ou dois-pontos, ou é `localhost`. Caso contrário, a imagem vem do Docker Hub, então `acme/api` significa `docker.io/acme/api`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "short-name",
+      "front": "Para o que `image: busybox` se expande por padrão?",
+      "back": "`docker.io/library/busybox:latest`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "tag-and-digest",
+      "front": "Qual parte é usada no pull em `name:tag@sha256:<digest>`?",
+      "back": "Só o digest; a tag passa a ser apenas um rótulo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "tag-mutable",
+      "front": "Por que uma tag não é um identificador de segurança?",
+      "back": "Qualquer pessoa com permissão de push no repositório pode movê-la para outro conteúdo; um digest não muda.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "digest-what",
+      "front": "Do que um digest de repositório é o hash?",
+      "back": "Dos bytes do manifesto ou do índice de imagem. Como eles listam os digests da configuração e das camadas, o digest do topo fixa todo o conteúdo.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/descriptor.md"
+      ]
+    },
+    {
+      "id": "index-digest",
+      "front": "Como o digest de um índice de imagem se relaciona com os digests dos manifestos de plataforma?",
+      "back": "São valores diferentes. O índice lista o digest de cada filho, então fixar o índice fixa todos os filhos; um nó faz pull do filho da própria plataforma.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/image-index.md"
+      ]
+    },
+    {
+      "id": "image-id-vs-digest",
+      "front": "Qual é a diferença entre um image ID e um digest de repositório?",
+      "back": "O image ID (o IMAGE ID do crictl ou do docker) é o digest do blob de configuração, local ao runtime. O digest de repositório é o digest do manifesto que você fixa e assina.",
+      "references": [
+        "https://github.com/opencontainers/image-spec/blob/main/descriptor.md"
+      ]
+    },
+    {
+      "id": "imageid-status",
+      "front": "Qual campo do Pod mostra a imagem com que um contêiner de fato iniciou?",
+      "back": "`status.containerStatuses[*].imageID`, normalmente `name@sha256:<digest>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "pull-policy-defaults",
+      "front": "Qual `imagePullPolicy` o servidor de API define quando o campo é omitido?",
+      "back": "`Always` para a tag `:latest` ou sem tag; `IfNotPresent` para qualquer outra tag ou para um digest. O valor é definido na criação e não é atualizado depois.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "alwayspullimages",
+      "front": "Contra o que o plugin de admissão AlwaysPullImages protege?",
+      "back": "Contra a reutilização de imagens privadas em cache em um nó por Pods sem credenciais de pull. Ele força `imagePullPolicy: Always`; não verifica assinaturas nem registries.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "digest-cel",
+      "front": "Qual verificação CEL exige que toda imagem esteja fixada por digest SHA-256?",
+      "back": "`variables.images.all(i, i.matches('@sha256:[a-f0-9]{64}$'))`. Use `all`, não `exists`, e ancore com `$`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/cel/"
+      ]
+    },
+    {
+      "id": "set-image",
+      "front": "Qual comando kubectl fixa um contêiner de Deployment em um digest?",
+      "back": "`kubectl set image deployment/<name> <container>=<repo>@sha256:<digest>`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "crane-digest",
+      "front": "Como você lê o digest para o qual uma tag aponta no momento?",
+      "back": "`crane digest <repo>:<tag>` (ou `docker buildx imagetools inspect`, `skopeo inspect`); em um nó, `crictl images --digests` lista as imagens baixadas.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "digest-tradeoff",
+      "front": "Do que você abre mão ao fixar digests?",
+      "back": "Da adoção automática de imagens corrigidas sob a mesma tag; você precisa de automação que proponha novos digests e de varreduras que apontem os antigos.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "signature-binding",
+      "front": "O que uma assinatura de imagem do cosign vincula?",
+      "back": "Um payload que contém o digest do manifesto da imagem, assinado com uma chave privada; a verificação confere a claim do digest e a assinatura.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "signing-digest-unchanged",
+      "front": "Assinar uma imagem muda o digest dela?",
+      "back": "Não. A assinatura é armazenada como um artefato separado no registry, cujo subject é o digest da imagem.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/signing/signing_with_containers/"
+      ]
+    },
+    {
+      "id": "generate-key-pair",
+      "front": "O que o `cosign generate-key-pair` produz?",
+      "back": "`cosign.key` (chave privada criptografada com uma senha, `COSIGN_PASSWORD` para automação) e `cosign.pub` (chave pública para os verificadores).",
+      "references": [
+        "https://docs.sigstore.dev/cosign/key_management/signing_with_self-managed_keys/"
+      ]
+    },
+    {
+      "id": "key-in-k8s",
+      "front": "Como o cosign pode guardar um par de chaves gerado em um Secret do Kubernetes?",
+      "back": "`cosign generate-key-pair k8s://<namespace>/<secret-name>`.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/key_management/signing_with_self-managed_keys/"
+      ]
+    },
+    {
+      "id": "sign-with-key",
+      "front": "Qual comando assina uma imagem com uma chave local?",
+      "back": "`cosign sign --key cosign.key <repo>@sha256:<digest>`. Assine o digest; o cosign emite um aviso quando recebe uma tag.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/signing/signing_with_containers/"
+      ]
+    },
+    {
+      "id": "verify-with-key",
+      "front": "Qual comando verifica a assinatura de uma imagem com uma chave pública?",
+      "back": "`cosign verify --key cosign.pub <repo>@sha256:<digest>`; um status de saída diferente de zero significa rejeição.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "keyless-flags",
+      "front": "Quais duas coisas o `cosign verify` precisa receber para uma assinatura keyless?",
+      "back": "A identidade esperada (`--certificate-identity` ou `--certificate-identity-regexp`) e o emissor OIDC (`--certificate-oidc-issuer` ou `--certificate-oidc-issuer-regexp`). O cosign recusa a verificação sem os dois.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "github-identity",
+      "front": "Qual identidade e qual emissor uma assinatura keyless do GitHub Actions carrega?",
+      "back": "Identidade `https://github.com/<owner>/<repo>/.github/workflows/<file>@<ref>`, emissor `https://token.actions.githubusercontent.com`.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "k8s-image-identity",
+      "front": "Qual identidade assina as imagens do plano de controle do Kubernetes em registry.k8s.io?",
+      "back": "`krel-trust@k8s-releng-prod.iam.gserviceaccount.com` com o emissor `https://accounts.google.com` (os binários usam `krel-staging`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "regexp-unanchored",
+      "front": "Por que `--certificate-identity-regexp` precisa ser ancorada?",
+      "back": "O cosign usa o `MatchString` do Go, que encontra o padrão em qualquer ponto da string. Sem `^...$` e sem escapar os pontos, forks ou outros workflows podem corresponder.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "check-claims",
+      "front": "O que `--check-claims=false` desativa no `cosign verify`?",
+      "back": "A verificação de que o digest do payload assinado é igual ao digest da imagem verificada. Nunca a desative para assinaturas de imagens.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "keyless-not-keyless",
+      "front": "Por que a assinatura keyless não é, de fato, sem chaves?",
+      "back": "Uma chave nova assina uma única vez; o Fulcio emite um certificado de vida curta que a vincula a uma identidade OIDC, e o Rekor registra o evento. A confiança passa de um segredo armazenado para uma identidade.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "rekor-public",
+      "front": "Que consequência de privacidade o envio padrão do cosign ao log de transparência tem para imagens privadas?",
+      "back": "O digest da imagem e os metadados da assinatura ficam registrados no log público do Rekor. Use uma implantação privada do Sigstore ou uma configuração de assinatura sem log se isso for inaceitável.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/signing/signing_with_containers/"
+      ]
+    },
+    {
+      "id": "oci-referrers",
+      "front": "Onde o cosign 3 armazena as assinaturas de imagens?",
+      "back": "Como bundles do Sigstore anexados ao digest da imagem como referrers do OCI 1.1; o cosign mais antigo usava tags `sha256-<hex>.sig`. `cosign tree <image>` lista essas assinaturas.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/signing/signing_with_containers/"
+      ]
+    },
+    {
+      "id": "recursive",
+      "front": "O que `cosign sign --recursive` acrescenta para uma imagem multiplataforma?",
+      "back": "Ele assina o índice de imagem e cada manifesto de plataforma, então verificadores que conferem o digest de um filho também encontram uma assinatura.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/signing/signing_with_containers/"
+      ]
+    },
+    {
+      "id": "error-no-signatures",
+      "front": "O que o `no signatures found` do cosign costuma significar?",
+      "back": "Nada está anexado àquele digest exato em um formato que o verificador lê: sem assinatura, assinada só no índice, ou formatos incompatíveis entre signer e verificador.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "error-identity",
+      "front": "O que significa `none of the expected identities matched what was in the certificate`?",
+      "back": "A assinatura é criptograficamente válida, mas foi feita por uma identidade ou um emissor diferente do que a política espera.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "verify-attestation",
+      "front": "Qual comando do cosign verifica uma atestação assinada de proveniência ou de SBOM em uma imagem?",
+      "back": "`cosign verify-attestation --type <type> <image>` com as mesmas flags de chave ou de identidade; depois, avalie o predicado devolvido.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "kyverno-verifyimages",
+      "front": "O que uma regra `verifyImages` do Kyverno especifica?",
+      "back": "Padrões em `imageReferences`, `attestors` (chaves, ou subject e emissor keyless), `failureAction`, e `mutateDigest`, `verifyDigest` e `required`, todos `true` por padrão.",
+      "references": [
+        "https://kyverno.io/docs/policy-types/image-validating-policy/"
+      ]
+    },
+    {
+      "id": "kyverno-mutatedigest",
+      "front": "O que o `mutateDigest: true` do Kyverno faz?",
+      "back": "Reescreve a tag da imagem no Pod admitido para o digest que foi verificado, de modo que o kubelet execute exatamente o conteúdo verificado.",
+      "references": [
+        "https://kyverno.io/docs/policy-types/image-validating-policy/"
+      ]
+    },
+    {
+      "id": "kyverno-ivp",
+      "front": "Qual recurso do Kyverno 1.20 verifica assinaturas de imagens com CEL?",
+      "back": "`ImageValidatingPolicy` (`policies.kyverno.io/v1`), com `matchImageReferences`, `attestors` nomeados e validações que chamam `verifyImageSignatures(image, [attestors.<name>])`.",
+      "references": [
+        "https://kyverno.io/docs/policy-types/image-validating-policy/"
+      ]
+    },
+    {
+      "id": "pc-optin",
+      "front": "Onde o Sigstore policy-controller aplica as políticas por padrão?",
+      "back": "Só em namespaces com o rótulo `policy.sigstore.dev/include=true`.",
+      "references": [
+        "https://docs.sigstore.dev/policy-controller/overview/"
+      ]
+    },
+    {
+      "id": "pc-cip",
+      "front": "O que uma ClusterImagePolicy do policy-controller contém?",
+      "back": "Globs em `spec.images` e `spec.authorities` (`key`, `keyless` com identidades, ou `static`); kind `ClusterImagePolicy`, API `policy.sigstore.dev/v1beta1`.",
+      "references": [
+        "https://docs.sigstore.dev/policy-controller/overview/"
+      ]
+    },
+    {
+      "id": "pc-no-match",
+      "front": "O que o policy-controller faz com uma imagem que não corresponde a nenhuma ClusterImagePolicy?",
+      "back": "Rejeita por padrão; `no-match-policy` no ConfigMap `config-policy-controller` pode ser definido como `warn` ou `allow`.",
+      "references": [
+        "https://docs.sigstore.dev/policy-controller/overview/"
+      ]
+    },
+    {
+      "id": "pc-combination",
+      "front": "Como o policy-controller combina várias políticas e authorities correspondentes?",
+      "back": "Todas as ClusterImagePolicies correspondentes precisam passar (E); dentro de uma política, basta uma authority aprovada (OU).",
+      "references": [
+        "https://docs.sigstore.dev/policy-controller/overview/"
+      ]
+    },
+    {
+      "id": "pc-mode",
+      "front": "Como adotar uma ClusterImagePolicy do policy-controller sem bloquear nada?",
+      "back": "Defina `spec.mode: warn`; imagens não conformes são admitidas com um aviso. O modo padrão é `enforce`.",
+      "references": [
+        "https://docs.sigstore.dev/policy-controller/overview/"
+      ]
+    },
+    {
+      "id": "cel-cannot-verify",
+      "front": "Por que uma ValidatingAdmissionPolicy não consegue verificar assinaturas de imagens?",
+      "back": "O CEL roda dentro do servidor de API sobre o objeto da requisição e não consegue buscar assinaturas ou chaves em um registry; use um webhook verificador.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "dry-run-server",
+      "front": "Como testar uma política de admissão sem criar objetos?",
+      "back": "`kubectl run <name> --image=<image> --dry-run=server`: a requisição passa pela admissão, inclusive por webhooks sem efeitos colaterais, mas nada é armazenado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "running-inventory",
+      "front": "Por que você precisa inventariar os Pods em execução ao ativar uma política de imagens?",
+      "back": "A admissão só avalia requisições de criação e atualização; Pods admitidos antes continuam rodando até serem recriados.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "static-pods",
+      "front": "Por que a admissão não consegue deter um Pod estático com uma imagem não confiável?",
+      "back": "O kubelet roda Pods estáticos a partir de arquivos de manifesto locais; rejeitar o Pod espelho na API não interrompe o contêiner no nó.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    }
+  ]
+}

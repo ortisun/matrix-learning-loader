@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "host-identity-scope",
+    "stem": "In a fictional Linux host review, report-svc reads its group-readable configuration and writes its private state directory. The same process cannot modify the configuration, read another service's files or administer units. Its actual IDs, supplementary groups and empty capability sets match the approved snapshot. A named operator has separate authorization for one maintenance action. Which conclusion is supported?",
+    "options": [
+      {
+        "id": "scoped-host-evidence",
+        "text": "The evidence supports the stated operations and denials for that service revision only; maintenance authorization and Kubernetes API access need their own review."
+      },
+      {
+        "id": "rbac-controls-host-files",
+        "text": "A Kubernetes RoleBinding with only read-only API verbs is what prevents report-svc from writing the host configuration file, whatever the Linux owners and groups say."
+      },
+      {
+        "id": "nonroot-is-complete-proof",
+        "text": "The nonzero UID alone proves least privilege, so the runtime groups, capabilities and the operator's delegated maintenance permission need no further review."
+      },
+      {
+        "id": "nonewprivileges-removes-existing",
+        "text": "NoNewPrivileges= removes all existing privileges and file access, so on its own it proves the service cannot affect any privileged resource on the host."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "scoped-host-evidence",
+    "correct_feedback": "The positive and denied operations are bound to the actual service credentials and an exact configuration revision. Linux file access, capabilities, host maintenance authorization and Kubernetes RBAC have distinct scopes. The evidence supports the stated boundary, not a claim about every host resource.",
+    "incorrect_feedback": "Separate the permission domains. Kubernetes RBAC governs API requests, not host mode bits. A nonzero UID does not describe supplementary groups, capabilities or delegated authority. NoNewPrivileges= limits gaining privileges through program execution; it does not remove existing access. Use the scoped positive and negative evidence."
+  },
+  "references": [
+    "https://docs.kernel.org/security/credentials.html",
+    "https://docs.kernel.org/userspace-api/no_new_privs.html",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-token-exfiltrated",
+    "stem": "Audit events show the token bound to Pod web-1 being used from `198.51.100.77`, an address outside the cluster. You already applied a deny-all quarantine NetworkPolicy to web-1. What stops the attacker's use of that token while you keep the Pod?",
+    "options": [
+      {
+        "id": "rbac",
+        "text": "Remove the RBAC bindings that grant the ServiceAccount its permissions"
+      },
+      {
+        "id": "netpol-enough",
+        "text": "Nothing more; the NetworkPolicy also covers requests made with its token"
+      },
+      {
+        "id": "automount",
+        "text": "Set `automountServiceAccountToken: false` on the ServiceAccount"
+      },
+      {
+        "id": "restart",
+        "text": "Restart the container so the kubelet mounts a new projected token"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rbac",
+    "correct_feedback": "A NetworkPolicy filters the Pod's traffic, not requests from elsewhere that carry its token. Removing the bindings means the token authenticates but is authorized for nothing, wherever it is used. Deleting the Pod later invalidates the token itself.",
+    "incorrect_feedback": "The API server authorizes the identity, not the network path. Disabling automounting affects new Pods and does not revoke a copied token. A container restart does not invalidate the old token, which stays valid while the Pod exists."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

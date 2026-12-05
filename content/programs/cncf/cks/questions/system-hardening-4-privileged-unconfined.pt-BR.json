@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-4-privileged-unconfined",
+    "stem": "Um contêiner define seccompProfile do tipo RuntimeDefault, mas grep Seccomp /proc/1/status dentro dele imprime Seccomp: 0. O securityContext dele também contém privileged: true. O que explica a saída?",
+    "options": [
+      {
+        "id": "kernel",
+        "text": "O kernel do nó foi compilado sem seccomp, então o runtime pulou o filtro em silêncio"
+      },
+      {
+        "id": "pid1",
+        "text": "O PID 1 é o processo pause do sandbox do Pod, que nunca recebe o filtro do contêiner"
+      },
+      {
+        "id": "caps",
+        "text": "O contêiner mantém CAP_SYS_ADMIN, o que permite ao kernel esconder o filtro do /proc"
+      },
+      {
+        "id": "privileged",
+        "text": "Contêineres privilegiados sempre rodam Unconfined, seja qual for o perfil do manifesto"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "privileged",
+    "correct_feedback": "O Kubernetes documenta que um perfil seccomp não pode ser aplicado a um contêiner privilegiado; esses contêineres rodam como Unconfined, então o processo informa Seccomp: 0.",
+    "incorrect_feedback": "Um kernel sem suporte a seccomp afetaria todos os contêineres e normalmente falha de forma visível. Dentro de um contêiner, /proc/1 é o primeiro processo do próprio contêiner, não o processo pause do sandbox. Capabilities não escondem o campo seccomp no /proc."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/node/seccomp/",
+    "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+  ]
+}

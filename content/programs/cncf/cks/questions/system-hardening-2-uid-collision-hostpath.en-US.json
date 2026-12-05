@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-uid-collision-hostpath",
+    "stem": "A container runs as UID 1000 without a user namespace and mounts `/home` with `hostPath`. The node's cloud user `ubuntu` has UID 1000. What can the container do?",
+    "options": [
+      {
+        "id": "ubuntu",
+        "text": "Change ubuntu's files, such as ~/.ssh/authorized_keys, as host UID 1000"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing to ubuntu's files, because the container's user is called app"
+      },
+      {
+        "id": "read",
+        "text": "Read ubuntu's files only, because hostPath mounts are read-only by default"
+      },
+      {
+        "id": "root",
+        "text": "Act as root on /home, because hostPath always maps the container to UID 0"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ubuntu",
+    "correct_feedback": "Without a user namespace, container UIDs are host UIDs. The names come from different /etc/passwd files, but the kernel compares numbers, so the container owns everything ubuntu owns on the mounted path, including SSH keys. Use UIDs no host account uses, avoid hostPath, or set hostUsers: false.",
+    "incorrect_feedback": "The name inside the image does not matter to the kernel. hostPath is read-write unless readOnly is set. hostPath does not change the process UID."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+    "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath"
+  ]
+}

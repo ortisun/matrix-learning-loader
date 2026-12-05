@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-5-jq-rank-readers",
+    "stem": "Qual pipeline classifica as identidades que leram ou alteraram Secrets com sucesso, das mais ativas para as menos ativas?",
+    "options": [
+      {
+        "id": "b",
+        "text": "jq -r 'select(.kind==\"Secret\" and .responseStatus.code<300) | .user.username' audit.log | sort | uniq -c | sort -rn"
+      },
+      {
+        "id": "c",
+        "text": "jq -r 'select(.objectRef.resource==\"secrets\" and .responseStatus.code<300) | .userAgent' audit.log | sort | uniq -c | sort -rn"
+      },
+      {
+        "id": "d",
+        "text": "jq -r 'select(.objectRef.resource==\"secret\" and .responseStatus.code==200) | .user.username' audit.log | sort -rn"
+      },
+      {
+        "id": "a",
+        "text": "jq -r 'select(.objectRef.resource==\"secrets\" and .responseStatus.code<300) | .user.username' audit.log | sort | uniq -c | sort -rn"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "objectRef.resource contém o nome do recurso no plural, um status abaixo de 300 mantém as leituras e escritas bem-sucedidas, e sort | uniq -c | sort -rn conta e classifica os nomes de usuário.",
+    "incorrect_feedback": "Todo evento de auditoria tem kind Event, nunca Secret. userAgent é informado pelo cliente e não identifica quem chamou. O singular secret nunca corresponde, e sort sem uniq -c não conta."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

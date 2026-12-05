@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-4-dr-disable-503",
+    "stem": "Depois que o namespace ledger passou para STRICT, os chamadores do ledger-api que estão na malha recebem respostas 503. Os outros serviços do namespace funcionam. Qual é a causa mais provável?",
+    "options": [
+      {
+        "id": "probe",
+        "text": "As probes HTTP de readiness agora falham com STRICT"
+      },
+      {
+        "id": "dr-disable",
+        "text": "Uma DestinationRule do ledger-api define trafficPolicy.tls.mode: DISABLE"
+      },
+      {
+        "id": "sa",
+        "text": "Falta à ServiceAccount do ledger-api uma RoleBinding que lhe permita receber requisições mTLS"
+      },
+      {
+        "id": "cilium",
+        "text": "O WireGuard do Cilium descarta tráfego TLS porque não consegue criptografar um fluxo já criptografado"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dr-disable",
+    "correct_feedback": "Uma DestinationRule com tls.mode DISABLE faz os proxies clientes enviarem texto claro, que um servidor STRICT recusa. Remova o bloco tls ou use ISTIO_MUTUAL.",
+    "incorrect_feedback": "O mTLS da malha não depende de associações RBAC. O WireGuard criptografa pacotes TLS como quaisquer outros. O Istio reescreve as probes HTTP por padrão, de modo que elas continuam funcionando com STRICT."
+  },
+  "references": [
+    "https://istio.io/latest/docs/reference/config/networking/destination-rule/",
+    "https://istio.io/latest/docs/ops/diagnostic-tools/istioctl-describe/"
+  ]
+}

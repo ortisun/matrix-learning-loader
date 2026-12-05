@@ -1,0 +1,463 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "deck": "runtime-5-audit-policy-and-backends",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Política de auditoria do Kubernetes: etapas, níveis e backends",
+  "cards": [
+    {
+      "id": "stage-request-received",
+      "front": "Quando a etapa de auditoria RequestReceived é gerada?",
+      "back": "Assim que o manipulador de auditoria recebe a requisição, antes de repassá-la ao resto da cadeia de manipuladores. Ela ainda não traz nenhum resultado.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "stage-response-started",
+      "front": "Quais requisições produzem um evento de auditoria ResponseStarted?",
+      "back": "Somente requisições de longa duração, como `watch`, depois que os cabeçalhos da resposta são enviados e antes de o corpo estar completo.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "stage-response-complete",
+      "front": "Quando a etapa de auditoria ResponseComplete é gerada?",
+      "back": "Quando o corpo da resposta está completo e nenhum outro byte será enviado. É o evento final normal e traz o status da resposta.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "stage-panic",
+      "front": "O que um evento de auditoria na etapa Panic indica?",
+      "back": "O tratamento daquela requisição gerou um panic dentro do servidor de API: um bug no servidor ou uma entrada que derrubou um manipulador.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "get-events-default",
+      "front": "Quantos eventos um `get` comum produz em Metadata quando nenhuma etapa é omitida?",
+      "back": "Dois: RequestReceived e ResponseComplete, com o mesmo auditID.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "omit-request-received",
+      "front": "Por que a maioria das políticas de auditoria define `omitStages: [\"RequestReceived\"]`?",
+      "back": "Remove um dos dois eventos de cada requisição comum e reduz o volume pela metade, enquanto ResponseComplete continua registrando a requisição e o resultado.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "omitstages-union",
+      "front": "Como o `omitStages` da política inteira e o de cada regra se combinam?",
+      "back": "São unidos: uma regra pode omitir mais etapas, mas não consegue trazer de volta uma etapa omitida no topo da política.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "level-none",
+      "front": "O que o nível de auditoria None faz?",
+      "back": "Nenhum evento é gerado para as requisições que correspondem à regra.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "level-metadata",
+      "front": "O que o nível de auditoria Metadata registra?",
+      "back": "Metadados da requisição, como usuário, grupos, IPs de origem, verbo, URI, objectRef, status da resposta, horários e anotações de auditoria, mas nenhum corpo da requisição ou da resposta.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "level-request",
+      "front": "O que o nível de auditoria Request acrescenta a Metadata?",
+      "back": "O corpo da requisição, em `requestObject`. Ele não se aplica a requisições sem recurso.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "level-requestresponse",
+      "front": "O que o nível de auditoria RequestResponse acrescenta a Request?",
+      "back": "O corpo da resposta, em `responseObject`. Como Request, ele não se aplica a requisições sem recurso.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "request-body-as-sent",
+      "front": "O `requestObject` é o objeto como foi armazenado depois dos valores padrão e da admissão?",
+      "back": "Não. Ele é registrado como foi enviado, antes de conversão, valores padrão, admissão ou merge; em um patch, é o documento de patch.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "policy-flag",
+      "front": "Qual flag do kube-apiserver carrega a política de auditoria e o que acontece sem ela?",
+      "back": "`--audit-policy-file`. Se ela for omitida, nenhum evento de auditoria é gerado para nenhum backend.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "policy-kind",
+      "front": "Quais apiVersion e kind um arquivo de política de auditoria usa?",
+      "back": "`apiVersion: audit.k8s.io/v1` e `kind: Policy`. O kube-apiserver o lê do disco; ele não é aplicado com kubectl.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "policy-zero-rules",
+      "front": "Uma política de auditoria com `rules: []` é válida?",
+      "back": "Não. O campo rules é obrigatório e uma política sem regras é ilegal, então o servidor de API não consegue carregá-la.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "first-match",
+      "front": "Como o kube-apiserver escolhe o nível quando várias regras de auditoria correspondem a uma requisição?",
+      "back": "Ele avalia as regras em ordem e a primeira regra que corresponde define o nível; as regras seguintes não são consultadas.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "no-match",
+      "front": "Qual nível se aplica a uma requisição que não corresponde a nenhuma regra de auditoria?",
+      "back": "None: nenhum evento. Acrescente no fim uma regra genérica, como `- level: Metadata`, para registrar todo o resto.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "intersection",
+      "front": "Dentro de uma regra de auditoria, como users, verbs, resources e namespaces se combinam?",
+      "back": "Como uma interseção: todo campo definido precisa corresponder. Os valores dentro de um mesmo campo são alternativas.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "empty-field",
+      "front": "A que corresponde um campo seletor vazio ou omitido em uma regra de auditoria?",
+      "back": "A tudo naquela dimensão: todo usuário, verbo, namespace ou recurso.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "group-empty",
+      "front": "Em uma entrada resources de uma regra de auditoria, o que significa `group: \"\"` (ou nenhum group)?",
+      "back": "O grupo principal da API: pods, secrets, configmaps, serviceaccounts, nodes, namespaces. Deployments precisam de `group: \"apps\"`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "pods-vs-subresources",
+      "front": "`resources: [\"pods\"]` em uma regra de auditoria corresponde a `pods/exec` ou `pods/log`?",
+      "back": "Não. Um recurso simples corresponde apenas ao objeto. Nomeie o sub-recurso, como `pods/exec`, ou use `pods/*`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "star-scale",
+      "front": "A que `*/scale` corresponde na lista resources de uma regra de auditoria?",
+      "back": "Ao sub-recurso scale de qualquer recurso no grupo da entrada.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "resource-names",
+      "front": "O que `resourceNames` exige em uma entrada resources de uma regra de auditoria?",
+      "back": "Que `resources` também esteja definido. Ele restringe a correspondência às instâncias nomeadas do objeto.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "namespaces-empty-string",
+      "front": "Como fazer uma regra de auditoria com lista namespaces corresponder a recursos de escopo de cluster?",
+      "back": "Inclua a string vazia `\"\"`, que corresponde a recursos sem namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "nonresource-wildcard",
+      "front": "Onde o `*` pode aparecer em `nonResourceURLs` de uma regra de auditoria?",
+      "back": "Somente como último caractere do caminho, como em `/healthz*`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "resource-vs-nonresource",
+      "front": "Uma regra que lista `resources` ou `namespaces` pode corresponder a `/healthz`?",
+      "back": "Não. Regras com resources ou namespaces só correspondem a requisições de recurso; regras com nonResourceURLs só correspondem a requisições sem recurso.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "verb-only-rule",
+      "front": "A quais requisições corresponde uma regra de auditoria que tem apenas `verbs: [\"get\"]`?",
+      "back": "A todo get, incluindo GETs sem recurso, como `/version`, porque nenhum campo a restringe a requisições de recurso.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "users-authenticated",
+      "front": "Os campos `users` e `userGroups` da política de auditoria correspondem à identidade personificada ou à autenticada?",
+      "back": "À autenticada. A política é avaliada depois da autenticação e antes da personificação.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "sa-group",
+      "front": "Qual valor de userGroups corresponde a todas as ServiceAccounts do namespace payments?",
+      "back": "`system:serviceaccounts:payments`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "omit-managed-fields",
+      "front": "O que `omitManagedFields: true` remove dos eventos de auditoria?",
+      "back": "Apenas `metadata.managedFields` dos corpos da requisição e da resposta. Não é redação: data e anotações continuam lá.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "lenient-decoding",
+      "front": "O que acontece se uma política de auditoria contém um campo desconhecido, como `resource:`?",
+      "back": "A decodificação estrita falha, o servidor de API emite um aviso e recorre à decodificação tolerante, descartando o campo desconhecido. A regra pode então corresponder a muito mais do que o pretendido.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "policy-reload",
+      "front": "O kube-apiserver recarrega a política de auditoria quando o arquivo muda?",
+      "back": "Não. Ele a lê na inicialização. Depois de uma mudança só na política, reinicie o servidor de API, por exemplo tirando o manifesto do diretório e devolvendo-o.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "log-path",
+      "front": "O que `--audit-log-path` faz e o que `-` significa?",
+      "back": "Habilita o backend de log e define o arquivo a gravar. `-` envia os eventos para a saída padrão.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "log-format",
+      "front": "Qual é o `--audit-log-format` padrão?",
+      "back": "`json`, um evento por linha (JSON Lines). A alternativa é `legacy`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "maxage",
+      "front": "O que `--audit-log-maxage` controla e qual é o padrão na v1.37?",
+      "back": "Os dias de retenção dos arquivos rotacionados, com base no horário no nome deles; 0 desativa a remoção por idade. Padrão 366.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "maxbackup",
+      "front": "O que `--audit-log-maxbackup` controla e qual é o padrão na v1.37?",
+      "back": "O número de arquivos rotacionados mantidos; 0 significa sem limite. Padrão 100.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "maxsize",
+      "front": "O que `--audit-log-maxsize` controla e qual é o padrão na v1.37?",
+      "back": "O tamanho em megabytes em que o arquivo ativo é rotacionado; 0 desativa a rotação. Padrão 100.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "log-mode",
+      "front": "Qual é o `--audit-log-mode` padrão e o que ele implica?",
+      "back": "`blocking`: o servidor de API espera cada evento ser processado antes de responder, então discos lentos deixam as requisições lentas.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "blocking-strict",
+      "front": "O que o modo de auditoria `blocking-strict` acrescenta ao `blocking`?",
+      "back": "Se o registro falhar na etapa RequestReceived, a requisição inteira ao kube-apiserver falha.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "mount-policy",
+      "front": "Como o arquivo de política de auditoria deve ser montado no Pod estático do kube-apiserver?",
+      "back": "Um volume hostPath (type File) e um volumeMount no caminho passado a `--audit-policy-file`, somente leitura.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath"
+      ]
+    },
+    {
+      "id": "mount-log-dir",
+      "front": "Por que montar o diretório do log de auditoria, gravável, em vez do arquivo de log?",
+      "back": "A rotação renomeia o arquivo e cria novos ao lado dele; eles precisam ser gravados no diretório do host.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "hostpath-file",
+      "front": "O que acontece se o volume da política de auditoria usa `hostPath.type: File` e o arquivo não existe no nó?",
+      "back": "A verificação de tipo do hostPath no kubelet falha e o Pod do servidor de API não é iniciado; o journal do kubelet mostra o erro.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath"
+      ]
+    },
+    {
+      "id": "backup-location",
+      "front": "Onde guardar um backup do kube-apiserver.yaml enquanto você o edita?",
+      "back": "Fora de `/etc/kubernetes/manifests/`, porque o kubelet pode executar qualquer manifesto encontrado nesse diretório.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "kubeadm-persist",
+      "front": "Em um cluster kubeadm, onde ficam as flags e as montagens de auditoria para que as atualizações as preservem?",
+      "back": "Em `apiServer.extraArgs` e `apiServer.extraVolumes` da ClusterConfiguration.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "webhook-flag",
+      "front": "Qual flag configura o backend de webhook de auditoria e em qual formato?",
+      "back": "`--audit-webhook-config-file`, um arquivo no formato kubeconfig com a URL do servidor do coletor, a CA e as credenciais de cliente.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "webhook-mode",
+      "front": "Qual é o `--audit-webhook-mode` padrão?",
+      "back": "`batch`: os eventos são armazenados em buffer e enviados de forma assíncrona; o buffer descarta eventos quando transborda.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "webhook-batch-defaults",
+      "front": "Quais são os padrões de lote do webhook para tamanho do buffer, tamanho do lote e espera máxima?",
+      "back": "Um buffer de 10000 eventos, lotes de até 400 eventos e espera máxima de 30 segundos.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "webhook-backoff",
+      "front": "O que `--audit-webhook-initial-backoff` define e qual é o padrão?",
+      "back": "A espera antes de repetir a primeira requisição de webhook que falhou, 10s; as novas tentativas seguintes aumentam a espera exponencialmente.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "webhook-payload",
+      "front": "O que o backend de webhook de auditoria envia ao coletor?",
+      "back": "POSTs HTTPS de objetos `EventList` em `audit.k8s.io/v1`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "both-backends",
+      "front": "Os backends de log e de webhook podem funcionar juntos?",
+      "back": "Sim. Os dois recebem os eventos selecionados pela mesma política, cada um com seu próprio modo e suas configurações de lote.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "metric-error",
+      "front": "Qual métrica conta os eventos de auditoria descartados por um erro de exportação?",
+      "back": "`apiserver_audit_error_total`. `apiserver_audit_event_total` conta os eventos exportados.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "truncate",
+      "front": "O que `--audit-log-truncate-enabled` faz com um evento grande demais?",
+      "back": "Primeiro remove os corpos da requisição e da resposta; se ainda for grande demais, o evento é descartado. Desativado por padrão.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "audit-memory",
+      "front": "Por que habilitar a auditoria aumenta o uso de memória do kube-apiserver?",
+      "back": "O contexto necessário para a auditoria é mantido para cada requisição, ainda mais nos níveis com corpo.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "falco-k8saudit",
+      "front": "Como o Falco pode avaliar a atividade na API do Kubernetes?",
+      "back": "O plugin k8saudit recebe eventos de auditoria, normalmente pelo backend de webhook do servidor de API, e aplica regras do Falco a eles.",
+      "references": [
+        "https://github.com/falcosecurity/plugins/tree/main/plugins/k8saudit"
+      ]
+    },
+    {
+      "id": "managed-k8s",
+      "front": "Como obter eventos de auditoria da API em um Kubernetes gerenciado?",
+      "back": "Pelo serviço de logs do provedor; ali você não consegue definir flags do kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    }
+  ]
+}

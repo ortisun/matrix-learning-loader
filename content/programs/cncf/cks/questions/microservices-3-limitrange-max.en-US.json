@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-3-limitrange-max",
+    "stem": "A LimitRange in tenant-blue sets max cpu 2 for containers. A developer applies a Deployment with a container limit of 4 CPUs. What happens?",
+    "options": [
+      {
+        "id": "deployment-rejected",
+        "text": "The Deployment itself is rejected, because LimitRange checks templates"
+      },
+      {
+        "id": "capped",
+        "text": "The Pods are admitted, and the LimitRange admission plugin lowers the limit to 2 CPUs"
+      },
+      {
+        "id": "scheduled-pending",
+        "text": "The Pods are admitted and stay Pending until a node has 4 free CPUs"
+      },
+      {
+        "id": "rs-rejected",
+        "text": "The Deployment is created, but its ReplicaSet's Pod creations are rejected"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rs-rejected",
+    "correct_feedback": "LimitRange is enforced by admission on Pods, not on Deployments. The ReplicaSet controller's Pod creations are rejected; kubectl describe rs shows FailedCreate events naming the maximum.",
+    "incorrect_feedback": "LimitRange validation rejects a value above max; it does not rewrite it. The Deployment object is not checked, so it is created. The Pods never exist, so they never reach the scheduler."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/policy/limit-range/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

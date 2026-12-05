@@ -1,0 +1,361 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "deck": "runtime-5-audit-event-review",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Reading audit events and keeping secrets out of them",
+  "cards": [
+    {
+      "id": "audit-id",
+      "front": "What does `auditID` identify in an audit event?",
+      "back": "The request: every stage event of one request shares it. It lets you group RequestReceived and ResponseComplete lines.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "audit-id-header",
+      "front": "Can a client influence the `auditID` of its request?",
+      "back": "Yes. If the request carries an `Audit-ID` header the API server uses that value and echoes it back, so it is not unforgeable.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "user-field",
+      "front": "What does an audit event's `user` field contain?",
+      "back": "The authenticated identity: username, UID, groups and extra attributes.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "impersonated-user",
+      "front": "When does `impersonatedUser` appear in an audit event?",
+      "back": "When the request used impersonation (`--as` or Impersonate-* headers). `user` still holds the real, authenticated actor.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "sourceips-order",
+      "front": "In what order does `sourceIPs` list addresses?",
+      "back": "X-Forwarded-For addresses, then X-Real-Ip if not already listed, then the connection's remote address.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "sourceips-trust",
+      "front": "Which `sourceIPs` entry is observed by the API server rather than supplied by the client?",
+      "back": "The last one, the connection's remote address. Earlier entries come from headers the client can set.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "useragent-trust",
+      "front": "Can you trust an audit event's `userAgent`?",
+      "back": "No. It is reported by the client and any client can send any string.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "objectref",
+      "front": "Which fields can `objectRef` contain?",
+      "back": "resource, namespace, name, uid, apiGroup, apiVersion, resourceVersion and subresource.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "list-objectref",
+      "front": "Why does a list request's event have no `objectRef.name`?",
+      "back": "A list targets a collection, not one object; an all-namespaces list has no namespace either.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "response-code",
+      "front": "Where is the HTTP outcome in an audit event?",
+      "back": "`responseStatus.code`: for example 200 or 201 success, 401 unauthenticated, 403 forbidden, 404 not found.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "timestamps",
+      "front": "What do `requestReceivedTimestamp` and `stageTimestamp` mean?",
+      "back": "When the request reached the API server, and when it reached the stage of this event, in UTC with microseconds.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "verb-nonresource",
+      "front": "What is the `verb` of a non-resource request such as GET /healthz?",
+      "back": "The lower-cased HTTP method, here `get`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "verb-list-watch",
+      "front": "How does the API server derive `list` and `watch` from an HTTP GET?",
+      "back": "GET on a collection is `list`; GET on a collection with `watch=true` is `watch`; GET on a named object is `get`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "exec-verb",
+      "front": "Which field reliably identifies exec sessions in audit events?",
+      "back": "`objectRef.subresource == \"exec\"`. The verb may be create (SPDY POST) or get (WebSocket GET).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "decision-annotation",
+      "front": "What values can `authorization.k8s.io/decision` take?",
+      "back": "`allow` or `forbid`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "reason-annotation",
+      "front": "What does `authorization.k8s.io/reason` show for an RBAC allow?",
+      "back": "The binding, role and subject, for example: RBAC: allowed by RoleBinding \"name/namespace\" of Role \"role\" to ServiceAccount \"sa/namespace\".",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "psa-annotation",
+      "front": "Where does Pod Security Admission's audit mode record violations?",
+      "back": "Only in the `pod-security.kubernetes.io/audit-violations` audit annotation; without API auditing they are not recorded anywhere.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "vap-annotation",
+      "front": "Where do ValidatingAdmissionPolicy violations go when validationActions includes Audit?",
+      "back": "Into the `validation.policy.admission.k8s.io/validation_failure` audit annotation of the request's event.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "deprecated-annotation",
+      "front": "Which audit annotation marks requests to a deprecated API version?",
+      "back": "`k8s.io/deprecated: \"true\"`, with `k8s.io/removed-release` naming the removal release when known.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "audit-vs-object-annotations",
+      "front": "Are an audit event's `annotations` the object's `metadata.annotations`?",
+      "back": "No. They are audit annotations set by plugins in the request chain, such as authorization and admission.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "failed-authn-event",
+      "front": "How is a request that fails authentication audited?",
+      "back": "A separate handler records it with status 401 and no user, so only rules without users or userGroups can match it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "forbidden-audited",
+      "front": "Are requests denied by RBAC recorded in the audit log?",
+      "back": "Yes, if the policy matches: authorization runs after the audit filter, so 403 responses carry decision forbid.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "bound-token-extra",
+      "front": "Which user.extra keys link a ServiceAccount request to a specific Pod?",
+      "back": "`authentication.kubernetes.io/pod-name` and `pod-uid`, from the bound token; current releases add node and credential-id information.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "controller-actor",
+      "front": "Who creates the Pods of a Deployment in audit events on a kubeadm cluster?",
+      "back": "`system:serviceaccount:kube-system:replicaset-controller`, not the user who created the Deployment.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "ha-logs",
+      "front": "Why must you search every API server's audit log in an HA control plane?",
+      "back": "Each API server writes its own log and the load balancer spreads requests across them.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "absence",
+      "front": "Does a missing audit event prove a request did not happen?",
+      "back": "No. Check the policy, omitted stages, other API servers, rotation, retention and `apiserver_audit_error_total` first.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "exec-content",
+      "front": "Does any audit level record the commands typed in a `kubectl exec` session?",
+      "back": "No. The exec request is audited, but the stream is not; use runtime tooling such as Falco for commands.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "kubelet-direct",
+      "front": "Is a direct request to the kubelet API on port 10250 in the API audit log?",
+      "back": "No. It never passes through kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "events-not-audit",
+      "front": "Why can't Kubernetes Event objects tell you who deleted a Deployment?",
+      "back": "Events describe what happened to objects as reported by components; they do not name the user whose request caused it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "jq-secrets",
+      "front": "Which jq filter selects audit events about Secrets?",
+      "back": "`select(.objectRef.resource==\"secrets\")`, with the plural resource name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "jq-forbid",
+      "front": "Which jq filter selects requests denied by authorization?",
+      "back": "`select(.annotations[\"authorization.k8s.io/decision\"]==\"forbid\")`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "jq-impersonation",
+      "front": "Which jq filter selects impersonated requests?",
+      "back": "`select(.impersonatedUser != null)`; show `.user.username` as the actor.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "jq-rank",
+      "front": "How do you rank usernames found by a jq filter?",
+      "back": "Print them with `jq -r`, then pipe to `sort | uniq -c | sort -rn`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "jq-no-bodies",
+      "front": "Which jq filter proves no audit event carries a body?",
+      "back": "`select(has(\"requestObject\") or has(\"responseObject\"))` must return nothing.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "rotated-files",
+      "front": "How do you search rotated and compressed audit files together?",
+      "back": "`zcat -f /var/log/kubernetes/audit/audit*.log* | jq -c '...'`; rotated files are named with a timestamp.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "secrets-metadata",
+      "front": "At which level should Secrets be audited, and where in the policy?",
+      "back": "Metadata, in a rule placed before any Request or RequestResponse rule that could match them.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "base64",
+      "front": "Why is logging a Secret at Request or RequestResponse a leak?",
+      "back": "The body includes `data`, which is only base64-encoded, so the log becomes a second, weaker Secret store.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "tokenreview-body",
+      "front": "Why must TokenReview requests stay at Metadata?",
+      "back": "The request body's `spec.token` is the live bearer token being validated.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/authentication-resources/token-review-v1/"
+      ]
+    },
+    {
+      "id": "tokenrequest-body",
+      "front": "Why must `serviceaccounts/token` stay at Metadata?",
+      "back": "The TokenRequest response returns the newly minted token in `status.token`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "last-applied",
+      "front": "Which annotation can duplicate a Secret's data in a request or response body?",
+      "back": "`kubectl.kubernetes.io/last-applied-configuration`, written by client-side `kubectl apply`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "metadata-sensitive",
+      "front": "What sensitive information remains in Metadata events?",
+      "back": "Usernames, groups, source IPs, object names, namespaces and full request URIs with query strings.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "exclude-narrowly",
+      "front": "Why not exclude `system:serviceaccounts` at level None to save volume?",
+      "back": "Stolen ServiceAccount tokens are a main attack path; exclude narrow patterns such as kube-proxy watches instead.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "ship-off-node",
+      "front": "Why ship audit events off the control plane node quickly?",
+      "back": "Root on that node can edit or delete local files and change the policy without any API request.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    }
+  ]
+}

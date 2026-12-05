@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-exec-verb-filter",
+    "stem": "Your audit query `select(.verb==\"create\" and .objectRef.subresource==\"exec\")` finds nothing, yet Falco recorded an exec into the Pod. What is the most likely gap in the query?",
+    "options": [
+      {
+        "id": "resource",
+        "text": "Exec is recorded under resource `exec`, not as a pods subresource"
+      },
+      {
+        "id": "namespace",
+        "text": "Exec events are written to kube-system, not to the Pod's namespace"
+      },
+      {
+        "id": "metadata",
+        "text": "Exec events exist only when the policy level is RequestResponse"
+      },
+      {
+        "id": "verb",
+        "text": "The exec arrived as a WebSocket upgrade, which is recorded with verb get"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "verb",
+    "correct_feedback": "Recent kubectl versions use WebSockets for exec, and the upgrade is a GET, so its audit verb is `get`. SPDY clients send POST, recorded as `create`. Filter on `objectRef.subresource == \"exec\"` and ignore the verb.",
+    "incorrect_feedback": "Exec is the `exec` subresource of `pods`. Audit events do not move between namespaces; `objectRef.namespace` is the Pod's. Any level above `None` records exec events; Metadata is enough."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

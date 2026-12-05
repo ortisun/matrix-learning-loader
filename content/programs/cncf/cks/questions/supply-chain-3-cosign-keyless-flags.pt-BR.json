@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "supply-chain-3-cosign-keyless-flags",
+    "stem": "Qual comando do cosign 3 verifica uma assinatura keyless de imagem feita pelo workflow release.yml do GitHub Actions na main de acme/payments e não aceita nenhum outro signer?",
+    "options": [
+      {
+        "id": "identity-only",
+        "text": "cosign verify <image> --certificate-identity https://github.com/acme/payments/.github/workflows/release.yml@refs/heads/main --insecure-ignore-tlog=true"
+      },
+      {
+        "id": "key",
+        "text": "cosign verify <image> --key https://github.com/acme/payments/.github/workflows/release.yml@refs/heads/main --check-claims=false"
+      },
+      {
+        "id": "issuer-only",
+        "text": "cosign verify <image> --certificate-identity-regexp 'acme/payments' --certificate-oidc-issuer https://token.actions.githubusercontent.com"
+      },
+      {
+        "id": "both",
+        "text": "cosign verify <image> --certificate-identity https://github.com/acme/payments/.github/workflows/release.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "both",
+    "correct_feedback": "A verificação keyless precisa da identidade esperada (a URL do workflow com sua ref) e do emissor OIDC dos tokens do GitHub Actions.",
+    "incorrect_feedback": "Sem um emissor, o cosign recusa a verificação keyless, e ignorar o log de transparência a enfraquece ainda mais. --key espera uma chave pública, não uma identidade. A regexp sem âncoras também aceita qualquer identidade que contenha acme/payments, como um fork ou um workflow de teste."
+  },
+  "references": [
+    "https://docs.sigstore.dev/cosign/verifying/verify/"
+  ]
+}

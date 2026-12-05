@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-3-kubectl-cp-distroless",
+    "stem": "O contêiner comprometido executa uma imagem distroless. `kubectl cp shop/web-1:/tmp/.x ./x` falha. Qual é a causa, e qual é o melhor caminho de coleta?",
+    "options": [
+      {
+        "id": "rbac-cp",
+        "text": "Falta RBAC para `pods/cp`; conceda-o ao seu usuário e repita a cópia"
+      },
+      {
+        "id": "readonly",
+        "text": "A raiz é somente leitura; remonte-a com escrita e tente de novo"
+      },
+      {
+        "id": "tar-missing",
+        "text": "Falta `tar` na imagem; colete a partir do nó por meio de `/proc/<pid>/root`"
+      },
+      {
+        "id": "hidden-dir",
+        "text": "`kubectl cp` ignora diretórios com ponto; use `--include-hidden`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tar-missing",
+    "correct_feedback": "`kubectl cp` executa `tar` dentro do contêiner, então falha em imagens sem `tar`. Coletar a partir do nó por `/proc/<pid>/root` lê o sistema de arquivos do contêiner sem depender de nada da imagem, nem confiar nela.",
+    "incorrect_feedback": "Não existe um sub-recurso `pods/cp`; o `kubectl cp` usa `pods/exec`. Uma raiz somente leitura não impede a leitura de arquivos, e remontá-la alteraria as evidências. O `kubectl cp` não tem a flag `--include-hidden` e copia, sim, diretórios iniciados por ponto."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+  ]
+}

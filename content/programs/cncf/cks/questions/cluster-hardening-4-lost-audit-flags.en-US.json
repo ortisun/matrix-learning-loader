@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-4-lost-audit-flags",
+    "stem": "After a kubeadm minor upgrade, the API server audit log stops growing. Before the upgrade, `--audit-policy-file` and `--audit-log-path` had been added by editing `kube-apiserver.yaml` directly. How do you make the setting survive future upgrades?",
+    "options": [
+      {
+        "id": "chattr",
+        "text": "Make the manifest immutable with `chattr +i` before the next upgrade"
+      },
+      {
+        "id": "kubelet",
+        "text": "Move the flags into the kubelet configuration, which kubeadm preserves"
+      },
+      {
+        "id": "reedit",
+        "text": "Re-edit the manifest by hand after each upgrade and note it in the runbook"
+      },
+      {
+        "id": "cluster-config",
+        "text": "Put the flags in ClusterConfiguration `apiServer.extraArgs` and the mounts in `extraVolumes`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cluster-config",
+    "correct_feedback": "kubeadm regenerates static Pod manifests from the ClusterConfiguration in the `kubeadm-config` ConfigMap. Flags and volumes declared there, or applied as kubeadm patches, are written into every new manifest.",
+    "incorrect_feedback": "An immutable file makes the upgrade fail instead of preserving intent. API server flags do not belong in the kubelet configuration. Manual re-edits are exactly the step that gets forgotten during an incident."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

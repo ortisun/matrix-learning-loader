@@ -1,0 +1,436 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "deck": "runtime-3-incident-evidence",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Etapas de incidente e preservação de evidências",
+  "cards": [
+    {
+      "id": "six-stages",
+      "front": "Quais são as seis etapas de resposta a incidentes que a maioria das equipes usa?",
+      "back": "Preparação; detecção e análise; contenção; erradicação; recuperação; lições aprendidas. Na prática elas se sobrepõem, e as lições aprendidas alimentam a próxima preparação.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "nist-r3",
+      "front": "Como o NIST SP 800-61 Revisão 3 (2025) organiza as orientações de resposta a incidentes?",
+      "back": "Como um perfil comunitário do NIST CSF 2.0: as recomendações ficam sob Govern, Identify, Protect, Detect, Respond e Recover, em vez do antigo ciclo de vida de quatro fases.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "preparation-examples",
+      "front": "Cite três tarefas do Kubernetes que pertencem à etapa de preparação.",
+      "back": "Uma política de auditoria que cubra exec, Secrets e escritas de RBAC, com logs encaminhados para fora do plano de controle; detecção em runtime, como o Falco; NTP em todos os nós; uma NetworkPolicy de quarentena testada e um runbook.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "containment-goal",
+      "front": "Qual é o objetivo da etapa de contenção?",
+      "back": "Impedir que o incidente se espalhe ou cause mais danos, mantendo as evidências que você ainda não coletou. Exemplos: rotular novamente o Pod e colocá-lo em quarentena, remover as associações da identidade, isolar o nó com cordon.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "eradication-examples",
+      "front": "Cite três ações de erradicação após um comprometimento no Kubernetes.",
+      "back": "Remover a persistência, como CronJobs, associações, Secrets de token, webhooks ou manifestos de Pods estáticos criados pelo atacante; corrigir a imagem vulnerável; trocar as credenciais roubadas na origem.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final",
+        "https://attack.mitre.org/matrices/enterprise/containers/"
+      ]
+    },
+    {
+      "id": "recovery-examples",
+      "front": "O que a etapa de recuperação inclui para uma carga de trabalho comprometida?",
+      "back": "Implantar uma imagem reconstruída por um pipeline confiável, restaurar o RBAC corrigido, liberar com uncordon um nó verificado e monitorar o reaparecimento das mesmas identidades ou indicadores.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "lessons-learned",
+      "front": "O que uma revisão de lições aprendidas produz?",
+      "back": "Uma lista, sem atribuição de culpa, do que possibilitou, detectou e atrasou o incidente, com responsável e prazo para cada correção. As correções viram preparação para o próximo incidente.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "response-vs-attack",
+      "front": "Quais são os dois significados de 'etapas do incidente' que um investigador precisa reconstruir?",
+      "back": "Etapas de resposta: o que os respondentes fizeram e quando (da preparação às lições aprendidas). Etapas do ataque: o que o adversário fez, classificado em táticas como execução, persistência, acesso a credenciais e descoberta.",
+      "references": [
+        "https://attack.mitre.org/matrices/enterprise/containers/",
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "attack-tactics",
+      "front": "Quais táticas da matriz ATT&CK Containers descrevem um caminho típico de ataque a um cluster?",
+      "back": "Acesso inicial, execução, persistência, escalonamento de privilégios, evasão de defesas, acesso a credenciais, descoberta, movimento lateral e impacto.",
+      "references": [
+        "https://attack.mitre.org/matrices/enterprise/containers/"
+      ]
+    },
+    {
+      "id": "unknown-stage",
+      "front": "Como um registro deve descrever uma etapa do ataque que as evidências não mostram?",
+      "back": "Como não estabelecida, por exemplo 'acesso inicial: não estabelecido'. Nunca a preencha com a história de sempre; a lacuna mostra aos outros onde procurar.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "rfc3227",
+      "front": "Qual RFC traz diretrizes para coleta e arquivamento de evidências, incluindo a ordem de volatilidade?",
+      "back": "A RFC 3227, Guidelines for Evidence Collection and Archiving.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "volatility-k8s",
+      "front": "Em uma carga de trabalho do Kubernetes, qual evidência é a mais volátil e, por isso, coletada primeiro?",
+      "back": "O estado dos processos em execução: lista de processos, linhas de comando, sockets abertos e memória. Depois vêm a camada gravável, os logs, os objetos da API e os Events; os logs de auditoria e os discos do nó duram mais.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "dont-trust-system",
+      "front": "Por que evitar executar ferramentas dentro de um contêiner comprometido para coletar evidências?",
+      "back": "Os binários dele podem ter sido substituídos e mentir, e cada comando que você executa acrescenta seus próprios processos às evidências. Colete a partir do nó ou de um contêiner de depuração separado.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "hash-proves",
+      "front": "O que prova um hash SHA-256 calculado no momento da coleta?",
+      "back": "Que o arquivo não mudou desde que o hash foi calculado. Não prova que a fonte era completa ou verdadeira, nem quem teve acesso a ela.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227",
+        "https://csrc.nist.gov/pubs/sp/800/86/final"
+      ]
+    },
+    {
+      "id": "chain-of-custody",
+      "front": "O que a cadeia de custódia registra para cada item de evidência?",
+      "back": "Quem o coletou, quando, onde e como; como foi armazenado; quem o examinou; e cada transferência entre pessoas, com os horários.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227",
+        "https://csrc.nist.gov/pubs/sp/800/86/final"
+      ]
+    },
+    {
+      "id": "originals-copies",
+      "front": "Por que manter as evidências originais separadas das cópias de trabalho?",
+      "back": "Análise, filtragem, ocultação de dados e conversão de horários alteram os dados. Os originais ficam intocados e com hash; cada arquivo derivado é um arquivo novo, e sua transformação fica registrada.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/86/final"
+      ]
+    },
+    {
+      "id": "clock-utc",
+      "front": "Quais duas coisas a RFC 3227 pede que você anote sobre o relógio de um sistema?",
+      "back": "A diferença entre o relógio do sistema e o UTC, e o tamanho do seu desvio. Nos nós, verifique com `chronyc tracking` ou `timedatectl` e registre o deslocamento.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "clock-interval",
+      "front": "Como tratar na cronologia um horário vindo de uma fonte com incerteza de ±3 s no relógio?",
+      "back": "Como um intervalo. Se ele se sobrepõe ao horário de outro evento, os dois ficam sem ordem definida; não escolha a ordem que favorece a sua hipótese.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "event-ttl",
+      "front": "Quanto tempo os Events do Kubernetes duram por padrão, e qual flag define isso?",
+      "back": "Uma hora: `--event-ttl` do kube-apiserver tem padrão `1h0m0s`. Colete os Events nos primeiros minutos de um incidente.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "logs-previous",
+      "front": "Qual comando mostra o log da instância de um contêiner anterior ao último reinício?",
+      "back": "`kubectl logs <pod> -c <container> --previous` (forma curta `-p`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/"
+      ]
+    },
+    {
+      "id": "one-terminated",
+      "front": "Quantas instâncias encerradas de um contêiner o kubelet mantém por padrão?",
+      "back": "Uma. `--previous` alcança apenas a instância anterior à atual; os logs de instâncias mais antigas se perdem, a menos que tenham sido encaminhados.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "log-rotation",
+      "front": "Quais configurações do kubelet fazem a rotação dos logs de contêineres, e quais são os padrões?",
+      "back": "`containerLogMaxSize` (padrão 10Mi) e `containerLogMaxFiles` (padrão 5).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "latest-file",
+      "front": "O `kubectl logs` retorna arquivos de log já rotacionados?",
+      "back": "Não. Ele retorna apenas o arquivo de log mais recente; os arquivos rotacionados ficam no nó até o Pod ser removido e precisam ser coletados lá.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "pods-log-path",
+      "front": "Onde ficam os arquivos de log dos contêineres de um Pod no nó?",
+      "back": "Em `/var/log/pods/<namespace>_<pod-name>_<pod-uid>/<container>/`, com links simbólicos em `/var/log/containers/`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "eviction-logs",
+      "front": "O que acontece com os logs de um contêiner quando o Pod dele é despejado (evicted)?",
+      "back": "Eles são removidos junto com os contêineres. Só sobrevivem os logs encaminhados para um backend de logging no nível do cluster.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/cluster-administration/logging/"
+      ]
+    },
+    {
+      "id": "pod-uid",
+      "front": "Por que o `metadata.uid` de um Pod é a melhor chave de junção em uma investigação?",
+      "back": "Um nome pode ser reutilizado por um novo Pod; o UID identifica uma única encarnação. As claims do token da ServiceAccount e o `user.extra` da auditoria registram o UID do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/names/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "container-id",
+      "front": "Como o `container.id` do Falco se relaciona com o `status.containerStatuses[].containerID` do Pod?",
+      "back": "O Falco mostra os 12 primeiros caracteres do ID de contêiner do runtime; o status do Pod mostra o ID completo, prefixado pelo runtime, como `containerd://`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "image-id",
+      "front": "Qual campo do Pod mostra o digest (resumo criptográfico) da imagem que de fato executou?",
+      "back": "`status.containerStatuses[].imageID`. A imagem no spec pode ser uma tag que, desde então, passou a apontar para outra imagem.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "managed-fields",
+      "front": "O que `kubectl get <obj> -o yaml --show-managed-fields` acrescenta às evidências?",
+      "back": "Qual gerenciador de campos escreveu por último cada conjunto de campos, e quando. O nome do gerenciador é escolhido pelo cliente, então é uma pista sobre a ferramenta, não uma identidade.",
+      "references": [
+        "https://kubernetes.io/docs/reference/using-api/server-side-apply/"
+      ]
+    },
+    {
+      "id": "kubectl-cp-tar",
+      "front": "O que precisa existir em um contêiner para o `kubectl cp` funcionar?",
+      "back": "O binário `tar`. O `kubectl cp` executa `tar` dentro do contêiner, por isso falha em imagens distroless ou scratch.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/"
+      ]
+    },
+    {
+      "id": "kubectl-cp-risk",
+      "front": "Por que o `kubectl cp` é arriscado em um contêiner comprometido?",
+      "back": "Ele confia no próprio `tar` do contêiner, que pode esconder arquivos ou emitir um arquivo forjado; CVEs anteriores do kubectl envolveram saídas maliciosas do `tar` que escapavam do diretório de destino.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/"
+      ]
+    },
+    {
+      "id": "proc-root",
+      "front": "Como ler o sistema de arquivos raiz de um contêiner a partir do nó, sem entrar no contêiner?",
+      "back": "Encontre o PID do contêiner (`crictl inspect`) e leia `/proc/<pid>/root`, por exemplo `tar -C /proc/<pid>/root --one-file-system -czf rootfs.tgz .`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "upperdir",
+      "front": "O que o `upperdir` do overlay de um contêiner em execução contém?",
+      "back": "Somente o que o contêiner mudou desde que iniciou: arquivos novos e modificados e whiteouts dos excluídos. Encontre-o com `grep upperdir /proc/<pid>/mountinfo`. Ele desaparece junto com o Pod.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "nsenter",
+      "front": "Como listar os sockets de um contêiner sem usar nenhum binário da imagem dele?",
+      "back": "`nsenter -t <pid> -n ss -tanp` no nó: entra apenas no namespace de rede e executa o `ss` do nó.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "crictl-pid",
+      "front": "Qual comando do crictl imprime o PID de um contêiner no host?",
+      "back": "`crictl inspect -o go-template --template '{{.info.pid}}' <container-id>`, ou `crictl inspect <id> | jq .info.pid`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-pod-labels",
+      "front": "Como mapear um ID de contêiner para o Pod dele com o crictl?",
+      "back": "`crictl inspect <id>`: os rótulos do status incluem `io.kubernetes.pod.name` e `io.kubernetes.pod.namespace`. IDs curtos são aceitos.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-no-export",
+      "front": "O crictl tem um comando que exporta o sistema de arquivos de um contêiner?",
+      "back": "Não. `crictl checkpoint --export=<file> <id>` solicita um checkpoint ao runtime; `ctr images export` exporta imagens. Em vez disso, copie o sistema de arquivos ou o upperdir.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "checkpoint-endpoint",
+      "front": "Qual é o endpoint de checkpoint forense do kubelet?",
+      "back": "`POST /checkpoint/{namespace}/{pod}/{container}` na API do kubelet (porta 10250). O contêiner continua em execução.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "checkpoint-gate",
+      "front": "Qual feature gate controla a API de checkpoint do kubelet, e qual é o estado dele?",
+      "back": "`ContainerCheckpoint`, beta e habilitado por padrão desde o Kubernetes v1.30. Com o gate desabilitado, a resposta é 404.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "checkpoint-location",
+      "front": "Onde fica o arquivo de checkpoint gerado pelo kubelet?",
+      "back": "No diretório raiz do kubelet, por padrão `/var/lib/kubelet/checkpoints/`, com o nome `checkpoint-<pod-full-name>-<container>-<timestamp>.tar`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "checkpoint-500",
+      "front": "O que um HTTP 500 do endpoint de checkpoint do kubelet costuma significar?",
+      "back": "A chamada CRI falhou ou o runtime de contêiner não implementa checkpoint (por exemplo, o containerd 1.7; o CRI-O e o containerd 2.x oferecem suporte).",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "checkpoint-memory",
+      "front": "Por que um arquivo de checkpoint é altamente sensível?",
+      "back": "Ele normalmente contém todas as páginas de memória dos processos do contêiner, incluindo chaves e senhas. Deixe-o legível apenas pelo root e proteja-o na custódia.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "ephemeral-permanent",
+      "front": "É possível remover um contêiner efêmero de depuração de um Pod após uma investigação?",
+      "back": "Não. Depois de adicionado com `kubectl debug`, ele permanece no spec do Pod até o Pod ser excluído. Registre-o como uma mudança feita pelos respondentes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-target",
+      "front": "O que `--target=<container>` faz no `kubectl debug`?",
+      "back": "Coloca o contêiner efêmero no namespace de processos do contêiner-alvo, de modo que os processos dele e `/proc/<pid>/root` fiquem visíveis, se o runtime oferecer suporte.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "debug-node",
+      "front": "Onde fica o sistema de arquivos do nó em uma sessão `kubectl debug node/<name>`, e qual perfil a torna privilegiada?",
+      "back": "Em `/host`; o Pod usa os namespaces IPC, de rede e PID do host. `--profile=sysadmin` o torna privilegiado.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "no-reboot",
+      "front": "Por que não reiniciar primeiro um nó possivelmente comprometido?",
+      "back": "Um reinício apaga a memória e o estado dos processos e pode limpar discos efêmeros. Isole o nó com cordon, tire snapshots dos discos e capture a memória se possível; só então decida.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "audit-path",
+      "front": "Como encontrar o arquivo de log de auditoria em um nó do plano de controle com kubeadm?",
+      "back": "`grep audit-log-path /etc/kubernetes/manifests/kube-apiserver.yaml`. O arquivo de política é definido por `--audit-policy-file`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-format",
+      "front": "Em que formato o backend de log de auditoria grava os eventos?",
+      "back": "JSON Lines: um evento JSON por linha, um evento por requisição e estágio. Consulte uma cópia com `jq`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-retention",
+      "front": "Quais flags do kube-apiserver controlam a retenção dos arquivos de log de auditoria?",
+      "back": "`--audit-log-maxage` (dias), `--audit-log-maxbackup` (arquivos) e `--audit-log-maxsize` (megabytes antes da rotação). Inclua os arquivos rotacionados na coleta.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "secrets-metadata",
+      "front": "Por que registrar Secrets no nível de auditoria Metadata?",
+      "back": "Os níveis Request e RequestResponse armazenam os corpos, o que copiaria os valores dos Secrets para o log de auditoria. Metadata ainda registra quem acessou qual Secret e quando.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "falco-fields",
+      "front": "Quais campos do Falco identificam o processo, o usuário e o Pod em um alerta?",
+      "back": "`proc.cmdline`, `proc.pname`, `proc.exepath`; `user.name`, `user.uid`, `user.loginuid`; `container.id`, `container.name`; `k8s.ns.name`, `k8s.pod.name`, `k8s.pod.uid`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "falco-time",
+      "front": "Qual campo do Falco dá o horário de um evento em UTC, no formato ISO 8601?",
+      "back": "`evt.time.iso8601`, com precisão de nanossegundos.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-stacked-filters",
+    "stem": "A container runs with RuntimeDefault. The application inside installs its own seccomp filter that allows every call, hoping to re-enable unshare. What is the result?",
+    "options": [
+      {
+        "id": "re-enabled",
+        "text": "unshare works again, because the most recently installed filter takes precedence over earlier ones"
+      },
+      {
+        "id": "still-denied",
+        "text": "unshare is still denied, because all filters run and the most restrictive action wins"
+      },
+      {
+        "id": "removed",
+        "text": "The runtime filter is removed when the new one is attached, so the process becomes Unconfined"
+      },
+      {
+        "id": "refused",
+        "text": "The kernel refuses any second filter, so the application's prctl call fails with EBUSY"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "still-denied",
+    "correct_feedback": "Filters stack. Every attached filter evaluates each call, and the action with the highest precedence, here ERRNO over ALLOW, is used. A process can add filters but never loosen or remove one.",
+    "incorrect_feedback": "Newer filters do not override older ones, filters cannot be removed, and the kernel allows a process to add further filters when it has no_new_privs or CAP_SYS_ADMIN."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+    "https://docs.kernel.org/userspace-api/seccomp_filter.html"
+  ]
+}

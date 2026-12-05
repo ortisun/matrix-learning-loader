@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-4-graceful-apiserver-etcd",
+    "stem": "Why does the kubeadm upgrade task suggest `killall -s SIGTERM kube-apiserver` and a short sleep before running `kubeadm upgrade` on an HA control plane node?",
+    "options": [
+      {
+        "id": "free",
+        "text": "So the kubelet frees the API server port before kubeadm writes the new static Pod manifest"
+      },
+      {
+        "id": "certs",
+        "text": "So the new certificates are loaded before the old process can use them"
+      },
+      {
+        "id": "lease",
+        "text": "So the node loses its lease and is cordoned automatically for the upgrade"
+      },
+      {
+        "id": "graceful",
+        "text": "So in-flight requests finish and clients move elsewhere before etcd restarts"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "graceful",
+    "correct_feedback": "The kube-apiserver static Pod keeps running on a drained node. When kubeadm replaces etcd, requests already sent to it stall; a graceful shutdown lets them complete and lets clients reconnect to another API server behind the load balancer.",
+    "incorrect_feedback": "The kubelet restarts static Pods itself, certificates are read when the new process starts, and a stopped API server does not cordon its node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

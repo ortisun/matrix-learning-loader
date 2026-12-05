@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-sysctl-forbidden",
+    "stem": "A Pod sets net.core.somaxconn to 1024. kubectl get pod shows phase Failed and status.reason SysctlForbidden. What is the cause?",
+    "options": [
+      {
+        "id": "unsafe",
+        "text": "The sysctl is not in the safe set and not in the node's allowedUnsafeSysctls"
+      },
+      {
+        "id": "node-level",
+        "text": "The sysctl is node-level, and Pods may only set kernel.* parameters"
+      },
+      {
+        "id": "psa",
+        "text": "Pod Security Admission rejected it at the Restricted level in that namespace"
+      },
+      {
+        "id": "format",
+        "text": "Sysctl values must be integers, and the manifest quoted the value as a string"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "unsafe",
+    "correct_feedback": "net.core.somaxconn is namespaced but not in Kubernetes' safe set, so the kubelet's admission check rejects it unless that node allows it in allowedUnsafeSysctls.",
+    "incorrect_feedback": "It is a namespaced net.* parameter, not a node-level one. An admission rejection would leave no Pod object with a Failed phase. Sysctl values are strings in the API."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+    "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+  ]
+}

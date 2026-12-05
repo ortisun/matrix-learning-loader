@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-etcd-data-dir",
+    "stem": "Which mode does the CIS Benchmark expect on the etcd data directory `/var/lib/etcd`, and why?",
+    "options": [
+      {
+        "id": "700",
+        "text": "700, because the directory holds the full cluster state, including Secrets"
+      },
+      {
+        "id": "755",
+        "text": "755, because the API server must traverse it to read objects"
+      },
+      {
+        "id": "750",
+        "text": "750 with group etcd, so that backup tools can read snapshots"
+      },
+      {
+        "id": "1777",
+        "text": "1777, because etcd creates temporary files there for every write"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "700",
+    "correct_feedback": "The data directory contains every object in the cluster; unless encryption at rest is configured, Secrets are stored readable there. Only the etcd process's owner should access it. The benchmark also asks for etcd:etcd ownership where etcd runs as that user.",
+    "incorrect_feedback": "The API server talks to etcd over gRPC and never reads its files. Backups should use etcdctl snapshot, not group read on the live directory. A sticky world-writable mode is for shared temporary directories."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+    "https://kubernetes.io/docs/concepts/security/security-checklist/"
+  ]
+}

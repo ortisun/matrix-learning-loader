@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-legacy-token-no-extra",
+    "stem": "An exec event shows `user.username: system:serviceaccount:ci:deployer` with groups but no `user.extra` at all: no credential-id, no pod-name. What kind of credential most likely produced it?",
+    "options": [
+      {
+        "id": "bound-pod",
+        "text": "A projected token mounted in one of the CI Pods"
+      },
+      {
+        "id": "legacy",
+        "text": "A legacy token stored in a ServiceAccount token Secret"
+      },
+      {
+        "id": "create-token",
+        "text": "A token minted with `kubectl create token deployer`"
+      },
+      {
+        "id": "oidc",
+        "text": "An OIDC token from the identity provider for ci:deployer"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "legacy",
+    "correct_feedback": "TokenRequest tokens carry a `jti`, which appears as the credential ID, and Pod-bound ones add pod and node claims. A legacy Secret-based token has neither. Such a token never expires, so finding and deleting its Secret is part of containment.",
+    "incorrect_feedback": "A projected Pod token would show pod-name, pod-uid and a credential ID. `kubectl create token` tokens carry a `jti`, so a credential ID appears. OIDC users get names from the provider's claims and cannot produce a `system:serviceaccount:` username."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/concepts/security/service-accounts/"
+  ]
+}

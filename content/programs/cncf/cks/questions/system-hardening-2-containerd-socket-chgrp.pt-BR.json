@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-containerd-socket-chgrp",
+    "stem": "Para deixar operadores executarem `crictl ps` sem sudo, um colega propõe `chgrp node-ops /run/containerd/containerd.sock`. Qual é a avaliação mais precisa?",
+    "options": [
+      {
+        "id": "read-only",
+        "text": "Aceitável, porque o crictl só consegue listar contêineres e não consegue alterar nada no nó"
+      },
+      {
+        "id": "root",
+        "text": "Inseguro, porque a API do socket cria contêineres privilegiados, o que torna node-ops root"
+      },
+      {
+        "id": "reset",
+        "text": "Inofensivo, porque o kubelet redefine o grupo do socket no próximo ciclo de sincronização"
+      },
+      {
+        "id": "tls",
+        "text": "Aceitável, desde que o containerd esteja configurado para exigir TLS no socket gRPC"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "root",
+    "correct_feedback": "A API do containerd por trás do socket consegue criar contêineres com montagens do host, namespaces do host e todas as capabilities. Acesso de grupo a ela equivale a root no nó e a acesso aos Secrets de todos os Pods ali. Mantenha o socket como root:root 660 e use sudo com uma regra restrita se os operadores precisarem de comandos somente leitura.",
+    "incorrect_feedback": "O crictl é um cliente; o próprio socket aceita muito mais do que chamadas de listagem. O kubelet não gerencia o grupo do socket. TLS no socket não muda qual grupo local consegue se conectar a ele."
+  },
+  "references": [
+    "https://github.com/containerd/containerd/blob/main/docs/ops.md",
+    "https://kubernetes.io/docs/concepts/security/security-checklist/"
+  ]
+}

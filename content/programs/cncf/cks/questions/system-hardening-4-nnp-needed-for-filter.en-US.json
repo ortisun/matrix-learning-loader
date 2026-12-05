@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-nnp-needed-for-filter",
+    "stem": "Why does the kernel let an unprivileged process install a seccomp filter only after it sets no_new_privs (or holds CAP_SYS_ADMIN)?",
+    "options": [
+      {
+        "id": "setuid",
+        "text": "Otherwise a filter could make a setuid program fail in ways that help an attacker"
+      },
+      {
+        "id": "memory",
+        "text": "Filters need locked kernel memory, which only privileged processes may allocate"
+      },
+      {
+        "id": "audit",
+        "text": "The audit subsystem needs no_new_privs to attribute records to the process"
+      },
+      {
+        "id": "perf",
+        "text": "Without it the kernel would have to recompile the filter on every execve"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "setuid",
+    "correct_feedback": "A filter survives execve. Without no_new_privs, a process could attach a filter that denies a call, then run a setuid-root program that misbehaves when that call fails. no_new_privs removes the privilege gain, so the trick gains nothing.",
+    "incorrect_feedback": "The restriction has nothing to do with memory locking, audit attribution or recompilation; it exists to prevent confusing privileged programs."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+    "https://docs.kernel.org/userspace-api/no_new_privs.html"
+  ]
+}

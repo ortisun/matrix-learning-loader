@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-4-errno-silent-audit",
+    "stem": "Um perfil Localhost nega chmod com SCMP_ACT_ERRNO. A aplicação registra 'Operation not permitted', mas o journalctl -k e o log de auditoria do nó não mostram nenhum registro de seccomp. Qual é a explicação?",
+    "options": [
+      {
+        "id": "not-logged",
+        "text": "O kernel só registra ações ERRNO quando o filtro tem a flag SECCOMP_FILTER_FLAG_LOG"
+      },
+      {
+        "id": "no-audit",
+        "text": "O auditd não está instalado e, sem ele, o kernel não registra nenhuma ação do seccomp"
+      },
+      {
+        "id": "wrong-node",
+        "text": "Os registros sempre vão para o nó do plano de controle, para onde o kubelet os envia"
+      },
+      {
+        "id": "not-seccomp",
+        "text": "A negação deve vir do AppArmor, porque negações do seccomp sempre vão para o log"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-logged",
+    "correct_feedback": "Por padrão, o kernel registra as ações KILL e LOG. ERRNO, TRAP e TRACE só são registradas se o filtro foi instalado com SECCOMP_FILTER_FLAG_LOG, então uma negação ERRNO simples é silenciosa.",
+    "incorrect_feedback": "Sem o auditd, os registros de seccomp registrados ainda chegam ao buffer circular do kernel. Os registros ficam no nó onde o processo roda. Um log vazio não implica AppArmor; negações silenciosas do seccomp são o comportamento padrão."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+    "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+  ]
+}

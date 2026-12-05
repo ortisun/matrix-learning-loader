@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-group-removal-session",
+    "stem": "Você remove `alice` do grupo docker com `gpasswd -d alice docker`. Cinco minutos depois, ela ainda executa `docker ps` com sucesso na sessão SSH que abriu de manhã. Por quê?",
+    "options": [
+      {
+        "id": "session-creds",
+        "text": "Os processos da sessão dela mantiveram os grupos suplementares recebidos no login"
+      },
+      {
+        "id": "socket-cache",
+        "text": "O daemon do Docker mantém em cache os usuários autorizados e só atualiza a lista ao reiniciar"
+      },
+      {
+        "id": "nscd",
+        "text": "O cache do serviço de nomes mantém a lista antiga de grupos até o tempo de vida dela expirar"
+      },
+      {
+        "id": "gpasswd-delay",
+        "text": "O gpasswd só grava as mudanças em /etc/group após a próxima reinicialização"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "session-creds",
+    "correct_feedback": "Grupos suplementares fazem parte das credenciais de um processo, são definidos no login e herdados pelos filhos. Editar a base de contas não altera processos em execução. Encerre as sessões dela (`loginctl terminate-user alice`) e verifique a partir de um login novo.",
+    "incorrect_feedback": "O socket do Docker é verificado pelo kernel contra as credenciais de quem chama a cada conexão, não por uma lista do daemon; o cache não está envolvido, porque as credenciais da sessão já estão fixadas; e o gpasswd grava o arquivo imediatamente."
+  },
+  "references": [
+    "https://docs.kernel.org/security/credentials.html",
+    "https://man7.org/linux/man-pages/man1/gpasswd.1.html",
+    "https://www.freedesktop.org/software/systemd/man/latest/loginctl.html"
+  ]
+}
