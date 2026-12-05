@@ -71,9 +71,43 @@ pub struct ReviewEntry {
     pub question: QuestionRow,
 }
 
+/// A program with drafts waiting for review.
+#[derive(Clone)]
+pub struct ReviewProgram {
+    pub uuid: String,
+    pub name: String,
+    pub waiting: i64,
+}
+
+/// One page of 50 waiting drafts.
 #[derive(Clone)]
 pub struct ReviewQueue {
     pub entries: Vec<ReviewEntry>,
+    pub programs: Vec<ReviewProgram>,
+    /// The program the queue is narrowed to, if any.
+    pub program: Option<String>,
+    pub page: u32,
+    /// Drafts that match the filter, across all pages.
+    pub matching: i64,
+}
+
+/// Drafts per page of the review queue, as in `assessment.reviewer_question_page`.
+const QUEUE_PAGE: i64 = 50;
+
+fn queue_path(locale: Locale, program: Option<&str>, page: u32) -> String {
+    let mut query = Vec::new();
+    if let Some(program) = program {
+        query.push(format!("program={program}"));
+    }
+    if page > 1 {
+        query.push(format!("page={page}"));
+    }
+    let base = format!("/{}/review/questions", locale.code());
+    if query.is_empty() {
+        base
+    } else {
+        format!("{base}?{}", query.join("&"))
+    }
 }
 
 #[derive(Clone)]
@@ -385,8 +419,52 @@ pub fn QuestionFormScreen(locale: Locale, form: QuestionForm) -> AnyView {
     .into_any()
 }
 
+fn queue_filters(locale: Locale, queue: &ReviewQueue) -> AnyView {
+    if queue.programs.len() < 2 && queue.program.is_none() {
+        return ().into_any();
+    }
+    let total: i64 = queue.programs.iter().map(|program| program.waiting).sum();
+    view! {
+        <nav class="question-queue-programs" aria-label=locale.text("Programs", "Programas")>
+            <ul>
+                <li><a href=queue_path(locale, None, 1) aria-current=queue.program.is_none().then_some("page")>
+                    {locale.text("All programs", "Todos os programas")}<small>{total}</small></a></li>
+                {queue.programs.iter().map(|program| {
+                    let current = queue.program.as_deref() == Some(program.uuid.as_str());
+                    view! { <li><a href=queue_path(locale, Some(&program.uuid), 1) aria-current=current.then_some("page")>
+                        {program.name.clone()}<small>{program.waiting}</small></a></li> }
+                }).collect_view()}
+            </ul>
+        </nav>
+    }
+    .into_any()
+}
+
+fn queue_pages(locale: Locale, queue: &ReviewQueue) -> AnyView {
+    let pages = ((queue.matching + QUEUE_PAGE - 1) / QUEUE_PAGE).max(1) as u32;
+    if pages <= 1 && queue.page <= 1 {
+        return ().into_any();
+    }
+    let program = queue.program.as_deref();
+    view! {
+        <nav class="question-queue-pages" aria-label=locale.text("Pages", "Páginas")>
+            {(queue.page > 1).then(|| view! {
+                <a rel="prev" href=queue_path(locale, program, queue.page - 1)>{locale.text("Previous", "Anterior")}</a>
+            })}
+            <span>{format!("{} {} {} {pages} · {} {}", locale.text("Page", "Página"), queue.page, locale.text("of", "de"),
+                queue.matching, locale.text("questions", "questões"))}</span>
+            {(queue.page < pages).then(|| view! {
+                <a rel="next" href=queue_path(locale, program, queue.page + 1)>{locale.text("Next", "Próxima")}</a>
+            })}
+        </nav>
+    }
+    .into_any()
+}
+
 #[component]
 pub fn QuestionReviewQueueScreen(locale: Locale, queue: ReviewQueue) -> AnyView {
+    let filters = queue_filters(locale, &queue);
+    let pages = queue_pages(locale, &queue);
     view! {
         <article class="question-sheet">
             <nav class="lab-path" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
@@ -404,6 +482,7 @@ pub fn QuestionReviewQueueScreen(locale: Locale, queue: ReviewQueue) -> AnyView 
             </header>
             <section class="question-review-queue" aria-labelledby="question-review-list-title">
                 <h2 id="question-review-list-title">{locale.text("Awaiting review", "Aguardando revisão")}</h2>
+                {filters}
                 {if queue.entries.is_empty() {
                     view! { <p class="question-empty" role="status">{locale.text(
                         "No questions are awaiting review.",
@@ -423,6 +502,7 @@ pub fn QuestionReviewQueueScreen(locale: Locale, queue: ReviewQueue) -> AnyView 
                         </li> }
                     }).collect_view()}</ul> }.into_any()
                 }}
+                {pages}
             </section>
         </article>
     }
@@ -703,5 +783,35 @@ mod tests {
         assert!(html.contains("name=\"csrf\" value=\"csrf-token\""));
         assert!(html.contains("name=\"rationale\""));
         assert!(html.contains("Aprovar questão"));
+    }
+
+    #[test]
+    fn the_review_queue_filters_by_program_and_pages() {
+        let queue = ReviewQueue {
+            entries: vec![],
+            programs: vec![
+                ReviewProgram {
+                    uuid: "p1".into(),
+                    name: "CKS".into(),
+                    waiting: 120,
+                },
+                ReviewProgram {
+                    uuid: "p2".into(),
+                    name: "AWS".into(),
+                    waiting: 3,
+                },
+            ],
+            program: Some("p1".into()),
+            page: 2,
+            matching: 120,
+        };
+        let html = view! { <QuestionReviewQueueScreen locale=Locale::Portuguese queue/> }.to_html();
+        assert!(html.contains("Todos os programas<small>123</small>"));
+        assert!(html.contains("href=\"/pt-BR/review/questions?program=p1\" aria-current=\"page\""));
+        assert!(html.contains("Página 2 de 3 · 120 questões"));
+        assert!(html.contains("rel=\"prev\" href=\"/pt-BR/review/questions?program=p1\""));
+        assert!(
+            html.contains("rel=\"next\" href=\"/pt-BR/review/questions?program=p1&amp;page=3\"")
+        );
     }
 }

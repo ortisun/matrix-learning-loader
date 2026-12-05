@@ -16,7 +16,7 @@ use learning_web::{
     Locale, Page,
     question_studio::{
         Bank, QuestionDetail, QuestionError, QuestionForm, QuestionInput, QuestionMaterial,
-        QuestionRow, ReviewDecision, ReviewEntry, ReviewQueue,
+        QuestionRow, ReviewDecision, ReviewEntry, ReviewProgram, ReviewQueue,
     },
 };
 use serde::Deserialize;
@@ -381,16 +381,48 @@ async fn author_detail(
     ))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QueueQuery {
+    program: Option<String>,
+    page: Option<u32>,
+}
+
 async fn review_queue(
     State(pool): State<PgPool>,
     Path(lang): Path<String>,
+    Query(query): Query<QueueQuery>,
     headers: HeaderMap,
 ) -> Result<Response> {
     let lang = locale(&lang)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     catalog_admin::require_session(&pool, token).await?;
-    let rows=sqlx::query("SELECT program_uuid::text,program_name,item_uuid::text,curriculum_version,objective_id,item_id,revision,locale,left(stem,240) AS stem FROM assessment.reviewer_questions($1)")
-        .bind(token).fetch_all(&pool).await.map_err(catalog_admin::database_error)?;
+    let program = query
+        .program
+        .filter(|value| !value.is_empty())
+        .map(|value| editorial::canonical_id(&value))
+        .transpose()?;
+    let page = query.page.unwrap_or(1);
+    if !(1..=10_000).contains(&page) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let programs = sqlx::query(
+        "SELECT program_uuid::text,program_name,waiting FROM assessment.reviewer_question_programs($1)",
+    )
+    .bind(token)
+    .fetch_all(&pool)
+    .await
+    .map_err(catalog_admin::database_error)?
+    .iter()
+    .map(|row| ReviewProgram {
+        uuid: row.get("program_uuid"),
+        name: row.get("program_name"),
+        waiting: row.get("waiting"),
+    })
+    .collect();
+    let rows=sqlx::query("SELECT program_uuid::text,program_name,item_uuid::text,curriculum_version,objective_id,item_id,revision,locale,left(stem,240) AS stem,matching FROM assessment.reviewer_question_page($1,$2::uuid,$3)")
+        .bind(token).bind(&program).bind(page as i32).fetch_all(&pool).await.map_err(catalog_admin::database_error)?;
+    let matching = rows.first().map_or(0, |row| row.get::<i64, _>("matching"));
     let entries = rows
         .iter()
         .map(|row| ReviewEntry {
@@ -401,7 +433,13 @@ async fn review_queue(
         .collect();
     Ok(render(
         lang,
-        Page::QuestionReviewQueue(ReviewQueue { entries }),
+        Page::QuestionReviewQueue(ReviewQueue {
+            entries,
+            programs,
+            program,
+            page,
+            matching,
+        }),
     ))
 }
 
