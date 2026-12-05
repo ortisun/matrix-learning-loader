@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-file-output-rotation",
+    "stem": "You enabled file_output with keep_alive: true and filename /var/log/falco/events.json, and logrotate now renames the file daily. After rotation, Falco keeps writing to the renamed file. What fixes it?",
+    "options": [
+      {
+        "id": "rotate",
+        "text": "Set file_output.rotate: daily so Falco performs the rotation itself and logrotate is not needed"
+      },
+      {
+        "id": "sigusr1",
+        "text": "Have logrotate send SIGUSR1 to Falco after rotation, which makes it close and reopen the file"
+      },
+      {
+        "id": "sighup",
+        "text": "Have logrotate send SIGKILL, because the service unit restarts Falco and reopens the file"
+      },
+      {
+        "id": "buffered",
+        "text": "Set buffered_outputs: false so each alert is written through a new file descriptor instead"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "sigusr1",
+    "correct_feedback": "Falco does not rotate the file. falco.yaml documents that SIGUSR1 closes and reopens the file (and respawns program_output). With keep_alive: false Falco reopens the file for each alert, which also follows a rename.",
+    "incorrect_feedback": "There is no rotate option. Killing Falco loses events during the restart and is not a rotation mechanism. buffered_outputs controls flushing, not reopening."
+  },
+  "references": [
+    "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+    "https://falco.org/docs/concepts/outputs/channels/"
+  ]
+}

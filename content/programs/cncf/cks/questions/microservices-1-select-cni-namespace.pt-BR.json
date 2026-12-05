@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-select-cni-namespace",
+    "stem": "Um DaemonSet de agente de CNI precisa de hostNetwork, montagens hostPath e NET_ADMIN. Qual configuração do Pod Security é a mais adequada?",
+    "options": [
+      {
+        "id": "restricted-exempt-sa",
+        "text": "O namespace da aplicação em restricted, com a ServiceAccount do CNI listada em exemptions.usernames"
+      },
+      {
+        "id": "baseline-capability",
+        "text": "Um namespace baseline, já que o Baseline permite NET_ADMIN e hostPath para agentes de sistema"
+      },
+      {
+        "id": "dedicated-privileged",
+        "text": "Um namespace dedicado com o rótulo enforce=privileged, com escrita só para o pipeline da plataforma"
+      },
+      {
+        "id": "runtimeclass",
+        "text": "Qualquer namespace, com uma isenção por RuntimeClass para o agente escolher o próprio nível"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dedicated-privileged",
+    "correct_feedback": "Infraestrutura que de fato precisa de acesso ao host pertence a um namespace próprio, com um rótulo privileged explícito e um RBAC que só deixa automações confiáveis criarem cargas ali. A decisão fica visível e revisável.",
+    "incorrect_feedback": "Uma isenção por nome de usuário para a ServiceAccount da carga não faz nada, porque os Pods de DaemonSets são solicitados pelo controlador de DaemonSet. O Baseline proíbe hostNetwork, hostPath e NET_ADMIN. Uma isenção por RuntimeClass deixaria qualquer autor de Pod contornar a política."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+  ]
+}

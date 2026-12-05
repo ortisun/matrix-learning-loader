@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-2-base64-is-not-encryption",
+    "stem": "A developer argues that committing a Secret manifest to an internal Git repository is acceptable because 'the password is stored in data, so it is already encoded'. What is the correct security assessment?",
+    "options": [
+      {
+        "id": "encoded-safe",
+        "text": "Acceptable, because base64 in data can only be decoded by the API server"
+      },
+      {
+        "id": "stringdata-safe",
+        "text": "Acceptable only if the value is moved to stringData, which the API keeps encrypted"
+      },
+      {
+        "id": "plaintext",
+        "text": "Unsafe, because anyone who can read the repository can decode base64 without a key"
+      },
+      {
+        "id": "encrypt-at-rest",
+        "text": "Acceptable once encryption at rest is enabled, since it also covers stored manifests"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "plaintext",
+    "correct_feedback": "Base64 is a reversible encoding with no key: `base64 -d` recovers the value anywhere. A committed manifest exposes the credential to every reader of the repository and stays in Git history.",
+    "incorrect_feedback": "Nothing restricts base64 decoding to the API server. stringData is a write-only convenience that the API server merges into data; it is not encrypted. Encryption at rest protects what kube-apiserver writes to etcd, not files in Git."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/secrets-good-practices/",
+    "https://kubernetes.io/docs/concepts/configuration/secret/"
+  ]
+}

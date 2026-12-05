@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-dry-run-server-vs-client",
+    "stem": "Antes de aplicar restricted ao namespace orders, você quer saber quais Pods em execução o violariam, sem mudar nada. Qual comando dá essa resposta?",
+    "options": [
+      {
+        "id": "client",
+        "text": "kubectl label --dry-run=client --overwrite ns orders pod-security.kubernetes.io/enforce=restricted"
+      },
+      {
+        "id": "server",
+        "text": "kubectl label --dry-run=server --overwrite ns orders pod-security.kubernetes.io/enforce=restricted"
+      },
+      {
+        "id": "audit",
+        "text": "kubectl label --overwrite ns orders pod-security.kubernetes.io/audit=restricted e depois ler kubectl get events"
+      },
+      {
+        "id": "auth",
+        "text": "kubectl auth can-i create pods -n orders --as=system:serviceaccount:orders:default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "server",
+    "correct_feedback": "Com --dry-run=server, o servidor de API passa a atualização do rótulo pela admissão, então o PSA avalia os Pods em execução contra o novo nível enforce e devolve avisos, mas nada é salvo.",
+    "incorrect_feedback": "--dry-run=client nunca fala com o servidor de API. Um rótulo audit grava anotações no log de auditoria para requisições futuras, não eventos sobre Pods existentes. auth can-i só confere o RBAC."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_label/"
+  ]
+}

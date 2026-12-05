@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-output-vs-capture-drops",
+    "stem": "During an incident review, someone argues that falco.outputs_queue_num_drops stayed at 0 for the whole night, so Falco saw everything. Why is that argument wrong?",
+    "options": [
+      {
+        "id": "sampling",
+        "text": "The metric is sampled every hour, so drops between two snapshots are never included in it"
+      },
+      {
+        "id": "stdout",
+        "text": "The metric measures only stdout, and syslog and file outputs have no drop accounting at all"
+      },
+      {
+        "id": "disabled",
+        "text": "The metric is always 0 unless outputs_queue.capacity is set to a value larger than the default"
+      },
+      {
+        "id": "stages",
+        "text": "It counts only the queue between rules and outputs; capture losses are counted in scap.n_drops"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stages",
+    "correct_feedback": "Events can be lost at two different stages. No output-queue drops says alerts that were generated were delivered to the channels; it says nothing about events lost in the ring buffer before any rule ran.",
+    "incorrect_feedback": "With the default unbounded queue the metric can stay at 0, but that is about the queue, not about capture. It is not specific to stdout, and the counter is monotonic, so it is not missing values between snapshots."
+  },
+  "references": [
+    "https://falco.org/docs/concepts/metrics/",
+    "https://falco.org/docs/concepts/event-sources/kernel/dropped-events/"
+  ]
+}

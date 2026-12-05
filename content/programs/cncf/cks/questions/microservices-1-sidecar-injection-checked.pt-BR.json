@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-sidecar-injection-checked",
+    "stem": "Um webhook de mutação injeta em todo Pod um sidecar de proxy e um init container que executa iptables com NET_ADMIN. O template da aplicação está totalmente conforme ao Restricted. Em um namespace Restricted, o que acontece?",
+    "options": [
+      {
+        "id": "rejected",
+        "text": "O Pod é rejeitado: o PodSecurity valida o objeto depois da mutação, init container incluído"
+      },
+      {
+        "id": "admitted",
+        "text": "O Pod é admitido: o PodSecurity valida o objeto exatamente como o usuário o enviou, antes da mutação"
+      },
+      {
+        "id": "sidecar-exempt",
+        "text": "O Pod é admitido: contêineres injetados recebem uma marca do webhook e ficam isentos do PodSecurity"
+      },
+      {
+        "id": "warned",
+        "text": "O Pod é admitido com aviso, porque campos alterados por mutação só são avaliados por audit e warn"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rejected",
+    "correct_feedback": "A admissão de mutação executa antes da admissão de validação, então o PodSecurity julga o Pod final, contêineres injetados incluídos. Um init container que acrescenta NET_ADMIN falha no Baseline e no Restricted. Os plugins CNI de malha de serviço existem para evitar esse init container.",
+    "incorrect_feedback": "O PSA nunca trata o objeto anterior à mutação como final, e não existe marca que isente contêineres injetados. Campos alterados por mutação são aplicados como qualquer outro campo."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}

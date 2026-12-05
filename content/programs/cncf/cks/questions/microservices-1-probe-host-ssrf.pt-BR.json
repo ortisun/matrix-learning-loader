@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-probe-host-ssrf",
+    "stem": "Desde a versão de política v1.34, o Baseline rejeita uma liveness probe com httpGet.host definido como 169.254.169.254. Que risco esse controle trata?",
+    "options": [
+      {
+        "id": "dns-rebinding",
+        "text": "O resolvedor do contêiner poderia ser desviado por DNS rebinding quando as probes usam IPs literais em vez de nomes"
+      },
+      {
+        "id": "kubelet-request",
+        "text": "O kubelet enviaria a requisição da probe, a partir do nó, para qualquer endereço que o Pod nomeie, como um endpoint de metadados"
+      },
+      {
+        "id": "port-collision",
+        "text": "Uma probe em um endereço do host ocupa a porta do nó e bloqueia outros Pods que usam o mesmo hostPort"
+      },
+      {
+        "id": "probe-loop",
+        "text": "Uma probe apontada para um endereço link-local reinicia o contêiner em laço e inunda a API de eventos"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet-request",
+    "correct_feedback": "Probes e lifecycle hooks são executados pelo kubelet a partir do nó. Um campo host que aponta para outro lugar transforma o kubelet em um proxy de requisições com a posição de rede do nó, por exemplo em direção a serviços de metadados da nuvem. Por isso o Baseline só permite host vazio ou não definido.",
+    "incorrect_feedback": "O controle não trata de DNS, colisões de hostPort nem laços de reinício. hostPort tem o próprio controle no Baseline, e uma probe nunca ocupa uma porta."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

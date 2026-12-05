@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-apiserver-down-after-edit",
+    "stem": "On a kubeadm control plane you add --admission-control-config-file=/etc/kubernetes/psa/config.yaml to kube-apiserver.yaml. The file exists on the node, but the API server never comes back. What is the most likely mistake?",
+    "options": [
+      {
+        "id": "no-restart",
+        "text": "The kubelet was not restarted, so it still runs the old API server Pod"
+      },
+      {
+        "id": "no-mount",
+        "text": "The static Pod has no hostPath volume and volumeMount for that directory"
+      },
+      {
+        "id": "needs-reboot",
+        "text": "Admission configuration changes take effect only after rebooting the node"
+      },
+      {
+        "id": "needs-apply",
+        "text": "The manifest must be applied with kubectl apply -f after editing it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-mount",
+    "correct_feedback": "kube-apiserver runs in a container, so a host path is invisible to it unless the static Pod mounts it. Add a hostPath volume and a volumeMount for the directory, then check with crictl ps and crictl logs.",
+    "incorrect_feedback": "The kubelet watches the manifests directory and recreates the static Pod on its own. No reboot is needed. Static Pods are read from disk by the kubelet, not applied through the API."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

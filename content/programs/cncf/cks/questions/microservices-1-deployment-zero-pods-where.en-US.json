@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-deployment-zero-pods-where",
+    "stem": "In a namespace labeled enforce=restricted, kubectl apply of a Deployment prints a PodSecurity warning and reports deployment.apps/api created. Five minutes later the Deployment shows 0/3 ready and kubectl get pods shows nothing. Where is the rejection recorded?",
+    "options": [
+      {
+        "id": "deploy-status",
+        "text": "In the Deployment's status.conditions as PodSecurityDenied"
+      },
+      {
+        "id": "kubelet-log",
+        "text": "In the kubelet journal on the node chosen by the scheduler"
+      },
+      {
+        "id": "rs-events",
+        "text": "In FailedCreate events on the Deployment's ReplicaSet"
+      },
+      {
+        "id": "pod-events",
+        "text": "In the events of the rejected Pods, kept for one hour"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rs-events",
+    "correct_feedback": "Enforce applies only to Pods, so the Deployment and its ReplicaSet are stored. The ReplicaSet controller's Pod create requests are rejected, and it records FailedCreate events with the full violates PodSecurity message. Use kubectl get events --field-selector reason=FailedCreate or kubectl describe rs.",
+    "incorrect_feedback": "There is no PodSecurityDenied condition. Rejected Pods never exist, so they have no events, and they never reach the scheduler or a kubelet."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+  ]
+}

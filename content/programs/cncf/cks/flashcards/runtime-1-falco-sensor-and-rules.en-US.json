@@ -1,0 +1,493 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "deck": "runtime-1-falco-sensor-and-rules",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Falco: sensor, rules files and rule syntax",
+  "cards": [
+    {
+      "id": "syscall-why",
+      "front": "Why can one Falco instance per node observe every container on that node?",
+      "back": "Containers are ordinary Linux processes, and every file, process and network action they take is a system call into the node's single shared kernel, where Falco's driver is attached.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/",
+        "https://man7.org/linux/man-pages/man2/syscalls.2.html"
+      ]
+    },
+    {
+      "id": "engine-default",
+      "front": "Which engine.kind does Falco 0.45 use by default?",
+      "back": "`modern_ebpf`, the CO-RE eBPF probe built into the Falco binary.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/",
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "engine-values",
+      "front": "Which engine.kind values can watch a live kernel in Falco 0.45?",
+      "back": "`modern_ebpf` and `kmod`. `replay` reads a capture file and `nodriver` injects no driver; the legacy `ebpf` probe and `gvisor` were removed in 0.44.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://github.com/falcosecurity/falco/blob/master/CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "modern-ebpf-needs",
+      "front": "What does the modern eBPF probe need from the kernel?",
+      "back": "BTF type information and BPF ring buffer support; in practice kernel 5.8 or later, or a vendor kernel with those features backported.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/"
+      ]
+    },
+    {
+      "id": "kmod-needs",
+      "front": "Which kernels does Falco's kernel module support, and what is its main risk?",
+      "back": "Kernels 3.10 and later on x86_64 and aarch64. It runs as ordinary kernel code, so a bug can crash the node, and it must match the running kernel.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/"
+      ]
+    },
+    {
+      "id": "removed-044",
+      "front": "Which three Falco features were removed in 0.44 after being deprecated in 0.43?",
+      "back": "The legacy eBPF probe, the gVisor engine, and the gRPC output and server.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "unit-names",
+      "front": "What are the systemd units of a Falco package install?",
+      "back": "`falco-modern-bpf.service` or `falco-kmod.service` (with `falco-kmod-inject.service`), aliased as `falco.service`, plus `falcoctl-artifact-follow.service` for rules updates.",
+      "references": [
+        "https://falco.org/docs/setup/packages/"
+      ]
+    },
+    {
+      "id": "unit-stdout",
+      "front": "Why do Falco alerts on standard output not appear in the journal on a package install?",
+      "back": "The packaged units set `StandardOutput=null`. Read alerts through `syslog_output` (enabled by default), `file_output` or `http_output`.",
+      "references": [
+        "https://falco.org/docs/setup/packages/",
+        "https://falco.org/docs/concepts/outputs/channels/"
+      ]
+    },
+    {
+      "id": "journal-command",
+      "front": "Which command follows Falco alerts on a node where Falco runs with the modern eBPF driver from the package?",
+      "back": "`journalctl -u falco-modern-bpf.service -f` (alerts arrive through the syslog channel).",
+      "references": [
+        "https://falco.org/docs/setup/packages/"
+      ]
+    },
+    {
+      "id": "helm-custom-rules",
+      "front": "Where does the Falco Helm chart put rules given in the customRules value?",
+      "back": "In files mounted under `/etc/falco/rules.d`, which the default `rules_files` list loads last.",
+      "references": [
+        "https://falco.org/docs/setup/kubernetes/"
+      ]
+    },
+    {
+      "id": "helm-driver",
+      "front": "What is the default driver.kind in the Falco Helm chart?",
+      "back": "`auto`, which picks `modern_ebpf` when the kernel supports it.",
+      "references": [
+        "https://falco.org/docs/setup/kubernetes/"
+      ]
+    },
+    {
+      "id": "rules-files-default",
+      "front": "What is the default rules_files list in falco.yaml?",
+      "back": "`/etc/falco/falco_rules.yaml`, `/etc/falco/falco_rules.local.yaml`, `/etc/falco/rules.d`, loaded in that order.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "dir-order",
+      "front": "In which order are files inside a rules directory loaded?",
+      "back": "Alphabetical order; since Falco 0.41 only files ending in `.yaml` or `.yml` are read.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "local-file-purpose",
+      "front": "Why put customizations in falco_rules.local.yaml instead of falco_rules.yaml?",
+      "back": "falco_rules.yaml is replaced by package upgrades and falcoctl rules updates; the local file is created only if absent, never overwritten, and loads after the stock file.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "cli-r",
+      "front": "What does passing -r on the Falco command line do to the configured rules files?",
+      "back": "It replaces the `rules_files` list; only the files passed with `-r` load, in the order given.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "maturity-default",
+      "front": "Which default ruleset maturity does Falco load out of the box?",
+      "back": "Only stable (`falco_rules.yaml`). Incubating and sandbox rules must be installed as artifacts and added to `rules_files`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "pkg-rule-maturity",
+      "front": "Which maturity level is the stock rule Launch Package Management Process in Container?",
+      "back": "Incubating, priority ERROR. It is not loaded by default.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "write-etc-maturity",
+      "front": "Which maturity level is the stock rule Write below etc?",
+      "back": "Sandbox, priority ERROR. It is not loaded by default.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "terminal-shell",
+      "front": "What does the stable rule Terminal shell in container require besides a shell process in a container?",
+      "back": "A controlling terminal (`proc.tty != 0`) and a parent that looks like the container entrypoint or runtime. Priority NOTICE.",
+      "references": [
+        "https://falco.org/docs/reference/rules/default-rules/"
+      ]
+    },
+    {
+      "id": "dry-run",
+      "front": "How do you check that the configured rules and config load without starting event processing?",
+      "back": "`falco --dry-run`.",
+      "references": [
+        "https://falco.org/docs/reference/daemon/config-options/"
+      ]
+    },
+    {
+      "id": "validate-flag",
+      "front": "What does falco -V <file> do?",
+      "back": "Validates the given rules file and exits; repeat `-V` in load order when a file uses macros from another.",
+      "references": [
+        "https://falco.org/docs/reference/daemon/config-options/"
+      ]
+    },
+    {
+      "id": "list-rules",
+      "front": "Which Falco flags list loaded rules and describe one rule?",
+      "back": "`falco -L` lists all rules with descriptions; `falco -l \"<rule name>\"` describes one.",
+      "references": [
+        "https://falco.org/docs/reference/daemon/config-options/"
+      ]
+    },
+    {
+      "id": "list-fields",
+      "front": "How do you list the fields available for the syscall source?",
+      "back": "`falco --list=syscall` (or `falco --list` for all sources, including loaded plugins).",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "watch-config",
+      "front": "What does watch_config_files: true do?",
+      "back": "Falco reloads itself when the configuration or a rules file changes. It is the default.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "sighup",
+      "front": "Which signal makes a running Falco reload, and how do the package units use it?",
+      "back": "SIGHUP; the units define `ExecReload=kill -1 $MAINPID`, so `systemctl reload` works.",
+      "references": [
+        "https://falco.org/docs/setup/packages/"
+      ]
+    },
+    {
+      "id": "rule-required",
+      "front": "Which five keys must every Falco rule have?",
+      "back": "`rule`, `desc`, `condition`, `output`, `priority`.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/basic-elements/"
+      ]
+    },
+    {
+      "id": "priorities",
+      "front": "List Falco priorities from most to least severe.",
+      "back": "EMERGENCY, ALERT, CRITICAL, ERROR, WARNING, NOTICE, INFORMATIONAL (INFO), DEBUG. Case-insensitive.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/basic-elements/"
+      ]
+    },
+    {
+      "id": "priority-setting",
+      "front": "What does priority: warning in falco.yaml do?",
+      "back": "Loads only rules of WARNING or more severe; NOTICE, INFO and DEBUG rules are skipped entirely. The default is debug.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "source-default",
+      "front": "What is a rule's source when the key is omitted?",
+      "back": "`syscall`. Other sources come from plugins, such as `k8s_audit`.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/basic-elements/"
+      ]
+    },
+    {
+      "id": "macro-list-order",
+      "front": "What ordering constraint applies to macros and lists?",
+      "back": "A macro may use only macros defined before it and a list only lists defined before it; macros can use later lists, and rules can use any macro.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/basic-elements/"
+      ]
+    },
+    {
+      "id": "spawned-process",
+      "front": "What does the stock macro spawned_process expand to?",
+      "back": "`evt.type in (execve, execveat)`.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "container-macro",
+      "front": "What does the stock macro container expand to?",
+      "back": "`container.id != host`.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "open-write",
+      "front": "What does the stock macro open_write match?",
+      "back": "An open, openat or openat2 event with write access on a regular file (`fd.typechar='f'`) that returned a valid descriptor (`fd.num>=0`).",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "outbound-macro",
+      "front": "Which destinations does the stock outbound macro exclude?",
+      "back": "0.0.0.0, the loopback range 127.0.0.0/8 and the RFC 1918 private ranges 10/8, 172.16/12 and 192.168/16.",
+      "references": [
+        "https://github.com/falcosecurity/rules"
+      ]
+    },
+    {
+      "id": "evt-type-first",
+      "front": "Why should a syscall rule's condition include an event type?",
+      "back": "Falco indexes rules by event type; without one the rule is evaluated for every event, and Falco warns at load time.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/conditions/",
+        "https://falco.org/docs/concepts/rules/basic-elements/"
+      ]
+    },
+    {
+      "id": "evt-dir",
+      "front": "What is the status of evt.dir in current Falco?",
+      "back": "Deprecated since 0.42, when rules began receiving only exit events. Remove it from rules; Falco warns when it is used.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "pmatch",
+      "front": "What does fd.name pmatch (/etc, /usr/bin) match?",
+      "back": "Paths equal to or below either prefix, so /etc/passwd but not /etcd-data.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/conditions/"
+      ]
+    },
+    {
+      "id": "startswith-trap",
+      "front": "Why is fd.name startswith /etc a weak condition for files below /etc?",
+      "back": "It also matches paths such as /etcd-data; use `startswith /etc/` or `pmatch (/etc)`.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/conditions/"
+      ]
+    },
+    {
+      "id": "proc-name",
+      "front": "What is proc.name, and what is its limit?",
+      "back": "The kernel's comm value: at most 15 visible characters, and a process can change it. update-alternatives appears as update-alternat.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/",
+        "https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html"
+      ]
+    },
+    {
+      "id": "proc-exepath",
+      "front": "Which field holds the full resolved path of the running executable?",
+      "back": "`proc.exepath`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "proc-aname",
+      "front": "How do you print a process's grandparent name in an output?",
+      "back": "`%proc.aname[2]` (`proc.aname[1]` is the parent, same as `proc.pname`).",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "proc-tty",
+      "front": "What does proc.tty = 0 mean?",
+      "back": "The process has no controlling terminal, as with `kubectl exec` without `-t`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "fd-name-socket",
+      "front": "What does fd.name hold for a network socket?",
+      "back": "The connection tuple, for example `10.244.1.7:51544->93.184.216.34:443`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "sport",
+      "front": "For an outbound connection from a Pod, which fields describe the destination?",
+      "back": "`fd.sip` and `fd.sport`: the remote peer is the server.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "container-id",
+      "front": "How does Falco get container.id, and what value marks the host?",
+      "back": "From the process's cgroup path in the kernel, truncated to 12 characters; host processes get `host`.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/",
+        "https://github.com/falcosecurity/plugins/tree/main/plugins/container"
+      ]
+    },
+    {
+      "id": "pod-name-source",
+      "front": "Where does Falco get k8s.pod.name and k8s.ns.name?",
+      "back": "From the container plugin's lookup on the container runtime socket, using the Pod labels kubelet sets on each container.",
+      "references": [
+        "https://github.com/falcosecurity/plugins/tree/main/plugins/container"
+      ]
+    },
+    {
+      "id": "upper-layer",
+      "front": "What does proc.is_exe_upper_layer = true indicate?",
+      "back": "The executable is in the container's writable overlayfs layer, so it was not part of the image (container drift).",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "user-loginuid",
+      "front": "What does user.loginuid = -1 mean in an alert?",
+      "back": "The process was not started from a login session; processes started through `kubectl exec` typically show -1.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "na-value",
+      "front": "What does <NA> in a Falco output field mean?",
+      "back": "The field had no value for that event. Treat it as unknown, never as a safe default.",
+      "references": [
+        "https://falco.org/docs/troubleshooting/missing-fields/"
+      ]
+    },
+    {
+      "id": "suggested",
+      "front": "Which fields does the container plugin append to every alert by default?",
+      "back": "container_id, container_name, container_image_repository, container_image_tag, k8s_pod_name, k8s_ns_name, via `append_output` with `suggested_output: true`.",
+      "references": [
+        "https://github.com/falcosecurity/plugins/tree/main/plugins/container",
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "rule-matching",
+      "front": "What does rule_matching: first mean?",
+      "back": "The default: Falco stops at the first rule that matches an event, so earlier rules can shadow later ones. `all` evaluates every rule.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "override-syntax",
+      "front": "How do you change one key of an existing rule without redefining it?",
+      "back": "Repeat the rule name with the new value and an `override` map, for example `override: {output: replace}` or `{condition: append}`.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "override-keys",
+      "front": "Which rule keys accept append, and which only replace?",
+      "back": "append: condition, output, desc, tags, exceptions. replace: those plus priority, enabled, warn_evttypes, skip-if-unknown-filter.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "redefine",
+      "front": "What happens when a rule with an existing name is defined again without override?",
+      "back": "It replaces the whole earlier rule.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "append-deprecated",
+      "front": "What is the status of the append: true key?",
+      "back": "Deprecated in favor of `override`; it will be removed in Falco 1.0.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "disable-rule",
+      "front": "How do you disable a stock rule from the local file?",
+      "back": "`- rule: <name>` with `enabled: false` and `override: {enabled: replace}`; or the `rules` key in falco.yaml by name or tag.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/",
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "append-precedence",
+      "front": "What is the pitfall of appending to a rule's condition?",
+      "back": "The text is concatenated, so an appended `and not ...` can bind only to the last `or` branch; mind precedence and parentheses.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/overriding/"
+      ]
+    },
+    {
+      "id": "exception-keys",
+      "front": "What are the keys of a Falco exception?",
+      "back": "`name`, `fields`, optional `comps` (default `=` for a field list, `in` for a single field) and `values` (tuples).",
+      "references": [
+        "https://falco.org/docs/concepts/rules/exceptions/"
+      ]
+    },
+    {
+      "id": "exception-append",
+      "front": "What may an append to an existing exception contain?",
+      "back": "Only `name` and new `values`; repeating `fields` or `comps` is an error. A new exception name must include `fields` and `values`.",
+      "references": [
+        "https://falco.org/docs/concepts/rules/exceptions/"
+      ]
+    }
+  ]
+}

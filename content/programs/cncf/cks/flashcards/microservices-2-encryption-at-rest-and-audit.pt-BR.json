@@ -1,0 +1,409 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "deck": "microservices-2-encryption-at-rest-and-audit",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Criptografia de Secrets em repouso, cofres externos, higiene e auditoria",
+  "cards": [
+    {
+      "id": "default-plaintext",
+      "front": "Como os Secrets são guardados no etcd por padrão?",
+      "back": "Sem criptografia. Sem uma EncryptionConfiguration, o kube-apiserver os grava como dados legíveis, e os snapshots do etcd os levam do mesmo jeito.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/",
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "flag",
+      "front": "Qual flag do kube-apiserver carrega a configuração de criptografia?",
+      "back": "`--encryption-provider-config=PATH`, apontando para um arquivo do kind `EncryptionConfiguration` (`apiserver.config.k8s.io/v1`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "first-provider",
+      "front": "Qual provedor cifra as novas escritas?",
+      "back": "O primeiro provedor da primeira entrada `resources` que casa, usando a primeira chave dele.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "read-order",
+      "front": "Como o kube-apiserver escolhe um provedor para uma leitura?",
+      "back": "Ele usa o prefixo do valor armazenado e tenta, em ordem, os provedores que casam; se nenhum conseguir decifrar, a leitura falha com erro.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "identity-meaning",
+      "front": "O que `identity: {}` significa como provedor?",
+      "back": "Nenhuma criptografia. Em primeiro, deixa as escritas em texto claro; por último, deixa o servidor ler os dados gravados antes de a criptografia ser ativada.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "one-type-per-entry",
+      "front": "`identity` e `aescbc` podem dividir uma entrada da lista de provedores?",
+      "back": "Não. Cada item da lista tem exatamente um tipo de provedor; escreva-os como itens separados.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "aescbc",
+      "front": "Por que a documentação não recomenda o `aescbc`?",
+      "back": "O AES-CBC com padding PKCS#7 é classificado como fraco por causa da vulnerabilidade de padding oracle do CBC, e a chave dele fica no host do plano de controle.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "aesgcm",
+      "front": "Qual condição a documentação impõe ao `aesgcm`?",
+      "back": "Rotacionar a chave a cada 200.000 escritas; portanto, use-o só com um esquema de rotação automatizado. É o provedor local mais rápido.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "secretbox",
+      "front": "Qual algoritmo e qual tamanho de chave o `secretbox` usa?",
+      "back": "XSalsa20 e Poly1305 com uma chave de 32 bytes. Forte e rápido, mas pode não atender a ambientes que exigem altos níveis de revisão.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/",
+        "https://nacl.cr.yp.to/secretbox.html"
+      ]
+    },
+    {
+      "id": "aes-key-lengths",
+      "front": "Quais tamanhos de chave o `aescbc` e o `aesgcm` aceitam?",
+      "back": "16, 24 ou 32 bytes, codificados em base64 no campo `secret`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "keygen",
+      "front": "Como você gera uma chave para um provedor de criptografia local?",
+      "back": "`head -c 32 /dev/urandom | base64`. 32 bytes valem para aescbc, aesgcm e secretbox.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "manifest-mount",
+      "front": "Além da flag, o que você precisa acrescentar ao Pod estático do kube-apiserver para usar /etc/kubernetes/enc/enc.yaml?",
+      "back": "Um volume `hostPath` para /etc/kubernetes/enc e um `volumeMount` correspondente (readOnly) no contêiner do kube-apiserver; senão o caminho não existe dentro dele.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "ha-all-nodes",
+      "front": "Em um plano de controle com vários servidores de API, onde a configuração de criptografia precisa estar?",
+      "back": "Em todos os nós do plano de controle, idêntica, antes de qualquer chave ser promovida; senão alguns servidores não conseguem ler o que outros gravaram.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "etcdctl-check",
+      "front": "Como você lê o valor bruto armazenado de um Secret para verificar a criptografia?",
+      "back": "`ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=... --cert=... --key=... get /registry/secrets/NS/NAME | hexdump -C`, com os certificados do etcd de /etc/kubernetes/pki/etcd.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "prefix",
+      "front": "Com o que começa um valor cifrado no etcd?",
+      "back": "`k8s:enc:<provider>:v1:<key name>:`, por exemplo `k8s:enc:aescbc:v1:key1:`; dados do KMS v2 começam com `k8s:enc:kms:v2:<plugin name>:`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "plaintext-prefix",
+      "front": "Como fica um Secret em texto claro no etcd?",
+      "back": "Ele começa com `k8s` e um byte zero (o prefixo mágico da codificação protobuf) e mostra valores de campos legíveis.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "kubectl-not-evidence",
+      "front": "Por que `kubectl get secret -o yaml` não prova a criptografia em repouso?",
+      "back": "O servidor de API decifra antes de responder, então a saída é sempre texto claro em base64, seja o que for que esteja armazenado.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "rewrite",
+      "front": "Qual comando cifra os Secrets que já existiam antes de a criptografia ser ativada?",
+      "back": "`kubectl get secrets --all-namespaces -o json | kubectl replace -f -`. É seguro executá-lo de novo depois de um conflito; em clusters grandes, execute-o por namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "rotation-steps",
+      "front": "Quais são os passos para rotacionar uma chave de criptografia local?",
+      "back": "Acrescentar a chave nova em segundo em todos os servidores e reiniciá-los; fazer backup dela; movê-la para primeiro e reiniciar de novo; regravar todos os Secrets; então remover a chave antiga.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "lost-key",
+      "front": "O que acontece se todas as cópias de uma chave que cifrou dados armazenados forem perdidas?",
+      "back": "Esses dados não podem ser lidos. O único recurso é apagar as entradas afetadas diretamente do etcd.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "decrypt",
+      "front": "Como você volta com segurança do armazenamento cifrado para texto claro?",
+      "back": "Ponha `identity: {}` em primeiro, mantenha o provedor antigo depois dele, reinicie todos os servidores de API, regrave todos os Secrets e então remova a configuração.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "auto-reload",
+      "front": "O que `--encryption-provider-config-automatic-reload=true` faz?",
+      "back": "O servidor de API consulta o arquivo de configuração cerca de uma vez por minuto e aplica mudanças válidas sem reiniciar. Vem desligado por padrão.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "wildcards",
+      "front": "Quais curingas de recurso a EncryptionConfiguration aceita, e desde quando?",
+      "back": "`'*.<group>'`, `'*.*'` e `'*.'` para o grupo core, desde a v1.27. Curingas sobrepostos são rejeitados.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "exempt-resource",
+      "front": "Como você isenta events de uma entrada `'*.*'` posterior?",
+      "back": "Acrescente uma entrada anterior para events com `identity: {}`; a primeira entrada que casa decide.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "kms-v2-fields",
+      "front": "De quais campos uma entrada de provedor KMS v2 precisa?",
+      "back": "`apiVersion: v2`, um `name` (não pode mudar depois de usado), um `endpoint` em um socket Unix, como `unix:///var/run/kms/plugin.sock`, e opcionalmente `timeout` (padrão 3s).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "kms-v1",
+      "front": "Qual é a situação do KMS v1?",
+      "back": "Descontinuado desde a v1.28 e desativado por padrão desde a v1.29; ele precisa da feature gate `KMSv1`. Use o KMS v2, estável desde a v1.29.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "kms-cachesize",
+      "front": "O KMS v2 aceita o campo `cachesize`?",
+      "back": "Não. O KMS v2 guarda em cache por conta própria as chaves de cifragem de dados desembrulhadas; `cachesize` é do v1.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "kms-health",
+      "front": "Qual endpoint informa a saúde do KMS quando o recarregamento automático está ativado?",
+      "back": "`/healthz/kms-providers`, uma única verificação. Sem recarregamento, configurações com KMS v1 recebem verificações individuais, como `/healthz/kms-provider-0`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "kms-rotation",
+      "front": "Como a KEK é rotacionada com o KMS v2?",
+      "back": "No KMS externo. O plugin informa um novo `key_id`, o servidor de API percebe em poucos minutos, e uma regravação recifra os dados existentes; não é preciso reiniciar o servidor de API.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "dek-kek",
+      "front": "Na criptografia de envelope, o que são a DEK e a KEK?",
+      "back": "A chave de cifragem de dados cifra os dados localmente; a chave de cifragem de chaves, guardada no KMS, embrulha a DEK e nunca sai do KMS.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "kms-v2-dek",
+      "front": "Como o KMS v2 produz chaves de cifragem de dados?",
+      "back": "Ele deriva uma DEK de uso único para cada cifragem a partir de uma semente secreta, com uma função de derivação de chaves; a semente é embrulhada pelo KMS e muda quando a KEK é rotacionada.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/"
+      ]
+    },
+    {
+      "id": "not-protected",
+      "front": "Quais caminhos de acesso a criptografia em repouso não protege?",
+      "back": "Leituras autorizadas pela API, Pods que montam o Secret, o root dos nós que o guardam e aplicações ou logs que o imprimem. Ela protege os dados do etcd, o tráfego e os backups dele.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/",
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "backup-needs-keys",
+      "front": "O que precisa ser preservado para restaurar um snapshot cifrado do etcd?",
+      "back": "A EncryptionConfiguration correspondente e as chaves dela, ou acesso à chave do KMS. Guarde-as separadamente dos snapshots.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+      ]
+    },
+    {
+      "id": "gcm-nonce",
+      "front": "Por que um nonce nunca pode se repetir com a mesma chave AES-GCM?",
+      "back": "Um nonce repetido revela o XOR dos dois textos claros e vaza material que permite a um atacante forjar tags de autenticação.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+      ]
+    },
+    {
+      "id": "aead",
+      "front": "O que a criptografia autenticada (AEAD) acrescenta à criptografia simples?",
+      "back": "Uma tag de autenticação que faz a decifração falhar diante de qualquer mudança no texto cifrado, impedindo ataques de maleabilidade e de padding oracle.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc5116"
+      ]
+    },
+    {
+      "id": "csi-driver",
+      "front": "O que o Secrets Store CSI driver faz?",
+      "back": "É um DaemonSet que deixa o kubelet buscar segredos de um cofre externo no início do Pod e montá-los em tmpfs por um volume CSI, usando uma `SecretProviderClass`.",
+      "references": [
+        "https://secrets-store-csi-driver.sigs.k8s.io/getting-started/usage.html",
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "csi-volume",
+      "front": "Qual origem de volume e qual nome de driver montam uma SecretProviderClass?",
+      "back": "`csi: {driver: secrets-store.csi.k8s.io, readOnly: true, volumeAttributes: {secretProviderClass: NAME}}`.",
+      "references": [
+        "https://secrets-store-csi-driver.sigs.k8s.io/getting-started/usage.html"
+      ]
+    },
+    {
+      "id": "csi-sync",
+      "front": "Quando o driver CSI cria um Secret do Kubernetes sincronizado a partir de `secretObjects`?",
+      "back": "Só depois que um Pod monta o volume; ele apaga o Secret quando todos os Pods consumidores deixam de existir.",
+      "references": [
+        "https://secrets-store-csi-driver.sigs.k8s.io/topics/sync-as-kubernetes-secret.html"
+      ]
+    },
+    {
+      "id": "csi-rotation",
+      "front": "Qual flag ativa a rotação automática de segredos no driver CSI, e qual é o intervalo padrão de consulta?",
+      "back": "`--enable-secret-rotation=true` (desligado por padrão), com `--rotation-poll-interval` padrão de 2m. Os Pods nunca são reiniciados, então as variáveis de ambiente ficam desatualizadas.",
+      "references": [
+        "https://secrets-store-csi-driver.sigs.k8s.io/topics/secret-auto-rotation.html"
+      ]
+    },
+    {
+      "id": "buildkit-secret",
+      "front": "Como você usa uma credencial durante o build de uma imagem sem guardá-la em uma camada?",
+      "back": "Um secret mount do BuildKit: `RUN --mount=type=secret,id=NAME ...` com `docker build --secret id=NAME,src=FILE`.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "env-in-image",
+      "front": "Por que `ENV PASSWORD=...` em um Dockerfile é um vazamento?",
+      "back": "Valores de ENV ficam guardados na configuração e no histórico da imagem, legíveis por qualquer um que consiga baixá-la.",
+      "references": [
+        "https://docs.docker.com/build/building/secrets/"
+      ]
+    },
+    {
+      "id": "git-leak",
+      "front": "Um manifesto de Secret foi commitado no Git. O que você faz primeiro?",
+      "back": "Rotaciona a credencial. Reescrever o histórico não alcança clones, forks nem caches existentes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+      ]
+    },
+    {
+      "id": "last-applied",
+      "front": "Onde o `kubectl apply` do lado do cliente guarda uma cópia dos valores de um manifesto de Secret?",
+      "back": "Na anotação `kubectl.kubernetes.io/last-applied-configuration`, inclusive os valores de `stringData`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/"
+      ]
+    },
+    {
+      "id": "verbose-kubectl",
+      "front": "Por que você não deve compartilhar a saída de `kubectl -v=8` ou `-v=9` em requisições de Secrets?",
+      "back": "Uma verbosidade alta registra os corpos das respostas HTTP, que incluem os dados do Secret; o nível 9 não os trunca.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/quick-reference/"
+      ]
+    },
+    {
+      "id": "audit-metadata",
+      "front": "Qual nível de auditoria as regras de `secrets` devem usar, e por quê?",
+      "back": "`Metadata`: registra quem, o quê, quando e o resultado, sem os corpos de requisição ou resposta que copiariam valores para o log.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-first-match",
+      "front": "Como o nível é escolhido quando várias regras de auditoria casam?",
+      "back": "Decide a primeira regra da política que casa, então ponha a regra `Metadata` de secrets antes das regras mais amplas.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-flags",
+      "front": "Quais flags do kube-apiserver ativam um log de auditoria em arquivo?",
+      "back": "`--audit-policy-file` e `--audit-log-path`, com rotação por `--audit-log-maxage`, `--audit-log-maxbackup` e `--audit-log-maxsize`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-fields",
+      "front": "Quais campos de um evento de auditoria identificam uma leitura de Secret?",
+      "back": "`verb` (get, list, watch), `objectRef.resource` = secrets, `objectRef.namespace`, `objectRef.name`, mais `user.username` e `responseStatus.code`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-alert",
+      "front": "Qual padrão de acesso a Secrets merece um alerta?",
+      "back": "Uma identidade lendo muitos Secrets em pouco tempo, qualquer list ou watch feito por algo que não é controlador, e leituras de origens ou user agents inesperados.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/secrets-good-practices/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    }
+  ]
+}

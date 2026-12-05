@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-source-partition",
+    "stem": "You want one Falco rule that fires when a pods/exec audit event is followed by a shell execve in that Pod. Why can you not write it as a single rule?",
+    "options": [
+      {
+        "id": "plugin",
+        "text": "The k8saudit plugin cannot run on a node that also loads a syscall driver, so the sources never coexist"
+      },
+      {
+        "id": "source",
+        "text": "Each rule has a single event source, so it sees syscall or k8s_audit events but never both"
+      },
+      {
+        "id": "field",
+        "text": "Audit events have no Pod name field, so the plugin's events cannot be matched against a Pod"
+      },
+      {
+        "id": "time",
+        "text": "Falco conditions cannot reference event time, so no rule can relate two events that happen in sequence"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "source",
+    "correct_feedback": "Rules are partitioned by source and evaluated per event. Correlating an audit event with a syscall event is done downstream, for example in a SIEM, by namespace, Pod name and time.",
+    "incorrect_feedback": "Conditions can use evt.time, but a rule still evaluates one event at a time. Plugins and the syscall source can run in one Falco. The k8saudit plugin exposes fields for the target object, including its name and namespace."
+  },
+  "references": [
+    "https://falco.org/docs/concepts/event-sources/plugins/",
+    "https://falco.org/docs/concepts/event-sources/plugins/kubernetes-audit/"
+  ]
+}

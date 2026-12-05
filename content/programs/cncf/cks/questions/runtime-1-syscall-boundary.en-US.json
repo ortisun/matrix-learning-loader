@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-syscall-boundary",
+    "stem": "A teammate doubts that one Falco DaemonSet Pod per node can watch every container on that node, since each container has its own PID, mount and network namespaces. What makes node-wide visibility possible?",
+    "options": [
+      {
+        "id": "cri-stream",
+        "text": "The container runtime streams each container's stdout and stderr to Falco through the CRI socket on the node"
+      },
+      {
+        "id": "sidecar",
+        "text": "The Falco Helm chart injects a sidecar into each Pod that forwards the Pod's process events to the DaemonSet"
+      },
+      {
+        "id": "kubelet-api",
+        "text": "Falco polls the kubelet API on port 10250 and receives the process table of every running Pod"
+      },
+      {
+        "id": "shared-kernel",
+        "text": "Every container process calls into the one shared node kernel, and the driver hooks those system calls"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shared-kernel",
+    "correct_feedback": "Namespaces change what a process can see, not how it reaches the kernel. Opening files, starting programs and connecting sockets are all system calls into the one kernel the node runs, and the driver's tracepoint programs observe them regardless of namespace.",
+    "incorrect_feedback": "Falco does not read container logs to detect behavior, does not poll the kubelet for processes and does not inject sidecars. The runtime socket is used only to enrich events with container and Pod metadata."
+  },
+  "references": [
+    "https://falco.org/docs/concepts/event-sources/kernel/",
+    "https://man7.org/linux/man-pages/man2/syscalls.2.html"
+  ]
+}

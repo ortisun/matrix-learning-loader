@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" role="img" aria-labelledby="title desc">
+  <title id="title">Como o kube-apiserver escolhe um provedor de criptografia para escritas e leituras</title>
+  <desc id="desc">À esquerda, os provedores configurados para secrets: aesgcm com key2 em primeiro, aesgcm key1 em segundo e identity por último. Toda escrita nova usa o primeiro provedor e a primeira chave dele. À direita, quatro valores guardados no etcd: um Secret novo cifrado com key2, um mais antigo cifrado com key1 e lido com key1, um Secret legado em texto claro lido pelo identity e um valor cifrado com uma chave aescbc removida, que nenhum provedor consegue ler.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="20" y="16" width="400" height="388" rx="12" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="40" y="44" font-weight="700">kube-apiserver · provedores de secrets</text>
+
+    <rect x="40" y="70" width="360" height="60" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="56" y="96" font-weight="700">aesgcm · keys[0] key2</text>
+    <text x="56" y="118" font-size="13" fill="#2f6fde">1º provedor, 1ª chave: cifra toda escrita</text>
+
+    <rect x="40" y="150" width="360" height="60" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="56" y="176" font-weight="700">aesgcm · keys[1] key1</text>
+    <text x="56" y="198" font-size="13" fill="#6b7280">decifra dados gravados antes da rotação</text>
+
+    <rect x="40" y="230" width="360" height="60" rx="8" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="56" y="256" font-weight="700">identity {}</text>
+    <text x="56" y="278" font-size="13" fill="#c2410c">por último: lê texto claro antigo; nunca 1º</text>
+
+    <text x="40" y="336" font-size="13">Escritas: 1º provedor e a 1ª chave dele.</text>
+    <text x="40" y="358" font-size="13">Leituras: o prefixo escolhe o provedor;</text>
+    <text x="40" y="380" font-size="13">os provedores são tentados em ordem.</text>
+
+    <rect x="500" y="16" width="380" height="388" rx="12" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="520" y="44" font-weight="700">etcd · valores guardados</text>
+
+    <rect x="520" y="70" width="340" height="60" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="536" y="96" font-size="13">/registry/secrets/payments/new</text>
+    <text x="536" y="118" font-size="13" fill="#0f8a6a">k8s:enc:aesgcm:v1:key2: + texto cifrado</text>
+
+    <rect x="520" y="150" width="340" height="60" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="536" y="176" font-size="13">/registry/secrets/payments/older</text>
+    <text x="536" y="198" font-size="13" fill="#0f8a6a">k8s:enc:aesgcm:v1:key1: + texto cifrado</text>
+
+    <rect x="520" y="230" width="340" height="60" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="536" y="256" font-size="13">/registry/secrets/payments/legacy</text>
+    <text x="536" y="278" font-size="13" fill="#c2410c">k8s + byte zero: texto claro, regrave</text>
+
+    <rect x="520" y="310" width="340" height="60" rx="8" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="536" y="336" font-size="13">/registry/secrets/payments/orphan</text>
+    <text x="536" y="358" font-size="13" fill="#c2410c">k8s:enc:aescbc:v1:old: sem provedor, falha</text>
+
+    <path d="M400 100 L518 100" stroke="#2f6fde" stroke-width="2" fill="none" marker-end="url(#arrow-blue)"/>
+    <text x="459" y="92" text-anchor="middle" font-size="13" fill="#2f6fde">escrita</text>
+    <path d="M520 180 L402 180" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <text x="459" y="172" text-anchor="middle" font-size="13" fill="#6b7280">leitura</text>
+    <path d="M520 260 L402 260" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <text x="459" y="252" text-anchor="middle" font-size="13" fill="#6b7280">leitura</text>
+  </g>
+</svg>

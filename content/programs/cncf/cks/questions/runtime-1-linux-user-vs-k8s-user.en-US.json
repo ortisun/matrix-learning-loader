@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-linux-user-vs-k8s-user",
+    "stem": "A Falco alert shows user=root user_uid=0 user_loginuid=-1 for a shell in a Pod. Your manager asks which person opened the shell. Where do you look?",
+    "options": [
+      {
+        "id": "loginuid",
+        "text": "user.loginuid; -1 maps to the first Kubernetes user in the kubeconfig on the node"
+      },
+      {
+        "id": "audit",
+        "text": "The API server audit log entries for create on pods/exec for that Pod and time"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet's journal, which logs the username of every exec session it proxies"
+      },
+      {
+        "id": "falco-user",
+        "text": "user.name in the alert; root identifies the cluster-admin account that ran kubectl"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "audit",
+    "correct_feedback": "Falco reports the Linux user inside the container. The Kubernetes identity that requested the exec is recorded by the API server's audit log, if the policy captures pods/exec. You correlate the two by namespace, Pod name and time.",
+    "incorrect_feedback": "root inside the container is a Linux UID, not a Kubernetes user. loginuid -1 means the process did not come from a login session. The kubelet does not provide an authoritative per-user exec log."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://falco.org/docs/reference/rules/supported-fields/"
+  ]
+}

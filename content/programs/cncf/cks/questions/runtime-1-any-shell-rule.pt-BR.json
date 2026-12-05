@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-any-shell-rule",
+    "stem": "Você precisa detectar todo shell iniciado em contêineres do namespace shop, interativo ou não, inclusive shells criados pela aplicação. Qual condição faz isso?",
+    "options": [
+      {
+        "id": "open",
+        "text": "open_read and container and fd.name pmatch (/bin/sh, /bin/bash) and k8s.ns.name = \"shop\""
+      },
+      {
+        "id": "all",
+        "text": "spawned_process and container and shell_procs and k8s.ns.name = \"shop\""
+      },
+      {
+        "id": "tty",
+        "text": "spawned_process and container and shell_procs and proc.tty != 0 and k8s.ns.name = \"shop\""
+      },
+      {
+        "id": "entry",
+        "text": "spawned_process and container and shell_procs and container_entrypoint and k8s.ns.name = \"shop\""
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "all",
+    "correct_feedback": "spawned_process seleciona execve e execveat, container exclui o host, shell_procs casa com nomes de shells e o filtro de namespace limita o escopo. Nada exige um terminal ou um pai específico.",
+    "incorrect_feedback": "Exigir um tty deixa de fora execs não interativos e shells criados por exploits. container_entrypoint limita o pai ao runtime, o que deixa de fora shells criados pela aplicação. Abrir o binário do shell para leitura não é executá-lo e também casa com leituras inofensivas."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://falco.org/docs/reference/rules/default-rules/"
+  ]
+}

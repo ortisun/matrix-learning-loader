@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-renamed-shell",
+    "stem": "A sua regra de shell casa com proc.name in (shell_binaries). Um atacante copia /bin/bash para /tmp/kworker dentro do contêiner e o executa. Qual acréscimo ainda detectaria o programa?",
+    "options": [
+      {
+        "id": "pname",
+        "text": "Acrescentar proc.pname in (shell_binaries) para conferir o pai do binário renomeado em vez do próprio binário"
+      },
+      {
+        "id": "tty",
+        "text": "Acrescentar proc.tty != 0 para só avaliar sessões interativas, o que exclui a cópia em segundo plano"
+      },
+      {
+        "id": "upper",
+        "text": "Manter a regra estável Drop and execute new binary in container, que confere proc.is_exe_upper_layer"
+      },
+      {
+        "id": "cmdline",
+        "text": "Acrescentar proc.cmdline contains bash, já que a linha de comando ainda nomeia o programa original"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "upper",
+    "correct_feedback": "O arquivo copiado vive na camada overlay gravável do contêiner, então executá-lo define proc.is_exe_upper_layer = true, que é o que a regra estável drop-and-execute procura. Casar proc.exepath com os caminhos reais dos shells é outra opção.",
+    "incorrect_feedback": "O pai de /tmp/kworker é quem o iniciou, não necessariamente um shell. A linha de comando mostra kworker, não bash. Exigir um terminal estreita ainda mais a regra e não resolve o nome novo."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://falco.org/docs/reference/rules/default-rules/"
+  ]
+}

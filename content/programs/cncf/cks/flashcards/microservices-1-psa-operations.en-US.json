@@ -1,0 +1,336 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "deck": "microservices-1-psa-operations",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Pod Security admission: modes, rollout and policy engines",
+  "cards": [
+    {
+      "id": "plugin-name",
+      "front": "What is the admission plugin that implements Pod Security admission, and is it on by default?",
+      "back": "`PodSecurity`. It is stable since v1.25 and enabled by default in kube-apiserver.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "psp-removed",
+      "front": "When was PodSecurityPolicy removed?",
+      "back": "In v1.25, after deprecation in v1.21. Pod Security admission is its built-in replacement.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/migrate-from-psp/"
+      ]
+    },
+    {
+      "id": "three-modes",
+      "front": "What does each PSA mode do on a violation?",
+      "back": "`enforce` rejects the Pod; `audit` allows it and annotates the audit event; `warn` allows it and returns a warning to the client.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "label-keys",
+      "front": "What are the two label keys for each mode?",
+      "back": "`pod-security.kubernetes.io/<mode>` for the level and `pod-security.kubernetes.io/<mode>-version` for the version, with mode `enforce`, `audit` or `warn`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "version-values",
+      "front": "Which values does a `-version` label accept?",
+      "back": "`latest` (the default) or `v1.<minor>`, for example `v1.37`. A version newer than the server is evaluated as the newest one the server knows.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "invalid-level",
+      "front": "What happens when you label a namespace `enforce=Restricted`?",
+      "back": "The API rejects the change: levels must be exactly `privileged`, `baseline` or `restricted`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "default-policy",
+      "front": "What does an unlabeled namespace enforce on a cluster with no PodSecurity configuration?",
+      "back": "`privileged:latest` for every mode, which means nothing is enforced.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/"
+      ]
+    },
+    {
+      "id": "warn-defaults-to-enforce",
+      "front": "A namespace sets `enforce: restricted` but no warn label. Which level do warnings use?",
+      "back": "Restricted, with the enforce version. When enforce is stricter than the default warn level and warn is unset, warn follows enforce.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "enforce-pods-only",
+      "front": "Which PSA modes apply to Deployments, Jobs and other workload objects?",
+      "back": "Only `warn` and `audit`. `enforce` applies only to the Pods their controllers create.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "failedcreate",
+      "front": "Where do you see that a Deployment's Pods are rejected by PSA?",
+      "back": "In `FailedCreate` events on its ReplicaSet: `kubectl -n NS get events --field-selector reason=FailedCreate`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "running-pods",
+      "front": "What happens to running Pods when you tighten a namespace's enforce label?",
+      "back": "Nothing. PSA checks them and returns warnings, but never evicts or changes them. Their replacements are checked.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/"
+      ]
+    },
+    {
+      "id": "dry-run-label",
+      "front": "Which command previews which running Pods would violate a new enforce level without saving it?",
+      "back": "`kubectl label --dry-run=server --overwrite ns NAME pod-security.kubernetes.io/enforce=LEVEL`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/"
+      ]
+    },
+    {
+      "id": "dry-run-all",
+      "front": "How do you preview Baseline enforcement across every namespace at once?",
+      "back": "`kubectl label --dry-run=server --overwrite ns --all pod-security.kubernetes.io/enforce=baseline`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/"
+      ]
+    },
+    {
+      "id": "existing-pod-limit",
+      "front": "How many existing Pods does PSA check when an enforce label changes?",
+      "back": "Up to 3,000 within a short time budget; it warns when it stopped early, so silence is not proof of compliance.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "relax-skips",
+      "front": "Why does relaxing an enforce level print no warnings?",
+      "back": "PSA re-checks running Pods only when enforcement gets stricter or its version changes. A relaxation at the same version cannot make a Pod fail.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "ignored-updates",
+      "front": "Which Pod updates does PSA always allow, even for violating Pods?",
+      "back": "Updates that change only metadata (except the deprecated seccomp and AppArmor annotations), `activeDeadlineSeconds` or `tolerations`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "ephemeral-checked",
+      "front": "Does PSA evaluate `kubectl debug` ephemeral containers?",
+      "back": "Yes. Adding one through the `ephemeralcontainers` subresource is evaluated; use `--profile=restricted` in Restricted namespaces.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_debug/"
+      ]
+    },
+    {
+      "id": "ignored-subresources",
+      "front": "Which Pod subresources does PSA skip?",
+      "back": "`exec`, `attach`, `portforward`, `log`, `proxy`, `status`, `binding` and `eviction`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "audit-annotations",
+      "front": "Which audit annotations can PSA add?",
+      "back": "`pod-security.kubernetes.io/enforce-policy`, `pod-security.kubernetes.io/audit-violations` and `pod-security.kubernetes.io/exempt`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "audit-needs-policy",
+      "front": "Why might audit mode leave no trace?",
+      "back": "The annotations ride on API audit events, which exist only if the audit policy records the request at `Metadata` level or above.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "metrics",
+      "front": "Name the three PSA metrics on kube-apiserver.",
+      "back": "`pod_security_evaluations_total`, `pod_security_exemptions_total` and `pod_security_errors_total`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "message-format",
+      "front": "In `violates PodSecurity \"restricted:v1.37\"`, what does the quoted part tell you?",
+      "back": "The level and version of the policy that made the decision. If it is not what you expected, another namespace or a default applied.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "config-flag",
+      "front": "Which kube-apiserver flag loads cluster-wide PSA defaults?",
+      "back": "`--admission-control-config-file`, pointing at an `AdmissionConfiguration` with a `PodSecurity` plugin entry.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/"
+      ]
+    },
+    {
+      "id": "config-apiversion",
+      "front": "Which apiVersion and kind configure the PodSecurity plugin on v1.37?",
+      "back": "`pod-security.admission.config.k8s.io/v1`, kind `PodSecurityConfiguration`, inside an `apiserver.config.k8s.io/v1` AdmissionConfiguration.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/"
+      ]
+    },
+    {
+      "id": "config-sections",
+      "front": "Which two sections does a PodSecurityConfiguration have?",
+      "back": "`defaults` (level and version per mode for unlabeled modes) and `exemptions` (`usernames`, `runtimeClasses`, `namespaces`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/"
+      ]
+    },
+    {
+      "id": "label-vs-default",
+      "front": "Which wins, a namespace label or the configured default?",
+      "back": "The namespace label, for its own mode. Modes without labels still use the defaults.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/"
+      ]
+    },
+    {
+      "id": "static-pod-mount",
+      "front": "On kubeadm, what must you add to kube-apiserver.yaml besides the flag?",
+      "back": "A hostPath volume and a volumeMount for the directory that holds the admission configuration file; otherwise the container cannot read it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "exemption-effect",
+      "front": "What does an exemption skip?",
+      "back": "Everything: enforce, audit and warn. The audit event records `pod-security.kubernetes.io/exempt` with `user`, `namespace` or `runtimeClass`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/"
+      ]
+    },
+    {
+      "id": "controller-exemption",
+      "front": "Why not exempt the replicaset-controller ServiceAccount?",
+      "back": "It would exempt every user who can create a Deployment or ReplicaSet, because that controller requests their Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "user-exemption-scope",
+      "front": "An exempt user creates a Deployment. Are its Pods exempt?",
+      "back": "No. Only Pods that user creates directly are exempt; Deployment Pods are requested by the ReplicaSet controller.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "kube-system",
+      "front": "Why exempt or explicitly label kube-system when setting a Baseline default?",
+      "back": "kube-proxy, CNI and other system DaemonSets use host namespaces, hostPath or privileged, so their replacement Pods would be rejected.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/cluster-level-pss/"
+      ]
+    },
+    {
+      "id": "namespace-rbac",
+      "front": "Why is `patch` on namespaces a policy-administration right?",
+      "back": "PSA reads its policy from namespace labels, so whoever can patch a namespace can set `enforce: privileged` and bypass the policy.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/migrate-from-psp/"
+      ]
+    },
+    {
+      "id": "psa-not-mutating",
+      "front": "Does PSA add missing security fields to a Pod?",
+      "back": "No. It is validating only. Fix templates, or add a mutating mechanism such as MutatingAdmissionPolicy or a webhook.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/migrate-from-psp/"
+      ]
+    },
+    {
+      "id": "static-pods",
+      "front": "Can Pod Security admission stop a static Pod?",
+      "back": "No. The kubelet starts static Pods from files on the node; admission can only affect the mirror Pod in the API.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "vap-parts",
+      "front": "What two objects does a working ValidatingAdmissionPolicy need?",
+      "back": "The `ValidatingAdmissionPolicy` with CEL `validations`, and a `ValidatingAdmissionPolicyBinding` that names it in `policyName`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-actions",
+      "front": "Which `validationActions` values exist, and which pair is invalid?",
+      "back": "`Deny`, `Warn`, `Audit`. `Deny` and `Warn` may not be used together.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-variables",
+      "front": "In a VAP expression, what do `object`, `oldObject` and `request` hold?",
+      "back": "The incoming object (null on DELETE), the stored object (null on CREATE), and request attributes such as `request.userInfo` and `request.operation`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-failurepolicy",
+      "front": "What does `failurePolicy: Fail` mean for a VAP?",
+      "back": "Expression errors and misconfiguration count as failures, enforced by the binding's validationActions. It is the default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "kyverno-podsecurity",
+      "front": "What does Kyverno's `validate.podSecurity` rule offer that PSA lacks?",
+      "back": "PSS checks with per-control exclusions by `controlName`, `images`, `restrictedField` and `values`, scoped by Kyverno match rules.",
+      "references": [
+        "https://kyverno.io/docs/policy-types/cluster-policy/validate/"
+      ]
+    },
+    {
+      "id": "gatekeeper-actions",
+      "front": "Which `enforcementAction` values does a Gatekeeper constraint accept?",
+      "back": "`deny` (the default), `dryrun` and `warn`. Audit results appear in the constraint's `status.violations`.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper/website/docs/howto/"
+      ]
+    }
+  ]
+}

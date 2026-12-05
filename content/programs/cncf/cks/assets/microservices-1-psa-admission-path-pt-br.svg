@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 820" role="img" aria-labelledby="title desc">
+  <title id="title">Como o Pod Security Admission trata um Deployment e os Pods que o controlador dele cria</title>
+  <desc id="desc">O template de Pod de um Deployment só é conferido contra os níveis warn e audit e é gravado com um aviso. Depois, o controlador de ReplicaSet solicita cada Pod. O PodSecurity primeiro confere as isenções, depois lê os rótulos do namespace ou os padrões do cluster e então avalia o nível enforce. Uma violação rejeita o Pod com 403 e um evento FailedCreate; um Pod conforme é conferido contra os níveis audit e warn e gravado.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="20" y="20" width="380" height="60" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="210" y="45" text-anchor="middle" font-weight="700">kubectl apply -f web.yaml</text>
+    <text x="210" y="66" text-anchor="middle" font-size="13" fill="#6b7280">um Deployment no namespace payments</text>
+    <path d="M210 80 L210 100" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="104" width="380" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="36" y="128" font-weight="700">O PodSecurity confere o template do Pod</text>
+    <text x="36" y="149" font-size="13" fill="#6b7280">só nos níveis audit e warn</text>
+    <text x="36" y="168" font-size="13" fill="#6b7280">o enforce nunca vale para objetos de carga</text>
+    <path d="M210 180 L210 200" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="204" width="380" height="76" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="36" y="228" font-weight="700">Deployment gravado</text>
+    <text x="36" y="249" font-size="13" fill="#6b7280">violações: um Warning para o cliente</text>
+    <text x="36" y="268" font-size="13" fill="#6b7280">e uma anotação audit-violations</text>
+
+    <path d="M400 242 L476 242" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="330" width="380" height="120" rx="10" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="36" y="356" font-weight="700">Quando um rótulo de namespace muda</text>
+    <text x="36" y="380" font-size="13" fill="#6b7280">o PodSecurity avalia os Pods em execução</text>
+    <text x="36" y="400" font-size="13" fill="#6b7280">contra o novo nível enforce e devolve</text>
+    <text x="36" y="420" font-size="13" fill="#6b7280">só avisos: nada é despejado.</text>
+    <text x="36" y="440" font-size="13" fill="#6b7280">Teste antes com --dry-run=server.</text>
+
+    <rect x="480" y="204" width="380" height="76" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="496" y="228" font-weight="700">O controlador de ReplicaSet pede um Pod</text>
+    <text x="496" y="249" font-size="13" fill="#6b7280">quem pede é a identidade do controlador,</text>
+    <text x="496" y="268" font-size="13" fill="#6b7280">não o usuário que aplicou o Deployment</text>
+    <path d="M670 280 L670 300" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="480" y="304" width="380" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="496" y="328" font-weight="700">1 · Isento?</text>
+    <text x="496" y="349" font-size="13" fill="#6b7280">username, namespace ou runtimeClassName</text>
+    <text x="496" y="368" font-size="13" fill="#6b7280">sim: pula todos os modos, anota exempt</text>
+    <path d="M670 380 L670 400" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="480" y="404" width="380" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="496" y="428" font-weight="700">2 · Qual política vale?</text>
+    <text x="496" y="449" font-size="13" fill="#6b7280">os rótulos pod-security do namespace, ou</text>
+    <text x="496" y="468" font-size="13" fill="#6b7280">os padrões da AdmissionConfiguration</text>
+    <path d="M670 480 L670 500" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="480" y="504" width="380" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="496" y="528" font-weight="700">3 · Avalia o nível:versão do enforce</text>
+    <text x="496" y="549" font-size="13" fill="#6b7280">todo contêiner, init container e</text>
+    <text x="496" y="568" font-size="13" fill="#6b7280">contêiner efêmero precisa cumprir</text>
+
+    <path d="M480 542 L404 542" stroke="#c2410c" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="442" y="534" text-anchor="middle" font-size="13" fill="#c2410c">falha</text>
+    <rect x="20" y="504" width="380" height="76" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="36" y="528" font-weight="700">403 Forbidden, nada é gravado</text>
+    <text x="36" y="549" font-size="13" fill="#6b7280">violates PodSecurity "restricted:v1.37"</text>
+    <text x="36" y="568" font-size="13" fill="#6b7280">motivo do evento do ReplicaSet: FailedCreate</text>
+
+    <path d="M670 580 L670 600" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="684" y="596" font-size="13" fill="#0f8a6a">passa</text>
+    <rect x="480" y="604" width="380" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="496" y="628" font-weight="700">4 · Avalia os níveis audit e warn</text>
+    <text x="496" y="649" font-size="13" fill="#6b7280">audit: anota o evento de auditoria da API</text>
+    <text x="496" y="668" font-size="13" fill="#6b7280">warn: devolve um aviso a quem pediu</text>
+    <path d="M670 680 L670 700" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="480" y="704" width="380" height="56" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="670" y="728" text-anchor="middle" font-weight="700">Pod gravado no etcd</text>
+    <text x="670" y="748" text-anchor="middle" font-size="13" fill="#6b7280">o scheduler e o kubelet assumem</text>
+
+    <text x="440" y="796" text-anchor="middle" font-size="13" fill="#6b7280">A admissão de mutação executa antes, então o PodSecurity julga o objeto final; ele nunca acrescenta nem corrige um campo.</text>
+  </g>
+</svg>

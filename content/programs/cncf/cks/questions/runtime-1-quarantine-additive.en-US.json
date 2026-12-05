@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-quarantine-additive",
+    "stem": "You apply a deny-all NetworkPolicy that selects quarantine=true and label the compromised Pod with it. The Pod can still receive traffic from the frontend. Why?",
+    "options": [
+      {
+        "id": "service",
+        "text": "Traffic sent through a Service bypasses NetworkPolicy, which filters only traffic addressed to Pod IPs"
+      },
+      {
+        "id": "existing",
+        "text": "NetworkPolicy affects only new Pods, so the running Pod keeps its old rules"
+      },
+      {
+        "id": "additive",
+        "text": "Another policy that selects the Pod allows that traffic, and policies only add allows"
+      },
+      {
+        "id": "ingress-only",
+        "text": "A deny-all policy blocks only egress unless ingress rules are listed explicitly"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "additive",
+    "correct_feedback": "NetworkPolicies are allow-lists whose effects add up. If an existing policy selects the Pod by app=web and allows the frontend, the quarantine policy cannot remove that. Relabel the Pod out of the other selectors, or use a CNI deny policy such as Cilium's ingressDeny.",
+    "incorrect_feedback": "Listing Ingress in policyTypes with no ingress rules denies all ingress. Policies apply to running Pods as soon as the CNI programs them. Service traffic is delivered to Pod IPs and is subject to policy."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://docs.cilium.io/en/stable/security/policy/deny/"
+  ]
+}

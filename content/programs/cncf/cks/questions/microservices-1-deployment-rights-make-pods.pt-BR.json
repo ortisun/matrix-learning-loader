@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-deployment-rights-make-pods",
+    "stem": "Um usuário pode criar Deployments no namespace shop, mas não tem permissão de RBAC sobre Pods. O namespace não aplica nada. O usuário consegue executar um contêiner privilegiado ali?",
+    "options": [
+      {
+        "id": "no-pod-rbac",
+        "text": "Não: o servidor de API confere a permissão do usuário de criar cada Pod que o controlador de ReplicaSet cria por ele"
+      },
+      {
+        "id": "yes-controller",
+        "text": "Sim: o controlador de ReplicaSet cria os Pods com a identidade dele, e os direitos do usuário sobre Pods não contam"
+      },
+      {
+        "id": "no-impersonation",
+        "text": "Não: o controlador personifica o autor do Deployment, então a criação do Pod falha no RBAC daquele usuário"
+      },
+      {
+        "id": "yes-only-exec",
+        "text": "Só em parte: os Pods iniciam, mas sem direito a pods/exec o usuário nunca alcança o contêiner privilegiado"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "yes-controller",
+    "correct_feedback": "Os Pods de um Deployment são criados pelo controlador de ReplicaSet com a ServiceAccount dele. Qualquer identidade que consiga criar um objeto de carga de trabalho consegue, portanto, fazer existir Pods arbitrários, e é por isso que o Pod Security Admission precisa conferir os Pods resultantes.",
+    "incorrect_feedback": "O controlador não personifica o autor e não existe conferência, por Pod, dos direitos do autor. Um contêiner privilegiado não precisa de exec para ser perigoso: o comando dele pode ser qualquer coisa que o atacante escreveu no template."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

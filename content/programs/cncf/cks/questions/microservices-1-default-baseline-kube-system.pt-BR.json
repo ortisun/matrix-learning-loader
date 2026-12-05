@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-default-baseline-kube-system",
+    "stem": "Você define os padrões do cluster como enforce: baseline. O kube-system não tem rótulo nem isenção. O que quebra primeiro?",
+    "options": [
+      {
+        "id": "coredns",
+        "text": "Os Pods do CoreDNS são rejeitados, porque o Baseline proíbe NET_BIND_SERVICE para servidores DNS"
+      },
+      {
+        "id": "nothing",
+        "text": "Nada quebra, porque os Pods do kube-system ficam isentos do PodSecurity por padrão"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "Pods recriados do kube-proxy ou do CNI são rejeitados, pois usam namespaces do host, hostPath ou privileged"
+      },
+      {
+        "id": "api-server",
+        "text": "O kube-apiserver para na hora, porque o Pod estático dele viola o Baseline e é encerrado"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kube-proxy",
+    "correct_feedback": "Pods de DaemonSets como o kube-proxy e os agentes de CNI usam hostNetwork, hostPath e muitas vezes privileged, então os substitutos deles são rejeitados. O tutorial de nível de cluster isenta o kube-system, ou você o rotula como privileged e o protege com RBAC.",
+    "incorrect_feedback": "O Baseline permite acrescentar NET_BIND_SERVICE. O kube-system não tem isenção embutida. Pods estáticos são iniciados pelo kubelet a partir de arquivos, então a admissão não derruba o kube-apiserver."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tutorials/security/cluster-level-pss/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/"
+  ]
+}

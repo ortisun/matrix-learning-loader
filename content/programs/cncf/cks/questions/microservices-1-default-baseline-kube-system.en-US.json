@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-default-baseline-kube-system",
+    "stem": "You set cluster defaults to enforce: baseline. kube-system is unlabeled and not exempt. What breaks first?",
+    "options": [
+      {
+        "id": "coredns",
+        "text": "CoreDNS Pods are rejected, because Baseline forbids NET_BIND_SERVICE for DNS servers"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing breaks, because Pods in kube-system are exempt from PodSecurity by default"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "Recreated kube-proxy or CNI Pods are rejected, since they use host namespaces, hostPath or privileged"
+      },
+      {
+        "id": "api-server",
+        "text": "kube-apiserver stops at once, because its static Pod violates Baseline and is killed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kube-proxy",
+    "correct_feedback": "DaemonSet Pods such as kube-proxy and CNI agents use hostNetwork, hostPath and often privileged, so their replacements are rejected. The cluster-level tutorial exempts kube-system or you label it privileged and protect it with RBAC.",
+    "incorrect_feedback": "Baseline allows adding NET_BIND_SERVICE. kube-system has no built-in exemption. Static Pods are started by the kubelet from files, so admission does not stop kube-apiserver."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tutorials/security/cluster-level-pss/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/"
+  ]
+}

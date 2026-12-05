@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-syscall-boundary",
+    "stem": "Um colega duvida que um único Pod do DaemonSet do Falco por nó consiga observar todos os contêineres daquele nó, já que cada contêiner tem os próprios namespaces de PID, montagem e rede. O que torna possível a visibilidade do nó inteiro?",
+    "options": [
+      {
+        "id": "cri-stream",
+        "text": "O runtime de contêiner transmite o stdout e o stderr de cada contêiner ao Falco pelo socket CRI do nó"
+      },
+      {
+        "id": "sidecar",
+        "text": "O Helm chart do Falco injeta em cada Pod um sidecar que encaminha ao DaemonSet os eventos de processo do Pod"
+      },
+      {
+        "id": "kubelet-api",
+        "text": "O Falco consulta a API do kubelet na porta 10250 e recebe a tabela de processos de todo Pod"
+      },
+      {
+        "id": "shared-kernel",
+        "text": "Todo processo de contêiner chama o único kernel compartilhado do nó, e o driver intercepta essas chamadas"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "shared-kernel",
+    "correct_feedback": "Os namespaces mudam o que um processo consegue ver, não como ele chega ao kernel. Abrir arquivos, iniciar programas e conectar sockets são todas chamadas de sistema ao único kernel que o nó executa, e os programas de tracepoint do driver as observam, seja qual for o namespace.",
+    "incorrect_feedback": "O Falco não lê logs de contêiner para detectar comportamento, não consulta o kubelet em busca de processos e não injeta sidecars. O socket do runtime só é usado para enriquecer os eventos com metadados de contêiner e de Pod."
+  },
+  "references": [
+    "https://falco.org/docs/concepts/event-sources/kernel/",
+    "https://man7.org/linux/man-pages/man2/syscalls.2.html"
+  ]
+}

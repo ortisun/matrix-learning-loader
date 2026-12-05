@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-pod-name-na",
+    "stem": "Os alertas de um cluster recém-construído mostram valores de container_id, mas k8s_pod_name=<NA> em todo evento. Qual causa se encaixa melhor?",
+    "options": [
+      {
+        "id": "kmod",
+        "text": "A probe eBPF moderna não consegue ler caminhos de cgroup, e só o módulo do kernel informa nomes de Pod"
+      },
+      {
+        "id": "socket",
+        "text": "O Falco não alcança o socket do runtime, então o plugin container não consegue buscar os rótulos do Pod"
+      },
+      {
+        "id": "audit",
+        "text": "O plugin k8saudit não está carregado, e os nomes de Pod vêm do fluxo de auditoria do servidor de API"
+      },
+      {
+        "id": "rbac",
+        "text": "Falta à ServiceAccount do Falco o get em pods, então o servidor de API recusa toda busca de nome de Pod que ele faz"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "socket",
+    "correct_feedback": "container.id vem do cgroup no kernel, enquanto k8s.pod.name vem da consulta do plugin container ao socket do runtime. Se todo evento está sem nome de Pod, confira o caminho e a montagem do socket; valores <NA> isolados em contêineres novos podem ser um atraso de consulta.",
+    "incorrect_feedback": "Os nomes de Pod desses campos não vêm do fluxo de auditoria nem de buscas na API. Os dois drivers fornecem a informação de cgroup; o ID do contêiner já prova que essa parte funciona."
+  },
+  "references": [
+    "https://github.com/falcosecurity/plugins/tree/main/plugins/container",
+    "https://falco.org/docs/troubleshooting/missing-fields/"
+  ]
+}

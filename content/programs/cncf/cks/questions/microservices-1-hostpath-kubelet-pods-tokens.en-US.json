@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-hostpath-kubelet-pods-tokens",
+    "stem": "A Baseline-violating Pod mounts the hostPath /var/lib/kubelet/pods read-only. Apart from node configuration, what does an attacker gain from that mount?",
+    "options": [
+      {
+        "id": "etcd-data",
+        "text": "A read-only copy of the etcd data directory with every Secret in the cluster in plain text"
+      },
+      {
+        "id": "images",
+        "text": "The unpacked image layers of every Pod, but no credentials or mounted Secret content"
+      },
+      {
+        "id": "tokens",
+        "text": "The projected ServiceAccount tokens and mounted Secret files of every Pod on that node"
+      },
+      {
+        "id": "kubeconfig-admin",
+        "text": "The admin.conf kubeconfig that kubeadm stores on every node, worker nodes included"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tokens",
+    "correct_feedback": "The kubelet keeps each Pod's volumes, including projected ServiceAccount tokens and Secret volumes, under /var/lib/kubelet/pods. Reading them lets an attacker act as every workload on the node. This is one reason Baseline forbids hostPath entirely.",
+    "incorrect_feedback": "etcd data lives on control-plane nodes under /var/lib/etcd, not in the kubelet's Pod directory. Image layers live in the container runtime's directories. kubeadm writes admin.conf only on control-plane nodes, under /etc/kubernetes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-windows-restricted",
+    "stem": "A Windows Pod sets spec.os.name: windows and runAsNonRoot: true but no seccomp profile, no capabilities and no allowPrivilegeEscalation. Can it pass Restricted?",
+    "options": [
+      {
+        "id": "no-seccomp",
+        "text": "No: Restricted requires a seccomp profile on every OS, and Windows Pods must use a Localhost profile"
+      },
+      {
+        "id": "no-os-field",
+        "text": "No: spec.os.name is informational only, and PSA applies the Linux checks to every Pod it evaluates"
+      },
+      {
+        "id": "yes-os",
+        "text": "Yes: for Windows Pods, Restricted skips the seccomp, capabilities and privilege escalation checks"
+      },
+      {
+        "id": "yes-exempt",
+        "text": "Yes: Windows Pods are exempt from Pod Security admission entirely, whatever the namespace label says"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "yes-os",
+    "correct_feedback": "Since v1.25, Restricted uses spec.os.name: the privilege escalation, seccomp and Linux capabilities checks apply only when the OS is not windows, because those fields have no meaning there. The other checks, such as runAsNonRoot and volume types, still apply.",
+    "incorrect_feedback": "Windows has no seccomp. spec.os.name is exactly what PSA uses to relax OS-specific controls. Windows Pods are not exempt; Baseline still forbids hostProcess, for example."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://kubernetes.io/docs/concepts/windows/intro/"
+  ]
+}

@@ -1,0 +1,341 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "deck": "runtime-1-baselines-and-response",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Behavior baselines, alert outputs and incident response",
+  "cards": [
+    {
+      "id": "prevent-vs-detect",
+      "front": "What is the key difference between seccomp and Falco for the same syscall?",
+      "back": "seccomp prevents the call; Falco evaluates it after the kernel executed it and alerts. Detection complements prevention, it does not replace it.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/",
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "kernel-drops",
+      "front": "What does the metric scap.n_drops count?",
+      "back": "Events dropped in the kernel because the ring buffer was full; rules never saw them.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/",
+        "https://falco.org/docs/concepts/event-sources/kernel/dropped-events/"
+      ]
+    },
+    {
+      "id": "queue-drops",
+      "front": "What does falco.outputs_queue_num_drops count?",
+      "back": "Alerts dropped because the output queue reached its configured capacity; it says nothing about kernel drops.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/"
+      ]
+    },
+    {
+      "id": "drop-alert",
+      "front": "When does Falco emit the alert Falco internal: syscall event drop?",
+      "back": "When kernel drops exceed `syscall_event_drops.threshold` in a second, rate-limited, and only if the `priority` setting is debug (the default).",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "counter-restart",
+      "front": "How must cumulative drop counters be compared across a Falco restart?",
+      "back": "Only within one process lifetime; a restart resets them, and the restart window itself has no visibility.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/"
+      ]
+    },
+    {
+      "id": "quiet-stream",
+      "front": "What should you check when alert volume falls sharply after a configuration change?",
+      "back": "Rules still load, sources are enabled, the priority filter, and drop counters; a quiet stream can be a blind spot.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/",
+        "https://falco.org/docs/concepts/event-sources/kernel/dropped-events/"
+      ]
+    },
+    {
+      "id": "baseline-def",
+      "front": "What is a runtime behavior baseline?",
+      "back": "A reviewed, versioned description of one workload's expected processes, users, file access and network destinations, used to flag deviations.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "baseline-authorize",
+      "front": "Does observing a behavior during baselining make it approved?",
+      "back": "No. Observation informs the baseline; an owner must review it, because the window can contain misconfiguration or an intruder.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "allowlist-vs-denylist",
+      "front": "How does an allowlist baseline rule differ from the stock rules?",
+      "back": "Stock rules describe known-bad patterns (denylist); a baseline rule flags anything outside one workload's expected set (allowlist).",
+      "references": [
+        "https://falco.org/docs/concepts/rules/style-guide/"
+      ]
+    },
+    {
+      "id": "baseline-scope",
+      "front": "Why scope a baseline rule by namespace, container name and image?",
+      "back": "So it does not judge other workloads, and a new image triggers a review instead of silently inheriting the old allowlist.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "approval-scope",
+      "front": "An approval covers process P writing path A in a time window. P writes path B in that window. Classification?",
+      "back": "Outside the approval: an unexplained deviation needing review. Matching process and time is not enough when the path differs.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "open-vs-write",
+      "front": "What does an open_write alert prove?",
+      "back": "That a file was opened with write access; not that bytes were written or the content changed.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/",
+        "https://man7.org/linux/man-pages/man2/openat.2.html"
+      ]
+    },
+    {
+      "id": "falco-user",
+      "front": "Is user.name in a Falco alert the Kubernetes user who ran kubectl exec?",
+      "back": "No. It is the Linux user inside the container; the Kubernetes identity is in the API server audit log for pods/exec.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "source-partition",
+      "front": "Can one Falco rule combine a k8s_audit event with a syscall event?",
+      "back": "No. Each rule has one source and is evaluated per event; correlate sources downstream.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/plugins/"
+      ]
+    },
+    {
+      "id": "file-output",
+      "front": "Which keys write Falco alerts to a file?",
+      "back": "`file_output.enabled: true`, `file_output.filename`, and optionally `keep_alive`; add `json_output: true` for JSON lines.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://falco.org/docs/concepts/outputs/channels/"
+      ]
+    },
+    {
+      "id": "file-rotation",
+      "front": "Does Falco rotate its output file?",
+      "back": "No. Rotate externally and send SIGUSR1 to make Falco close and reopen the file.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "json-output",
+      "front": "What does json_output: true change?",
+      "back": "Each alert becomes a JSON object with time, rule, priority, source, hostname, tags, output and an output_fields map.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://falco.org/docs/concepts/outputs/formatting/"
+      ]
+    },
+    {
+      "id": "http-output",
+      "front": "Which channel sends alerts to Falcosidekick?",
+      "back": "`http_output` with `url` pointing at Falcosidekick and `json_output: true`.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://falco.org/docs/concepts/outputs/channels/"
+      ]
+    },
+    {
+      "id": "program-output",
+      "front": "What does program_output do?",
+      "back": "Pipes alerts into a program's standard input; with `keep_alive: false` the program is spawned for each alert.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "sidekick",
+      "front": "What is Falcosidekick?",
+      "back": "A Falco project service that receives JSON alerts over HTTP and forwards them to many destinations, with a minimum priority per destination.",
+      "references": [
+        "https://github.com/falcosecurity/falcosidekick"
+      ]
+    },
+    {
+      "id": "tetragon",
+      "front": "What can Tetragon do that Falco does not?",
+      "back": "Enforce in the kernel through TracingPolicy actions such as Sigkill (kill the caller synchronously) and Override (change a call's return value).",
+      "references": [
+        "https://tetragon.io/docs/concepts/tracing-policy/selectors/",
+        "https://tetragon.io/docs/overview/"
+      ]
+    },
+    {
+      "id": "tetragon-kind",
+      "front": "What resource configures Tetragon?",
+      "back": "`TracingPolicy` (`apiVersion: cilium.io/v1alpha1`), with selectors and matchActions.",
+      "references": [
+        "https://tetragon.io/docs/concepts/tracing-policy/selectors/"
+      ]
+    },
+    {
+      "id": "tracee",
+      "front": "What is Tracee?",
+      "back": "An eBPF runtime security and forensics tool from Aqua Security that emits events and signature-based detections, deployable as a DaemonSet.",
+      "references": [
+        "https://aquasecurity.github.io/tracee/latest/"
+      ]
+    },
+    {
+      "id": "exam-docs",
+      "front": "Which runtime security documentation is permitted in the CKS exam?",
+      "back": "falco.org/docs (plus Kubernetes docs and others on the list such as docs.cilium.io); Tetragon and Tracee sites are not listed.",
+      "references": [
+        "https://docs.linuxfoundation.org/tc-docs/certification/certification-resources-allowed"
+      ]
+    },
+    {
+      "id": "response-order",
+      "front": "In what order do you respond to a confirmed Falco alert?",
+      "back": "Triage, identify the workload, preserve evidence, contain the network, stop the workload, eradicate the cause, verify and learn.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "crictl-map",
+      "front": "How do you map a container ID from an alert to its Pod on the node?",
+      "back": "`crictl ps --id <id>` shows the Pod; `crictl inspect <id>` shows the io.kubernetes.pod.name and namespace labels.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "owner-ref",
+      "front": "How do you find the controller that owns a Pod?",
+      "back": "`kubectl get pod <pod> -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}'`, then repeat on the ReplicaSet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/garbage-collection/"
+      ]
+    },
+    {
+      "id": "scale-zero",
+      "front": "Which command stops all Pods of Deployment web in namespace shop?",
+      "back": "`kubectl -n shop scale deployment web --replicas=0`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/"
+      ]
+    },
+    {
+      "id": "delete-not-stop",
+      "front": "Why does deleting a compromised Deployment Pod not stop the workload?",
+      "back": "Its ReplicaSet immediately creates a replacement from the same template.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "preserve",
+      "front": "What do you save before scaling a compromised workload to zero?",
+      "back": "Pod YAML, describe output, logs with timestamps, events, Falco alerts for the interval, the image digest and runtime inspect output.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "image-digest",
+      "front": "Which Pod field identifies the exact image that ran?",
+      "back": "`status.containerStatuses[].imageID`, which contains the digest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "no-exec",
+      "front": "Why avoid kubectl exec into a suspected compromised container?",
+      "back": "You would run binaries the attacker may control, add your events to the record and might trigger the attacker's cleanup.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "quarantine-np",
+      "front": "What NetworkPolicy isolates Pods labelled quarantine=true?",
+      "back": "One with `podSelector.matchLabels: {quarantine: \"true\"}`, `policyTypes: [Ingress, Egress]` and no ingress or egress rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-additive",
+      "front": "Why can a deny-all quarantine NetworkPolicy fail to isolate a Pod?",
+      "back": "Policies only add allows; another policy that selects the Pod still allows its traffic.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cilium-deny",
+      "front": "How can Cilium enforce a deny that overrides allows?",
+      "back": "With `ingressDeny` and `egressDeny` rules in a CiliumNetworkPolicy; deny rules take precedence over allow rules.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "relabel",
+      "front": "What happens when you change a Pod's label so it no longer matches its ReplicaSet selector?",
+      "back": "The ReplicaSet releases it (removes its owner reference) and creates a replacement; the released Pod keeps running and must be deleted manually.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "stop-daemonset",
+      "front": "How do you stop the Pods of a DaemonSet?",
+      "back": "Delete it, or patch its Pod template with a nodeSelector that matches no node; it has no replicas field.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "hpa-zero",
+      "front": "Does an HPA scale a Deployment back up after you set replicas to 0?",
+      "back": "No; autoscaling is disabled while the target has zero replicas. Setting replicas above zero again re-enables it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "front": "What does the kubelet checkpoint API provide for forensics?",
+      "back": "POST /checkpoint/{namespace}/{pod}/{container} writes a container checkpoint (including memory) to /var/lib/kubelet/checkpoints; beta since v1.30, runtime support required.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "sa-token-rule",
+      "front": "Why match the ServiceAccount token path with pmatch on both /var/run/secrets/... and /run/secrets/...?",
+      "back": "The same file can be opened through either path when /var/run is a symbolic link to /run, and fd.name reflects the path used.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/",
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    }
+  ]
+}

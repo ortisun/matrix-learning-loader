@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-2-image-env-leak",
+    "stem": "Um Dockerfile define ENV DB_PASSWORD=... e uma camada posterior executa unset DB_PASSWORD em um passo RUN. A imagem é enviada a um registry compartilhado. Quem consegue recuperar a senha?",
+    "options": [
+      {
+        "id": "nobody",
+        "text": "Ninguém, porque o RUN posterior removeu a variável da imagem"
+      },
+      {
+        "id": "root-only",
+        "text": "Só o root dos nós que executam a imagem, via /proc"
+      },
+      {
+        "id": "registry-admins",
+        "text": "Só os administradores do registry, que leem os blobs brutos das camadas"
+      },
+      {
+        "id": "anyone-pull",
+        "text": "Qualquer um que baixe a imagem, pela configuração e pelo histórico"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "anyone-pull",
+    "correct_feedback": "Valores de ENV ficam guardados na configuração da imagem e aparecem no docker history ou na inspeção da imagem; um passo RUN não consegue removê-los desse registro. Use secret mounts do BuildKit para credenciais de build e injete as credenciais de execução no momento da implantação.",
+    "incorrect_feedback": "unset em um passo RUN afeta só o shell daquele passo. Baixar a imagem basta para inspecionar a configuração dela, então a exposição não se limita ao root do nó nem aos administradores do registry."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/secrets/",
+    "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+  ]
+}

@@ -1,0 +1,297 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "deck": "microservices-1-pod-security-standards",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Pod Security Standards: levels and controls",
+  "cards": [
+    {
+      "id": "three-levels",
+      "front": "Name the three Pod Security Standards levels from least to most restrictive.",
+      "back": "`privileged`, `baseline`, `restricted`. They are cumulative: each level keeps every rule of the level before it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "baseline-intent",
+      "front": "What is the stated intent of the Baseline level?",
+      "back": "Prevent known privilege escalations while allowing the default, minimally specified Pod. A Pod that sets no security fields passes Baseline.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-intent",
+      "front": "What is the stated intent of the Restricted level?",
+      "back": "Enforce current Pod hardening best practice, at some cost in compatibility. It requires fields to be set explicitly, so an empty security context fails.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "privileged-level",
+      "front": "What does the Privileged level restrict?",
+      "back": "Nothing. It is defined by the absence of restrictions and allows known privilege escalations, so reserve it for trusted infrastructure namespaces.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "host-namespaces",
+      "front": "Which three Pod fields does Baseline's host namespaces control check, and what values are allowed?",
+      "back": "`spec.hostNetwork`, `spec.hostPID`, `spec.hostIPC`; each must be unset or `false`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "privileged-field",
+      "front": "Which field does Baseline's privileged containers control check?",
+      "back": "`securityContext.privileged` in every container, init container and ephemeral container; allowed values are unset or `false`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "baseline-caps",
+      "front": "Which capabilities may a container add under Baseline?",
+      "back": "Only `AUDIT_WRITE`, `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `FSETID`, `KILL`, `MKNOD`, `NET_BIND_SERVICE`, `SETFCAP`, `SETGID`, `SETPCAP`, `SETUID`, `SYS_CHROOT`. Anything else fails as non-default capabilities.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "net-raw-baseline",
+      "front": "Is `NET_RAW` allowed in `capabilities.add` under Baseline?",
+      "back": "No. It is not on Baseline's list, even though some runtimes have granted it by default. It allows raw sockets and packet spoofing.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "hostpath",
+      "front": "What does Baseline allow for `spec.volumes[*].hostPath`?",
+      "back": "Nothing: hostPath volumes must be undefined. The Restricted message reports them as restricted volume types.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "hostport",
+      "front": "Which hostPort values does the built-in admission controller accept under Baseline?",
+      "back": "Only unset or `0`. The standard mentions an optional known list, but built-in Pod Security admission does not support one.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "probe-host",
+      "front": "Which control did Baseline gain in policy version v1.34?",
+      "back": "Host probes and lifecycle hooks: the `host` field of `httpGet` and `tcpSocket` in probes and in `postStart`/`preStop` hooks must be unset or empty.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "apparmor-values",
+      "front": "Which `appArmorProfile.type` values does Baseline allow?",
+      "back": "Unset, `RuntimeDefault` or `Localhost`. `Unconfined` is rejected as a forbidden AppArmor profile.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "selinux-types",
+      "front": "Which `seLinuxOptions.type` values does Baseline allow?",
+      "back": "Unset or empty, `container_t`, `container_init_t`, `container_kvm_t`, and `container_engine_t` since v1.31. Custom `user` and `role` are forbidden.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "procmount",
+      "front": "Which `procMount` values does Baseline allow?",
+      "back": "Unset or `Default`. `Unmasked` would expose the /proc paths the runtime normally masks.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "baseline-seccomp",
+      "front": "What does Baseline require of seccomp?",
+      "back": "Only that `seccompProfile.type` is not `Unconfined`. A missing profile passes Baseline.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "safe-sysctls",
+      "front": "Name four sysctls on Baseline's safe list.",
+      "back": "For example `kernel.shm_rmid_forced`, `net.ipv4.ip_local_port_range`, `net.ipv4.ip_unprivileged_port_start`, `net.ipv4.tcp_syncookies`, `net.ipv4.ping_group_range`. Later versions added TCP keepalive, buffer and other namespaced settings.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-137",
+      "front": "Which two sysctls joined Baseline's safe list in v1.37?",
+      "back": "`net.ipv4.tcp_slow_start_after_idle` and `net.ipv4.tcp_notsent_lowat`. A namespace pinned to v1.36 still rejects them.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "windows-hostprocess",
+      "front": "Which Windows field does Baseline forbid?",
+      "back": "`windowsOptions.hostProcess: true` at Pod or container level. HostProcess containers have privileged access to the Windows host.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-volumes",
+      "front": "Which volume types does Restricted allow?",
+      "back": "`configMap`, `csi`, `downwardAPI`, `emptyDir`, `ephemeral`, `persistentVolumeClaim`, `projected`, `secret`. The v1.37 implementation also accepts `image` volumes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-ape",
+      "front": "What does Restricted require for `allowPrivilegeEscalation`?",
+      "back": "It must be explicitly `false` in every container, init container and ephemeral container. Unset fails.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-nonroot",
+      "front": "What does Restricted require for `runAsNonRoot`?",
+      "back": "`true`, either at Pod level or in every container. Container fields may stay unset when the Pod-level field is `true`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-runasuser",
+      "front": "What does Restricted's v1.23+ runAsUser control forbid?",
+      "back": "Setting `runAsUser: 0` at Pod or container level. Unset or any non-zero UID is allowed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "restricted-seccomp",
+      "front": "What does Restricted require of seccomp?",
+      "back": "`seccompProfile.type` explicitly `RuntimeDefault` or `Localhost`, at Pod level or on every container. Both `Unconfined` and a missing profile fail.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "restricted-caps",
+      "front": "What does Restricted require of capabilities?",
+      "back": "`capabilities.drop` must include `ALL`, and `capabilities.add` may contain only `NET_BIND_SERVICE`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "os-relaxations",
+      "front": "Which Restricted checks are skipped when `spec.os.name` is `windows`?",
+      "back": "Privilege escalation, seccomp and Linux capabilities, since v1.25. Other checks such as runAsNonRoot and volume types still apply.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "userns-relax",
+      "front": "How do policy versions v1.35+ treat a Linux Pod with `hostUsers: false`?",
+      "back": "They skip the `runAsNonRoot` and `runAsUser` checks, because UID 0 inside the user namespace maps to an unprivileged host UID. Baseline also relaxes `procMount`; Restricted does not.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "all-container-types",
+      "front": "Which container lists do Pod Security checks cover?",
+      "back": "`containers`, `initContainers` and `ephemeralContainers`. One failing container fails the whole Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "pvc-not-followed",
+      "front": "Does Pod Security admission inspect the PersistentVolume behind a PVC?",
+      "back": "No. `persistentVolumeClaim` is an allowed type, and PSA never reads the bound PV, which could be a hostPath PV. Control PV creation with RBAC.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "no-new-privs",
+      "front": "Which kernel flag does `allowPrivilegeEscalation: false` set?",
+      "back": "`no_new_privs`, so execve of set-user-ID binaries or files with capabilities cannot raise the process's privileges.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "privileged-effect",
+      "front": "Why is `privileged: true` close to root on the node?",
+      "back": "The container gets all capabilities and host device access, and runs without seccomp or AppArmor confinement. Combined with hostPID it can enter the node's namespaces.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "runasnonroot-kubelet",
+      "front": "Who enforces `runAsNonRoot: true` against the image's actual user?",
+      "back": "The kubelet, at container creation. If the image runs as root and no runAsUser is set, the container fails with CreateContainerConfigError.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "non-numeric-user",
+      "front": "Why does `USER appuser` in an image break `runAsNonRoot: true`?",
+      "back": "The kubelet cannot verify that a user name is non-root and refuses to start the container. Use a numeric UID in the image or set `runAsUser`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "pod-vs-container-fields",
+      "front": "Which securityContext fields exist only at container level?",
+      "back": "`allowPrivilegeEscalation`, `capabilities`, `privileged`, `readOnlyRootFilesystem` and `procMount`. `fsGroup`, `supplementalGroups` and `sysctls` exist only at Pod level.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "readonly-root-not-pss",
+      "front": "Does any Pod Security level require `readOnlyRootFilesystem: true`?",
+      "back": "No. It is a good practice but outside the standards; enforce it with a ValidatingAdmissionPolicy or a policy engine.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "no-middle-profile",
+      "front": "Why is there no standard level between Privileged and Baseline?",
+      "back": "Privileges beyond Baseline are very application-specific, so the project leaves them to case-by-case policy rather than a generic profile.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    }
+  ]
+}

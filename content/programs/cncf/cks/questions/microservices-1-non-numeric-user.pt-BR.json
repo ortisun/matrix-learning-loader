@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-non-numeric-user",
+    "stem": "Uma imagem declara USER appuser. Com runAsNonRoot: true e sem runAsUser, o contêiner falha com image has non-numeric user (appuser), cannot verify user is non-root. Por quê?",
+    "options": [
+      {
+        "id": "names-forbidden",
+        "text": "O Restricted proíbe usuários com nome nas imagens e exige UIDs numéricos em todo Dockerfile que admite"
+      },
+      {
+        "id": "uid-zero",
+        "text": "appuser resolve para o UID 0 em toda imagem Linux, o que o torna root com outro nome"
+      },
+      {
+        "id": "cannot-resolve",
+        "text": "O kubelet não consegue mapear o nome para um UID sem ler a imagem, então não prova que não é root"
+      },
+      {
+        "id": "seccomp-block",
+        "text": "O perfil seccomp RuntimeDefault bloqueia a chamada getpwnam que o runtime usa para buscar nomes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cannot-resolve",
+    "correct_feedback": "O kubelet verifica o runAsNonRoot a partir dos metadados da imagem. Um nome de usuário precisaria ser resolvido dentro do sistema de arquivos da imagem, então o kubelet recusa em vez de adivinhar. Use USER 10001 na imagem ou defina runAsUser.",
+    "incorrect_feedback": "A admissão nunca inspeciona a imagem, então o Restricted não consegue proibir usuários com nome. appuser não é UID 0 por natureza. O seccomp não participa dessa conferência do kubelet."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

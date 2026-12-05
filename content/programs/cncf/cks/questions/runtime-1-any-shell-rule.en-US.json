@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-any-shell-rule",
+    "stem": "You must detect every shell started in containers of namespace shop, interactive or not, including shells spawned by the application. Which condition does that?",
+    "options": [
+      {
+        "id": "open",
+        "text": "open_read and container and fd.name pmatch (/bin/sh, /bin/bash) and k8s.ns.name = \"shop\""
+      },
+      {
+        "id": "all",
+        "text": "spawned_process and container and shell_procs and k8s.ns.name = \"shop\""
+      },
+      {
+        "id": "tty",
+        "text": "spawned_process and container and shell_procs and proc.tty != 0 and k8s.ns.name = \"shop\""
+      },
+      {
+        "id": "entry",
+        "text": "spawned_process and container and shell_procs and container_entrypoint and k8s.ns.name = \"shop\""
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "all",
+    "correct_feedback": "spawned_process selects execve and execveat, container excludes the host, shell_procs matches shell names and the namespace filter scopes it. Nothing requires a terminal or a particular parent.",
+    "incorrect_feedback": "A tty requirement misses non-interactive execs and exploit-spawned shells. container_entrypoint limits the parent to the runtime, which misses shells spawned by the application. Opening the shell binary for reading is not executing it and also matches harmless reads."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://falco.org/docs/reference/rules/default-rules/"
+  ]
+}

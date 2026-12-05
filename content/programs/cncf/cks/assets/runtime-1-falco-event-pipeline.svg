@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 440" role="img" aria-labelledby="title desc">
+  <title id="title">Falco's event path on one node</title>
+  <desc id="desc">Workload processes make system calls. Kernel tracepoints run the Falco driver, modern eBPF or kernel module, which copies events into fixed-size ring buffers where kernel-side drops can occur. In user space Falco rebuilds process and file descriptor state, adds container and Pod metadata from the container runtime, evaluates rules loaded from falco_rules.yaml, falco_rules.local.yaml and rules.d in that order, and passes alerts through an output queue, where alert drops can occur, to channels such as stdout, syslog, file, HTTP and program.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="26" font-size="13" fill="#6b7280">Container (user space)</text>
+    <rect x="240" y="34" width="670" height="136" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <text x="252" y="26" font-size="13" fill="#6b7280">Linux kernel on the node</text>
+
+    <rect x="20" y="46" width="190" height="112" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="115" y="74" text-anchor="middle" font-weight="700">Workload processes</text>
+    <text x="115" y="98" text-anchor="middle" font-size="13">nginx, sh, apt-get, curl</text>
+    <text x="115" y="120" text-anchor="middle" font-size="13">execve, openat,</text>
+    <text x="115" y="140" text-anchor="middle" font-size="13">connect, ...</text>
+
+    <rect x="252" y="46" width="190" height="112" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="347" y="74" text-anchor="middle" font-weight="700">Tracepoints</text>
+    <text x="347" y="98" text-anchor="middle" font-size="13">syscall entry and exit,</text>
+    <text x="347" y="120" text-anchor="middle" font-size="13">process exit,</text>
+    <text x="347" y="140" text-anchor="middle" font-size="13">scheduler events</text>
+
+    <rect x="484" y="46" width="190" height="112" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="579" y="74" text-anchor="middle" font-weight="700">Falco driver</text>
+    <text x="579" y="98" text-anchor="middle" font-size="13">modern_ebpf (default)</text>
+    <text x="579" y="120" text-anchor="middle" font-size="13">or kmod</text>
+    <text x="579" y="140" text-anchor="middle" font-size="13">engine.kind</text>
+
+    <rect x="716" y="46" width="182" height="112" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="807" y="74" text-anchor="middle" font-weight="700">Ring buffers</text>
+    <text x="807" y="98" text-anchor="middle" font-size="13">fixed size</text>
+    <text x="807" y="120" text-anchor="middle" font-size="13" fill="#c2410c">full: kernel drops</text>
+    <text x="807" y="140" text-anchor="middle" font-size="13" fill="#c2410c">scap.n_drops</text>
+
+    <path d="M210 102 L248 102" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M442 102 L480 102" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M674 102 L712 102" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <path d="M807 158 L807 268" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="797" y="218" text-anchor="end" font-size="13" fill="#6b7280">read by Falco</text>
+
+    <rect x="20" y="246" width="890" height="182" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <text x="32" y="238" font-size="13" fill="#6b7280">Falco process (user space)</text>
+
+    <rect x="716" y="272" width="182" height="132" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="807" y="300" text-anchor="middle" font-weight="700">State and metadata</text>
+    <text x="807" y="324" text-anchor="middle" font-size="13">process tree, fd tables</text>
+    <text x="807" y="346" text-anchor="middle" font-size="13">container plugin asks</text>
+    <text x="807" y="366" text-anchor="middle" font-size="13">the runtime socket:</text>
+    <text x="807" y="388" text-anchor="middle" font-size="13">image, k8s.pod.name</text>
+
+    <rect x="484" y="272" width="190" height="132" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="579" y="300" text-anchor="middle" font-weight="700">Rule engine</text>
+    <text x="579" y="324" text-anchor="middle" font-size="13">loads in order:</text>
+    <text x="579" y="346" text-anchor="middle" font-size="13">1 falco_rules.yaml</text>
+    <text x="579" y="366" text-anchor="middle" font-size="13">2 falco_rules.local.yaml</text>
+    <text x="579" y="388" text-anchor="middle" font-size="13">3 rules.d/*.yaml</text>
+
+    <rect x="252" y="272" width="190" height="132" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="347" y="300" text-anchor="middle" font-weight="700">Output queue</text>
+    <text x="347" y="324" text-anchor="middle" font-size="13">formatted alerts</text>
+    <text x="347" y="346" text-anchor="middle" font-size="13" fill="#c2410c">full: alert drops</text>
+    <text x="347" y="366" text-anchor="middle" font-size="13" fill="#c2410c">falco.outputs_</text>
+    <text x="347" y="388" text-anchor="middle" font-size="13" fill="#c2410c">queue_num_drops</text>
+
+    <rect x="32" y="272" width="178" height="132" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="121" y="300" text-anchor="middle" font-weight="700">Channels</text>
+    <text x="121" y="324" text-anchor="middle" font-size="13">stdout, syslog</text>
+    <text x="121" y="346" text-anchor="middle" font-size="13">file</text>
+    <text x="121" y="366" text-anchor="middle" font-size="13">http: Falcosidekick</text>
+    <text x="121" y="388" text-anchor="middle" font-size="13">program</text>
+
+    <path d="M716 338 L678 338" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M484 338 L446 338" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M252 338 L214 338" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  </g>
+</svg>

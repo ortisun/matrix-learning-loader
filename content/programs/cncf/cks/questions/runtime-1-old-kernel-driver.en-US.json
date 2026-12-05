@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-old-kernel-driver",
+    "stem": "A legacy node runs a 4.18 enterprise kernel without BTF, and Falco fails to start with engine.kind: modern_ebpf. What is the supported way to monitor this node with Falco 0.45?",
+    "options": [
+      {
+        "id": "kmod",
+        "text": "Switch engine.kind to kmod and install a kernel module built for that kernel"
+      },
+      {
+        "id": "ebpf",
+        "text": "Switch engine.kind to ebpf so the legacy probe is compiled for the kernel without BTF"
+      },
+      {
+        "id": "gvisor",
+        "text": "Switch engine.kind to gvisor and run the node's Pods with the runsc runtime class"
+      },
+      {
+        "id": "btf-file",
+        "text": "Keep modern_ebpf and copy a BTF file from a 6.x kernel into /sys/kernel/btf/vmlinux"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kmod",
+    "correct_feedback": "The modern eBPF probe needs BTF and the BPF ring buffer, which in practice means 5.8 or later or a vendor backport. The kernel module supports 3.10 and later, so kmod is the remaining supported driver.",
+    "incorrect_feedback": "The legacy eBPF probe and the gVisor engine were deprecated in 0.43 and removed in 0.44, so neither is an option on 0.45. BTF describes the running kernel's own types; a file from another kernel would be wrong, and /sys/kernel/btf is provided by the kernel, not by you."
+  },
+  "references": [
+    "https://falco.org/docs/concepts/event-sources/kernel/",
+    "https://github.com/falcosecurity/falco/blob/master/CHANGELOG.md"
+  ]
+}

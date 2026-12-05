@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-2-image-env-leak",
+    "stem": "A Dockerfile sets ENV DB_PASSWORD=... and a later layer runs unset DB_PASSWORD in a RUN step. The image is pushed to a shared registry. Who can recover the password?",
+    "options": [
+      {
+        "id": "nobody",
+        "text": "Nobody, because the later RUN step removed the variable from the image"
+      },
+      {
+        "id": "root-only",
+        "text": "Only root on nodes that run the image, through /proc"
+      },
+      {
+        "id": "registry-admins",
+        "text": "Only registry administrators, who can read raw layer blobs"
+      },
+      {
+        "id": "anyone-pull",
+        "text": "Anyone who can pull the image, from its configuration and history"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "anyone-pull",
+    "correct_feedback": "ENV values are stored in the image configuration and shown by docker history or image inspection; a RUN step cannot remove them from that record. Use BuildKit secret mounts for build-time credentials and inject runtime credentials at deploy time.",
+    "incorrect_feedback": "unset in a RUN step affects only that step's shell. Pulling the image is enough to inspect its configuration, so the exposure is not limited to node root or registry administrators."
+  },
+  "references": [
+    "https://docs.docker.com/build/building/secrets/",
+    "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+  ]
+}

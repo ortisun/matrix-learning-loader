@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-2-apiserver-down-debug",
+    "stem": "After editing kube-apiserver.yaml to enable encryption, kubectl returns 'connection refused'. Which first step gives you the actual error?",
+    "options": [
+      {
+        "id": "kubectl-logs",
+        "text": "Run kubectl -n kube-system logs kube-apiserver-cp1 to read the last error"
+      },
+      {
+        "id": "journal-etcd",
+        "text": "Read journalctl -u etcd, because etcd rejects the new encryption settings"
+      },
+      {
+        "id": "crictl",
+        "text": "Read the exited container's logs with crictl ps -a and then crictl logs"
+      },
+      {
+        "id": "describe",
+        "text": "Run kubectl describe pod kube-apiserver-cp1 to see the failing flag"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl",
+    "correct_feedback": "With the API server down, kubectl cannot reach anything. The container runtime still has the exited container, and crictl logs (or /var/log/pods) shows the parsing or file error.",
+    "incorrect_feedback": "kubectl logs and kubectl describe both need the API server. On kubeadm clusters etcd runs as a static Pod rather than a systemd unit, and it does not see encryption settings."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+  ]
+}

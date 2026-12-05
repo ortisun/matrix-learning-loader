@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-2-mount-config-into-pod",
+    "stem": "You add --encryption-provider-config=/etc/kubernetes/enc/enc.yaml to the kube-apiserver static Pod manifest and save. The API server never comes back. The file exists on the node. What is the most likely cause?",
+    "options": [
+      {
+        "id": "wrong-perm",
+        "text": "The file mode is 0600, which prevents the kube-apiserver process from reading its own config"
+      },
+      {
+        "id": "not-mounted",
+        "text": "The directory is not mounted into the container, so the path is missing there"
+      },
+      {
+        "id": "no-restart",
+        "text": "The kubelet does not restart static Pods after edits until it is restarted itself"
+      },
+      {
+        "id": "needs-reload",
+        "text": "The flag requires --encryption-provider-config-automatic-reload=true to start"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-mounted",
+    "correct_feedback": "kube-apiserver runs in a container; a host file is visible only through a hostPath volume and matching volumeMount. Without them the path is missing and the process exits.",
+    "incorrect_feedback": "kube-apiserver runs as root in kubeadm clusters, so 0600 root-owned is the recommended mode. The kubelet restarts static Pods when their manifest changes. Automatic reload is optional."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+  ]
+}

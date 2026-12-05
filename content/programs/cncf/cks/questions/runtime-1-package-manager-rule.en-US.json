@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-package-manager-rule",
+    "stem": "Which condition detects package managers such as apt-get, dpkg, apk or pip starting inside any container, using the stock definitions available in falco_rules.yaml?",
+    "options": [
+      {
+        "id": "pname",
+        "text": "spawned_process and container and proc.pname in (package_mgmt_binaries)"
+      },
+      {
+        "id": "write",
+        "text": "open_write and container and proc.name in (package_mgmt_binaries)"
+      },
+      {
+        "id": "host",
+        "text": "spawned_process and not container and proc.name in (package_mgmt_binaries)"
+      },
+      {
+        "id": "right",
+        "text": "spawned_process and container and proc.name in (package_mgmt_binaries)"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "right",
+    "correct_feedback": "The stable rules file defines package_mgmt_binaries, which includes deb_binaries, rpm_binaries, apk and the Python package managers. A process start of any of them inside a container is drift worth an alert.",
+    "incorrect_feedback": "Matching the parent catches only children of package managers, such as maintainer scripts. Requiring a write misses runs that change nothing, such as listing packages. not container selects the host instead."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/default-rules/",
+    "https://github.com/falcosecurity/rules"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-sidecar-injection-checked",
+    "stem": "A mutating webhook injects a proxy sidecar and an init container that runs iptables with NET_ADMIN into every Pod. The application template is fully Restricted-compliant. In a Restricted namespace, what happens?",
+    "options": [
+      {
+        "id": "rejected",
+        "text": "The Pod is rejected: PodSecurity validates the object after mutation, init container included"
+      },
+      {
+        "id": "admitted",
+        "text": "The Pod is admitted: PodSecurity validates the object as the user submitted it, before mutation"
+      },
+      {
+        "id": "sidecar-exempt",
+        "text": "The Pod is admitted: injected containers are tagged by the webhook and exempt from PodSecurity"
+      },
+      {
+        "id": "warned",
+        "text": "The Pod is admitted with a warning, because mutated fields are evaluated only by audit and warn"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rejected",
+    "correct_feedback": "Mutating admission runs before validating admission, so PodSecurity judges the final Pod, injected containers included. An init container that adds NET_ADMIN fails Baseline and Restricted. Mesh CNI plugins exist to avoid that init container.",
+    "incorrect_feedback": "PSA never sees the pre-mutation object as final, and there is no tag that exempts injected containers. Mutated fields are enforced like any other field."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}
