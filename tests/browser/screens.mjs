@@ -41,3 +41,18 @@ export async function captureScreens(author, dir) {
     await page.close();
   }
 }
+
+// One screenshot of a page that a drill is about to clean up.
+export async function captureScreen(author, name, url) {
+  const dir = process.env.TEST_SCREENS_DIR;
+  if (!dir) return;
+  const page = await author.context().newPage();
+  try {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.emulateMedia({colorScheme: "dark"});
+    await page.goto(url);
+    await page.screenshot({path: `${dir}/${name}.png`, fullPage: true});
+  } finally {
+    await page.close();
+  }
+}
