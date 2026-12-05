@@ -40,19 +40,27 @@ The inventory maps all **19/19 official task statements**. These objectives have
 | `2.2` Understand AWS Cloud security, governance, and compliance concepts | [Meet security, governance and compliance needs on AWS: Artifact, detection, encryption and logs](lessons/security-governance-compliance.en-US.json) | [Atenda a necessidades de segurança, governança e conformidade na AWS: Artifact, detecção, criptografia e logs](lessons/security-governance-compliance.pt-BR.json) | 57 / 57 | 35 / 35 |
 | `2.3` Identify AWS access management capabilities | [Control who can do what on AWS: the root user, IAM, Identity Center and credentials](lessons/identity-access-management.en-US.json) | [Controle quem pode fazer o quê na AWS: usuário raiz, IAM, Identity Center e credenciais](lessons/identity-access-management.pt-BR.json) | 55 / 55 | 35 / 35 |
 | `2.4` Identify components and resources for security | [Layer AWS security components and find trusted security resources](lessons/security-components-resources.en-US.json) | [Combine os componentes de segurança da AWS em camadas e encontre recursos de segurança confiáveis](lessons/security-components-resources.pt-BR.json) | 51 / 51 | 33 / 33 |
+| `3.1` Define methods of deploying and operating in the AWS Cloud | [Choose how to deploy and operate in the AWS Cloud](lessons/deploy-operate-methods.en-US.json) | [Escolha como implantar e operar na Nuvem AWS](lessons/deploy-operate-methods.pt-BR.json) | 59 / 59 | 35 / 35 |
+| `3.2` Define the AWS global infrastructure | [Use AWS Regions, Availability Zones and edge locations for availability and reach](lessons/global-infrastructure.en-US.json) | [Use Regiões, Zonas de Disponibilidade e pontos de presença da AWS para disponibilidade e alcance](lessons/global-infrastructure.pt-BR.json) | 57 / 57 | 35 / 35 |
+| `3.3` Identify AWS compute services | [Match workloads to EC2 instance types, containers and serverless compute](lessons/compute-services.en-US.json) | [Combine cargas de trabalho com tipos de instância EC2, contêineres e computação serverless](lessons/compute-services.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `3.4` Identify AWS database services | [Choose managed relational, NoSQL and in-memory databases, and migrate to them](lessons/database-services.en-US.json) | [Escolha bancos gerenciados relacionais, NoSQL e em memória, e migre para eles](lessons/database-services.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `3.5` Identify AWS network services | [Build and secure a VPC, route names with Route 53 and connect networks to AWS](lessons/network-services.en-US.json) | [Construa e proteja uma VPC, roteie nomes com o Route 53 e conecte redes à AWS](lessons/network-services.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `3.6` Identify AWS storage services | [Match data to S3 classes, block and file storage, gateways and AWS Backup](lessons/storage-services.en-US.json) | [Combine os dados com classes do S3, armazenamento em bloco e de arquivos, gateways e AWS Backup](lessons/storage-services.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `3.7` Identify AWS artificial intelligence and machine learning services and analytics services | [Match business tasks to AWS AI/ML and analytics services](lessons/ai-ml-analytics.en-US.json) | [Associe tarefas de negócio aos serviços de IA/ML e de análise de dados da AWS](lessons/ai-ml-analytics.pt-BR.json) | 55 / 55 | 35 / 35 |
+| `3.8` Identify services from other in-scope AWS service categories | [Choose integration, business, developer, end-user computing, frontend and IoT services](lessons/other-service-categories.en-US.json) | [Escolha serviços de integração, negócio, desenvolvimento, computação para usuários finais, frontend e IoT](lessons/other-service-categories.pt-BR.json) | 53 / 53 | 35 / 35 |
 
 The [two-minute original sample blueprints](blueprints/en-US.json) ([pt-BR](blueprints/pt-BR.json)) still use only the original `2.1` practice item.
 
 Therefore the exact status is:
 
-- objectives with an English lesson: **8/19**;
-- objectives with a Brazilian Portuguese lesson: **8/19**;
-- objectives with a native-language question in each locale: **8/19** (460 questions and 279 flashcards per locale);
+- objectives with an English lesson: **16/19**;
+- objectives with a Brazilian Portuguese lesson: **16/19**;
+- objectives with a native-language question in each locale: **16/19** (904 questions and 559 flashcards per locale);
 - objectives with practical material: **0/19**;
 - independently approved objectives: **0/19**;
 - published objectives: **0/19**.
 
-The other 11 objective mappings are inventory only. There is no claim of full
+The other 3 objective mappings are inventory only. There is no claim of full
 theoretical, practical, or exam coverage.
 
 The two-minute blueprints contain only the single original practice item. They
