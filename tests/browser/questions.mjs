@@ -20,7 +20,7 @@ export async function verifyQuestions(author, reader) {
   await author.getByRole("heading", {name: /^Caderno: Licitações/}).waitFor();
   const notebookUrl = author.url().split("?")[0];
   const total = await author.locator(".qb-dots a").count();
-  assert.equal(total, 5);
+  assert.equal(total, 10, "the topic has more items than the notebook asks for");
 
   let blanks = 0;
   for (let index = 0; index < total; index += 1) {

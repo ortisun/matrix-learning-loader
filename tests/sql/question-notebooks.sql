@@ -4,6 +4,7 @@
 BEGIN;
 SELECT set_config('test.notebook_owner', :'owner_token', true) AS owner_token \gset
 SELECT set_config('test.notebook_other', :'other_token', true) AS other_token \gset
+SELECT set_config('test.concurso_items', :'concurso_items', true) AS concurso_items \gset
 
 DO $test$
 DECLARE
@@ -32,7 +33,8 @@ BEGIN
  ASSERT bank->>'board'='Cebraspe' AND (bank->>'penalty_percent')::integer=100;
  ASSERT jsonb_array_length(bank->'disciplines')=2;
  ASSERT (SELECT sum((topic->>'items')::integer) FROM jsonb_array_elements(bank->'disciplines') AS d(discipline)
-  CROSS JOIN LATERAL jsonb_array_elements(discipline->'topics') AS t(topic))=23;
+  CROSS JOIN LATERAL jsonb_array_elements(discipline->'topics') AS t(topic))
+  =current_setting('test.concurso_items')::integer, bank::text;
  ASSERT bank->'tally'=jsonb_build_object('right',0,'wrong',0,'blank',0);
 
  ASSERT assessment.create_question_notebook(owner,gen_random_uuid(),program,'2026.1','pt-BR',
@@ -42,9 +44,9 @@ BEGIN
  ASSERT assessment.create_question_notebook(owner,gen_random_uuid(),program,'2026.1','pt-BR',
   NULL,'no-such-topic',false,10)->>'status'='not_found';
  ASSERT assessment.create_question_notebook(owner,request,program,'2026.1','pt-BR',
-  NULL,'processo-administrativo',false,10)->>'status'='created';
+  NULL,'processo-administrativo',false,5)->>'status'='created';
  ASSERT assessment.create_question_notebook(owner,request,program,'2026.1','pt-BR',
-  NULL,'processo-administrativo',false,10)->>'status'='replayed';
+  NULL,'processo-administrativo',false,5)->>'status'='replayed';
  ASSERT assessment.create_question_notebook(other,request,program,'2026.1','pt-BR',
   NULL,NULL,false,10)->>'status'='conflict';
 

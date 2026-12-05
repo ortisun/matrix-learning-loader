@@ -4,6 +4,7 @@
 BEGIN;
 SELECT set_config('test.coach_owner', :'owner_token', true) AS owner_token \gset
 SELECT set_config('test.coach_other', :'other_token', true) AS other_token \gset
+SELECT set_config('test.licitacoes_items', :'licitacoes_items', true) AS licitacoes_items \gset
 
 DO $test$
 DECLARE
@@ -67,7 +68,8 @@ BEGIN
  overview:=workspace.agents_overview(owner,'pt-BR');
  topic:=overview->'evidence'->'mistakes'->0;
  ASSERT topic->>'program'=program::text AND topic->>'objective'='licitacoes'
-  AND (topic->>'wrong')::integer=3 AND (topic->>'items')::integer=5, topic::text;
+  AND (topic->>'wrong')::integer=3 AND (topic->>'items')::integer=current_setting('test.licitacoes_items')::integer,
+  topic::text;
  ASSERT topic->>'title' LIKE 'Licitações%';
  ASSERT jsonb_array_length(workspace.agents_overview(other,'pt-BR')->'evidence'->'mistakes')=0,
   'evidence is private';

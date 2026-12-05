@@ -218,8 +218,10 @@ export async function verifyQuestionStudio(administrator, reviewer, learner, ano
     assert(!unavailableHtml.includes(firstDraft.stem));
     assert.equal(await practiceForm(student).count(), 0);
 
+    // The queue lists the first 50 waiting drafts, which the imported
+    // packages fill, so the editor opens the draft's review page directly.
     privateResponse(await editor.goto(queueUrl));
-    await editor.locator(`a[href="${new URL(reviewUrl(first.id)).pathname}"]`).click();
+    privateResponse(await editor.goto(reviewUrl(first.id)));
     await approveQuestion(editor, reviewer, administrator, reviewUrl(first.id), firstDraft);
     const firstAttempt = await startAttempt(student, practiceUrl, firstDraft, drafts);
     privateResponse(await administrator.request.get(firstAttempt), 404);

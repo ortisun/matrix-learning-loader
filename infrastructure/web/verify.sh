@@ -587,11 +587,18 @@ db -f - < tests/sql/notebook.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curated-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learner-tracks.sql
-db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/question-notebooks.sql
+# The concurso package keeps growing; the notebook and coach tests compare
+# against the counts in its question files.
+concurso_items=$(jq -s '[.[] | select(.locale=="pt-BR")] | length' "$concurso_package"/questions/*.json)
+licitacoes_items=$(jq -s '[.[] | select(.locale=="pt-BR" and .objective=="licitacoes")] | length' \
+    "$concurso_package"/questions/*.json)
+db -v owner_token="$token" -v other_token="$other_token" -v concurso_items="$concurso_items" \
+    -f - < tests/sql/question-notebooks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/essay-grading.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/speech-recordings.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/conversation.sql
-db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/agents-coach.sql
+db -v owner_token="$token" -v other_token="$other_token" -v licitacoes_items="$licitacoes_items" \
+    -f - < tests/sql/agents-coach.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlight-cards.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/home-dashboard.sql
