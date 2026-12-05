@@ -63,8 +63,8 @@ Therefore the exact status is:
 - independently approved objectives: **0/19**;
 - published objectives: **0/19**.
 
-The other 0 objective mappings are inventory only. There is no claim of full
-theoretical, practical, or exam coverage.
+Every objective has draft lessons, questions and flashcards, but none has practical material or
+independent approval yet. There is no claim of full theoretical, practical, or exam coverage.
 
 The two-minute blueprints contain only the single original practice item. They
 report raw practice credit under the platform's ordinary item policy. They omit
