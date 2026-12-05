@@ -10,7 +10,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
-use learning_domain::speech::{Word, analyze};
+use learning_domain::speech::{Word, analyze, transcript};
 use learning_web::{
     Page,
     speaking_page::{RecordingPage, RecordingSummary, SpeakingPage},
@@ -264,6 +264,11 @@ async fn open(
         return Err(status_error(&stored.status));
     }
     let speech_locale = stored.locale.unwrap_or_default();
+    let pieces = stored
+        .words
+        .as_ref()
+        .map(|words| transcript(&speech_locale, words))
+        .unwrap_or_default();
     let analysis = stored.words.as_ref().map(|words| {
         analyze(
             &speech_locale,
@@ -282,6 +287,7 @@ async fn open(
             transcript: stored.transcript,
             failure: stored.failure,
             analysis,
+            pieces,
         })),
     ))
 }

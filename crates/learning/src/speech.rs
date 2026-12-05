@@ -51,7 +51,22 @@ pub struct Analysis {
     pub pauses: u32,
     pub long_pauses: u32,
     pub longest_pause_seconds: f32,
+    /// When each filler starts, in seconds, in order.
+    #[serde(default)]
+    pub filler_starts: Vec<f32>,
     pub suggestions: Vec<Suggestion>,
+}
+
+/// One piece of a transcript as the coach marks it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Piece {
+    /// Words spoken without a mark, joined by spaces.
+    Words { text: String },
+    /// A filler word or phrase, as spoken.
+    Filler { text: String },
+    /// A silence of at least `PAUSE_SECONDS` before the next word.
+    Pause { seconds: f32 },
 }
 
 /// Fillers per language, single words and two-word phrases, lowercase.
@@ -79,25 +94,89 @@ fn normalize(word: &str) -> String {
         .to_lowercase()
 }
 
-pub fn analyze(locale: &str, words: &[Word], duration_seconds: f32) -> Analysis {
+/// Every filler occurrence as (filler, first word index, word count).
+fn filler_spans(locale: &str, words: &[Word]) -> Vec<(&'static str, usize, usize)> {
     let tokens = words
         .iter()
         .map(|word| normalize(&word.word))
         .collect::<Vec<_>>();
-    let mut counts: Vec<FillerCount> = Vec::new();
+    let mut spans = Vec::new();
     for filler in fillers(locale) {
         let parts = filler.split(' ').collect::<Vec<_>>();
-        let count = tokens
-            .windows(parts.len())
-            .filter(|window| window.iter().zip(&parts).all(|(token, part)| token == part))
-            .count() as u32;
-        if count > 0 {
-            counts.push(FillerCount {
-                filler: (*filler).to_owned(),
-                count,
-            });
+        for (index, window) in tokens.windows(parts.len()).enumerate() {
+            if window.iter().zip(&parts).all(|(token, part)| token == part) {
+                spans.push((*filler, index, parts.len()));
+            }
         }
     }
+    spans
+}
+
+/// The transcript split into plain words, fillers and pauses, so a page can
+/// mark them where they happened.
+pub fn transcript(locale: &str, words: &[Word]) -> Vec<Piece> {
+    let mut starts = vec![0_usize; words.len()];
+    for (_, index, length) in filler_spans(locale, words) {
+        starts[index] = starts[index].max(length);
+    }
+    let mut pieces: Vec<Piece> = Vec::new();
+    let mut plain: Vec<&str> = Vec::new();
+    let flush = |plain: &mut Vec<&str>, pieces: &mut Vec<Piece>| {
+        if !plain.is_empty() {
+            pieces.push(Piece::Words {
+                text: plain.join(" "),
+            });
+            plain.clear();
+        }
+    };
+    let mut index = 0;
+    while index < words.len() {
+        if index > 0 {
+            let gap = words[index].start - words[index - 1].end;
+            if gap >= PAUSE_SECONDS {
+                flush(&mut plain, &mut pieces);
+                pieces.push(Piece::Pause { seconds: gap });
+            }
+        }
+        match starts[index] {
+            0 => {
+                plain.push(words[index].word.trim());
+                index += 1;
+            }
+            length => {
+                flush(&mut plain, &mut pieces);
+                let end = (index + length).min(words.len());
+                let text = words[index..end]
+                    .iter()
+                    .map(|word| word.word.trim())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                pieces.push(Piece::Filler { text });
+                index = end;
+            }
+        }
+    }
+    flush(&mut plain, &mut pieces);
+    pieces
+}
+
+pub fn analyze(locale: &str, words: &[Word], duration_seconds: f32) -> Analysis {
+    let spans = filler_spans(locale, words);
+    let mut counts: Vec<FillerCount> = Vec::new();
+    for (filler, _, _) in &spans {
+        match counts.iter_mut().find(|count| count.filler == *filler) {
+            Some(count) => count.count += 1,
+            None => counts.push(FillerCount {
+                filler: (*filler).to_owned(),
+                count: 1,
+            }),
+        }
+    }
+    let mut filler_starts = spans
+        .iter()
+        .map(|(_, index, _)| words[*index].start)
+        .collect::<Vec<_>>();
+    filler_starts.sort_by(f32::total_cmp);
     counts.sort_by(|left, right| {
         right
             .count
@@ -176,6 +255,7 @@ pub fn analyze(locale: &str, words: &[Word], duration_seconds: f32) -> Analysis 
         pauses: gaps.len() as u32,
         long_pauses,
         longest_pause_seconds: longest,
+        filler_starts,
         suggestions,
     }
 }
@@ -264,5 +344,39 @@ mod tests {
             (0, 0, 0)
         );
         assert_eq!(analysis.windows, vec![0]);
+    }
+
+    #[test]
+    fn the_transcript_marks_fillers_and_pauses_where_they_happen() {
+        let mut words = speak("então a política né seleciona", 0.0, 0.4);
+        words.extend(speak("you know it works", 4.0, 0.4));
+        let pieces = transcript("pt-BR", &words);
+        assert_eq!(
+            pieces[..4],
+            [
+                Piece::Filler {
+                    text: "então".into()
+                },
+                Piece::Words {
+                    text: "a política".into()
+                },
+                Piece::Filler { text: "né".into() },
+                Piece::Words {
+                    text: "seleciona".into()
+                },
+            ]
+        );
+        assert!(matches!(pieces[4], Piece::Pause { seconds } if seconds > 2.0));
+        let english = transcript("en-US", &speak("you know it works", 0.0, 0.4));
+        assert_eq!(
+            english[0],
+            Piece::Filler {
+                text: "you know".into()
+            },
+            "two-word fillers stay together"
+        );
+        let analysis = analyze("pt-BR", &words, 6.0);
+        assert_eq!(analysis.filler_starts.len(), 2);
+        assert!(analysis.filler_starts[0] < analysis.filler_starts[1]);
     }
 }

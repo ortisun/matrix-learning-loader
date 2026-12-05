@@ -59,6 +59,7 @@ export async function verifyConversation(author, reader) {
 
   assert.equal((await reader.request.get(sessionUrl, {failOnStatusCode: false})).status(), 404, "sessions are private");
 
+  await (await import("./screens.mjs")).captureScreen(author, "conversation", sessionUrl);
   await author.getByRole("button", {name: "Encerrar e ver resumo"}).click();
   await author.getByRole("heading", {name: "Resumo"}).waitFor();
   assert.match(await author.locator(".talk-summary").textContent(), /rollout/);

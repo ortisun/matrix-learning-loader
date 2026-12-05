@@ -6,7 +6,7 @@
 
 use crate::Locale;
 use learning_domain::conversation::{
-    MAX_TURNS, PartnerReply, SCENARIOS, Scenario, Summary, scenario,
+    Correction, MAX_TURNS, PartnerReply, SCENARIOS, Scenario, Summary, scenario,
 };
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,9 @@ pub struct TurnView {
     pub learner_text: Option<String>,
     pub reply: Option<PartnerReply>,
     pub failure: Option<String>,
+    /// Seconds of speech in a recorded turn.
+    #[serde(default)]
+    pub speech_seconds: Option<f32>,
     /// The flashcard already made from this turn's correction.
     pub card: Option<String>,
     /// A stable id for a new flashcard, so a repeated submission is replayed.
@@ -54,6 +57,7 @@ pub struct ConversationPage {
     pub opening_translation: String,
     pub ended: bool,
     pub turns: Vec<TurnView>,
+    /// The running summary of the answered turns.
     pub summary: Option<Summary>,
     /// Whether recorded turns can be transcribed on this server.
     pub voice: bool,
@@ -91,13 +95,57 @@ fn partner(
 ) -> impl IntoView + use<> {
     view! {
         <li class="talk-turn" data-speaker="partner">
-            <p class="talk-bubble" lang=target.to_owned()>{text.clone()}</p>
-            <details class="talk-translation">
-                <summary>{locale.text("Translation", "Tradução")}</summary>
-                <p>{translation}</p>
-            </details>
-            {listen(locale, &text, target)}
+            <span class="talk-avatar" aria-hidden="true">{locale.text("AI", "IA")}</span>
+            <div class="talk-body">
+                <p class="talk-bubble" lang=target.to_owned()>{text.clone()}</p>
+                <details class="talk-translation">
+                    <summary>{locale.text("Translation", "Tradução")}</summary>
+                    <p>{translation}</p>
+                </details>
+                {listen(locale, &text, target)}
+            </div>
         </li>
+    }
+}
+
+/// The learner's words with the corrected part struck through and the fix
+/// inserted after it, when the quote is found in what they said.
+fn marked(text: &str, correction: Option<&Correction>) -> AnyView {
+    let found = correction.and_then(|correction| {
+        text.find(&correction.original)
+            .map(|start| (start, correction))
+            .filter(|(_, correction)| !correction.original.is_empty())
+    });
+    match found {
+        Some((start, correction)) => {
+            let end = start + correction.original.len();
+            view! {
+                {text[..start].to_owned()}
+                <del>{correction.original.clone()}</del>" "
+                <ins>{correction.corrected.clone()}</ins>
+                {text[end..].to_owned()}
+            }
+            .into_any()
+        }
+        None => text.to_owned().into_any(),
+    }
+}
+
+/// "0:09 · 128 words/min" for a recorded turn.
+fn voice_meta(locale: Locale, text: &str, seconds: Option<f32>) -> String {
+    let label = locale.text("Transcribed from your voice", "Transcrito da sua voz");
+    match seconds.filter(|seconds| *seconds >= 1.0) {
+        Some(seconds) => {
+            let whole = seconds.round() as u32;
+            let pace = (text.split_whitespace().count() as f32 * 60.0 / seconds).round() as u32;
+            format!(
+                "{label} · {}:{:02} · {pace} {}",
+                whole / 60,
+                whole % 60,
+                locale.text("words/min", "palavras/min")
+            )
+        }
+        None => label.to_owned(),
     }
 }
 
@@ -227,13 +275,16 @@ pub fn conversation_screen(locale: Locale, page: ConversationPage) -> AnyView {
     let history = turns
         .into_iter()
         .map(|turn| {
+            let correction = turn.reply.as_ref().and_then(|reply| reply.correction.as_ref());
             let learner = match (&turn.learner_text, turn.state.as_str()) {
                 (Some(text), _) => view! {
                     <li class="talk-turn" data-speaker="learner">
-                        <p class="talk-bubble" lang=target.clone()>{text.clone()}</p>
-                        {(turn.input_kind == "voice").then(|| view! {
-                            <small class="muted">{locale.text("Transcribed from your voice", "Transcrito da sua voz")}</small>
-                        })}
+                        <div class="talk-body">
+                            <p class="talk-bubble" lang=target.clone()>{marked(text, correction)}</p>
+                            {(turn.input_kind == "voice").then(|| view! {
+                                <small class="talk-meta">{voice_meta(locale, text, turn.speech_seconds)}</small>
+                            })}
+                        </div>
                     </li>
                 }
                 .into_any(),
@@ -246,7 +297,7 @@ pub fn conversation_screen(locale: Locale, page: ConversationPage) -> AnyView {
             };
             let correction = turn.reply.as_ref().and_then(|reply| reply.correction.clone()).map(|correction| {
                 let card = match &turn.card {
-                    Some(_) => view! { <p class="muted">{locale.text("Saved as a flashcard.", "Salva como flashcard.")}</p> }.into_any(),
+                    Some(_) => view! { <p class="talk-meta">{locale.text("Saved as a flashcard.", "Salva como flashcard.")}</p> }.into_any(),
                     None => view! {
                         <form method="post" action=format!("/{code}/conversation/{session}/turns/{}/card", turn.turn)>
                             <input type="hidden" name="csrf" value=card_csrf.clone()/>
@@ -257,7 +308,7 @@ pub fn conversation_screen(locale: Locale, page: ConversationPage) -> AnyView {
                     .into_any(),
                 };
                 view! {
-                    <li class="talk-correction card">
+                    <li class="talk-correction">
                         <h3>{locale.text("Correction", "Correção")}</h3>
                         <p><del lang=target.clone()>{correction.original}</del>" → "
                             <ins lang=target.clone()>{correction.corrected}</ins></p>
@@ -265,12 +316,13 @@ pub fn conversation_screen(locale: Locale, page: ConversationPage) -> AnyView {
                         {card}
                     </li>
                 }
+                .into_any()
             });
             let reply = turn
                 .reply
                 .clone()
-                .map(|reply| partner(locale, reply.reply, reply.reply_translation, &target));
-            view! { {learner}{correction}{reply} }
+                .map(|reply| partner(locale, reply.reply, reply.reply_translation, &target).into_any());
+            view! { {learner}{correction}{reply} }.into_any()
         })
         .collect_view();
     let composer = if ended {
@@ -347,9 +399,9 @@ pub fn conversation_screen(locale: Locale, page: ConversationPage) -> AnyView {
     };
     let summary_view = summary.map(|summary| {
         view! {
-            <section class="talk-summary card" aria-labelledby="talk-summary-title">
+            <section class="talk-summary" aria-labelledby="talk-summary-title">
                 <h2 id="talk-summary-title">{locale.text("Summary", "Resumo")}</h2>
-                <dl class="speak-stats">
+                <dl class="talk-stats">
                     <div><dt>{locale.text("Turns", "Falas")}</dt><dd>{summary.turns}</dd></div>
                     <div><dt>{locale.text("Words you said", "Palavras ditas")}</dt><dd>{summary.words}</dd></div>
                     <div><dt>{locale.text("Words per minute", "Palavras por minuto")}</dt>
@@ -359,30 +411,39 @@ pub fn conversation_screen(locale: Locale, page: ConversationPage) -> AnyView {
                 {(!summary.vocabulary.is_empty()).then(|| view! {
                     <h3>{locale.text("New vocabulary", "Vocabulário novo")}</h3>
                     <ul class="talk-vocabulary">{summary.vocabulary.into_iter().map(|term| view! {
-                        <li><strong>{term.term}</strong>" — "{term.meaning}</li>
+                        <li><strong lang=target_locale.clone()>{term.term}</strong><span>{term.meaning}</span></li>
                     }).collect_view()}</ul>
                 })}
             </section>
         }
+        .into_any()
     });
     view! {
         <article class="conversation-session page">
-            <header class="page-heading">
-                <p class="eyebrow"><a href=format!("/{code}/conversation")>{locale.text("Conversation partner", "Parceiro de conversação")}</a></p>
-                <h1>{scenario_title(locale, scenario)}</h1>
-                <p><span class="pill">{language(locale, &target_locale)}</span>" "<span class="pill">{scenario.level}</span>
-                    " "<button type="button" class="quiet talk-rate" data-rate hidden>"0,75×"</button></p>
+            <header class="talk-heading">
+                <div>
+                    <p class="eyebrow">{format!("{} · {} · ", language(locale, &target_locale), scenario.level)}
+                        <a href=format!("/{code}/conversation")>{locale.text("conversation partner", "parceiro de conversação")}</a></p>
+                    <h1>{scenario_title(locale, scenario)}</h1>
+                </div>
+                <button type="button" class="quiet talk-rate" data-rate hidden>"0,75×"</button>
             </header>
-            <ol class="talk-thread">
-                {partner(locale, opening, opening_translation, &target_locale)}
-                {history}
-            </ol>
-            {composer}
-            {summary_view}
-            <form method="post" action=format!("/{code}/conversation/{session}/delete")>
-                <input type="hidden" name="csrf" value=delete_csrf/>
-                <button type="submit" class="quiet">{locale.text("Delete this conversation", "Apagar esta conversa")}</button>
-            </form>
+            <div class="talk-layout">
+                <div class="talk-main">
+                    <ol class="talk-thread">
+                        {partner(locale, opening, opening_translation, &target_locale).into_any()}
+                        {history}
+                    </ol>
+                    {composer}
+                </div>
+                <aside class="talk-side" aria-label=locale.text("About this conversation", "Sobre esta conversa")>
+                    {summary_view}
+                    <form method="post" action=format!("/{code}/conversation/{session}/delete")>
+                        <input type="hidden" name="csrf" value=delete_csrf/>
+                        <button type="submit" class="quiet">{locale.text("Delete this conversation", "Apagar esta conversa")}</button>
+                    </form>
+                </aside>
+            </div>
         </article>
     }
     .into_any()
@@ -421,6 +482,7 @@ mod tests {
                     }],
                 }),
                 failure: None,
+                speech_seconds: Some(3.0),
                 card: None,
                 card_request: "00000000-0000-4000-8000-000000000001".into(),
             }],
@@ -460,7 +522,12 @@ mod tests {
             html.contains("So, what&#x27;s blocking the migration?")
                 || html.contains("So, what's blocking the migration?")
         );
-        assert!(html.contains("Transcrito da sua voz"));
+        assert!(html.contains("Transcrito da sua voz · 0:03 · 120 palavras/min"));
+        assert!(
+            html.contains("<del>didn&#x27;t tested</del> <ins>haven&#x27;t tested</ins>")
+                || html.contains("<del>didn't tested</del> <ins>haven't tested</ins>"),
+            "the correction is marked inside the learner's words"
+        );
         assert!(
             html.contains("<del lang=\"en-US\">didn&#x27;t tested</del>")
                 || html.contains("<del lang=\"en-US\">didn't tested</del>")

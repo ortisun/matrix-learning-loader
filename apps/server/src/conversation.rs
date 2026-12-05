@@ -230,20 +230,19 @@ async fn open(
     let session = editorial::canonical_id(&session)?;
     let stored = read(&pool, token, &session).await?;
     let ended = stored.ended_at.is_some();
-    let summary = ended.then(|| {
-        let records: Vec<TurnRecord> = stored
-            .turns
-            .iter()
-            .filter_map(|turn| {
-                Some(TurnRecord {
-                    learner_text: turn.learner_text.clone()?,
-                    speech_seconds: turn.speech_seconds,
-                    reply: turn.reply.clone()?,
-                })
+    // The running summary sits beside the thread; it is final once ended.
+    let records: Vec<TurnRecord> = stored
+        .turns
+        .iter()
+        .filter_map(|turn| {
+            Some(TurnRecord {
+                learner_text: turn.learner_text.clone()?,
+                speech_seconds: turn.speech_seconds,
+                reply: turn.reply.clone()?,
             })
-            .collect();
-        summarize(&records)
-    });
+        })
+        .collect();
+    let summary = (!records.is_empty()).then(|| summarize(&records));
     let turns = stored
         .turns
         .into_iter()
@@ -256,6 +255,7 @@ async fn open(
             learner_text: turn.learner_text,
             reply: turn.reply,
             failure: turn.failure,
+            speech_seconds: turn.speech_seconds,
             card: turn.card,
         })
         .collect();

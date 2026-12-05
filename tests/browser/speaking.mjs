@@ -40,6 +40,7 @@ export async function verifySpeaking(author, reader) {
 
   assert.equal((await reader.request.get(recordingUrl, {failOnStatusCode: false})).status(), 404, "recordings are private");
 
+  await (await import("./screens.mjs")).captureScreen(author, "speaking", recordingUrl);
   await author.getByRole("button", {name: "Apagar esta gravação"}).click();
   await author.getByText("Nenhuma gravação ainda.").waitFor();
 }

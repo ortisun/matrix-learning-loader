@@ -1,6 +1,6 @@
 # Conversation partner
 
-`/{locale}/conversation` lists the role-play scenarios and the learner's sessions. `/{locale}/conversation/{session}` shows the thread, the composer, corrections and, once the session ends, the summary ([ADR 0027](../adr/0027-conversation-partner.md)).
+`/{locale}/conversation` lists the role-play scenarios and the learner's sessions. `/{locale}/conversation/{session}` shows the thread with each correction marked in the learner's words, the composer, and a running summary beside the thread that is final once the session ends ([ADR 0027](../adr/0027-conversation-partner.md)).
 
 | Piece | Owner |
 |---|---|
