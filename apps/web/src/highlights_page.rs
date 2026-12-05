@@ -353,7 +353,7 @@ fn entry(locale: Locale, base: &str, csrf: &str, highlight: Highlight) -> impl I
                     <input type="hidden" name="action" value="update"/>
                     <label for=format!("note-{id}")>{locale.text("Note", "Nota")}</label>
                     <textarea id=format!("note-{id}") name="note" maxlength="4000" rows="3">
-                        {highlight.note.clone().unwrap_or_default()}
+                        {crate::textarea_text(highlight.note.as_deref().unwrap_or_default())}
                     </textarea>
                     <div class="hl-card-fields">
                         <label>{locale.text("Meaning", "Significado")}

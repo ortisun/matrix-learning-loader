@@ -817,8 +817,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             <h1>{locale.text("Create flashcard","Criar cartão")}</h1>
             <form method="post"><input type="hidden" name="id" value=id/><input type="hidden" name="csrf" value=csrf/>
             {highlight.map(|highlight| view! { <input type="hidden" name="highlight" value=highlight/> })}
-            <label for="question">{locale.text("Question","Pergunta")}</label><textarea id="question" name="question" required maxlength=8000>{question}</textarea>
-            <label for="answer">{locale.text("Answer","Resposta")}</label><textarea id="answer" name="answer" required maxlength=32000>{answer}</textarea>
+            <label for="question">{locale.text("Question","Pergunta")}</label><textarea id="question" name="question" required maxlength=8000>{textarea_text(&question)}</textarea>
+            <label for="answer">{locale.text("Answer","Resposta")}</label><textarea id="answer" name="answer" required maxlength=32000>{textarea_text(&answer)}</textarea>
             <label class="card-kind"><input type="checkbox" name="kind" value="command"/>
                 {locale.text("The answer is a command to type during review","A resposta é um comando para digitar na revisão")}</label>
             <label for="target">{locale.text("Desired retention (%)","Retenção desejada (%)")}</label>
@@ -1008,6 +1008,50 @@ mod tests {
         )));
         assert!(!html.contains("</textarea><fixture>"));
         assert_eq!(textarea_text("\nA&B"), "\n\nA&amp;B");
+    }
+
+    /// Tachys writes textarea children verbatim in SSR, so text that reaches a
+    /// textarea without `textarea_text` could close it and add markup to the
+    /// page. Every textarea with initial text in this crate must escape it,
+    /// inline or in a `let` binding of the same name.
+    #[test]
+    fn every_textarea_escapes_its_initial_text() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut raw = Vec::new();
+        for entry in std::fs::read_dir(&dir).expect("the source folder is readable") {
+            let path = entry.expect("a source entry").path();
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).expect("a readable source file");
+            // Test modules spell out textarea markup on purpose.
+            let mut rest = ["\n#[cfg(all(test", "\n#[cfg(test)]"]
+                .iter()
+                .filter_map(|marker| source.find(marker))
+                .min()
+                .map_or(source.as_str(), |end| &source[..end]);
+            while let Some(close) = rest.find("</textarea>") {
+                let element = &rest[rest[..close].rfind("<textarea").unwrap_or(0)..close];
+                // The children follow the last `>` of the opening tag.
+                let children = element.rsplit('>').next().unwrap_or_default().trim();
+                // A variable may hold text escaped earlier in the same file.
+                let escaped_earlier = children
+                    .strip_prefix('{')
+                    .and_then(|child| child.strip_suffix('}'))
+                    .is_some_and(|name| {
+                        source.lines().any(|line| {
+                            line.trim_start().starts_with(&format!("let {name} = "))
+                                && line.contains("textarea_text(")
+                        })
+                    });
+                if !children.is_empty() && !children.contains("textarea_text(") && !escaped_earlier
+                {
+                    raw.push(format!("{}: {children}", path.display()));
+                }
+                rest = &rest[close + "</textarea>".len()..];
+            }
+        }
+        assert!(raw.is_empty(), "textareas with unescaped text: {raw:#?}");
     }
 
     #[test]
