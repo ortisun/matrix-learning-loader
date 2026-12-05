@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-5-verify-no-bodies",
+    "stem": "After deploying a policy, you must prove that no audit event contains a request or response body. Which command answers that directly on the log file?",
+    "options": [
+      {
+        "id": "jq-has",
+        "text": "jq -r 'select(has(\"requestObject\") or has(\"responseObject\")) | .objectRef.resource' audit.log | sort | uniq -c"
+      },
+      {
+        "id": "grep-secret",
+        "text": "grep -c '\"resource\":\"secrets\"' /var/log/kubernetes/audit/audit.log"
+      },
+      {
+        "id": "jq-level",
+        "text": "jq -r 'select(.objectRef.resource==\"secrets\") | .level' audit.log | sort | uniq -c"
+      },
+      {
+        "id": "jq-stage",
+        "text": "jq -r 'select(.stage==\"ResponseComplete\") | .responseStatus.code' audit.log | sort | uniq -c"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jq-has",
+    "correct_feedback": "Body fields are present only when a body was recorded, so selecting events that have requestObject or responseObject and listing their resources shows exactly what carries bodies. Empty output is the proof.",
+    "incorrect_feedback": "Counting Secret events with grep measures volume, not content. The levels of Secret events say nothing about bodies in events for other resources. Status-code counts describe outcomes only."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

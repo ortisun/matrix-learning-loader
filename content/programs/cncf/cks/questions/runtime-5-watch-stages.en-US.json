@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-5-watch-stages",
+    "stem": "Auditing is enabled with a policy that sets Metadata for every request and omits no stages. A controller opens a watch on ConfigMaps and the stream stays open for ten minutes before it closes normally. Which events does that one request produce?",
+    "options": [
+      {
+        "id": "rr-rc",
+        "text": "RequestReceived when it arrives and ResponseComplete when the stream closes"
+      },
+      {
+        "id": "rr-rs-rc",
+        "text": "RequestReceived, ResponseStarted when headers are sent, then ResponseComplete"
+      },
+      {
+        "id": "rs-only",
+        "text": "Only ResponseStarted, because a watch never reaches ResponseComplete"
+      },
+      {
+        "id": "per-change",
+        "text": "One ResponseComplete event for each ConfigMap change sent on the stream"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rr-rs-rc",
+    "correct_feedback": "A watch is a long-running request, the only kind that produces ResponseStarted. With no omitted stages it yields RequestReceived on arrival, ResponseStarted once the headers go out, and ResponseComplete when the stream ends. All three carry the same auditID.",
+    "incorrect_feedback": "Ordinary requests skip ResponseStarted, but a watch does not. A watch that closes normally still reaches ResponseComplete. Auditing records the request, not each object streamed back, so changes on the stream produce no separate events."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

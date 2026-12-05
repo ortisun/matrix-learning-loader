@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-4-pdb-blocks-drain",
+    "stem": "During a CVE remediation, `kubectl drain worker2 --ignore-daemonsets` keeps printing that a Pod cannot be evicted because it would violate its disruption budget. What is the appropriate response?",
+    "options": [
+      {
+        "id": "disable",
+        "text": "Rerun the drain with `--disable-eviction` so the Pods are deleted directly"
+      },
+      {
+        "id": "force",
+        "text": "Rerun the drain with `--force`, which overrides PodDisruptionBudgets"
+      },
+      {
+        "id": "delete-pdb",
+        "text": "Delete the PodDisruptionBudget, drain, and recreate it from Git afterwards"
+      },
+      {
+        "id": "owner",
+        "text": "Check `kubectl get pdb -A` and resolve the zero-disruption budget with its owner"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "owner",
+    "correct_feedback": "The budget is protecting an application's availability. Add replicas, relax the budget with the owner's agreement, or schedule the disruption; the drain then proceeds through the Eviction API.",
+    "incorrect_feedback": "`--disable-eviction` deletes Pods and bypasses budgets, and deleting the budget does the same by another route; both take a decision away from the application owner. `--force` only allows deleting Pods without a controller; it does not override budgets."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_drain/"
+  ]
+}

@@ -1,0 +1,444 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "deck": "runtime-3-containment-attribution",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Containment, attribution and incident timelines",
+  "cards": [
+    {
+      "id": "relabel-release",
+      "front": "What happens when you remove a label the ReplicaSet selector needs from one of its Pods?",
+      "back": "The ReplicaSet releases the Pod (removes its ownerReference) and creates a replacement. The released Pod keeps running.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "relabel-one-label",
+      "front": "Must you remove every selector label to detach a Pod from its ReplicaSet?",
+      "back": "No. A selector matches only Pods that carry all of its labels, so removing one required label, such as `app`, is enough.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "relabel-command",
+      "front": "Which command detaches Pod web-1 from `app=web` and marks it for quarantine?",
+      "back": "`kubectl label pod web-1 app- quarantine=true`. The trailing `-` removes the label.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "relabel-service",
+      "front": "How do you confirm a relabeled Pod left Service web's backends?",
+      "back": "`kubectl get endpointslices -l kubernetes.io/service-name=web -o wide` no longer lists the Pod's IP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "quarantine-policy",
+      "front": "What makes a NetworkPolicy deny all traffic for Pods labeled `quarantine=true`?",
+      "back": "A `podSelector` matching the label, `policyTypes: [Ingress, Egress]`, and no `ingress` or `egress` rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "netpol-additive",
+      "front": "Why can a quarantined Pod still reach the database despite a deny-all policy?",
+      "back": "Policies are additive: another policy that still selects the Pod and allows that egress still applies. Remove the old labels.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "netpol-existing",
+      "front": "Does a new NetworkPolicy cut connections that were already established?",
+      "back": "It is implementation-defined; the network plugin decides. Verify with CNI tools and the sockets you captured.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "netpol-empty-rule",
+      "front": "What does `egress: [{}]` mean in a NetworkPolicy?",
+      "back": "One rule that matches every destination, so all egress is allowed. It is the opposite of a quarantine.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cordon",
+      "front": "What does `kubectl cordon node-2` change?",
+      "back": "It sets the Node unschedulable (`spec.unschedulable: true`) so no new Pods land there. Running Pods are untouched.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cordon/"
+      ]
+    },
+    {
+      "id": "drain-evidence",
+      "front": "Why is `kubectl drain` the wrong first move on a node under investigation?",
+      "back": "It evicts the Pods, deleting the compromised Pod's containers, writable layer and logs, and disrupts every other workload on the node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/"
+      ]
+    },
+    {
+      "id": "noexecute",
+      "front": "What does a NoExecute taint do to running Pods?",
+      "back": "Evicts every Pod that does not tolerate it, just like a drain for evidence purposes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "scale-zero",
+      "front": "Is scaling a Deployment to zero reversible during an incident?",
+      "back": "For configuration yes, for evidence no: the Pods and their writable layers, logs and process state are deleted. New Pods are clean.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "exam-literal",
+      "front": "A CKS task says to scale the offending Deployment to zero. What do you do?",
+      "back": "Exactly that. The grader checks the end state; production evidence practice does not override the task text.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "dead-man",
+      "front": "Why might isolating a compromised Pod's network destroy evidence?",
+      "back": "Cutting a command channel can trigger a dead man switch or tip off the attacker (RFC 3227). Collect volatile data first when the risk allows.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "cut-identity",
+      "front": "A stolen ServiceAccount token is used from outside the cluster. Which containment works regardless of where it is used?",
+      "back": "Removing the ServiceAccount's RBAC bindings. NetworkPolicy only filters the Pod's own traffic.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "delete-pod-token",
+      "front": "When does a Pod-bound ServiceAccount token stop authenticating?",
+      "back": "When the Pod no longer exists or its UID differs, or 60 seconds after the Pod's deletionTimestamp while deletion is pending, and in any case at expiry.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "delete-sa",
+      "front": "What does deleting a ServiceAccount do to its bound tokens?",
+      "back": "They stop authenticating: tokens carry the account's UID, and a recreated account with the same name has a new UID.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "legacy-revoke",
+      "front": "How do you revoke a legacy Secret-based ServiceAccount token?",
+      "back": "Delete its Secret, after saving its metadata. Legacy tokens never expire on their own.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "signing-key",
+      "front": "What is the effect of rotating the ServiceAccount signing key?",
+      "back": "Every ServiceAccount token signed with the old key fails once that key is no longer trusted. Cluster-wide disruption; rarely proportionate for one leak.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "client-cert",
+      "front": "How do you stop a stolen Kubernetes client certificate?",
+      "back": "Kube-apiserver has no revocation: remove the user's and its groups' bindings. A certificate in `system:masters` requires replacing the CA.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "auditid",
+      "front": "What does `auditID` identify in an audit event?",
+      "back": "One request. Every stage event of that request shares it, so group or deduplicate by `auditID`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "audit-stages",
+      "front": "What are the four audit stages?",
+      "back": "`RequestReceived`, `ResponseStarted` (long-running requests only, such as watch and exec), `ResponseComplete` and `Panic`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "exec-stages",
+      "front": "For an exec session, what do the ResponseStarted and ResponseComplete timestamps show?",
+      "back": "When the stream started and when it ended, so their gap is the length of the session.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "user-vs-impersonated",
+      "front": "In an impersonated request, which audit field is the real sender?",
+      "back": "`user` is the authenticated sender; `impersonatedUser` is the identity whose permissions were used. Attribute to `user`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "impersonate-headers",
+      "front": "Which HTTP headers carry impersonation, and which kubectl flags set them?",
+      "back": "`Impersonate-User`, `Impersonate-Group`, `Impersonate-Uid` and `Impersonate-Extra-<key>`; kubectl `--as`, `--as-group`, `--as-uid` and `--as-user-extra`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "impersonate-verb",
+      "front": "Which RBAC verb allows impersonation?",
+      "back": "`impersonate`, on `users`, `groups` or `serviceaccounts` in the core group, and on `uids` or `userextras/<key>` in `authentication.k8s.io`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "impersonation-constraint",
+      "front": "When does an audit event contain `authenticationMetadata.impersonationConstraint`?",
+      "back": "When constrained impersonation (beta since v1.36) authorized the request; it names the mode used, such as `impersonate:serviceaccount`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "search-both",
+      "front": "How do you find every request that used ServiceAccount shop/web's permissions?",
+      "back": "Match `user.username` or `impersonatedUser.username` against `system:serviceaccount:shop:web`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "sourceips-order",
+      "front": "In what order are `sourceIPs` listed in an audit event?",
+      "back": "`X-Forwarded-For` addresses, then `X-Real-Ip` if not already listed, then the connection's remote address if it differs from the last one.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "sourceips-trust",
+      "front": "Which `sourceIPs` entries can a client set?",
+      "back": "All but the last. The last is the TCP peer, which can still be a load balancer, proxy, NAT gateway or node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "useragent",
+      "front": "How much should you trust an audit event's `userAgent`?",
+      "back": "Not at all as proof: the client supplies it, and the audit reference says it must not be trusted.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "objectref-list",
+      "front": "Does an audit event for a list request carry `objectRef.name`?",
+      "back": "No. The audit reference says `objectRef` does not apply to list requests; in practice list events carry at most the resource and namespace, never a name.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "401-403",
+      "front": "What do audit response codes 401 and 403 mean?",
+      "back": "401: authentication failed, the credential was not accepted. 403: the identity authenticated but authorization or admission refused the request.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "authz-annotations",
+      "front": "Which audit annotations explain an authorization decision?",
+      "back": "`authorization.k8s.io/decision` (allow or forbid) and `authorization.k8s.io/reason`, for example the RBAC binding that allowed it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "metadata-no-body",
+      "front": "What can a Metadata-level audit event not tell you about a patch?",
+      "back": "Which fields changed: Metadata omits request and response bodies. You need a higher level or before-and-after snapshots.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "extra-keys",
+      "front": "Which `user.extra` keys does a Pod-bound ServiceAccount token add to audit events?",
+      "back": "`authentication.kubernetes.io/pod-name`, `pod-uid`, `node-name`, `node-uid` and `credential-id`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "credential-id",
+      "front": "What is the value of `authentication.kubernetes.io/credential-id` for a ServiceAccount token?",
+      "back": "`JTI=` followed by the token's `jti` claim. Equal values mean the same token instance was presented.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "pod-name-not-source",
+      "front": "Does `pod-name` in an audit event's `user.extra` show where the request came from?",
+      "back": "No. It shows which Pod the token was bound to. Compare `sourceIPs` with the Pod IP to tell local use from a stolen, replayed token.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "legacy-no-extra",
+      "front": "Which kind of ServiceAccount token leaves no credential-id or pod-name in audit events?",
+      "back": "A legacy token stored in a `kubernetes.io/service-account-token` Secret: it has no `jti`, no expiry and no bound object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "create-token-claims",
+      "front": "Which `kubernetes.io` claims does `kubectl create token` produce without `--bound-object-kind`?",
+      "back": "Only the namespace and the ServiceAccount (name and UID), plus a `jti`. No pod or node claims.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "jwt-claims",
+      "front": "Which claims in a Pod's projected token tie it to the Pod and node?",
+      "back": "`kubernetes.io.pod.name`/`.uid` and `kubernetes.io.node.name`/`.uid`, alongside `kubernetes.io.serviceaccount` and `sub` `system:serviceaccount:<ns>:<name>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "sa-not-person",
+      "front": "Does a ServiceAccount username identify a person?",
+      "back": "No. It is a workload identity that any holder of its token can use. Naming a person needs outside evidence such as IdP, VPN or CI logs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "exec-requesturi",
+      "front": "Where does the audit log show the command started by `kubectl exec`?",
+      "back": "In `requestURI`, for example `/api/v1/namespaces/shop/pods/web-1/exec?command=sh&container=web&stdin=true&tty=true`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "exec-verb",
+      "front": "Why filter exec events on `objectRef.subresource` instead of the verb?",
+      "back": "A WebSocket exec arrives as GET (verb `get`); an SPDY exec as POST (verb `create`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "exec-keystrokes",
+      "front": "Does the audit log record commands typed in an interactive exec shell?",
+      "back": "No. Only the command exec started is in `requestURI`. Runtime tools such as Falco or a session recorder see the commands run inside.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "pod-ip-reuse",
+      "front": "Why is a Pod IP alone weak attribution evidence?",
+      "back": "Pod IPs are reused after deletion. Map the IP to a Pod UID with records from the same time window.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+      ]
+    },
+    {
+      "id": "jq-exec",
+      "front": "Write a jq filter that selects completed or started exec requests from an audit file.",
+      "back": "`select((.stage==\"ResponseComplete\" or .stage==\"ResponseStarted\") and .objectRef.subresource==\"exec\")`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+      ]
+    },
+    {
+      "id": "one-stage",
+      "front": "How do you stop one request appearing twice in audit query results?",
+      "back": "Select a single stage, such as `ResponseComplete` (plus `ResponseStarted` for long-running requests), or group by `auditID`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "observation-inference",
+      "front": "What separates an observation from an inference in an incident record?",
+      "back": "An observation restates what a record says and can be checked against it. An inference connects records or assigns intent and needs a stated confidence.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "timeline-ref",
+      "front": "What must every timeline row carry so others can check it?",
+      "back": "A UTC time, its source and an evidence reference (item ID and position), plus the identity involved.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/86/final"
+      ]
+    },
+    {
+      "id": "timeline-gaps",
+      "front": "How should a timeline show a window with missing logs?",
+      "back": "As an explicit coverage gap with its cause and what it could hide. Absence of records is not absence of activity.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    },
+    {
+      "id": "record-sections",
+      "front": "Which sections does an incident record need?",
+      "back": "Summary, scope and impact, UTC timeline with evidence references, attribution (established, inferred, not established), response actions, evidence and custody, open questions with owners.",
+      "references": [
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    {
+      "id": "record-own-actions",
+      "front": "Why log responders' own changes with times and authors?",
+      "back": "They change the evidence and appear in the same logs as the attacker's actions; recording them keeps the two apart.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3227"
+      ]
+    }
+  ]
+}

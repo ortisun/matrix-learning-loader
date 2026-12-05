@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-5-policy-reload",
+    "stem": "You fix a rule in `/etc/kubernetes/audit/policy.yaml` but the manifest is unchanged. Ten minutes later the API server still logs with the old rule. What is the explanation?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "The kubelet caches mounted files for up to an hour"
+      },
+      {
+        "id": "signal",
+        "text": "The API server reloads the policy only after a SIGUSR1 signal"
+      },
+      {
+        "id": "mount",
+        "text": "A file mounted read-only cannot be updated while mounted"
+      },
+      {
+        "id": "startup",
+        "text": "The policy is read at startup and nothing restarted the server"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "startup",
+    "correct_feedback": "kube-apiserver loads the policy once when it starts. The kubelet restarts a static Pod only when its manifest changes, so a policy-only edit needs a manual restart, for example by moving the manifest out of the directory and back.",
+    "incorrect_feedback": "hostPath mounts show host changes immediately, there is no reload signal for the audit policy, and a read-only mount restricts the container, not edits on the host."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-4-binary-vs-running",
+    "stem": "On a worker, `kubelet --version` prints `Kubernetes v1.37.3`, but `kubectl get nodes` still shows `v1.37.1` for it ten minutes later. What is the likely cause?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "The API server caches node versions until the next lease renewal"
+      },
+      {
+        "id": "restart",
+        "text": "The kubelet package was upgraded but the running kubelet was not restarted"
+      },
+      {
+        "id": "skew",
+        "text": "The skew policy hides kubelet patch versions until the control plane is upgraded"
+      },
+      {
+        "id": "hold",
+        "text": "The package is held, so the binary on disk was never replaced"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restart",
+    "correct_feedback": "`kubelet --version` runs the new binary on disk, while the node status is reported by the process still in memory. Run `systemctl daemon-reload` and `systemctl restart kubelet`.",
+    "incorrect_feedback": "Node status updates arrive within seconds of a restart; no lease logic delays them. The skew policy does not hide anything, and a held package would leave the old binary on disk, so `kubelet --version` would print the old version."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

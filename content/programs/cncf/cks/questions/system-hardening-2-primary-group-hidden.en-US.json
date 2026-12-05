@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-primary-group-hidden",
+    "stem": "`getent group docker` prints `docker:x:988:` with no members, yet `id ops` shows `groups=1002(ops),988(docker)`. What explains the difference?",
+    "options": [
+      {
+        "id": "primary-gid",
+        "text": "ops has GID 988 as its primary group, which member lists never show"
+      },
+      {
+        "id": "cache",
+        "text": "The name service cache still holds an old docker entry, and `getent` reads that stale cache"
+      },
+      {
+        "id": "gshadow",
+        "text": "The membership is recorded only in /etc/gshadow, which `id` reads and `getent group` does not"
+      },
+      {
+        "id": "session",
+        "text": "The ops user added the group with `newgrp docker`, which is visible only to `id`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "primary-gid",
+    "correct_feedback": "The member list in /etc/group holds supplementary members. A primary group comes from field 4 of the passwd entry, so an empty member list does not prove nobody has the group. `id USER` shows the complete picture.",
+    "incorrect_feedback": "A stale cache would not explain a group appearing in `id` output from the same database, `id` does not read gshadow to compute membership, and `newgrp` changes only the current shell's credentials, not what `id ops` reports from the account database."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man5/group.5.html",
+    "https://man7.org/linux/man-pages/man5/passwd.5.html",
+    "https://man7.org/linux/man-pages/man1/getent.1.html"
+  ]
+}

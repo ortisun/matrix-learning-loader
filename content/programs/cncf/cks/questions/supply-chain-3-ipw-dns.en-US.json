@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "supply-chain-3-ipw-dns",
+    "stem": "With defaultAllow: false, every Pod is rejected with: dial tcp: lookup image-checker.ops.svc on 10.0.0.2:53: no such host. The backend Pods are healthy. What is the likely cause?",
+    "options": [
+      {
+        "id": "node-dns",
+        "text": "The API server uses the node's resolver, which cannot resolve cluster Service names"
+      },
+      {
+        "id": "coredns",
+        "text": "CoreDNS lacks a record for the name because the backend Service has no selector defined"
+      },
+      {
+        "id": "netpol",
+        "text": "A NetworkPolicy in ops blocks DNS queries from kube-system Pods"
+      },
+      {
+        "id": "ttl",
+        "text": "The cached denial for the backend name has not expired yet"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-dns",
+    "correct_feedback": "kube-apiserver runs with the host network and the node's DNS configuration, so a .svc name resolves only if the node can resolve it. Use a name the node resolves, an /etc/hosts entry, or an IP in the certificate's SAN.",
+    "incorrect_feedback": "The error comes from the node resolver at 10.0.0.2, not CoreDNS. A NetworkPolicy does not govern host-network traffic. The deny cache stores review results, not DNS lookups."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+  ]
+}

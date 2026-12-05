@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-debug-node-baseline",
+    "stem": "Uma desenvolvedora pode criar Pods no namespace `tools`. Ela executa `kubectl debug node/worker-2 -it -n tools --image=busybox:1.36`. Qual configuração do namespace impede que isso lhe dê um shell com o sistema de arquivos raiz do nó?",
+    "options": [
+      {
+        "id": "quota",
+        "text": "Uma ResourceQuota no namespace tools que limita os Pods a dois"
+      },
+      {
+        "id": "baseline",
+        "text": "pod-security.kubernetes.io/enforce: baseline no namespace tools"
+      },
+      {
+        "id": "netpol",
+        "text": "Uma NetworkPolicy de negação padrão para todo tráfego de entrada e saída em tools"
+      },
+      {
+        "id": "sa",
+        "text": "automountServiceAccountToken: false na ServiceAccount default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "baseline",
+    "correct_feedback": "Um Pod de depuração de nó usa os namespaces PID, de rede e IPC do host e monta o sistema de arquivos raiz do nó em /host. O nível baseline proíbe namespaces do host e hostPath, então a admissão rejeita o Pod. O RBAC sobre a criação de Pods é a outra metade.",
+    "incorrect_feedback": "Uma quota limita quantidades, não privilégios. A NetworkPolicy não afeta namespaces nem montagens do host. Desabilitar a montagem de tokens protege credenciais da API, não o acesso ao host."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-5-users-vs-impersonation",
+    "stem": "A rule logs `users: [\"system:serviceaccount:ci:deployer\"]` at RequestResponse. An administrator runs `kubectl apply -f app.yaml --as=system:serviceaccount:ci:deployer`. Which statement is true?",
+    "options": [
+      {
+        "id": "matches",
+        "text": "The rule matches, because the policy sees the impersonated identity"
+      },
+      {
+        "id": "both",
+        "text": "Two events are written, one for each identity on the request"
+      },
+      {
+        "id": "rejected",
+        "text": "The request is refused, because impersonated requests cannot be audited"
+      },
+      {
+        "id": "no-match",
+        "text": "The rule does not match, because the policy sees the authenticated user"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-match",
+    "correct_feedback": "The audit filter runs after authentication and before impersonation, so policy selectors are evaluated against the administrator who authenticated. The event, if another rule matches, records the administrator in user and the ServiceAccount in impersonatedUser.",
+    "incorrect_feedback": "Audit records impersonated requests normally; it does not refuse them. One request yields one set of stage events, not one per identity."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

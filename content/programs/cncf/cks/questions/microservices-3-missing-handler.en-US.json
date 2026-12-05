@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-3-missing-handler",
+    "stem": "A Pod with runtimeClassName kata is scheduled but stays in ContainerCreating. Its event reads: Failed to create pod sandbox ... no runtime for \"kata\" is configured. What is wrong?",
+    "options": [
+      {
+        "id": "node-config",
+        "text": "containerd on that node has no runtimes.kata table, or was not restarted"
+      },
+      {
+        "id": "no-rc",
+        "text": "The RuntimeClass named kata does not exist in the API"
+      },
+      {
+        "id": "quota",
+        "text": "The namespace quota is too small for the Kata Pod overhead"
+      },
+      {
+        "id": "psa",
+        "text": "Pod Security restricted rejects every Pod that selects a VM-based runtime class"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-config",
+    "correct_feedback": "The error comes from containerd's CRI plugin: the handler name passed by the kubelet is not in its runtime configuration. Fix the node's config.toml and restart containerd, and use scheduling.nodeSelector so Pods only reach prepared nodes.",
+    "incorrect_feedback": "A missing RuntimeClass, a quota violation and a Pod Security violation all reject the Pod at admission; this Pod was admitted and scheduled."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/containers/runtime-class/",
+    "https://gvisor.dev/docs/user_guide/containerd/quick_start/"
+  ]
+}

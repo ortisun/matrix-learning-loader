@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-crt-versus-key-modes",
+    "stem": "A CIS scan of `/etc/kubernetes/pki` reports `ca.crt` at mode 644 and `ca.key` at mode 644. Which change is correct?",
+    "options": [
+      {
+        "id": "both-600",
+        "text": "Set both files to 600, because certificates and keys are equally secret"
+      },
+      {
+        "id": "both-400",
+        "text": "Set both files to 400 owned by the kube-apiserver user, which needs read"
+      },
+      {
+        "id": "crt-600",
+        "text": "Set ca.crt to 600 and leave ca.key at 644, so that only root can verify"
+      },
+      {
+        "id": "key-600",
+        "text": "Set ca.key to 600 and leave ca.crt at 644, since only the key is secret"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "key-600",
+    "correct_feedback": "A certificate is public data that clients need to verify servers; 644 is expected. The CA private key can sign any identity and must be readable only by root. Precise modes are better than blanket ones that break readers of public certificates.",
+    "incorrect_feedback": "Locking certificates is unnecessary. On kubeadm the API server runs as root, not as a dedicated user. Leaving the key readable is the actual vulnerability."
+  },
+  "references": [
+    "https://kubernetes.io/docs/setup/best-practices/certificates/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+  ]
+}

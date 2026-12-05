@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-3-dmesg-runc",
+    "stem": "In a restricted Pod with all capabilities dropped, dmesg fails with Operation not permitted. What does this tell you?",
+    "options": [
+      {
+        "id": "runc-likely",
+        "text": "Most likely runc: the host kernel denies the log without CAP_SYSLOG"
+      },
+      {
+        "id": "gvisor-sure",
+        "text": "It is gVisor: the Sentry always refuses syslog to unprivileged users"
+      },
+      {
+        "id": "kata-sure",
+        "text": "It is Kata: the guest kernel hides the boot log from all containers"
+      },
+      {
+        "id": "broken",
+        "text": "The Pod is broken: dmesg must succeed under every container runtime"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "runc-likely",
+    "correct_feedback": "Under runc, reading the kernel log usually needs CAP_SYSLOG, and runtime seccomp profiles and the dmesg_restrict sysctl deny it, so the error is the normal runc result. gVisor would print its synthetic log.",
+    "incorrect_feedback": "gVisor answers the read with its fake boot log and no capability check. A permission error alone does not prove Kata. Failing dmesg is expected hardening, not a fault."
+  },
+  "references": [
+    "https://gvisor.dev/docs/architecture_guide/intro/",
+    "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+  ]
+}

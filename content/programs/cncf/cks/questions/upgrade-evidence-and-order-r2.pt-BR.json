@@ -1,0 +1,42 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 2,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "upgrade-evidence-and-order",
+    "stem": "Um comunicado oficial fictício foi confirmado como aplicável a um cluster kubeadm HA na v1.36.8 e identifica a v1.37.2 como corrigida. Cada nó foi gerenciado pela última vez com kubeadm v1.36, e o ensaio de recuperação e as verificações de compatibilidade das extensões passaram. Qual plano respeita os limites de evidência e de ordem?",
+    "options": [
+      {
+        "id": "evidence-bounded-sequence",
+        "text": "Fazer backup do etcd, levar os nós do plano de controle à v1.37.2 um por vez com kubeadm v1.37, validar cada etapa e depois drenar e atualizar cada worker, um por vez."
+      },
+      {
+        "id": "workers-first",
+        "text": "Fazer backup do etcd, atualizar primeiro o kubelet de cada worker para v1.37.2, para proteger os nós cedo, e depois levar o plano de controle à v1.37.2 um nó por vez."
+      },
+      {
+        "id": "parallel-control-plane",
+        "text": "Fazer backup do etcd, atualizar todos os nós do plano de controle em paralelo para v1.37.2, pois o HA tolera isso, e aceitar um kubectl version bem-sucedido como prova."
+      },
+      {
+        "id": "scanner-only-patch",
+        "text": "Instalar de uma vez em todos os nós o patch mais novo recomendado pelo scanner de imagens, pulando os intervalos corrigidos do comunicado e as verificações das cargas para ganhar tempo."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "evidence-bounded-sequence",
+    "correct_feedback": "Esse plano vincula o destino à versão corrigida indicada no comunicado, usa kubeadm v1.37 em nós que ele gerenciou pela última vez na v1.36, atualiza os nós do plano de controle HA em sequência, com uma barreira depois de cada um, e só move os workers depois que todos os servidores de API rodam a v1.37, drenando cada um e verificando o resultado.",
+    "incorrect_feedback": "Um kubelet de worker na v1.37 poderia alcançar um servidor de API v1.36, o que a política de diferença de versões proíbe. Atualizar o plano de controle em paralelo arrisca o quórum do etcd, e uma consulta de versão enxerga apenas um servidor de API atrás de um balanceador de carga. A recomendação de um scanner não é o intervalo oficial afetado e corrigido, e pular as verificações das cargas elimina a evidência de que a mudança foi segura."
+  },
+  "references": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf",
+    "https://kubernetes.io/releases/version-skew-policy/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/",
+    "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/#kubeadm-s-skew-against-kubernetes",
+    "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/",
+    "https://kubernetes.io/docs/reference/issues-security/official-cve-feed/"
+  ]
+}

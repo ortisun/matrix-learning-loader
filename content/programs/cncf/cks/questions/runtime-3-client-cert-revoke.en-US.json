@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-client-cert-revoke",
+    "stem": "An attacker obtained a kubeconfig with a client certificate for user `ops-jane`, issued by the cluster CA. What can Kubernetes do to stop that certificate?",
+    "options": [
+      {
+        "id": "revoke",
+        "text": "Revoke it with `kubectl certificate deny` on its original CSR"
+      },
+      {
+        "id": "crl",
+        "text": "Publish a CRL that kube-apiserver checks on every request"
+      },
+      {
+        "id": "bindings",
+        "text": "Remove its bindings; with system:masters, rotate the CA"
+      },
+      {
+        "id": "expire",
+        "text": "Shorten its expiry by editing the certificate's Secret"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bindings",
+    "correct_feedback": "Kube-apiserver has no certificate revocation. The practical fix is authorization: remove every binding for that user and its groups. A certificate in `system:masters` bypasses authorization, so only replacing the CA it chains to stops it.",
+    "incorrect_feedback": "`kubectl certificate deny` works only on pending CSRs, not on issued certificates. Kube-apiserver does not consult CRLs for client certificates. A certificate's validity is signed into it and cannot be edited."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

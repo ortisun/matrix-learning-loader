@@ -1,0 +1,320 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "deck": "system-hardening-2-node-files-and-workload-identity",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Arquivos de credenciais do nó, daemons e identidades de cargas de trabalho",
+  "cards": [
+    {
+      "id": "admin-conf",
+      "front": "Que identidade o admin.conf do kubeadm carrega?",
+      "back": "O usuário `kubernetes-admin` no grupo `kubeadm:cluster-admins`, que o RBAC associa a cluster-admin. Mantenha o arquivo em `600 root:root`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "super-admin-conf",
+      "front": "Que identidade o super-admin.conf carrega, e por que ela é especial?",
+      "back": "Um certificado de cliente em `system:masters`, que contorna o RBAC. Ele só existe no nó em que `kubeadm init` rodou; mantenha-o offline para emergências.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cert-revocation",
+      "front": "É possível revogar um certificado de cliente do Kubernetes que foi copiado?",
+      "back": "Não. O Kubernetes não tem lista de revogação; o certificado funciona até expirar. Use credenciais por pessoa e RBAC, ou rotacione a CA.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "kubelet-conf",
+      "front": "O que /etc/kubernetes/kubelet.conf concede a quem consegue usá-lo?",
+      "back": "A identidade do nó `system:node:<name>`, que pode ler os Secrets e ConfigMaps dos Pods vinculados àquele nó. Modo 600 root:root.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "kubelet-client-pem",
+      "front": "Onde ficam o certificado de cliente rotacionado do kubelet e sua chave?",
+      "back": "`/var/lib/kubelet/pki/kubelet-client-current.pem`, um link simbólico para o arquivo datado atual. Modo 600, dono root.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "pki-key-mode",
+      "front": "Que modo as chaves privadas em /etc/kubernetes/pki devem ter?",
+      "back": "600, com dono root:root. A CA e as chaves de service account conseguem emitir qualquer identidade ou token.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "pki-crt-mode",
+      "front": "Que modo é aceitável para os certificados em /etc/kubernetes/pki?",
+      "back": "644 é adequado: certificados são públicos. Só os arquivos `.key` correspondentes são secretos.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "manifests-risk",
+      "front": "Por que ter escrita em /etc/kubernetes/manifests equivale a root no cluster?",
+      "back": "O kubelet executa todo manifesto de Pod estático dali sem passar pela admissão, então um Pod privilegiado que monta / roda em um nó do plano de controle.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "etcd-dir-mode",
+      "front": "Que modo o CIS Benchmark espera para /var/lib/etcd?",
+      "back": "700. O benchmark também espera o dono `etcd:etcd` quando o etcd roda como esse usuário.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "find-loose-keys",
+      "front": "Qual comando lista as chaves em /etc/kubernetes/pki que não estão com modo 600?",
+      "back": "`find /etc/kubernetes/pki -name '*.key' ! -perm 600`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "whoami-file",
+      "front": "Como descobrir qual identidade do Kubernetes um kubeconfig perdido carrega?",
+      "back": "`kubectl --kubeconfig FILE auth whoami` imprime o nome de usuário e os grupos autenticados.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_whoami/"
+      ]
+    },
+    {
+      "id": "chmod-precise",
+      "front": "Por que evitar `chmod -R 600` em /etc/kubernetes?",
+      "back": "Ele remove o bit de pesquisa dos diretórios e deixa os certificados públicos ilegíveis. Corrija os arquivos por tipo, com comandos precisos.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+      ]
+    },
+    {
+      "id": "kubelet-root",
+      "front": "Por que o kubelet roda como root em um nó padrão?",
+      "back": "Ele gerencia montagens, cgroups e os sandboxes dos Pods e lê todas as credenciais que entrega aos Pods. Executá-lo em um user namespace é alpha.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/security-checklist/"
+      ]
+    },
+    {
+      "id": "rootless-cp",
+      "front": "Qual feature gate do kubeadm executa os Pods estáticos do plano de controle como não root, e qual é o estado dela?",
+      "back": "`RootlessControlPlane`. Ela é alpha e vem desligada por padrão, então os Pods do plano de controle do kubeadm rodam como root, a menos que seja habilitada.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "systemd-user",
+      "front": "Quais configurações da unidade definem a identidade de um serviço do systemd?",
+      "back": "`User=` e `Group=`, mais `SupplementaryGroups=`. `DynamicUser=yes` aloca um UID transitório no lugar.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "ambient-cap",
+      "front": "Como um serviço do systemd não root faz bind na porta 443?",
+      "back": "`AmbientCapabilities=CAP_NET_BIND_SERVICE`, com `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` como teto.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html",
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "nnp",
+      "front": "O que `NoNewPrivileges=yes` impede?",
+      "back": "A obtenção de privilégios no exec por setuid, setgid ou capabilities de arquivo. Não remove privilégios que já existem.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "protectsystem",
+      "front": "O que `ProtectSystem=strict` faz, e o que torna um caminho gravável de novo?",
+      "back": "Monta todo o sistema de arquivos como somente leitura para o serviço; `ReadWritePaths=` isenta caminhos. Nenhum dos dois concede permissões de arquivo.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "analyze-security",
+      "front": "O que `systemd-analyze security UNIT` pontua?",
+      "back": "Só as configurações de sandbox do próprio systemd, de 0 (rígido) a 10 (nenhum). É uma dica, não prova de segurança.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd-analyze.html"
+      ]
+    },
+    {
+      "id": "same-uid-space",
+      "front": "Sem user namespace, como um UID de contêiner se relaciona com os UIDs do host?",
+      "back": "É o mesmo número. O UID 0 no contêiner é o root do host; o UID 1000 tem tudo o que o UID 1000 do host possui.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "runasnonroot",
+      "front": "O que `runAsNonRoot: true` faz?",
+      "back": "O kubelet se recusa a iniciar um contêiner cujo UID efetivo é 0 ou não pode ser verificado como diferente de zero. Ele não escolhe um UID.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-root-msg",
+      "front": "Que status e mensagem aparecem quando runAsNonRoot encontra uma imagem que roda como root?",
+      "back": "`CreateContainerConfigError`, com o evento `container has runAsNonRoot and image will run as root`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-name-msg",
+      "front": "Por que runAsNonRoot falha com uma imagem cujo USER é um nome?",
+      "back": "O kubelet não consegue verificar se um nome é não root: `image has non-numeric user ..., cannot verify user is non-root`. Defina um runAsUser numérico.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasgroup-omitted",
+      "front": "Se runAsGroup for omitido, que GID primário o contêiner recebe no exemplo documentado?",
+      "back": "0 (root). Defina runAsGroup explicitamente, porque o grupo 0 costuma ser dono de arquivos nas imagens.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "fsgroup",
+      "front": "O que `fsGroup` acrescenta?",
+      "back": "Um grupo suplementar para todos os processos do contêiner, usado também como grupo dono dos volumes compatíveis.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sc-precedence",
+      "front": "O runAsUser no nível do Pod é 10001, e um contêiner define runAsUser 0. Qual vale?",
+      "back": "0 para aquele contêiner. O securityContext no nível do contêiner sobrescreve o do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sgp-strict",
+      "front": "O que `supplementalGroupsPolicy: Strict` muda?",
+      "back": "Só runAsGroup, fsGroup e supplementalGroups são anexados; os grupos do /etc/group da imagem não são mesclados. Beta desde a v1.33.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "pss-restricted-user",
+      "front": "Quais duas verificações de usuário o Pod Security Standard Restricted aplica?",
+      "back": "`runAsNonRoot` precisa ser true, e `runAsUser` não pode ser 0, nos níveis de Pod e de contêiner.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "hostusers-false",
+      "front": "O que `spec.hostUsers: false` faz?",
+      "back": "Executa o Pod em um user namespace próprio: os UIDs 0–65535 dele são mapeados para uma faixa exclusiva e sem privilégios do host, acima de 65535. Estável desde a v1.36.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-limits",
+      "front": "Quais campos do Pod não podem ser combinados com `hostUsers: false`?",
+      "back": "`hostNetwork`, `hostPID` e `hostIPC` definidos como true, e `volumeDevices` de bloco bruto.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-node-needs",
+      "front": "O que um nó precisa oferecer para Pods com user namespace?",
+      "back": "Linux 6.3+ para tmpfs com idmap, suporte a idmap nos sistemas de arquivos dos volumes, containerd 2.0+ ou CRI-O 1.25+, e runc 1.2+ ou crun 1.9+.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-psa",
+      "front": "Quais verificações do Pod Security são puladas para Pods com `hostUsers: false`?",
+      "back": "`runAsNonRoot` e `runAsUser`, no Baseline e no Restricted, porque o root no Pod não é o root do host.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "uid-map-format",
+      "front": "Como ler uma linha de /proc/self/uid_map?",
+      "back": "`inside-start outside-start count`: `0 1835008 65536` mapeia os UIDs 0–65535 do contêiner para UIDs do host a partir de 1835008.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/user_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "debug-node",
+      "front": "O que `kubectl debug node/NAME` dá a quem o usa?",
+      "back": "Um Pod nos namespaces PID, de rede e IPC do host, com o sistema de arquivos raiz do nó em /host. A admissão do Baseline o rejeita.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "eks-node-role",
+      "front": "Quais políticas a AWS lista para a role de um nó do EKS?",
+      "back": "`AmazonEKSWorkerNodePolicy` e `AmazonEC2ContainerRegistryPullOnly`; a política de CNI, de preferência, em uma role separada para o `aws-node`.",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html"
+      ]
+    },
+    {
+      "id": "gke-node-sa",
+      "front": "Que papel a conta de serviço de um nó do GKE deve ter?",
+      "back": "`roles/container.defaultNodeServiceAccount` em uma conta de serviço dedicada, em vez da conta padrão do Compute Engine.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/how-to/service-accounts"
+      ]
+    },
+    {
+      "id": "node-role-scope",
+      "front": "Por que permissões de aplicações nunca devem ir para a role de nuvem do nó?",
+      "back": "Todo processo que alcança os metadados da instância, incluindo Pods, consegue usar a role do nó. Use identidade de carga de trabalho por ServiceAccount.",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "evidence-pair",
+      "front": "Que evidência comprova o privilégio mínimo de uma identidade do host?",
+      "back": "Uma operação permitida de que ela precisa e uma operação negada de que ela não precisa, executadas com as credenciais dessa identidade e vinculadas a uma revisão de configuração.",
+      "references": [
+        "https://docs.kernel.org/security/credentials.html"
+      ]
+    }
+  ]
+}

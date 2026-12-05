@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-signing-key-proportion",
+    "stem": "One Pod's token leaked. Someone suggests rotating the ServiceAccount signing key (`--service-account-key-file` and `--service-account-signing-key-file`). Why is that usually the wrong first move?",
+    "options": [
+      {
+        "id": "not-effective",
+        "text": "It has no effect on tokens issued before the rotation took place"
+      },
+      {
+        "id": "node-only",
+        "text": "It affects only kubelet credentials, never ServiceAccount tokens"
+      },
+      {
+        "id": "needs-etcd",
+        "text": "It requires restoring etcd from backup to complete the change"
+      },
+      {
+        "id": "all-tokens",
+        "text": "It invalidates every ServiceAccount token in the cluster at once"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "all-tokens",
+    "correct_feedback": "Tokens are verified against the configured public keys. Replacing the key breaks every token signed with the old one, so every workload in the cluster has to obtain new tokens. Removing bindings or deleting the one Pod revokes the leaked token with far less disruption.",
+    "incorrect_feedback": "Rotation does invalidate earlier tokens once the old public key is removed; that is the problem. The signing key is for ServiceAccount tokens, not kubelet credentials. Rotation needs kube-apiserver flag changes and restarts, not an etcd restore."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-kubectl-cp-distroless",
+    "stem": "The compromised container runs a distroless image. `kubectl cp shop/web-1:/tmp/.x ./x` fails. What is the cause, and what is the better collection path?",
+    "options": [
+      {
+        "id": "rbac-cp",
+        "text": "No RBAC for `pods/cp`; grant it to your user and repeat the copy"
+      },
+      {
+        "id": "readonly",
+        "text": "The root filesystem is read-only; remount it writable and retry"
+      },
+      {
+        "id": "tar-missing",
+        "text": "No `tar` in the image; copy from the node through `/proc/<pid>/root`"
+      },
+      {
+        "id": "hidden-dir",
+        "text": "`kubectl cp` skips dot directories; pass `--include-hidden`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tar-missing",
+    "correct_feedback": "`kubectl cp` runs `tar` inside the container, so it fails on images without `tar`. Collecting from the node through `/proc/<pid>/root` reads the container's filesystem without depending on, or trusting, anything in the image.",
+    "incorrect_feedback": "There is no `pods/cp` subresource; `kubectl cp` uses `pods/exec`. A read-only root does not stop reading files, and remounting would alter evidence. `kubectl cp` has no `--include-hidden` flag and does copy dot directories."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+  ]
+}

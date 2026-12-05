@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-4-exam-match-worker",
+    "stem": "An exam task says: the worker `node01` runs an older kubelet with known vulnerabilities; upgrade it to match the control plane, which is at v1.37.3. The repository on node01 already points at v1.37. Which sequence completes the task?",
+    "options": [
+      {
+        "id": "b",
+        "text": "On node01: `kubeadm upgrade apply v1.37.3`; then restart the kubelet so it picks up the new control plane version and reports v1.37.3"
+      },
+      {
+        "id": "c",
+        "text": "On the control plane: `kubeadm upgrade node --node-name node01`; drain node01; uncordon node01 after the kubelet reports the new version"
+      },
+      {
+        "id": "d",
+        "text": "On node01: install kubelet 1.37.3 without draining, because patch changes do not need a drain; skip kubeadm because workers do not use it"
+      },
+      {
+        "id": "a",
+        "text": "On node01: unhold, install kubeadm 1.37.3, hold, `kubeadm upgrade node`; drain node01; install kubelet and kubectl 1.37.3, daemon-reload, restart kubelet; uncordon"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "That is the documented worker sequence: kubeadm first, `kubeadm upgrade node` to refresh the kubelet configuration, drain from where a kubeconfig works, kubelet and kubectl packages, daemon-reload and restart, uncordon.",
+    "incorrect_feedback": "`kubeadm upgrade apply` belongs on the first control plane node. `kubeadm upgrade node` acts on the node where it runs and has no remote target. An older worker may be a minor behind, so skipping the drain and kubeadm step is unsafe."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

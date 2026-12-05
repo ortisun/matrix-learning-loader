@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-2-readwritepaths-not-grant",
+    "stem": "Uma unidade do systemd roda com `User=reporter`, `ProtectSystem=strict` e `ReadWritePaths=/var/lib/reporter`. Escritas em `/var/lib/reporter` falham com `EACCES`. O diretório é `root:root 0755`. Qual é a causa?",
+    "options": [
+      {
+        "id": "strict",
+        "text": "ProtectSystem=strict prevalece sobre ReadWritePaths, então a exceção nunca é aplicada"
+      },
+      {
+        "id": "rwp",
+        "text": "ReadWritePaths remove a montagem somente leitura, mas não concede permissões"
+      },
+      {
+        "id": "nnp",
+        "text": "NoNewPrivileges fica implícito e bloqueia toda escrita fora do diretório home do usuário"
+      },
+      {
+        "id": "selinux",
+        "text": "O systemd adiciona a ReadWritePaths um rótulo SELinux em que só o root pode escrever"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rwp",
+    "correct_feedback": "O sandbox e as permissões são coisas separadas. ReadWritePaths isenta o caminho da montagem somente leitura, mas a verificação de permissões do kernel continua valendo, e reporter não é dono nem membro de um grupo com escrita. Torne reporter o dono do diretório ou use StateDirectory=, que o cria com o dono correto.",
+    "incorrect_feedback": "ReadWritePaths é a exceção documentada a ProtectSystem=strict. NoNewPrivileges trata do ganho de privilégios no exec, não de escritas comuns. O systemd não muda rótulos de caminhos dessa forma."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+  ]
+}

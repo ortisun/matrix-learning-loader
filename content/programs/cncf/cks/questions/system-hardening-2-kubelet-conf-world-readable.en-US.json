@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-kubelet-conf-world-readable",
+    "stem": "A worker joined by a custom script has an `/etc/kubernetes/kubelet.conf` that embeds `client-certificate-data` and `client-key-data`. `stat -c '%a %U:%G'` prints `644 root:root`. What can any local account do, and what is the fix?",
+    "options": [
+      {
+        "id": "nothing",
+        "text": "Nothing, because the file only points to a certificate path; leave the default mode"
+      },
+      {
+        "id": "admin",
+        "text": "Act as cluster-admin, because kubelet.conf embeds the admin certificate; delete it"
+      },
+      {
+        "id": "restart",
+        "text": "Restart the kubelet with new flags; make the file immutable with chattr +i"
+      },
+      {
+        "id": "node-identity",
+        "text": "Use the node's credentials as system:node:<name>; set the file to 600 root:root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-identity",
+    "correct_feedback": "With the key embedded, reading the file is enough to authenticate as the node, which the Node authorizer lets read the Secrets and ConfigMaps of Pods scheduled there. kubeadm writes kubelet.conf with 0600; restore that, and check the kubelet's PEM files under /var/lib/kubelet/pki the same way.",
+    "incorrect_feedback": "The file is not a mere pointer here; it carries the private key. It holds the node identity, not cluster-admin, so deleting it would only break the kubelet. Reading a kubeconfig does not let a user restart the kubelet, and chattr +i prevents changes, not reads."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+  ]
+}

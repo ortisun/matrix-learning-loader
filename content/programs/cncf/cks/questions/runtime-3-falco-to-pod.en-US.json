@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-falco-to-pod",
+    "stem": "Falco reports `container_id=4f1c2a9b7d3e` and you need the Pod it belongs to, on the node, without trusting the container. Which command answers it?",
+    "options": [
+      {
+        "id": "kubectl-get",
+        "text": "`kubectl get pods -A --field-selector id=4f1c2a9b7d3e`"
+      },
+      {
+        "id": "docker-ps",
+        "text": "`docker ps --filter id=4f1c2a9b7d3e` on the node"
+      },
+      {
+        "id": "crictl-inspect",
+        "text": "`crictl inspect 4f1c2a9b7d3e` and read the Pod labels"
+      },
+      {
+        "id": "exec-hostname",
+        "text": "`crictl exec 4f1c2a9b7d3e hostname` inside it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl-inspect",
+    "correct_feedback": "`crictl inspect` accepts the short ID and returns the container status, whose labels include `io.kubernetes.pod.name` and `io.kubernetes.pod.namespace`. Falco's `container.id` is the first 12 characters of the runtime's ID.",
+    "incorrect_feedback": "Pods have no `id` field selector. Kubernetes nodes running containerd or CRI-O have no Docker daemon to ask. Running `hostname` inside the container trusts the compromised environment and adds a process to the evidence."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://falco.org/docs/reference/rules/supported-fields/"
+  ]
+}

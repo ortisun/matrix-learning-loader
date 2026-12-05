@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 600" role="img" aria-labelledby="title desc">
+  <title id="title">As regras da política de auditoria são avaliadas em ordem, e a primeira correspondência vence</title>
+  <desc id="desc">Uma requisição em que o usuário report-runner atualiza o Secret db no namespace payments é comparada com as regras a partir do topo. A regra de verificações de saúde não corresponde, porque seleciona URLs sem recurso. A regra do kube-proxy não corresponde ao usuário. A regra de Secrets em Metadata corresponde, então o evento é gravado em Metadata, e a regra Request posterior para escritas e a regra genérica Metadata nunca são consultadas. Uma requisição que não corresponde a nenhuma regra recebe o nível None.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="20" y="12" width="600" height="64" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="36" y="38" font-weight="700">Requisição: update de secrets/db em payments</text>
+    <text x="36" y="60" font-size="13" fill="#6b7280">usuário system:serviceaccount:payments:report-runner · grupo "" · requisição de recurso</text>
+    <path d="M110 76 L110 100" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="104" width="440" height="56" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="36" y="128" font-weight="700">1 · None: nonResourceURLs /healthz* /readyz*</text>
+    <text x="36" y="148" font-size="13" fill="#6b7280">seleciona apenas requisições sem recurso</text>
+    <text x="476" y="138" fill="#6b7280">não corresponde</text>
+    <path d="M110 160 L110 184" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="188" width="440" height="56" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="36" y="212" font-weight="700">2 · None: users kube-proxy, verbs watch</text>
+    <text x="36" y="232" font-size="13" fill="#6b7280">usuário e verbo são diferentes</text>
+    <text x="476" y="222" fill="#6b7280">não corresponde</text>
+    <path d="M110 244 L110 268" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="272" width="440" height="56" rx="8" fill="none" stroke="#0f8a6a" stroke-width="3"/>
+    <text x="36" y="296" font-weight="700">3 · Metadata: group "", resources secrets</text>
+    <text x="36" y="316" font-size="13" fill="#6b7280">campos definidos correspondem; sem verbs, qualquer verbo</text>
+    <text x="476" y="296" font-weight="700" fill="#0f8a6a">corresponde: para</text>
+    <text x="476" y="316" font-size="13" fill="#0f8a6a">evento em Metadata</text>
+
+    <g stroke-dasharray="6 4">
+      <rect x="20" y="356" width="440" height="56" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+      <rect x="20" y="424" width="440" height="56" rx="8" fill="none" stroke="#6b7280" stroke-width="2"/>
+    </g>
+    <text x="36" y="380" font-weight="700" fill="#6b7280">4 · Request: verbos create, update, patch</text>
+    <text x="36" y="400" font-size="13" fill="#6b7280">registraria o data do Secret</text>
+    <text x="36" y="448" font-weight="700" fill="#6b7280">5 · Metadata: regra genérica</text>
+    <text x="36" y="468" font-size="13" fill="#6b7280">corresponde a tudo que chega até ela</text>
+    <text x="476" y="390" fill="#6b7280">nunca</text>
+    <text x="476" y="410" fill="#6b7280">consultadas</text>
+
+    <rect x="20" y="508" width="600" height="76" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="36" y="534" font-weight="700" fill="#c2410c">Troque as regras 3 e 4, e o mesmo update vai para o log em Request</text>
+    <text x="36" y="556" font-size="13" fill="#6b7280">O data em base64 do Secret vai parar no log de auditoria.</text>
+    <text x="36" y="574" font-size="13" fill="#6b7280">Uma requisição sem nenhuma regra correspondente recebe o nível None.</text>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-ip-reuse",
+    "stem": "An application log names `10.244.2.17` as the source of a suspicious request two days ago. That IP now belongs to a different Pod. How do you attribute the request?",
+    "options": [
+      {
+        "id": "current-pod",
+        "text": "To the Pod that has the IP now, since IPs are assigned per workload"
+      },
+      {
+        "id": "node",
+        "text": "To the node whose Pod CIDR contains the IP, since the Pod is unknown"
+      },
+      {
+        "id": "cannot",
+        "text": "To nobody, because Pod IPs are not recorded anywhere in Kubernetes"
+      },
+      {
+        "id": "time-window",
+        "text": "To the Pod that held the IP at that time, found from records of that window"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "time-window",
+    "correct_feedback": "Pod IPs are reused after Pods are deleted. You need records from the time of the request that map the IP to a Pod UID: retained Pod objects, audit events with the Pod's status, CNI or flow logs. Only then does the IP point at a workload.",
+    "incorrect_feedback": "The current holder of the IP may not have existed two days ago. The node's CIDR narrows the location but not the Pod. Pod IPs appear in Pod status, audit response bodies and network logs, so the mapping can often be recovered."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

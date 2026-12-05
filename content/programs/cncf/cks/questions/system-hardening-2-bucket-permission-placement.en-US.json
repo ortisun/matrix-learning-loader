@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-bucket-permission-placement",
+    "stem": "One application on an EKS cluster needs to write to a single S3 bucket. A colleague proposes adding that permission to the node role. What is the better design?",
+    "options": [
+      {
+        "id": "node",
+        "text": "Add it to the node role, but scope the policy to the one bucket ARN"
+      },
+      {
+        "id": "workload",
+        "text": "Give the application's ServiceAccount its own IAM role through EKS Pod Identity or IRSA"
+      },
+      {
+        "id": "keys",
+        "text": "Create an IAM user and store its access keys in a Kubernetes Secret for the application"
+      },
+      {
+        "id": "dedicated",
+        "text": "Add it to the node role and schedule the application on every node of the group"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "workload",
+    "correct_feedback": "A permission on the node role is available to every process on every node that can reach instance metadata. A workload identity binds the permission to one ServiceAccount and issues short-lived credentials only to Pods using it.",
+    "incorrect_feedback": "Scoping to one bucket still shares it with every Pod. Long-lived access keys in a Secret are harder to rotate and leak more easily. Scheduling does not change who can use the node role."
+  },
+  "references": [
+    "https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+  ]
+}

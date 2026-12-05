@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-4-seccomp-cannot-see-paths",
+    "stem": "Um engenheiro quer uma regra seccomp que permita openat para arquivos em /tmp, mas a negue para /etc/shadow. Por que o seccomp não consegue expressar isso?",
+    "options": [
+      {
+        "id": "openat",
+        "text": "openat é uma chamada obrigatória que o kernel nunca deixa um filtro seccomp negar"
+      },
+      {
+        "id": "args",
+        "text": "A filtragem por argumento só existe na ação TRACE, que exige um depurador"
+      },
+      {
+        "id": "pointers",
+        "text": "Os filtros só veem valores brutos de argumentos, e um caminho é um ponteiro que o filtro não desreferencia"
+      },
+      {
+        "id": "arch",
+        "text": "Os caminhos variam entre arquiteturas, então o perfil teria de listar cada ABI"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pointers",
+    "correct_feedback": "Os programas BPF do seccomp inspecionam o número da syscall, a arquitetura e os valores dos registradores. Um caminho é um ponteiro para a memória do usuário, que o filtro não consegue ler com segurança. Regras por caminho são trabalho do AppArmor.",
+    "incorrect_feedback": "openat pode ser negada como qualquer outra chamada. Condições sobre argumentos funcionam com qualquer ação, via args e op. As arquiteturas afetam os números das syscalls, não a forma como os caminhos são passados."
+  },
+  "references": [
+    "https://docs.kernel.org/userspace-api/seccomp_filter.html",
+    "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+  ]
+}

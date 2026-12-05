@@ -1,0 +1,377 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "supply-chain-3",
+  "deck": "supply-chain-3-registry-admission",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Listas de permissões de registries e controles de admissão de imagens",
+  "cards": [
+    {
+      "id": "three-questions",
+      "front": "Quais três perguntas distintas uma lista de permissões de registries, um digest e uma assinatura respondem?",
+      "back": "Lista de permissões: de onde a imagem pode vir. Digest: quais bytes exatos. Assinatura: quem atesta esses bytes. Cada controle responde apenas à sua própria pergunta.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "allowlist-not-denylist",
+      "front": "Por que uma política de registries de imagens deve ser uma lista de permissões, e não uma lista de bloqueio?",
+      "back": "O servidor de API armazena as strings de imagem como foram escritas e o runtime expande os nomes curtos depois, então `nginx` nunca começa com `docker.io/`. Uma lista de permissões falha fechado diante de qualquer grafia inesperada; uma lista de bloqueio é contornada por ela.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "trailing-slash",
+      "front": "Por que todo prefixo de registry permitido precisa terminar com `/`?",
+      "back": "Checagens de prefixo são comparações simples de string: `registry.example.com` também casa com `registry.example.com.evil.io/x`. `registry.example.com/` casa só com aquele host.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper-library/website/validation/allowedrepos/",
+        "https://kubernetes.io/docs/reference/using-api/cel/"
+      ]
+    },
+    {
+      "id": "vap-ga",
+      "front": "Desde qual versão do Kubernetes a ValidatingAdmissionPolicy é estável, e qual versão de API ela usa?",
+      "back": "Estável desde a v1.30, `admissionregistration.k8s.io/v1`. O plugin de admissão dela vem ativado por padrão.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-two-objects",
+      "front": "De quais dois objetos uma ValidatingAdmissionPolicy funcional precisa?",
+      "back": "Uma `ValidatingAdmissionPolicy` com a lógica em CEL e uma `ValidatingAdmissionPolicyBinding` cujo `policyName` a cite. Sem uma associação, a política não tem efeito.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-actions",
+      "front": "Quais são os três valores de `validationActions` de uma ValidatingAdmissionPolicyBinding?",
+      "back": "`Deny` rejeita a requisição, `Warn` devolve um aviso HTTP e admite, `Audit` acrescenta a falha ao evento de auditoria e admite. `Deny` e `Warn` não podem ser combinados.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-failure-policy",
+      "front": "O que o `failurePolicy` controla em uma ValidatingAdmissionPolicy?",
+      "back": "Como erros e configurações incorretas são tratados: `Fail` rejeita, `Ignore` pula a política. Uma expressão que retorna false é sempre uma violação, tratada por `validationActions`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-error-format",
+      "front": "Como é a mensagem de negação de uma ValidatingAdmissionPolicy?",
+      "back": "`ValidatingAdmissionPolicy '<policy>' with binding '<binding>' denied request: <message>`, que cita exatamente o par de objetos a inspecionar.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-warn-format",
+      "front": "Como uma violação de ValidatingAdmissionPolicy aparece quando a associação usa `Warn`?",
+      "back": "O kubectl imprime `Warning: Validation failed for ValidatingAdmissionPolicy '<policy>' with binding '<binding>': <message>` e a requisição é admitida.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-reason",
+      "front": "O que o campo `reason` de uma validação muda?",
+      "back": "O status HTTP da negação, quando ela é a primeira validação que falha. `Forbidden` gera 403; se não for definido, o servidor de API usa `Invalid` (422).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-typechecking",
+      "front": "Onde você vê erros de tipo nas expressões CEL de uma ValidatingAdmissionPolicy?",
+      "back": "Em `.status.typeChecking.expressionWarnings` da política; um `typeChecking` vazio significa que nenhum erro foi encontrado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-has",
+      "front": "Por que proteger `object.spec.initContainers` com `has()` em CEL?",
+      "back": "Ler um campo opcional ausente gera um erro de avaliação e, com `failurePolicy: Fail`, o erro rejeita a requisição. `has()` torna a expressão válida para Pods sem essa lista.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+        "https://kubernetes.io/docs/reference/using-api/cel/"
+      ]
+    },
+    {
+      "id": "vap-ephemeral-subresource",
+      "front": "Qual recurso uma política de imagens de Pod precisa cobrir para alcançar o `kubectl debug`?",
+      "back": "`pods/ephemeralcontainers`. Contêineres efêmeros são adicionados por esse sub-recurso, não por uma atualização normal do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "id": "vap-image-fields",
+      "front": "Quais campos da spec do Pod podem referenciar uma imagem no Kubernetes v1.37?",
+      "back": "`spec.containers[*].image`, `spec.initContainers[*].image`, `spec.ephemeralContainers[*].image` e `spec.volumes[*].image.reference` (volumes de imagem, estáveis desde a v1.36).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/volumes/",
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "vap-deployment-events",
+      "front": "Uma política só para Pods nega os Pods de um novo Deployment. Onde o erro aparece?",
+      "back": "Nos eventos `FailedCreate` do ReplicaSet do Deployment; o próprio objeto Deployment é criado com sucesso.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-template-paths",
+      "front": "Quais caminhos CEL alcançam a spec do Pod de um Deployment e de um CronJob?",
+      "back": "Deployment, StatefulSet, DaemonSet, ReplicaSet e Job: `object.spec.template.spec`. CronJob: `object.spec.jobTemplate.spec.template.spec`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-variables",
+      "front": "O que são as `variables` em uma ValidatingAdmissionPolicy?",
+      "back": "Expressões CEL nomeadas, avaliadas sob demanda, que variáveis seguintes e validações referenciam como `variables.<name>`; elas mantêm legíveis as expressões longas.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "vap-message-expression",
+      "front": "Qual é a diferença entre `message` e `messageExpression`?",
+      "back": "`message` é uma string fixa; `messageExpression` é CEL que precisa resultar em uma string e pode incluir valores do objeto, como o nome do namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "manifest-admission",
+      "front": "Como tornar uma política de lista de permissões de registries impossível de apagar pela API no Kubernetes v1.37?",
+      "back": "Carregue-a com o controle de admissão baseado em manifestos: `staticManifestsDir` na entrada do plugin na AdmissionConfiguration (feature gate beta `ManifestBasedAdmissionControlConfig`, ativado por padrão na v1.37). Os nomes dos objetos precisam terminar em `.static.k8s.io`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/manifest-admission-control/"
+      ]
+    },
+    {
+      "id": "ipw-what",
+      "front": "O que o plugin de admissão ImagePolicyWebhook faz?",
+      "back": "Para requisições de criação e atualização de Pods, ele envia um `ImageReview` com as imagens a um backend HTTPS externo, que devolve `status.allowed` true ou false. Ele vem desativado por padrão.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-flags",
+      "front": "Quais duas flags do kube-apiserver ativam o ImagePolicyWebhook?",
+      "back": "`--enable-admission-plugins=...,ImagePolicyWebhook` (mantenha os plugins existentes, como o NodeRestriction) e `--admission-control-config-file=<AdmissionConfiguration path>`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-admissionconfig",
+      "front": "Qual apiVersion e qual kind usa o arquivo passado em `--admission-control-config-file`?",
+      "back": "`apiVersion: apiserver.config.k8s.io/v1`, `kind: AdmissionConfiguration`, com uma lista `plugins` cuja entrada `name: ImagePolicyWebhook` tem `configuration` (embutida) ou `path` (arquivo separado).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-fields",
+      "front": "Quais campos vão no bloco `imagePolicy` do ImagePolicyWebhook?",
+      "back": "`kubeConfigFile`, `allowTTL` (segundos), `denyTTL` (segundos), `retryBackoff` (milissegundos) e `defaultAllow` (booleano).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-defaultallow",
+      "front": "O que o `defaultAllow` decide no ImagePolicyWebhook?",
+      "back": "O que acontece quando o backend está inalcançável ou devolve um erro: `true` admite o Pod, `false` o rejeita. Use `false` para um controle que falha fechado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-defaultallow-default",
+      "front": "Qual é o valor de `defaultAllow` se você o omitir?",
+      "back": "`false`, o valor zero de um booleano, então falhas do backend rejeitam Pods. O exemplo da documentação define `true`, que não é o padrão.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-failed-open",
+      "front": "Que evidência o ImagePolicyWebhook deixa quando admite um Pod porque o backend falhou?",
+      "back": "A anotação de auditoria `imagepolicywebhook.image-policy.k8s.io/failed-open: \"true\"` na requisição (somente quando `defaultAllow: true`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-ttl-defaults",
+      "front": "Quais são os padrões quando `allowTTL` e `denyTTL` são 0 ou omitidos?",
+      "back": "Decisões de permissão ficam em cache por 5 minutos e negações por 30 segundos. Valores válidos vão de 1 s a 30 min; `-1` desativa o cache.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-kubeconfig-roles",
+      "front": "No kubeconfig do ImagePolicyWebhook, o que `clusters` e `users` descrevem?",
+      "back": "`clusters`: o backend remoto (`server` precisa ser https, mais `certificate-authority`). `users`: o certificado de cliente e a chave que o servidor de API apresenta a ele.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-current-context",
+      "front": "Por que incluir `contexts` e `current-context` no kubeconfig do ImagePolicyWebhook?",
+      "back": "O plugin o carrega com o carregador padrão de kubeconfig, que seleciona o cluster e o usuário pelo contexto atual.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-imagereview",
+      "front": "Qual versão de API e qual conteúdo tem uma requisição ImageReview?",
+      "back": "`imagepolicy.k8s.io/v1alpha1`, kind `ImageReview`; `spec.containers[].image`, `spec.annotations` (só as chaves que casam com `*.image-policy.k8s.io/*`) e `spec.namespace`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-annotations",
+      "front": "Um backend pode confiar em anotações `*.image-policy.k8s.io/*` como aprovação de acesso de emergência?",
+      "back": "Não por si sós: elas são escritas por quem cria o Pod e o Kubernetes não as valida. O backend precisa autorizar qualquer exceção.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-not-covered",
+      "front": "Quais imagens o ImagePolicyWebhook não envia ao backend?",
+      "back": "Imagens usadas por volumes de imagem. Ele envia as imagens dos contêineres e dos contêineres de inicialização, ou as dos contêineres efêmeros no caso desse sub-recurso.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-deny-message",
+      "front": "Que erro um usuário vê quando o backend do ImagePolicyWebhook nega um Pod?",
+      "back": "`pods \"<name>\" is forbidden: image policy webhook backend denied one or more images: <reason>` (ou `one or more images rejected by webhook backend` quando não há motivo).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "ipw-mount",
+      "front": "Por que o kube-apiserver cai depois que você acrescenta `--admission-control-config-file` apontando para um arquivo que existe no nó?",
+      "back": "O Pod estático não enxerga o arquivo a menos que o diretório dele esteja montado. Acrescente um volume hostPath e um volumeMount para ele, por exemplo `/etc/kubernetes/admission`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "ipw-node-dns",
+      "front": "Por que o kube-apiserver não alcança um backend do ImagePolicyWebhook em `name.ns.svc`?",
+      "back": "O servidor de API usa a rede do host e o resolvedor do nó, que normalmente não resolve nomes de Services do cluster. Use um nome resolvível, `/etc/hosts` ou um IP presente no SAN do certificado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#imagepolicywebhook"
+      ]
+    },
+    {
+      "id": "enable-plugins-additive",
+      "front": "`--enable-admission-plugins=NodeRestriction,ImagePolicyWebhook` desativa os plugins padrão?",
+      "back": "Não. A flag acrescenta plugins ao conjunto padrão; a ordem não importa. Plugins padrão só são removidos com `--disable-admission-plugins`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "kyverno-pattern",
+      "front": "Como o `validate.pattern` de uma ClusterPolicy do Kyverno expressa um registry permitido?",
+      "back": "Como um valor com curinga no campo de imagem, por exemplo `containers: - image: \"registry.example.com/*\"`, com `=(initContainers)` e `=(ephemeralContainers)` para as listas opcionais.",
+      "references": [
+        "https://release-1-18-0.kyverno.io/docs/policy-types/cluster-policy/validate/"
+      ]
+    },
+    {
+      "id": "kyverno-failureaction",
+      "front": "Qual campo de regra do Kyverno faz uma regra validate bloquear requisições?",
+      "back": "`validate.failureAction: Enforce`. `Audit` (o padrão) apenas relata. O `validationFailureAction` no nível da spec está obsoleto.",
+      "references": [
+        "https://release-1-18-0.kyverno.io/docs/policy-types/cluster-policy/validate/"
+      ]
+    },
+    {
+      "id": "kyverno-autogen",
+      "front": "O que o autogen do Kyverno faz com uma regra que corresponde a Pods?",
+      "back": "Gera regras equivalentes para controladores de Pods, como Deployments, StatefulSets, DaemonSets, Jobs e CronJobs, para que os usuários vejam as negações ao aplicar o controlador.",
+      "references": [
+        "https://release-1-18-0.kyverno.io/docs/policy-types/cluster-policy/validate/"
+      ]
+    },
+    {
+      "id": "kyverno-1-20",
+      "front": "Qual é a situação da ClusterPolicy `kyverno.io/v1` no Kyverno 1.20?",
+      "back": "Servida, mas obsoleta; políticas novas devem usar os tipos de `policies.kyverno.io`, como ValidatingPolicy e ImageValidatingPolicy.",
+      "references": [
+        "https://kyverno.io/docs/policy-types/image-validating-policy/"
+      ]
+    },
+    {
+      "id": "gk-objects",
+      "front": "Quais dois objetos formam uma política do OPA Gatekeeper?",
+      "back": "Uma ConstraintTemplate (`templates.gatekeeper.sh/v1`) com o Rego e o schema dos parâmetros, e uma constraint do kind gerado (`constraints.gatekeeper.sh/v1beta1`) com os parâmetros e o escopo de correspondência.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper/website/docs/howto/"
+      ]
+    },
+    {
+      "id": "gk-violation-rule",
+      "front": "O que o Rego de uma ConstraintTemplate do Gatekeeper precisa definir para negar uma requisição?",
+      "back": "Uma regra `violation[{\"msg\": msg}]`; cada resultado que ela produz vira uma mensagem de negação para o objeto correspondente em `input.review.object`.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper/website/docs/howto/"
+      ]
+    },
+    {
+      "id": "gk-enforcement-actions",
+      "front": "Quais valores de `enforcementAction` uma constraint do Gatekeeper aceita?",
+      "back": "`deny` (padrão) bloqueia, `dryrun` admite e registra as violações, `warn` admite e devolve um aviso ao cliente.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper/website/docs/violations/"
+      ]
+    },
+    {
+      "id": "gk-failure-default",
+      "front": "Qual é o `failurePolicy` padrão do webhook de validação do Gatekeeper no chart Helm?",
+      "back": "`Ignore` (`validatingWebhookFailurePolicy`), então, se o Gatekeeper estiver indisponível, as requisições são admitidas sem verificação.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper/website/docs/howto/"
+      ]
+    },
+    {
+      "id": "gk-message",
+      "front": "Como a mensagem de negação do Gatekeeper identifica a constraint?",
+      "back": "Ela começa com `admission webhook \"validation.gatekeeper.sh\" denied the request:`, seguida do nome da constraint entre colchetes e da mensagem do Rego.",
+      "references": [
+        "https://open-policy-agent.github.io/gatekeeper/website/docs/violations/"
+      ]
+    }
+  ]
+}

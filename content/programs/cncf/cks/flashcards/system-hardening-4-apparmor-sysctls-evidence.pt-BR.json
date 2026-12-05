@@ -1,0 +1,414 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "deck": "system-hardening-4-apparmor-sysctls-evidence",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "AppArmor, sysctls e evidências de aplicação",
+  "cards": [
+    {
+      "id": "aa-what",
+      "front": "Que tipo de controle é o AppArmor?",
+      "back": "Um Linux Security Module que aplica controle de acesso mandatório com perfis por programa, principalmente baseados em caminhos, cobrindo também capabilities, rede, montagens, sinais e ptrace.",
+      "references": [
+        "https://docs.kernel.org/admin-guide/LSM/apparmor.html",
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "aa-modes",
+      "front": "Qual é a diferença entre os modos enforce e complain do AppArmor?",
+      "back": "O enforce bloqueia e registra as ações não permitidas. O complain as permite e as registra como ALLOWED; ele não confina nada.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/",
+        "https://docs.kernel.org/admin-guide/LSM/apparmor.html"
+      ]
+    },
+    {
+      "id": "aa-enabled-check",
+      "front": "Como verificar se o AppArmor está habilitado em um nó?",
+      "back": "`cat /sys/module/apparmor/parameters/enabled` imprime `Y`, ou `aa-status --enabled` termina com código 0.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://manpages.debian.org/bookworm/apparmor/aa-status.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-loaded-list",
+      "front": "Onde listar os perfis AppArmor carregados no kernel e os seus modos?",
+      "back": "`sudo aa-status`, ou `cat /sys/kernel/security/apparmor/profiles`, que imprime linhas como `k8s-deny-write (enforce)`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://manpages.debian.org/bookworm/apparmor/aa-status.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-status-root",
+      "front": "Por que o `aa-status` falha sem sudo?",
+      "back": "Ele precisa rodar como root para ler o estado da política nos arquivos de controle do AppArmor em /sys/kernel/security.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apparmor/aa-status.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-parser-add",
+      "front": "O que o `apparmor_parser` faz sem nenhuma flag de ação?",
+      "back": "Ele adiciona (`-a`) o perfil ao kernel e falha se um perfil com esse nome já estiver carregado. Sem um arquivo, lê a entrada padrão.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-parser-replace",
+      "front": "Qual opção do apparmor_parser atualiza um perfil já carregado?",
+      "back": "`-r` (`--replace`).",
+      "references": [
+        "https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-parser-remove",
+      "front": "Qual opção do apparmor_parser descarrega um perfil?",
+      "back": "`-R` (`--remove`), informando o arquivo do perfil.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-parser-complain",
+      "front": "O que `apparmor_parser -C` faz?",
+      "back": "Carrega o perfil em modo complain.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-persist",
+      "front": "Como fazer um perfil AppArmor sobreviver a uma reinicialização do nó?",
+      "back": "Salve-o em `/etc/apparmor.d/` (o serviço AppArmor carrega esse diretório na inicialização) e carregue-o com `apparmor_parser -r`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-enforce-tools",
+      "front": "Quais ferramentas alternam entre os modos um perfil AppArmor instalado?",
+      "back": "`aa-enforce` e `aa-complain`, do apparmor-utils.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-name",
+      "front": "O que o Kubernetes usa para se referir a um perfil AppArmor?",
+      "back": "O nome do perfil na linha `profile <name>`, não o nome do arquivo.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-attach-disconnected",
+      "front": "Por que perfis AppArmor de contêineres costumam usar `flags=(attach_disconnected)`?",
+      "back": "Montagens de contêiner podem produzir caminhos que não são alcançáveis a partir da raiz do processo; a flag permite que o perfil os medeie em vez de falhar.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-deny-rule",
+      "front": "Em um perfil AppArmor, o que `deny /** w,` faz?",
+      "back": "Nega acesso de escrita a todos os caminhos. Regras de negação têm precedência sobre regras de permissão.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-runtime-defaults",
+      "front": "Como se chamam os perfis AppArmor padrão do containerd, do CRI-O e do Docker?",
+      "back": "`cri-containerd.apparmor.d`, `crio-default` e `docker-default`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-field",
+      "front": "Onde definir o AppArmor em um Pod na v1.37?",
+      "back": "Em `securityContext.appArmorProfile`, no nível do Pod (padrão para todos os contêineres) ou no nível do contêiner (que vence).",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "aa-types",
+      "front": "Quais valores de appArmorProfile.type existem?",
+      "back": "`RuntimeDefault`, `Localhost` (com `localhostProfile`, o nome do perfil carregado) e `Unconfined`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-vs-seccomp-localhost",
+      "front": "Como o `localhostProfile` difere entre AppArmor e seccomp?",
+      "back": "AppArmor: o nome de um perfil carregado no kernel. Seccomp: um caminho de arquivo relativo a `/var/lib/kubelet/seccomp`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "aa-ga",
+      "front": "Desde quais versões do Kubernetes existe o campo appArmorProfile e o AppArmor é considerado estável?",
+      "back": "O campo desde a v1.30; estável desde a v1.31 (o feature gate foi removido depois).",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-unset",
+      "front": "O que um contêiner recebe quando appArmorProfile não está definido?",
+      "back": "O perfil padrão do runtime, se o nó tiver o AppArmor habilitado; nenhum AppArmor, se não tiver.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "aa-explicit-no-aa",
+      "front": "O que acontece com um Pod que solicita AppArmor explicitamente em um nó sem AppArmor?",
+      "back": "O kubelet o rejeita na admissão: o Pod fica Failed com o motivo AppArmor. Um Unconfined explícito é a exceção.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-not-loaded",
+      "front": "O que você vê quando um perfil AppArmor Localhost não está carregado no nó do Pod?",
+      "back": "O contêiner fica em CreateContainerError; os eventos trazem uma mensagem como `apparmor profile not found <name>` (o texto depende do runtime).",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-verify",
+      "front": "Como verificar o perfil AppArmor de um contêiner em execução?",
+      "back": "`kubectl exec <pod> -- cat /proc/1/attr/current`, que imprime `<profile> (enforce)` ou `(complain)`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-annotation",
+      "front": "Qual é a anotação obsoleta do AppArmor e o formato do seu valor?",
+      "back": "`container.apparmor.security.beta.kubernetes.io/<container>` com `runtime/default`, `localhost/<profile>` ou `unconfined`; obsoleta desde a v1.30.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/",
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-annotation-sync",
+      "front": "O que o servidor de API da v1.37 faz com uma anotação de AppArmor em um contêiner sem o campo?",
+      "back": "Copia o valor equivalente para o campo appArmorProfile do contêiner e devolve um aviso de obsolescência.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "aa-scheduler",
+      "front": "O escalonador sabe quais nós têm um perfil AppArmor carregado?",
+      "back": "Não. Carregue o perfil em todos os nós elegíveis, ou rotule os nós preparados e use um nodeSelector ou afinidade de nó.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    },
+    {
+      "id": "aa-live-replace",
+      "front": "Substituir um perfil AppArmor afeta contêineres que já rodam sob ele?",
+      "back": "Sim. As novas regras valem para os processos confinados, ao contrário do seccomp, cujo filtro é fixado na criação do contêiner.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html"
+      ]
+    },
+    {
+      "id": "aa-log",
+      "front": "Como fica uma negação do AppArmor no log do kernel?",
+      "back": "Um registro de auditoria do tipo 1400 com `apparmor=\"DENIED\"`, a operação, o perfil, o caminho e as máscaras solicitada e negada. O modo complain registra `apparmor=\"ALLOWED\"`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://docs.kernel.org/admin-guide/LSM/apparmor.html"
+      ]
+    },
+    {
+      "id": "aa-log-where",
+      "front": "Onde procurar registros de AppArmor e de seccomp em um nó?",
+      "back": "Em `/var/log/audit/audit.log` quando o auditd está rodando; caso contrário, no buffer circular do kernel, via `dmesg` ou `journalctl -k` (muitas vezes também no syslog).",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/apparmor/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "aa-psa",
+      "front": "Qual configuração de AppArmor o Baseline e o Restricted proíbem?",
+      "back": "`Unconfined` (e o valor de anotação `unconfined`). Não definido, RuntimeDefault e Localhost são permitidos.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "sysctl-namespaced",
+      "front": "Quais grupos de sysctls o Kubernetes trata como tendo namespace?",
+      "back": "`kernel.shm*`, `kernel.msg*`, `kernel.sem`, `fs.mqueue.*` e os parâmetros `net.*` definidos no namespace de rede do contêiner.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-node-level",
+      "front": "Um Pod pode definir `vm.swappiness`?",
+      "back": "Não. vm.* é de nível de nó, então precisa ser configurado no sistema operacional do nó, não no Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-safe-def",
+      "front": "O que faz o Kubernetes chamar um sysctl de seguro?",
+      "back": "Ele tem namespace e é isolado: não pode afetar outros Pods, prejudicar o nó nem permitir que o Pod use recursos além dos seus limites.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-safe-list-old",
+      "front": "Cite os cinco sysctls seguros originais.",
+      "back": "kernel.shm_rmid_forced, net.ipv4.ip_local_port_range, net.ipv4.tcp_syncookies, net.ipv4.ping_group_range e net.ipv4.ip_unprivileged_port_start.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "sysctl-safe-137",
+      "front": "Quais dois sysctls entraram no conjunto seguro no Kubernetes v1.37?",
+      "back": "`net.ipv4.tcp_slow_start_after_idle` e `net.ipv4.tcp_notsent_lowat`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-field",
+      "front": "Onde os sysctls são definidos em um Pod?",
+      "back": "Em `spec.securityContext.sysctls`, uma lista de pares `name` e `value` em string que vale para o Pod inteiro.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-forbidden",
+      "front": "O que acontece com um Pod que define um sysctl inseguro que o nó não libera?",
+      "back": "Ele é escalonado e depois rejeitado pela admissão do kubelet: fase Failed, motivo SysctlForbidden, mensagem `forbidden sysctl: ... not allowlisted`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-allow",
+      "front": "Como liberar um sysctl inseguro em um nó?",
+      "back": "Adicione-o a `allowedUnsafeSysctls` na KubeletConfiguration (ou `--allowed-unsafe-sysctls`), aceitando padrões terminados em `*`, e reinicie o kubelet. Só sysctls com namespace se qualificam.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "sysctl-taint",
+      "front": "Como gerenciar nós com sysctls inseguros?",
+      "back": "Trate-os como especiais: aplique um taint a eles para que só os Pods que precisam da configuração (com uma toleration) rodem ali.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "sysctl-hostnetwork",
+      "front": "Um Pod com `hostNetwork: true` pode definir um sysctl net.*?",
+      "back": "Não. A API o rejeita com `may not be specified when 'hostNetwork' is true`; o mesmo vale para sysctls de IPC com hostIPC.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-psa",
+      "front": "O que o nível Baseline do Pod Security permite para sysctls?",
+      "back": "Apenas o conjunto seguro. Um Pod com um sysctl inseguro é rejeitado na admissão, mesmo que o nó o libere.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "sysctl-port80",
+      "front": "Qual sysctl seguro permite que um processo não root faça bind na porta 80 sem capabilities?",
+      "back": "`net.ipv4.ip_unprivileged_port_start`, definido como 80 no Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/"
+      ]
+    },
+    {
+      "id": "sysctl-default-pod",
+      "front": "O que é `defaultPodSysctls` na v1.37?",
+      "back": "Um mapa alfa da KubeletConfiguration, atrás do feature gate DefaultPodSysctls, que aplica sysctls com namespace a todos os Pods do nó.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "verify-proc-status",
+      "front": "Qual comando único mostra o modo seccomp, o no_new_privs e as capabilities de um contêiner?",
+      "back": "`kubectl exec <pod> -- grep -E '^(Seccomp|NoNewPrivs|Cap)' /proc/1/status`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "verify-distroless",
+      "front": "Como ler o status em /proc de um contêiner cuja imagem não tem shell?",
+      "back": "No nó, obtenha o PID com `crictl inspect <id> | jq .info.pid` e leia `/proc/<pid>/status` ali.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "verify-crictl-aa",
+      "front": "Qual caminho do crictl mostra o perfil AppArmor solicitado para um contêiner do containerd?",
+      "back": "`crictl inspect <id> | jq .info.runtimeSpec.process.apparmorProfile`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "verify-request-vs-enforce",
+      "front": "Por que `kubectl get pod -o yaml` não prova que um perfil está sendo aplicado?",
+      "back": "Ele mostra a solicitação. A flag privileged, um nó sem AppArmor ou o seccompDefault podem fazer o processo em execução ser diferente, então verifique o processo.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "troubleshoot-stages",
+      "front": "Cite as três etapas em que uma solicitação de perfil de kernel pode falhar antes de a aplicação rodar, e os sinais de cada uma.",
+      "back": "Admissão na API (nenhum Pod, erro de PodSecurity); admissão do kubelet (Pod Failed, motivo SysctlForbidden ou AppArmor); runtime (CreateContainerError, perfil ausente ou inválido).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+        "https://kubernetes.io/docs/reference/node/seccomp/",
+        "https://kubernetes.io/docs/tutorials/security/apparmor/"
+      ]
+    }
+  ]
+}

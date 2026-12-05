@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-4-containerd-restart",
+    "stem": "What happens to running containers on a node when you run `systemctl restart containerd` after a containerd security update?",
+    "options": [
+      {
+        "id": "killed",
+        "text": "They are killed and restarted by the kubelet with the new runtime"
+      },
+      {
+        "id": "paused",
+        "text": "They are paused until the kubelet re-registers the node with the API"
+      },
+      {
+        "id": "migrated",
+        "text": "They are moved to other nodes by the scheduler while containerd restarts"
+      },
+      {
+        "id": "survive",
+        "text": "They keep running, because each is managed by its own shim process"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "survive",
+    "correct_feedback": "containerd launches a shim per container (or Pod) that keeps it running independently of the daemon. The restarted daemon reconnects to the shims. That is why draining is still the clean way to get every container recreated by the fixed runtime.",
+    "incorrect_feedback": "Restarting the daemon does not kill or pause containers. The scheduler does not move running Pods; only evictions or deletions do."
+  },
+  "references": [
+    "https://github.com/opencontainers/runc/security/advisories/GHSA-xr7r-f8xq-vfvv",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

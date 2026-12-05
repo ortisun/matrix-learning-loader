@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-quarantine-additive",
+    "stem": "You applied a deny-all quarantine NetworkPolicy that selects `quarantine=true`, but the Pod still connects to the database. It still carries `app=web`. What is the cause?",
+    "options": [
+      {
+        "id": "deny-wins",
+        "text": "The deny-all policy needs a higher priority field to override allow rules"
+      },
+      {
+        "id": "additive",
+        "text": "A policy selecting `app=web` still allows that egress; policies are additive"
+      },
+      {
+        "id": "dns",
+        "text": "The quarantine policy blocks only IP traffic and not traffic sent by hostname"
+      },
+      {
+        "id": "namespace",
+        "text": "The quarantine policy must be created in kube-system to apply cluster-wide"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "additive",
+    "correct_feedback": "Kubernetes NetworkPolicies only allow; a Pod's allowed traffic is the union of every policy that selects it. As long as the Pod matches a policy that allows egress to the database, the quarantine adds no restriction there. Remove the old labels.",
+    "incorrect_feedback": "Standard NetworkPolicy has no priority or deny rules; those exist only in CNI-specific policies. Traffic by hostname still ends up as IP traffic that the policy filters. A NetworkPolicy applies to Pods in its own namespace, so kube-system would be wrong."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

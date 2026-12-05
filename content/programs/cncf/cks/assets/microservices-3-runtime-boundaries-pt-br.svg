@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title desc">
+  <title id="title">Para onde vai uma chamada de sistema com runc, gVisor e Kata Containers</title>
+  <desc id="desc">Três pilhas lado a lado. Com runc, o processo do contêiner chama diretamente o kernel compartilhado do host, filtrado apenas por recursos do kernel como namespaces, cgroups, capabilities, seccomp e um LSM. Com gVisor, a chamada é tratada pelo Sentry, um kernel de aplicação em espaço de usuário, que faz apenas um pequeno conjunto filtrado de chamadas de sistema ao host. Com Kata Containers, a chamada é tratada por um kernel convidado dentro de uma máquina virtual leve, uma por Pod, e o hypervisor a separa do kernel do host. Os três continuam compartilhando o plano de controle do Kubernetes, a rede de Pods e os backends de armazenamento.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="150" y="28" text-anchor="middle" font-weight="700">runc (handler padrão)</text>
+    <text x="450" y="28" text-anchor="middle" font-weight="700">gVisor (handler runsc)</text>
+    <text x="750" y="28" text-anchor="middle" font-weight="700">Kata (handler kata)</text>
+
+    <g fill="none" stroke-width="2">
+      <rect x="40" y="50" width="220" height="56" rx="8" stroke="#2f6fde"/>
+      <rect x="340" y="50" width="220" height="56" rx="8" stroke="#2f6fde"/>
+      <rect x="650" y="56" width="200" height="56" rx="8" stroke="#2f6fde"/>
+
+      <rect x="40" y="160" width="220" height="110" rx="8" stroke="#6b7280" stroke-dasharray="6 4"/>
+      <rect x="340" y="160" width="220" height="70" rx="8" stroke="#0f8a6a"/>
+      <rect x="650" y="160" width="200" height="70" rx="8" stroke="#0f8a6a"/>
+      <rect x="630" y="42" width="240" height="222" rx="12" stroke="#0f8a6a" stroke-dasharray="6 4"/>
+
+      <rect x="340" y="304" width="220" height="56" rx="8" stroke="#6b7280"/>
+      <rect x="650" y="304" width="200" height="56" rx="8" stroke="#6b7280"/>
+
+      <rect x="40" y="420" width="820" height="56" rx="8" stroke="#c2410c"/>
+    </g>
+
+    <g font-size="13" text-anchor="middle">
+      <text x="150" y="74">Processo do contêiner</text>
+      <text x="150" y="94" fill="#6b7280">faz chamadas de sistema Linux</text>
+      <text x="450" y="74">Processo do contêiner</text>
+      <text x="450" y="94" fill="#6b7280">faz chamadas de sistema Linux</text>
+      <text x="750" y="80">Todos os contêineres do Pod</text>
+      <text x="750" y="100" fill="#6b7280">fazem chamadas de sistema</text>
+
+      <text x="150" y="184">filtros no mesmo kernel:</text>
+      <text x="150" y="204">namespaces, cgroups,</text>
+      <text x="150" y="222">capabilities, seccomp,</text>
+      <text x="150" y="240">AppArmor ou SELinux</text>
+      <text x="150" y="260" fill="#6b7280">nenhum segundo kernel</text>
+
+      <text x="450" y="186" font-weight="700">Sentry</text>
+      <text x="450" y="204">kernel de aplicação em user space</text>
+      <text x="450" y="221" fill="#6b7280">o Gofer prepara os arquivos</text>
+      <text x="750" y="186" font-weight="700">Kernel convidado</text>
+      <text x="750" y="204">kata-agent roda contêineres</text>
+      <text x="750" y="221" fill="#6b7280">uname e dmesg próprios</text>
+      <text x="750" y="254" fill="#0f8a6a">VM leve, uma por Pod</text>
+
+      <text x="450" y="328">poucas chamadas ao host</text>
+      <text x="450" y="347" fill="#6b7280">filtradas por seccomp</text>
+      <text x="750" y="328">KVM mais um processo VMM</text>
+      <text x="750" y="347" fill="#6b7280">QEMU, Cloud Hypervisor, ...</text>
+
+      <text x="450" y="444" font-weight="700">Kernel Linux do host no nó</text>
+      <text x="450" y="464" fill="#6b7280">compartilhado por todos os Pods agendados neste nó</text>
+    </g>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M150 106 L150 152" marker-end="url(#arrow)"/>
+      <path d="M150 270 L150 412" marker-end="url(#arrow)"/>
+      <path d="M450 106 L450 152" marker-end="url(#arrow)"/>
+      <path d="M450 230 L450 296" marker-end="url(#arrow)"/>
+      <path d="M450 360 L450 412" marker-end="url(#arrow)"/>
+      <path d="M750 112 L750 152" marker-end="url(#arrow)"/>
+      <path d="M750 264 L750 296" marker-end="url(#arrow)"/>
+      <path d="M750 360 L750 412" marker-end="url(#arrow)"/>
+    </g>
+
+    <g stroke="#c2410c" stroke-width="3" stroke-dasharray="10 6">
+      <path d="M40 396 L260 396"/>
+      <path d="M340 132 L560 132"/>
+      <path d="M630 282 L870 282"/>
+    </g>
+    <g font-size="13" fill="#c2410c">
+      <text x="160" y="388">limite: kernel do host</text>
+      <text x="460" y="126">limite: Sentry</text>
+      <text x="760" y="294">limite: VM</text>
+    </g>
+
+    <rect x="40" y="506" width="820" height="72" rx="8" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="450" y="534" text-anchor="middle" font-weight="700">Nenhuma RuntimeClass muda isto</text>
+    <text x="450" y="558" text-anchor="middle" font-size="13">servidor de API e etcd · RBAC · rede de Pods e NetworkPolicy · volumes e backends de armazenamento · operadores dos nós</text>
+  </g>
+</svg>

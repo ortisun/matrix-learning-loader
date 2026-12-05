@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-5-verify-no-bodies",
+    "stem": "Depois de implantar uma política, você precisa provar que nenhum evento de auditoria contém corpo de requisição ou de resposta. Qual comando responde isso diretamente no arquivo de log?",
+    "options": [
+      {
+        "id": "jq-has",
+        "text": "jq -r 'select(has(\"requestObject\") or has(\"responseObject\")) | .objectRef.resource' audit.log | sort | uniq -c"
+      },
+      {
+        "id": "grep-secret",
+        "text": "grep -c '\"resource\":\"secrets\"' /var/log/kubernetes/audit/audit.log"
+      },
+      {
+        "id": "jq-level",
+        "text": "jq -r 'select(.objectRef.resource==\"secrets\") | .level' audit.log | sort | uniq -c"
+      },
+      {
+        "id": "jq-stage",
+        "text": "jq -r 'select(.stage==\"ResponseComplete\") | .responseStatus.code' audit.log | sort | uniq -c"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jq-has",
+    "correct_feedback": "Os campos de corpo só existem quando um corpo foi registrado, então selecionar os eventos que têm requestObject ou responseObject e listar seus recursos mostra exatamente o que carrega corpos. Uma saída vazia é a prova.",
+    "incorrect_feedback": "Contar eventos de Secret com grep mede volume, não conteúdo. Os níveis dos eventos de Secret não dizem nada sobre corpos em eventos de outros recursos. Contagens de códigos de status descrevem apenas resultados."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

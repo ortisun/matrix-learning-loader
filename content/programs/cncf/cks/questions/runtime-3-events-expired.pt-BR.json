@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-3-events-expired",
+    "stem": "Um alerta disparou há três horas. `kubectl -n shop events --for pod/web-1` agora não retorna nada, embora o Pod tenha reiniciado durante o incidente. Qual é o motivo mais provável?",
+    "options": [
+      {
+        "id": "rbac",
+        "text": "Seu usuário não tem `list` em Events, então o kubectl retorna vazio em silêncio"
+      },
+      {
+        "id": "for-flag",
+        "text": "`--for` só encontra Events que o kubelet ainda está atualizando"
+      },
+      {
+        "id": "ttl",
+        "text": "Os Events expiraram após o `--event-ttl` do kube-apiserver, cujo padrão é uma hora"
+      },
+      {
+        "id": "namespaced",
+        "text": "Os Events de Pods ficam em kube-system, então o namespace shop não tem nenhum"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ttl",
+    "correct_feedback": "Os Events têm vida curta por projeto: o kube-apiserver os exclui após `--event-ttl`, uma hora por padrão. Colete-os nos primeiros minutos de um incidente ou recorra a um exportador de eventos ou ao log de auditoria para o histórico mais antigo.",
+    "incorrect_feedback": "A falta de permissão produz um erro Forbidden, não uma lista vazia. `--for` filtra pelo objeto envolvido, independentemente da idade. Os Events de um Pod ficam no namespace do próprio Pod."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/"
+  ]
+}

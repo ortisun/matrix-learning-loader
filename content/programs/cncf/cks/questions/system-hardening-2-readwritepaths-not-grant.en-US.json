@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-readwritepaths-not-grant",
+    "stem": "A systemd unit runs as `User=reporter` with `ProtectSystem=strict` and `ReadWritePaths=/var/lib/reporter`. Writes to `/var/lib/reporter` fail with `EACCES`. The directory is `root:root 0755`. What is the cause?",
+    "options": [
+      {
+        "id": "strict",
+        "text": "ProtectSystem=strict overrides ReadWritePaths, so the exception is never applied"
+      },
+      {
+        "id": "rwp",
+        "text": "ReadWritePaths lifts the read-only mount but grants no permissions"
+      },
+      {
+        "id": "nnp",
+        "text": "NoNewPrivileges is implied and blocks all writes outside the user's home directory"
+      },
+      {
+        "id": "selinux",
+        "text": "systemd adds an SELinux label to ReadWritePaths that only root can write to"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rwp",
+    "correct_feedback": "The sandbox and the permissions are separate. ReadWritePaths exempts the path from the read-only mount, but the kernel's permission check still applies, and reporter is neither owner nor a member of a group with write. Make the directory owned by reporter, or use StateDirectory=, which creates it with the right owner.",
+    "incorrect_feedback": "ReadWritePaths is the documented exception to ProtectSystem=strict. NoNewPrivileges concerns privilege gain on exec, not ordinary writes. systemd does not relabel paths this way."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+  ]
+}

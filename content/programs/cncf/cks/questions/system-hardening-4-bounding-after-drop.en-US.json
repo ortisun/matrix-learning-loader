@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-bounding-after-drop",
+    "stem": "A container drops ALL capabilities and runs as UID 1000. The image contains a setuid-root copy of a shell. allowPrivilegeEscalation is unset. Why can the shell still not load a kernel module?",
+    "options": [
+      {
+        "id": "seccomp",
+        "text": "Unconfined seccomp blocks init_module for every process that is not PID 1 in the container"
+      },
+      {
+        "id": "bounding",
+        "text": "The bounding set is empty, so even a setuid-root program cannot gain CAP_SYS_MODULE"
+      },
+      {
+        "id": "nnp",
+        "text": "no_new_privs is set by default when capabilities are dropped, so setuid bits are ignored"
+      },
+      {
+        "id": "uid",
+        "text": "UID 1000 is mapped to nobody on the host, so the kernel rejects all privileged calls"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "bounding",
+    "correct_feedback": "Dropping ALL empties the bounding set. Executing a setuid-root binary can make the process root, but no capability outside the bounding set can be gained, so CAP_SYS_MODULE is out of reach.",
+    "incorrect_feedback": "Unconfined means no seccomp filter at all. Dropping capabilities does not set no_new_privs; that needs allowPrivilegeEscalation: false. Without user namespaces, UID 1000 is not remapped."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

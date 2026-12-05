@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-nologin-forwarding",
+    "stem": "A shared `tunnel` account has its shell set to `/usr/sbin/nologin` and a valid SSH key. What can someone holding the key still do with the default sshd configuration?",
+    "options": [
+      {
+        "id": "shell",
+        "text": "Open an interactive shell, because sshd ignores the login shell for key logins"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing, because sshd refuses any session for an account whose shell is nologin"
+      },
+      {
+        "id": "sudo",
+        "text": "Run sudo commands, because sudo starts its own shell independently of the nologin shell"
+      },
+      {
+        "id": "forward",
+        "text": "Open TCP port forwards with `ssh -N -L`, since forwarding does not run the shell"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "forward",
+    "correct_feedback": "nologin replaces the shell, so commands and interactive sessions print a refusal and exit. A session that only requests forwarding never starts the shell, so the node can be used as a pivot. Lock and expire the account, or set `DisableForwarding yes` for it in a Match block.",
+    "incorrect_feedback": "sshd runs commands through the login shell, so an interactive shell is not available. sshd does not refuse nologin accounts at authentication. Running sudo requires running a command first, which nologin prevents."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/nologin.8.html",
+    "https://man.openbsd.org/sshd_config"
+  ]
+}

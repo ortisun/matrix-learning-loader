@@ -1,0 +1,486 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "deck": "system-hardening-4-seccomp-and-capabilities",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Seccomp, capabilities e no_new_privs",
+  "cards": [
+    {
+      "id": "seccomp-what",
+      "front": "O que o seccomp filtra e em que ponto de uma chamada de sistema ele roda?",
+      "back": "Ele filtra chamadas de sistema pelo número, pela arquitetura e pelos valores brutos dos argumentos. O filtro roda na entrada da chamada de sistema, antes que o kernel faça qualquer trabalho para ela.",
+      "references": [
+        "https://docs.kernel.org/userspace-api/seccomp_filter.html",
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "seccomp-status-values",
+      "front": "O que significam os valores 0, 1 e 2 do campo Seccomp em /proc/<pid>/status?",
+      "back": "0: seccomp desativado (nenhum filtro). 1: modo strict. 2: modo filter, com pelo menos um filtro BPF associado.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html"
+      ]
+    },
+    {
+      "id": "seccomp-filters-field",
+      "front": "Qual campo de /proc/<pid>/status conta os filtros seccomp associados a um processo, e desde qual kernel?",
+      "back": "`Seccomp_filters`, exibido desde o Linux 5.9.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html"
+      ]
+    },
+    {
+      "id": "seccomp-2-limit",
+      "front": "O que `Seccomp: 2` não informa?",
+      "back": "Qual filtro está associado ou quais são as regras dele. RuntimeDefault, um perfil Localhost e um filtro que a própria aplicação instalou mostram 2. Use `crictl inspect` para ver as regras.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "seccomp-no-pointers",
+      "front": "Por que uma regra seccomp não consegue distinguir open(\"/tmp/x\") de open(\"/etc/shadow\")?",
+      "back": "O filtro vê apenas valores de registradores. Um caminho é um ponteiro para a memória do usuário, que o filtro não consegue desreferenciar. Regras por caminho exigem um LSM como o AppArmor.",
+      "references": [
+        "https://docs.kernel.org/userspace-api/seccomp_filter.html"
+      ]
+    },
+    {
+      "id": "seccomp-inherited",
+      "front": "Um processo pode remover ou afrouxar um filtro seccomp depois que ele é associado?",
+      "back": "Não. Os filtros são herdados pelos filhos, sobrevivem ao execve e nunca podem ser removidos. Um processo só pode adicionar mais filtros.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "seccomp-stacking",
+      "front": "Dois filtros seccomp estão associados e devolvem ações diferentes para uma chamada. Qual ação é usada?",
+      "back": "A de maior precedência: KILL_PROCESS, KILL_THREAD, TRAP, ERRNO, USER_NOTIF, TRACE, LOG, ALLOW (da mais restritiva para a menos).",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "seccomp-install-condition",
+      "front": "O que um processo sem privilégios precisa ter antes de poder instalar um filtro seccomp?",
+      "back": "A flag no_new_privs, ou CAP_SYS_ADMIN no seu namespace de usuário.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+        "https://docs.kernel.org/userspace-api/no_new_privs.html"
+      ]
+    },
+    {
+      "id": "act-errno",
+      "front": "O que `SCMP_ACT_ERRNO` faz?",
+      "back": "A chamada não é executada e devolve um número de erro: o `errnoRet` da regra, ou EPERM se nenhum for informado.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md",
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "act-log",
+      "front": "O que `SCMP_ACT_LOG` faz?",
+      "back": "A chamada roda normalmente, e o kernel grava um registro de auditoria (tipo 1326) para ela. É a ação de descoberta para construir perfis.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "act-kill",
+      "front": "Qual é a diferença entre `SCMP_ACT_KILL_PROCESS` e `SCMP_ACT_KILL_THREAD`?",
+      "back": "KILL_PROCESS mata o processo inteiro com SIGSYS; KILL_THREAD (também escrita `SCMP_ACT_KILL`) mata apenas a thread chamadora.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/",
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+      ]
+    },
+    {
+      "id": "act-trap",
+      "front": "O que `SCMP_ACT_TRAP` faz?",
+      "back": "O kernel envia SIGSYS ao processo, que pode tratar o sinal.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/",
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "act-trace-no-tracer",
+      "front": "O que acontece com uma chamada que casa com SCMP_ACT_TRACE quando nenhum tracer está anexado?",
+      "back": "A chamada não é executada e falha com ENOSYS.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "errno-default",
+      "front": "Qual erro uma ação ERRNO do seccomp devolve quando nem `errnoRet` nem `defaultErrnoRet` estão definidos?",
+      "back": "EPERM (1), \"Operation not permitted\". A especificação de runtime da OCI o define como padrão.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+      ]
+    },
+    {
+      "id": "errno-38",
+      "front": "Um perfil define `defaultErrnoRet: 38`. O que os programas veem?",
+      "back": "ENOSYS, \"Function not implemented\", como se o kernel não tivesse a chamada. Alguns programas então recorrem a uma chamada mais antiga.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "profile-required-field",
+      "front": "Qual campo todo JSON de perfil seccomp precisa conter?",
+      "back": "`defaultAction`, a ação para toda chamada que nenhuma regra casa.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+      ]
+    },
+    {
+      "id": "profile-rule-fields",
+      "front": "Quais campos compõem uma entrada do array `syscalls` de um perfil?",
+      "back": "`names` (obrigatório, um ou mais nomes de chamadas), `action` (obrigatório), `errnoRet` opcional e condições `args` opcionais.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+      ]
+    },
+    {
+      "id": "profile-args",
+      "front": "O que `args: [{index: 0, value: 0, op: SCMP_CMP_EQ}]` significa em uma regra seccomp?",
+      "back": "A regra só casa quando o primeiro argumento da chamada (índice 0) é igual a 0.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+      ]
+    },
+    {
+      "id": "profile-architectures",
+      "front": "Para que serve a lista `architectures` em um perfil seccomp?",
+      "back": "Ela nomeia as ABIs que o filtro cobre, como SCMP_ARCH_X86_64, SCMP_ARCH_X86 e SCMP_ARCH_X32, porque o mesmo número de syscall significa chamadas diferentes em ABIs diferentes.",
+      "references": [
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md",
+        "https://docs.kernel.org/userspace-api/seccomp_filter.html"
+      ]
+    },
+    {
+      "id": "profile-log-flag",
+      "front": "Quando o kernel registra uma negação ERRNO do seccomp?",
+      "back": "Só quando o filtro foi instalado com SECCOMP_FILTER_FLAG_LOG (`flags` do perfil). As ações KILL e LOG são registradas por padrão; ERRNO, TRAP e TRACE não.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+        "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+      ]
+    },
+    {
+      "id": "actions-logged-sysctl",
+      "front": "Qual arquivo lista as ações seccomp que o kernel tem permissão para registrar?",
+      "back": "`/proc/sys/kernel/seccomp/actions_logged`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "allow-list-shape",
+      "front": "O que é um perfil seccomp de lista de permissões?",
+      "back": "`defaultAction: SCMP_ACT_ERRNO` mais regras que permitem as chamadas de que o programa precisa. É o formato mais forte, e o que os perfis padrão dos runtimes usam.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "deny-list-risk",
+      "front": "Por que um perfil com `defaultAction: SCMP_ACT_ALLOW` e algumas chamadas negadas é arriscado?",
+      "back": "Toda chamada que você não listou fica permitida, e o perfil substitui o RuntimeDefault, então o contêiner pode perder proteções que o padrão lhe dava.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "types",
+      "front": "Quais valores de seccompProfile.type existem no Kubernetes v1.37?",
+      "back": "`RuntimeDefault`, `Localhost` e `Unconfined`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "localhost-base",
+      "front": "Em relação a qual diretório um `localhostProfile` de seccomp é resolvido?",
+      "back": "`<kubelet-root-dir>/seccomp`, que é `/var/lib/kubelet/seccomp` com o `--root-dir` padrão.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "localhost-relative",
+      "front": "O que a API faz com um caminho absoluto em `seccompProfile.localhostProfile`?",
+      "back": "Rejeita o Pod: o valor precisa ser um caminho relativo descendente (sem `/` inicial e sem `..`).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "localhost-missing",
+      "front": "O que acontece quando um arquivo seccomp Localhost não existe no nó onde o Pod roda?",
+      "back": "O runtime falha ao criar o contêiner, e o contêiner mostra `CreateContainerError`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "localhost-read-time",
+      "front": "Quando o runtime lê um arquivo de perfil seccomp Localhost?",
+      "back": "Quando cria o contêiner. Editar o arquivo depois não afeta contêineres em execução; recrie o Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "unset-default",
+      "front": "Qual perfil seccomp um contêiner recebe quando nenhum campo é definido e o kubelet usa os seus padrões?",
+      "back": "`Unconfined`: nenhum filtro.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "field-levels",
+      "front": "Onde seccompProfile pode ser definido em um Pod, e qual valor vence?",
+      "back": "No `securityContext` do Pod e no securityContext de contêineres, contêineres de inicialização e contêineres efêmeros. Um valor no nível do contêiner sobrescreve o do Pod; contêineres sem valor herdam o do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/"
+      ]
+    },
+    {
+      "id": "privileged-seccomp",
+      "front": "O que acontece com um perfil seccomp em um contêiner com `privileged: true`?",
+      "back": "É ignorado. Contêineres privilegiados sempre rodam Unconfined.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/seccomp/",
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "seccomp-annotations",
+      "front": "Qual é a situação de `seccomp.security.alpha.kubernetes.io/pod` na v1.37?",
+      "back": "Sem efeito desde a v1.27. O servidor de API apenas emite um aviso; use `securityContext.seccompProfile`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/labels-annotations-taints/"
+      ]
+    },
+    {
+      "id": "seccompdefault-field",
+      "front": "Qual configuração do kubelet torna o RuntimeDefault o perfil seccomp padrão, e qual é o valor padrão dela?",
+      "back": "`seccompDefault: true` na KubeletConfiguration (ou `--seccomp-default`). O padrão é false, e ela é estável desde a v1.27.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "seccompdefault-spec",
+      "front": "O `seccompDefault` grava um seccompProfile nas especificações dos Pods?",
+      "back": "Não. Ele muda apenas o que o runtime aplica, então verifique-o com `/proc/<pid>/status` ou `crictl inspect`.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "seccompdefault-psa",
+      "front": "O seccompDefault em todos os kubelets satisfaz o nível Restricted do Pod Security?",
+      "back": "Não. A admissão lê a especificação do Pod, que ainda precisa definir RuntimeDefault ou Localhost explicitamente.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "runtime-default-caps",
+      "front": "Como adicionar CAP_SYS_ADMIN altera o perfil seccomp RuntimeDefault no containerd?",
+      "back": "O perfil padrão leva as capabilities em conta, então também permite chamadas como mount, unshare e setns quando o contêiner tem CAP_SYS_ADMIN.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "crictl-seccomp",
+      "front": "Qual comando mostra as regras seccomp que um contêiner do containerd realmente recebeu?",
+      "back": "`crictl inspect <container-id> | jq .info.runtimeSpec.linux.seccomp` no nó.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "audit-type",
+      "front": "Qual tipo de registro de auditoria uma ação seccomp registrada produz?",
+      "back": "Tipo 1326 (SECCOMP). Ele mostra comm, exe, arch, o número da syscall e o código da ação.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "audit-code-log",
+      "front": "Em um registro de auditoria do seccomp, o que significam `code=0x7ffc0000` e `code=0x80000000`?",
+      "back": "0x7ffc0000 é LOG (a chamada rodou); 0x80000000 é KILL_PROCESS.",
+      "references": [
+        "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+      ]
+    },
+    {
+      "id": "syscall-name",
+      "front": "Como transformar o `syscall=83` de um registro de seccomp em um nome?",
+      "back": "`ausyscall 83` (ferramentas de auditoria) ou `scmp_sys_resolver 83` (libseccomp). Em x86-64, 83 é mkdir.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/seccomp/"
+      ]
+    },
+    {
+      "id": "spo-crds",
+      "front": "Quais recursos personalizados o Security Profiles Operator oferece?",
+      "back": "SeccompProfile, AppArmorProfile e SelinuxProfile para instalar perfis nos nós, ProfileRecording para gravar uma carga de trabalho em um perfil e ProfileBinding para associar um perfil aos contêineres pela imagem.",
+      "references": [
+        "https://github.com/kubernetes-sigs/security-profiles-operator"
+      ]
+    },
+    {
+      "id": "spo-path",
+      "front": "Onde o Security Profiles Operator informa o caminho de localhostProfile de um SeccompProfile?",
+      "back": "No `status.localhostProfile` do objeto (exibido por `kubectl get seccompprofile -o wide`); os arquivos ficam abaixo de `/var/lib/kubelet/seccomp/operator/`.",
+      "references": [
+        "https://github.com/kubernetes-sigs/security-profiles-operator"
+      ]
+    },
+    {
+      "id": "caps-what",
+      "front": "O que são as capabilities do Linux?",
+      "back": "Os privilégios do root divididos em cerca de 40 unidades, como CAP_NET_BIND_SERVICE ou CAP_SYS_ADMIN, que o kernel verifica individualmente nas operações privilegiadas.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "caps-sets",
+      "front": "Quais cinco conjuntos de capabilities o /proc/<pid>/status mostra?",
+      "back": "CapInh (herdável), CapPrm (permitido), CapEff (efetivo), CapBnd (limitante, ou bounding) e CapAmb (ambient).",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html",
+        "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html"
+      ]
+    },
+    {
+      "id": "caps-bounding",
+      "front": "O que o conjunto limitante (bounding) limita?",
+      "back": "Ele é um teto: nenhuma capability fora dele pode ser obtida, nem mesmo executando um binário setuid-root.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "caps-decode",
+      "front": "Como decodificar um valor de CapEff como 00000000a80425fb?",
+      "back": "`capsh --decode=00000000a80425fb`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "caps-default-set",
+      "front": "Quais 14 capabilities o containerd dá a um contêiner por padrão?",
+      "back": "CHOWN, DAC_OVERRIDE, FSETID, FOWNER, MKNOD, NET_RAW, SETGID, SETUID, SETFCAP, SETPCAP, NET_BIND_SERVICE, SYS_CHROOT, KILL e AUDIT_WRITE (máscara a80425fb).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "caps-syntax",
+      "front": "Como as capabilities são escritas no securityContext de um contêiner?",
+      "back": "Em `capabilities.add` e `capabilities.drop`, sem o prefixo `CAP_`, por exemplo `add: [\"SYS_TIME\"]`. Não existe campo de capabilities no nível do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "caps-restricted",
+      "front": "O que o nível Restricted do Pod Security exige para as capabilities?",
+      "back": "Todo contêiner remove `ALL`; apenas `NET_BIND_SERVICE` pode ser adicionada de volta.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "caps-net-raw",
+      "front": "Por que NET_RAW é uma preocupação no conjunto padrão de capabilities?",
+      "back": "Ela permite sockets raw e de pacote, então um contêiner comprometido pode forjar e falsificar pacotes. O Baseline não permite adicioná-la; drop ALL a remove.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "caps-not-syscalls",
+      "front": "Remover todas as capabilities impede um contêiner de chamar keyctl ou io_uring_setup?",
+      "back": "Não. Muitas chamadas não exigem capability; só um perfil seccomp as remove.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html",
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "caps-nonroot",
+      "front": "Por que um processo não root pode ter CapEff vazio mesmo que o contêiner adicione NET_BIND_SERVICE?",
+      "back": "No execve por um UID não root, o kernel recalcula os conjuntos; sem capabilities de arquivo ou capabilities ambient, os conjuntos permitido e efetivo terminam vazios. Verifique o CapEff em vez de presumir.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "nnp-what",
+      "front": "O que a flag no_new_privs faz?",
+      "back": "Depois de definida, o execve não consegue conceder novos privilégios: bits setuid/setgid e capabilities de arquivo são ignorados. Ela é herdada e nunca pode ser limpa.",
+      "references": [
+        "https://docs.kernel.org/userspace-api/no_new_privs.html"
+      ]
+    },
+    {
+      "id": "ape-mapping",
+      "front": "Como allowPrivilegeEscalation se relaciona com no_new_privs?",
+      "back": "De forma invertida: `allowPrivilegeEscalation: false` define no_new_privs (NoNewPrivs: 1). Não definido significa true, e a flag não é definida.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "ape-privileged",
+      "front": "Qual combinação com `allowPrivilegeEscalation: false` a API rejeita?",
+      "back": "`privileged: true`. A documentação também chama a configuração de inconsistente com CAP_SYS_ADMIN.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "nnp-not-drop",
+      "front": "O no_new_privs remove privilégios que um processo já tem?",
+      "back": "Não. Um contêiner root com todas as capabilities continua root com todas as capabilities; só os ganhos via execve são bloqueados.",
+      "references": [
+        "https://docs.kernel.org/userspace-api/no_new_privs.html"
+      ]
+    },
+    {
+      "id": "privileged-overrides",
+      "front": "Quais controles de kernel o `privileged: true` sobrepõe?",
+      "back": "Seccomp (sempre Unconfined), AppArmor (perfis ignorados) e SELinux (unconfined_t); o contêiner também recebe todas as capabilities.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    }
+  ]
+}

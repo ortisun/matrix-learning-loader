@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-manifests-dir-writable",
+    "stem": "On a control plane node, `/etc/kubernetes/manifests` is mode `0777`. Why is this a critical finding?",
+    "options": [
+      {
+        "id": "staticpod",
+        "text": "Any local user can drop a static Pod that the kubelet runs, with host mounts and privileges"
+      },
+      {
+        "id": "drift",
+        "text": "Changes to the manifests are not recorded, so configuration drift goes unnoticed"
+      },
+      {
+        "id": "api",
+        "text": "The API server reads the directory on every request, so writes slow down the control plane"
+      },
+      {
+        "id": "etcd",
+        "text": "etcd stores its data there, so any user can corrupt the cluster's state directly"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "staticpod",
+    "correct_feedback": "The kubelet runs every manifest it finds in its static Pod path, and admission never sees those Pods. A privileged static Pod that mounts / gives the author root on a control plane node and the cluster's CA key. Keep the directory root-owned and not writable by others, and the files at 600.",
+    "incorrect_feedback": "Drift is a concern, but not why the finding is critical. The API server does not read this directory. etcd's data lives in /var/lib/etcd."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+  ]
+}

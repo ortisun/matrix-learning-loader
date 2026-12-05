@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-dr-disable-503",
+    "stem": "After namespace ledger moved to STRICT, meshed callers of ledger-api get 503 responses. Other services in the namespace work. What is the most likely cause?",
+    "options": [
+      {
+        "id": "probe",
+        "text": "HTTP readiness probes now fail under STRICT"
+      },
+      {
+        "id": "dr-disable",
+        "text": "A DestinationRule for ledger-api sets trafficPolicy.tls.mode: DISABLE"
+      },
+      {
+        "id": "sa",
+        "text": "The ledger-api ServiceAccount lacks a RoleBinding that would allow it to receive mTLS requests"
+      },
+      {
+        "id": "cilium",
+        "text": "Cilium WireGuard drops TLS traffic because it cannot encrypt a stream that is already encrypted"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dr-disable",
+    "correct_feedback": "A DestinationRule with tls.mode DISABLE makes client proxies send plaintext, which a STRICT server refuses. Remove the tls block or use ISTIO_MUTUAL.",
+    "incorrect_feedback": "Mesh mTLS does not depend on RBAC bindings. WireGuard encrypts TLS packets like any others. Istio rewrites HTTP probes by default so they keep working under STRICT."
+  },
+  "references": [
+    "https://istio.io/latest/docs/reference/config/networking/destination-rule/",
+    "https://istio.io/latest/docs/ops/diagnostic-tools/istioctl-describe/"
+  ]
+}

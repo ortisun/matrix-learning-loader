@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 660" role="img" aria-labelledby="title desc">
+  <title id="title">How a kernel profile request travels from the Pod spec to the process</title>
+  <desc id="desc">Six stages run top to bottom. The API server with Pod Security Admission validates the securityContext fields and rejects a Pod that violates the namespace's enforced level. The scheduler places the Pod without knowing which profiles a node holds. Kubelet admission rejects a Pod whose sysctls are not allowed or that requests AppArmor on a node without it, marking the Pod Failed with reason SysctlForbidden or AppArmor. The kubelet and the CRI runtime resolve the Localhost seccomp file under the kubelet root directory and check the named AppArmor profile, failing container creation when either is missing. The OCI runtime such as runc sets capabilities, no_new_privs and the AppArmor label, and installs the seccomp filter before starting the application. Finally the kernel enforces the controls on the running process, where a profile that is too strict shows up as permission errors and restarts. A separate box lists node preparation done outside Kubernetes: profile JSON files, apparmor_parser and kubelet settings.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="28" font-weight="700" font-size="16">Stage and what it checks</text>
+    <text x="560" y="28" font-weight="700" font-size="16">What you see when it fails</text>
+
+    <rect x="20" y="44" width="510" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="68" font-weight="700">1 API server and Pod Security Admission</text>
+    <text x="38" y="90" font-size="13">validates fields; restricted needs RuntimeDefault or Localhost</text>
+    <rect x="560" y="44" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="68" font-size="13">create rejected: violates PodSecurity</text>
+    <text x="576" y="90" font-size="13" fill="#6b7280">no Pod object exists</text>
+
+    <path d="M275 112 L275 126" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="130" width="510" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="154" font-weight="700">2 Scheduler</text>
+    <text x="38" y="176" font-size="13">does not know which profiles a node holds</text>
+    <rect x="560" y="130" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="154" font-size="13">Pod lands on an unprepared node</text>
+    <text x="576" y="176" font-size="13" fill="#6b7280">fix: node labels and nodeSelector</text>
+
+    <path d="M275 198 L275 212" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="216" width="510" height="66" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="240" font-weight="700">3 Kubelet admission</text>
+    <text x="38" y="262" font-size="13">sysctl allowlist; AppArmor enabled on the host?</text>
+    <rect x="560" y="216" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="240" font-size="13">Pod Failed: SysctlForbidden</text>
+    <text x="576" y="262" font-size="13">or reason AppArmor</text>
+
+    <path d="M275 284 L275 298" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="302" width="510" height="84" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="326" font-weight="700">4 Kubelet and CRI runtime (containerd, CRI-O)</text>
+    <text x="38" y="348" font-size="13">read &lt;root-dir&gt;/seccomp/&lt;localhostProfile&gt;</text>
+    <text x="38" y="368" font-size="13">check that the named AppArmor profile is loaded</text>
+    <rect x="560" y="302" width="320" height="84" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="326" font-size="13">CreateContainerError</text>
+    <text x="576" y="348" font-size="13">cannot load seccomp profile</text>
+    <text x="576" y="368" font-size="13">apparmor profile not found</text>
+
+    <path d="M275 388 L275 402" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="406" width="510" height="84" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="38" y="430" font-weight="700">5 OCI runtime (runc, crun)</text>
+    <text x="38" y="452" font-size="13">sets capabilities, no_new_privs and the AppArmor label,</text>
+    <text x="38" y="472" font-size="13">installs the seccomp filter, then starts the application</text>
+    <rect x="560" y="406" width="320" height="84" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="430" font-size="13">StartError or RunContainerError</text>
+    <text x="576" y="452" font-size="13">when the filter blocks a syscall</text>
+    <text x="576" y="472" font-size="13">the runtime itself still needs</text>
+
+    <path d="M275 492 L275 506" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="510" width="510" height="66" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2.5"/>
+    <text x="38" y="534" font-weight="700">6 Running process: the kernel enforces</text>
+    <text x="38" y="556" font-size="13">evidence: Seccomp: 2, CapEff, /proc/1/attr/current</text>
+    <rect x="560" y="510" width="320" height="66" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="576" y="534" font-size="13">Operation not permitted in logs</text>
+    <text x="576" y="556" font-size="13">CrashLoopBackOff, audit records</text>
+
+    <rect x="20" y="590" width="860" height="60" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="38" y="614" font-size="13">Node preparation happens outside the API: profile JSON files in /var/lib/kubelet/seccomp,</text>
+    <text x="38" y="636" font-size="13">AppArmor profiles loaded with apparmor_parser, kubelet seccompDefault and allowedUnsafeSysctls</text>
+  </g>
+</svg>

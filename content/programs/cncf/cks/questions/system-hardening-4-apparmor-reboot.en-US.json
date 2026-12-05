@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-apparmor-reboot",
+    "stem": "On Monday a profile was loaded with 'cat profile | sudo apparmor_parser -q' on each node. After Tuesday's node reboots, new Pods fail with 'apparmor profile not found'. What is the durable fix?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "Add -W so the parser writes a cache that the kernel reloads at boot by itself"
+      },
+      {
+        "id": "persist",
+        "text": "Save the profile under /etc/apparmor.d and load it with apparmor_parser -r"
+      },
+      {
+        "id": "kubelet",
+        "text": "Add the profile path to the kubelet configuration so the kubelet loads it"
+      },
+      {
+        "id": "annotation",
+        "text": "Switch the Pods to the deprecated annotation, which loads profiles on demand"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "persist",
+    "correct_feedback": "Profiles live in kernel memory. The distribution's AppArmor service loads files from /etc/apparmor.d at boot, so the profile must be saved there (or loaded by a DaemonSet or operator after each boot).",
+    "incorrect_feedback": "A cache only speeds up loading by the parser; the kernel does not read it alone. The kubelet has no setting that loads AppArmor profiles, and the annotation does not load anything."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tutorials/security/apparmor/",
+    "https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html"
+  ]
+}

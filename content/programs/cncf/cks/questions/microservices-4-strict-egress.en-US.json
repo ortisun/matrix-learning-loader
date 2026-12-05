@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-strict-egress",
+    "stem": "A new Pod on node B is reached by a client on node A seconds after creation, and the first packets leave node A unencrypted. Which Cilium feature closes this window?",
+    "options": [
+      {
+        "id": "ingress-strict",
+        "text": "encryption.strictMode.ingress.enabled on node A, which checks packets as they leave the node"
+      },
+      {
+        "id": "strict-egress",
+        "text": "encryption.strictMode.egress.enabled with the IPv4 Pod CIDR"
+      },
+      {
+        "id": "keepalive",
+        "text": "encryption.wireguard.persistentKeepalive, which keeps every tunnel open before Pods are created"
+      },
+      {
+        "id": "node-encryption",
+        "text": "encryption.nodeEncryption=true, which encrypts every packet that node A sends to node B"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "strict-egress",
+    "correct_feedback": "Until the new endpoint's IP is known, Cilium treats it as outside the cluster. Egress strict mode drops traffic to the configured Pod CIDR that would leave unencrypted. Its CIDR must be IPv4; IPv6 is not protected.",
+    "incorrect_feedback": "Node encryption covers host traffic paths but does not by itself solve the undiscovered-endpoint window. Ingress strict mode drops unencrypted traffic arriving at local Pods, not leaving. Keepalive keeps tunnels alive; it cannot encrypt to an unknown destination."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/network/encryption/"
+  ]
+}

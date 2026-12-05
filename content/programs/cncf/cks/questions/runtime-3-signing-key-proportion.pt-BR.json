@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-3-signing-key-proportion",
+    "stem": "O token de um Pod vazou. Alguém sugere trocar a chave de assinatura das ServiceAccounts (`--service-account-key-file` e `--service-account-signing-key-file`). Por que essa costuma ser a primeira medida errada?",
+    "options": [
+      {
+        "id": "not-effective",
+        "text": "Não tem efeito sobre os tokens emitidos antes da troca da chave"
+      },
+      {
+        "id": "node-only",
+        "text": "Afeta só as credenciais do kubelet, nunca os tokens de ServiceAccount"
+      },
+      {
+        "id": "needs-etcd",
+        "text": "Exige restaurar o etcd a partir de backup para concluir a mudança"
+      },
+      {
+        "id": "all-tokens",
+        "text": "Invalida de uma só vez todos os tokens de ServiceAccount do cluster"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "all-tokens",
+    "correct_feedback": "Os tokens são verificados contra as chaves públicas configuradas. Substituir a chave quebra todos os tokens assinados com a antiga, e todas as cargas de trabalho do cluster precisam obter novos tokens. Remover associações ou excluir aquele único Pod revoga o token vazado com muito menos impacto.",
+    "incorrect_feedback": "A troca invalida, sim, os tokens anteriores quando a chave pública antiga é removida; esse é justamente o problema. A chave de assinatura serve aos tokens de ServiceAccount, não às credenciais do kubelet. A troca exige mudar flags do kube-apiserver e reiniciá-lo, não restaurar o etcd."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+  ]
+}

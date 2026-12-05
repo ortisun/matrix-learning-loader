@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-tcpdump-node-debug",
+    "stem": "You cannot SSH to worker-1 but need a packet capture in its host network namespace. Which approach is supported by kubectl?",
+    "options": [
+      {
+        "id": "port-forward",
+        "text": "kubectl port-forward node/worker-1 51871 and run tcpdump locally on the forwarded port"
+      },
+      {
+        "id": "debug-node",
+        "text": "kubectl debug node/worker-1 -it --image=<image with tcpdump> --profile=netadmin"
+      },
+      {
+        "id": "proxy",
+        "text": "kubectl proxy --node=worker-1 and the kubelet capture endpoint"
+      },
+      {
+        "id": "exec-cilium",
+        "text": "kubectl exec into any application Pod on worker-1 and run tcpdump on its eth0 interface"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "debug-node",
+    "correct_feedback": "kubectl debug node/... creates a Pod in the node's host namespaces, including the network namespace, with the node's filesystem at /host; the netadmin profile adds NET_ADMIN and NET_RAW for tcpdump.",
+    "incorrect_feedback": "An application Pod has its own network namespace and sees only its own traffic. port-forward does not target nodes or carry captures. kubectl proxy has no --node flag and the kubelet serves no capture endpoint."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+  ]
+}

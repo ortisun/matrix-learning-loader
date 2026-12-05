@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "system-hardening-4-stacked-filters",
+    "stem": "Um contêiner roda com RuntimeDefault. A aplicação dentro dele instala o próprio filtro seccomp, que permite todas as chamadas, na esperança de reabilitar unshare. Qual é o resultado?",
+    "options": [
+      {
+        "id": "re-enabled",
+        "text": "unshare volta a funcionar, porque o filtro instalado por último tem precedência sobre os anteriores"
+      },
+      {
+        "id": "still-denied",
+        "text": "unshare continua negada, porque todos os filtros rodam e a ação mais restritiva vence"
+      },
+      {
+        "id": "removed",
+        "text": "O filtro do runtime é removido quando o novo é associado, então o processo fica Unconfined"
+      },
+      {
+        "id": "refused",
+        "text": "O kernel recusa um segundo filtro, então a chamada prctl da aplicação falha com EBUSY"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "still-denied",
+    "correct_feedback": "Os filtros se empilham. Todo filtro associado avalia cada chamada, e vence a ação de maior precedência, aqui ERRNO sobre ALLOW. Um processo pode adicionar filtros, mas nunca afrouxar nem remover um.",
+    "incorrect_feedback": "Filtros mais novos não se sobrepõem aos mais antigos, filtros não podem ser removidos e o kernel permite que um processo adicione mais filtros quando tem no_new_privs ou CAP_SYS_ADMIN."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+    "https://docs.kernel.org/userspace-api/seccomp_filter.html"
+  ]
+}

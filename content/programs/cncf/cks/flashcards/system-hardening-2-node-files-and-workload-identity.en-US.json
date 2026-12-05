@@ -1,0 +1,320 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "deck": "system-hardening-2-node-files-and-workload-identity",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Node credential files, daemons and workload identities",
+  "cards": [
+    {
+      "id": "admin-conf",
+      "front": "Which identity does kubeadm's admin.conf carry?",
+      "back": "User `kubernetes-admin` in group `kubeadm:cluster-admins`, which RBAC binds to cluster-admin. Keep the file `600 root:root`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "super-admin-conf",
+      "front": "Which identity does super-admin.conf carry, and why is it special?",
+      "back": "A client certificate in `system:masters`, which bypasses RBAC. It exists only on the node where `kubeadm init` ran; keep it offline for emergencies.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cert-revocation",
+      "front": "Can you revoke a copied Kubernetes client certificate?",
+      "back": "No. Kubernetes has no revocation list; the certificate works until it expires. Use per-person credentials and RBAC, or rotate the CA.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "kubelet-conf",
+      "front": "What does /etc/kubernetes/kubelet.conf grant whoever can use it?",
+      "back": "The node identity `system:node:<name>`, which may read the Secrets and ConfigMaps of Pods bound to that node. Mode 600 root:root.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "kubelet-client-pem",
+      "front": "Where is the kubelet's rotated client certificate and key?",
+      "back": "`/var/lib/kubelet/pki/kubelet-client-current.pem`, a symlink to the current dated file. Mode 600, owner root.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "pki-key-mode",
+      "front": "What mode should private keys in /etc/kubernetes/pki have?",
+      "back": "600, owned by root:root. The CA and service account keys can mint any identity or token.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "pki-crt-mode",
+      "front": "What mode is acceptable for certificates in /etc/kubernetes/pki?",
+      "back": "644 is fine: certificates are public. Only the matching `.key` files are secret.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "manifests-risk",
+      "front": "Why is write access to /etc/kubernetes/manifests root on the cluster?",
+      "back": "The kubelet runs every static Pod manifest there, unseen by admission, so a privileged Pod mounting / runs on a control plane node.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "etcd-dir-mode",
+      "front": "What mode does the CIS Benchmark expect for /var/lib/etcd?",
+      "back": "700. The benchmark also expects owner `etcd:etcd` where etcd runs as that user.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "find-loose-keys",
+      "front": "Which command lists keys under /etc/kubernetes/pki that are not mode 600?",
+      "back": "`find /etc/kubernetes/pki -name '*.key' ! -perm 600`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "whoami-file",
+      "front": "How do you find which Kubernetes identity a stray kubeconfig carries?",
+      "back": "`kubectl --kubeconfig FILE auth whoami` prints the authenticated user name and groups.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_whoami/"
+      ]
+    },
+    {
+      "id": "chmod-precise",
+      "front": "Why avoid `chmod -R 600` on /etc/kubernetes?",
+      "back": "It strips the search bit from directories and makes public certificates unreadable. Fix files by type with precise commands.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+      ]
+    },
+    {
+      "id": "kubelet-root",
+      "front": "Why does the kubelet run as root on a standard node?",
+      "back": "It manages mounts, cgroups and Pod sandboxes and reads every credential it hands to Pods. Running it in a user namespace is alpha.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/security-checklist/"
+      ]
+    },
+    {
+      "id": "rootless-cp",
+      "front": "Which kubeadm feature gate runs control plane static Pods as non-root, and what is its state?",
+      "back": "`RootlessControlPlane`. It is alpha and off by default, so kubeadm control plane Pods run as root unless it is enabled.",
+      "references": [
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/"
+      ]
+    },
+    {
+      "id": "systemd-user",
+      "front": "Which unit settings set a systemd service's identity?",
+      "back": "`User=` and `Group=`, plus `SupplementaryGroups=`. `DynamicUser=yes` allocates a transient UID instead.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "ambient-cap",
+      "front": "How does a non-root systemd service bind port 443?",
+      "back": "`AmbientCapabilities=CAP_NET_BIND_SERVICE`, with `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` as the ceiling.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html",
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "nnp",
+      "front": "What does `NoNewPrivileges=yes` prevent?",
+      "back": "Gaining privileges on exec through setuid, setgid or file capabilities. It does not remove privileges already held.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "protectsystem",
+      "front": "What does `ProtectSystem=strict` do, and what makes a path writable again?",
+      "back": "Mounts the whole filesystem read-only for the service; `ReadWritePaths=` exempts paths. Neither grants file permissions.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+      ]
+    },
+    {
+      "id": "analyze-security",
+      "front": "What does `systemd-analyze security UNIT` score?",
+      "back": "Only systemd's own sandboxing settings, from 0 (tight) to 10 (none). A hint, not proof of safety.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd-analyze.html"
+      ]
+    },
+    {
+      "id": "same-uid-space",
+      "front": "Without a user namespace, how does a container UID relate to host UIDs?",
+      "back": "It is the same number. UID 0 in the container is host root; UID 1000 has whatever host UID 1000 owns.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "runasnonroot",
+      "front": "What does `runAsNonRoot: true` do?",
+      "back": "The kubelet refuses to start a container whose effective UID is 0 or cannot be verified as non-zero. It does not pick a UID.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-root-msg",
+      "front": "Which status and message appear when runAsNonRoot meets an image that runs as root?",
+      "back": "`CreateContainerConfigError`, with the event `container has runAsNonRoot and image will run as root`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasnonroot-name-msg",
+      "front": "Why does runAsNonRoot fail with an image whose USER is a name?",
+      "back": "The kubelet cannot verify a name is non-root: `image has non-numeric user ..., cannot verify user is non-root`. Set a numeric runAsUser.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "runasgroup-omitted",
+      "front": "If runAsGroup is omitted, what primary GID does the container get in the documented example?",
+      "back": "0 (root). Set runAsGroup explicitly, because group 0 often owns files in images.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "fsgroup",
+      "front": "What does `fsGroup` add?",
+      "back": "A supplementary group for all container processes, also used as the group owner of supported volumes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sc-precedence",
+      "front": "Pod-level runAsUser is 10001 and a container sets runAsUser 0. Which applies?",
+      "back": "0 for that container. Container-level securityContext overrides the Pod level.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "sgp-strict",
+      "front": "What does `supplementalGroupsPolicy: Strict` change?",
+      "back": "Only runAsGroup, fsGroup and supplementalGroups are attached; groups from the image's /etc/group are not merged. Beta since v1.33.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+      ]
+    },
+    {
+      "id": "pss-restricted-user",
+      "front": "Which two user checks does the Restricted Pod Security Standard apply?",
+      "back": "`runAsNonRoot` must be true, and `runAsUser` must not be 0, at Pod and container level.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "hostusers-false",
+      "front": "What does `spec.hostUsers: false` do?",
+      "back": "Runs the Pod in its own user namespace: its UIDs 0–65535 map to a unique unprivileged host range above 65535. Stable since v1.36.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-limits",
+      "front": "Which Pod fields cannot be combined with `hostUsers: false`?",
+      "back": "`hostNetwork`, `hostPID` and `hostIPC` set to true, and raw block `volumeDevices`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-node-needs",
+      "front": "What must a node provide for user namespace Pods?",
+      "back": "Linux 6.3+ for idmapped tmpfs, idmap support on volume filesystems, containerd 2.0+ or CRI-O 1.25+, and runc 1.2+ or crun 1.9+.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/"
+      ]
+    },
+    {
+      "id": "userns-psa",
+      "front": "Which Pod Security checks are skipped for Pods with `hostUsers: false`?",
+      "back": "`runAsNonRoot` and `runAsUser`, under Baseline and Restricted, because root in the Pod is not host root.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "uid-map-format",
+      "front": "How do you read a line of /proc/self/uid_map?",
+      "back": "`inside-start outside-start count`: `0 1835008 65536` maps container UIDs 0–65535 to host UIDs from 1835008.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/user_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "debug-node",
+      "front": "What does `kubectl debug node/NAME` give its user?",
+      "back": "A Pod in the host's PID, network and IPC namespaces with the node's root filesystem at /host. Baseline admission rejects it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "eks-node-role",
+      "front": "Which policies does AWS list for an EKS node role?",
+      "back": "`AmazonEKSWorkerNodePolicy` and `AmazonEC2ContainerRegistryPullOnly`; the CNI policy preferably on a separate role for `aws-node`.",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html"
+      ]
+    },
+    {
+      "id": "gke-node-sa",
+      "front": "Which role should a GKE node service account have?",
+      "back": "`roles/container.defaultNodeServiceAccount` on a dedicated service account, instead of the Compute Engine default account.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/how-to/service-accounts"
+      ]
+    },
+    {
+      "id": "node-role-scope",
+      "front": "Why must application permissions never go on the node's cloud role?",
+      "back": "Every process that reaches instance metadata, including Pods, can use the node role. Use workload identity per ServiceAccount.",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "evidence-pair",
+      "front": "What evidence proves least privilege for a host identity?",
+      "back": "One allowed operation it needs and one denied operation it does not, run with that identity's credentials, bound to a configuration revision.",
+      "references": [
+        "https://docs.kernel.org/security/credentials.html"
+      ]
+    }
+  ]
+}

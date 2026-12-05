@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-3-sourceips-load-balancer",
+    "stem": "Every human exec request in the audit log shows the same last `sourceIPs` entry, the internal address of the load balancer in front of kube-apiserver. How do you find where a given request came from?",
+    "options": [
+      {
+        "id": "lb-logs",
+        "text": "Correlate with the load balancer's own connection logs by time"
+      },
+      {
+        "id": "trust-first",
+        "text": "Use the first entry of `sourceIPs`, which is the true client address"
+      },
+      {
+        "id": "useragent",
+        "text": "Use `userAgent`, which includes the client's hostname and address"
+      },
+      {
+        "id": "impossible",
+        "text": "Give up; the client address cannot be recovered after a proxy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lb-logs",
+    "correct_feedback": "The API server only sees its TCP peer, here the load balancer. The load balancer's connection logs map that time window to real client addresses. A header the load balancer itself sets helps only if it is configured to and the API server records it.",
+    "incorrect_feedback": "Header-derived entries can be forged by the client unless a trusted proxy sets them. `userAgent` is free text chosen by the client and normally contains no address. Recovery is possible from the component that saw the client connection."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

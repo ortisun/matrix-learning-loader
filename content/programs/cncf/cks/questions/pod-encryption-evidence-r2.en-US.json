@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "pod-encryption-evidence",
+    "stem": "A fictional ledger API requires encrypted Pod-to-Pod traffic, authenticated workload identity, and rejection of plaintext even when client and server share a node. The namespace is currently Istio PERMISSIVE, and default Cilium WireGuard is enabled. Which conclusion and next gate are correct?",
+    "options": [
+      {
+        "id": "identity-aware-strict-evidence",
+        "text": "Keep WireGuard for cross-node paths, verify each caller's Istio principal, move one destination to STRICT, and require an allowed meshed flow and a refused non-mesh flow."
+      },
+      {
+        "id": "wireguard-proves-workload-identity",
+        "text": "Accept the WireGuard peer state as proof of the calling ServiceAccount and of same-node encryption, since each node's tunnel key stands in for the workload identities on that node."
+      },
+      {
+        "id": "permissive-guarantees-mtls",
+        "text": "Keep PERMISSIVE in place and accept any successful request as proof of mTLS, since a destination in PERMISSIVE mode never receives plaintext."
+      },
+      {
+        "id": "success-only-no-scope",
+        "text": "Record one successful cross-node request and extend it to same-node, host-network and load-balancer paths without checking versions or any refused flow."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "identity-aware-strict-evidence",
+    "correct_feedback": "Istio mTLS supplies workload identity and covers enrolled same-node traffic, while STRICT rejects plaintext. Default Cilium WireGuard is a complementary node-datapath layer for cross-node Cilium-managed Pod paths; its node keys and documented exceptions do not replace workload-level evidence. A canary with paired allow and deny evidence distinguishes STRICT from PERMISSIVE.",
+    "incorrect_feedback": "Separate the claims. PERMISSIVE accepts plaintext, a WireGuard node key is not a workload identity and WireGuard skips same-node traffic, and one cross-node success says nothing about same-node, host-network or load-balancer paths. Require Istio principals, a STRICT canary, paired allow and deny evidence, and separately scoped Cilium evidence."
+  },
+  "references": [
+    "https://istio.io/latest/docs/reference/config/security/peer_authentication/",
+    "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/",
+    "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+  ]
+}

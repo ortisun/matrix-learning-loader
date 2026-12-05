@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-3-threat-node-pivot",
+    "stem": "An attacker escaped a container on node worker-2. Which data are now most directly exposed?",
+    "options": [
+      {
+        "id": "own-ns",
+        "text": "Only the Secrets of the escaped Pod's own namespace, because of RBAC scoping"
+      },
+      {
+        "id": "etcd",
+        "text": "The etcd database, because every worker node keeps a full local replica"
+      },
+      {
+        "id": "colocated",
+        "text": "Secrets and tokens mounted into every Pod on worker-2, of any tenant"
+      },
+      {
+        "id": "all-secrets",
+        "text": "Every Secret in the cluster, because the kubelet's credentials can read them all"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "colocated",
+    "correct_feedback": "Whatever is on the node belongs to the attacker: the files and memory of every co-located Pod. The kubelet's credentials, limited by the Node authorizer, reach Secrets of Pods bound to that node, not all Secrets.",
+    "incorrect_feedback": "The Node authorizer prevents a kubelet from reading Secrets unrelated to its Pods, so the whole cluster is not exposed through it. Workers do not run etcd. RBAC does not apply to files on the node."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/node/",
+    "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-errno-silent-audit",
+    "stem": "A Localhost profile denies chmod with SCMP_ACT_ERRNO. The application logs 'Operation not permitted', but journalctl -k and the audit log on the node show no seccomp record. What is the explanation?",
+    "options": [
+      {
+        "id": "not-logged",
+        "text": "The kernel logs ERRNO actions only when the filter carries the SECCOMP_FILTER_FLAG_LOG flag"
+      },
+      {
+        "id": "no-audit",
+        "text": "auditd is not installed, and without it the kernel cannot record any seccomp action"
+      },
+      {
+        "id": "wrong-node",
+        "text": "The records always go to the control plane node, where the kubelet forwards them"
+      },
+      {
+        "id": "not-seccomp",
+        "text": "The denial must come from AppArmor, because seccomp denials are always written to the log"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "not-logged",
+    "correct_feedback": "By default the kernel logs KILL and LOG actions. ERRNO, TRAP and TRACE are logged only if the filter was installed with SECCOMP_FILTER_FLAG_LOG, so a plain ERRNO denial is silent.",
+    "incorrect_feedback": "Without auditd, logged seccomp records still reach the kernel ring buffer. Records stay on the node where the process runs. An empty log does not imply AppArmor; silent seccomp denials are the default behavior."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+    "https://github.com/opencontainers/runtime-spec/blob/main/config-linux.md"
+  ]
+}

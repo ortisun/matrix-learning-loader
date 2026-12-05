@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-daemon-nonroot-candidate",
+    "stem": "Which process on a standard kubeadm worker is the best candidate to move from root to a dedicated unprivileged account?",
+    "options": [
+      {
+        "id": "kubelet",
+        "text": "The kubelet, because it only talks to the API server"
+      },
+      {
+        "id": "containerd",
+        "text": "containerd, because the kubelet does the privileged work"
+      },
+      {
+        "id": "kube-proxy",
+        "text": "kube-proxy, because Services are handled by the CNI"
+      },
+      {
+        "id": "exporter",
+        "text": "A metrics exporter that reads /proc and serves HTTP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exporter",
+    "correct_feedback": "An exporter that reads world-readable /proc data and serves metrics needs no root, so it should run as a dedicated user (or a DynamicUser) with no capabilities. The kubelet and the runtime manage mounts, cgroups and namespaces and run as root on a standard node.",
+    "incorrect_feedback": "The kubelet performs privileged host operations. containerd creates namespaces and mounts for every container. kube-proxy programs iptables, nftables or IPVS rules and needs network administration privileges unless a CNI replaces it."
+  },
+  "references": [
+    "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html",
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+  ]
+}

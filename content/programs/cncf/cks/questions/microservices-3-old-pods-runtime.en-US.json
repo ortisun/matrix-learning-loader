@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-3-old-pods-runtime",
+    "stem": "You patched a Deployment's template with runtimeClassName gvisor and immediately ran kubectl exec on a Pod from the earlier list. dmesg shows a permission error. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "broken-rc",
+        "text": "The RuntimeClass is broken, because gVisor never answers dmesg with an error"
+      },
+      {
+        "id": "needs-restart",
+        "text": "containerd must be restarted before running Pods switch to the new runtime"
+      },
+      {
+        "id": "cached",
+        "text": "The kubelet caches dmesg output from the runtime that the Pod used before"
+      },
+      {
+        "id": "old-pod",
+        "text": "That Pod predates the patch; check a new Pod after the rollout"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "old-pod",
+    "correct_feedback": "runtimeClassName cannot change on an existing Pod. The rollout replaces old Pods with new ones; wait with kubectl rollout status and verify a Pod created from the new template.",
+    "incorrect_feedback": "Nothing switches a running Pod's runtime, so a restart of containerd would not help. The kubelet does not cache command output. A permission error is what a runc Pod normally returns."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/concepts/containers/runtime-class/"
+  ]
+}

@@ -1,0 +1,433 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "deck": "microservices-4-mesh-mtls",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Service mesh mTLS, application TLS and encryption evidence",
+  "cards": [
+    {
+      "id": "istiod-ca",
+      "front": "Who signs Istio workload certificates by default?",
+      "back": "istiod's built-in CA. The Istio agent next to Envoy creates the key and CSR and sends it with the Pod's credentials.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "sds",
+      "front": "How does Envoy receive its workload certificate in Istio?",
+      "back": "From the local Istio agent over the SDS API, in memory; the agent renews it before expiry.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "spiffe-id",
+      "front": "Istio SPIFFE ID for ServiceAccount api in namespace shop with the default trust domain?",
+      "back": "spiffe://cluster.local/ns/shop/sa/api",
+      "references": [
+        "https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/",
+        "https://istio.io/latest/docs/reference/config/security/authorization-policy/"
+      ]
+    },
+    {
+      "id": "principal-form",
+      "front": "How does an AuthorizationPolicy write the identity spiffe://cluster.local/ns/shop/sa/api?",
+      "back": "As the principal cluster.local/ns/shop/sa/api under from.source.principals.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/authorization-policy/"
+      ]
+    },
+    {
+      "id": "secure-naming",
+      "front": "What does Istio's secure naming check do?",
+      "back": "During the handshake, the client proxy checks that the server's identity is authorized to run the target service.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "sidecar-ports",
+      "front": "Istio sidecar redirect ports for outbound and inbound traffic?",
+      "back": "Outbound to 15001, inbound to 15006. The proxy runs as UID 1337, excluded from redirection.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "sidecar-legs",
+      "front": "Which legs stay plaintext in Istio sidecar mode?",
+      "back": "The app-to-sidecar legs inside each Pod's network namespace. Everything between the two Pods is mTLS.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "injection-label",
+      "front": "Namespace label that enables Istio sidecar injection, and what else is needed for running Pods?",
+      "back": "istio-injection=enabled (or istio.io/rev=<revision>); existing Pods must be restarted, because injection happens at creation.",
+      "references": [
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+      ]
+    },
+    {
+      "id": "auto-mtls",
+      "front": "What is Istio auto mTLS?",
+      "back": "Client proxies automatically use Istio mTLS to destinations that have a proxy, and plaintext to those that do not, without any DestinationRule.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "pa-api",
+      "front": "API group and version of PeerAuthentication in current Istio?",
+      "back": "security.istio.io/v1.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/peer_authentication/"
+      ]
+    },
+    {
+      "id": "pa-modes",
+      "front": "PeerAuthentication mtls.mode values?",
+      "back": "UNSET (inherit, else PERMISSIVE), PERMISSIVE (mTLS and plaintext), STRICT (mTLS only), DISABLE (no mTLS; unsupported in ambient).",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/peer_authentication/"
+      ]
+    },
+    {
+      "id": "pa-default",
+      "front": "Mode of a workload when no PeerAuthentication exists?",
+      "back": "PERMISSIVE: it accepts mTLS from mesh clients and plaintext from anything else.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/peer_authentication/",
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "pa-mesh-wide",
+      "front": "How do you make STRICT mesh-wide?",
+      "back": "PeerAuthentication named default in the root namespace (istio-system by default), no selector, mtls.mode: STRICT.",
+      "references": [
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+      ]
+    },
+    {
+      "id": "pa-namespace",
+      "front": "How do you make STRICT apply to one namespace only?",
+      "back": "PeerAuthentication named default in that namespace, without a selector, with mtls.mode: STRICT.",
+      "references": [
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/",
+        "https://istio.io/latest/docs/reference/config/security/peer_authentication/"
+      ]
+    },
+    {
+      "id": "pa-precedence",
+      "front": "PeerAuthentication precedence when several match a Pod?",
+      "back": "Workload-specific over namespace-wide over mesh-wide. Among several workload policies, the oldest wins.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "pa-port-level",
+      "front": "Two rules for portLevelMtls in PeerAuthentication?",
+      "back": "It needs a workload selector, and its keys are the workload's container ports, not Service ports.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/peer_authentication/"
+      ]
+    },
+    {
+      "id": "permissive-purpose",
+      "front": "What is PERMISSIVE for, and what does it not prove?",
+      "back": "It lets mesh and non-mesh clients coexist during migration. A successful request under PERMISSIVE does not prove the request used mTLS.",
+      "references": [
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+      ]
+    },
+    {
+      "id": "probes-strict",
+      "front": "Do kubelet HTTP probes break under Istio STRICT?",
+      "back": "Not by default: Istio rewrites HTTP probes of injected Pods so they go through the sidecar's own endpoint.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "dr-modes",
+      "front": "DestinationRule trafficPolicy.tls.mode values?",
+      "back": "DISABLE, SIMPLE, MUTUAL and ISTIO_MUTUAL.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/networking/destination-rule/"
+      ]
+    },
+    {
+      "id": "dr-istio-mutual",
+      "front": "What does ISTIO_MUTUAL require of the other ClientTLSSettings fields?",
+      "back": "They must be empty; Istio supplies the certificates.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/networking/destination-rule/"
+      ]
+    },
+    {
+      "id": "dr-direction",
+      "front": "PeerAuthentication versus DestinationRule TLS: which side does each control?",
+      "back": "PeerAuthentication: what a server accepts. DestinationRule tls: what a client proxy originates.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/peer_authentication/",
+        "https://istio.io/latest/docs/reference/config/networking/destination-rule/"
+      ]
+    },
+    {
+      "id": "dr-disable-strict",
+      "front": "Symptom of a DestinationRule with tls.mode: DISABLE toward a STRICT server?",
+      "back": "Meshed callers fail, typically with 503 or connection resets, because the client proxy sends plaintext.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/networking/destination-rule/",
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+      ]
+    },
+    {
+      "id": "dr-port-override",
+      "front": "Which wins: destination-level tls or portLevelSettings tls in a DestinationRule?",
+      "back": "Port-level settings override destination-level settings for that port.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/networking/destination-rule/"
+      ]
+    },
+    {
+      "id": "ap-principals-mtls",
+      "front": "When are AuthorizationPolicy principals populated?",
+      "back": "Only for mTLS connections; plaintext requests have no principal and cannot match a principals rule.",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/authorization-policy/"
+      ]
+    },
+    {
+      "id": "ap-allow-default",
+      "front": "What happens to requests that match no rule of an ALLOW AuthorizationPolicy selecting a workload?",
+      "back": "They are denied; mesh clients receive 403 (RBAC: access denied).",
+      "references": [
+        "https://istio.io/latest/docs/reference/config/security/authorization-policy/"
+      ]
+    },
+    {
+      "id": "ambient-label",
+      "front": "How do you enroll a namespace in Istio ambient mode?",
+      "back": "kubectl label namespace NAME istio.io/dataplane-mode=ambient. No restart; a Pod opts out with istio.io/dataplane-mode=none.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/usage/add-workloads/"
+      ]
+    },
+    {
+      "id": "ambient-vs-sidecar-label",
+      "front": "A Pod matches both sidecar injection and the ambient label. Which wins?",
+      "back": "Sidecar mode. Use only one of istio-injection=enabled or istio.io/dataplane-mode=ambient per namespace.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/usage/add-workloads/"
+      ]
+    },
+    {
+      "id": "ztunnel",
+      "front": "What is ztunnel?",
+      "back": "Istio ambient's per-node L4 proxy: mTLS over HBONE, L4 authorization and TCP telemetry for enrolled Pods on its node.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/architecture/data-plane/"
+      ]
+    },
+    {
+      "id": "hbone",
+      "front": "What is HBONE and its port?",
+      "back": "HTTP CONNECT over HTTP/2 inside mutual TLS, used between ambient proxies on TCP 15008.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/architecture/hbone/"
+      ]
+    },
+    {
+      "id": "ambient-identity",
+      "front": "Which identity does ztunnel use for workload-to-workload mTLS?",
+      "back": "Each workload's own ServiceAccount identity; ztunnel requests those certificates, and its own identity is not used for workload traffic.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/architecture/data-plane/"
+      ]
+    },
+    {
+      "id": "ambient-same-node",
+      "front": "Is same-node ambient traffic mTLS?",
+      "back": "Yes: local traffic also passes through the node's ztunnel.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/architecture/data-plane/"
+      ]
+    },
+    {
+      "id": "waypoint",
+      "front": "What does a waypoint add in ambient mode?",
+      "back": "L7 processing: HTTP routing, L7 AuthorizationPolicy, RequestAuthentication. L4 mTLS works without one.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/architecture/data-plane/"
+      ]
+    },
+    {
+      "id": "hbone-not-strict",
+      "front": "Does PROTOCOL HBONE in istioctl ztunnel-config workloads mean plaintext is rejected?",
+      "back": "No. Plaintext is rejected only when a STRICT PeerAuthentication applies.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/usage/verify-mtls-enabled/"
+      ]
+    },
+    {
+      "id": "ztunnel-config",
+      "front": "Command to list ambient workloads and their protocol?",
+      "back": "istioctl ztunnel-config workloads (PROTOCOL HBONE for enrolled workloads, TCP otherwise).",
+      "references": [
+        "https://istio.io/latest/docs/ambient/usage/verify-mtls-enabled/"
+      ]
+    },
+    {
+      "id": "describe-pod",
+      "front": "Which istioctl command shows a Pod's effective mTLS mode?",
+      "back": "istioctl x describe pod NAME -n NS, printing Effective PeerAuthentication with Workload mTLS mode.",
+      "references": [
+        "https://istio.io/latest/docs/ops/diagnostic-tools/istioctl-describe/"
+      ]
+    },
+    {
+      "id": "mtls-metric",
+      "front": "Which Istio metric label shows a connection used mTLS?",
+      "back": "connection_security_policy=\"mutual_tls\", alongside source_principal and destination_principal.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/usage/verify-mtls-enabled/"
+      ]
+    },
+    {
+      "id": "ztunnel-log",
+      "front": "Which ztunnel access log fields show the identities of a connection?",
+      "back": "src.identity and dst.identity, as SPIFFE IDs.",
+      "references": [
+        "https://istio.io/latest/docs/ambient/usage/verify-mtls-enabled/"
+      ]
+    },
+    {
+      "id": "xfcc",
+      "front": "Which header proves sidecar mTLS reached an HTTP echo server, and with whom?",
+      "back": "X-Forwarded-Client-Cert, whose URI= field is the client's verified SPIFFE ID.",
+      "references": [
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+      ]
+    },
+    {
+      "id": "negative-test",
+      "front": "Expected result of curl from a non-mesh Pod to a STRICT Istio service?",
+      "back": "No HTTP status (000) and curl exit code 56, because the server proxy resets a connection that does not start TLS.",
+      "references": [
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+      ]
+    },
+    {
+      "id": "sidecar-tcpdump",
+      "front": "What must be true to run tcpdump inside an Istio sidecar as in the migration task?",
+      "back": "Istio installed with values.global.proxy.privileged=true; otherwise capture from the node or an ephemeral debug container.",
+      "references": [
+        "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+      ]
+    },
+    {
+      "id": "debug-node",
+      "front": "kubectl way to capture in a node's network namespace without SSH?",
+      "back": "kubectl debug node/NAME -it --image=IMAGE --profile=netadmin; the Pod uses the host namespaces and mounts the node filesystem at /host.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/"
+      ]
+    },
+    {
+      "id": "marker-method",
+      "front": "How does the marker technique prove encryption?",
+      "back": "Send a request containing a unique string, capture at the point that should be encrypted, and check the string is absent; run a baseline first to prove the capture sees the flow.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "linkerd-default",
+      "front": "Linkerd's default mTLS behavior?",
+      "back": "All TCP between meshed Pods is mTLS without configuration; plaintext from non-meshed sources is still accepted unless authorization policy forbids it.",
+      "references": [
+        "https://linkerd.io/2-edge/features/automatic-mtls/"
+      ]
+    },
+    {
+      "id": "linkerd-certs",
+      "front": "Linkerd proxy certificate lifetime and identity?",
+      "back": "24 hours, rotated automatically, bound to the Pod's ServiceAccount. The trust anchor and issuer are rotated by you.",
+      "references": [
+        "https://linkerd.io/2-edge/features/automatic-mtls/"
+      ]
+    },
+    {
+      "id": "linkerd-inject",
+      "front": "How is a workload added to the Linkerd mesh?",
+      "back": "The annotation linkerd.io/inject: enabled on the namespace or workload, then a restart so the proxy is injected.",
+      "references": [
+        "https://linkerd.io/2-edge/features/automatic-mtls/"
+      ]
+    },
+    {
+      "id": "cert-manager-output",
+      "front": "What does a cert-manager Certificate produce?",
+      "back": "A kubernetes.io/tls Secret named by spec.secretName with tls.crt, tls.key and usually ca.crt, renewed before expiry.",
+      "references": [
+        "https://cert-manager.io/docs/usage/certificate/"
+      ]
+    },
+    {
+      "id": "app-mtls-usages",
+      "front": "Certificate usages for a service that is both TLS server and mTLS client?",
+      "back": "server auth and client auth.",
+      "references": [
+        "https://cert-manager.io/docs/usage/certificate/"
+      ]
+    },
+    {
+      "id": "app-tls-verify",
+      "front": "What must an application TLS client verify?",
+      "back": "The chain to the trusted CA and that the name it used, such as svc.ns.svc, is in the certificate's SANs. Never skip verification.",
+      "references": [
+        "https://cert-manager.io/docs/usage/certificate/"
+      ]
+    },
+    {
+      "id": "pod-certificate",
+      "front": "What does the podCertificate projected volume source (stable in v1.37) do?",
+      "back": "The kubelet requests a per-Pod key and certificate chain from the signer in signerName via PodCertificateRequest objects and refreshes them before expiry.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "ingress-leg",
+      "front": "Does an Ingress tls block encrypt traffic to the backend Pods?",
+      "back": "No. TLS terminates at the ingress point; the controller-to-Pod leg is plaintext unless re-encrypted or covered by a mesh or CNI.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+      ]
+    },
+    {
+      "id": "layering",
+      "front": "Why combine mesh mTLS with CNI encryption?",
+      "back": "The mesh adds workload identity, authorization and same-node coverage; the CNI covers cross-node traffic of Pods and ports outside the mesh.",
+      "references": [
+        "https://istio.io/latest/docs/concepts/security/",
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "permitted-docs",
+      "front": "Which encryption docs are permitted during the CKS exam?",
+      "back": "Kubernetes docs, Cilium docs (docs.cilium.io) and Istio docs (istio.io/latest/docs). Linkerd and cert-manager docs are not on the list.",
+      "references": [
+        "https://docs.linuxfoundation.org/tc-docs/certification/certification-resources-allowed"
+      ]
+    }
+  ]
+}

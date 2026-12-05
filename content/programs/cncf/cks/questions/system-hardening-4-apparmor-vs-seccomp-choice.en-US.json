@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-apparmor-vs-seccomp-choice",
+    "stem": "A service may write under /var/cache/app but must never write anywhere else, including /etc and /usr. Which control expresses this rule?",
+    "options": [
+      {
+        "id": "seccomp",
+        "text": "A seccomp profile that allows openat only when its path argument starts with /var/cache"
+      },
+      {
+        "id": "caps",
+        "text": "Dropping CAP_DAC_OVERRIDE, which limits writes to directories the process created itself"
+      },
+      {
+        "id": "sysctl",
+        "text": "The sysctl fs.protected_regular, set per Pod to block writes outside the cache directory"
+      },
+      {
+        "id": "apparmor",
+        "text": "An AppArmor profile with write rules for /var/cache/app/** and deny rules for the rest"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "apparmor",
+    "correct_feedback": "AppArmor mediates file access by path, so it can allow writes under one directory and deny them elsewhere.",
+    "incorrect_feedback": "Seccomp cannot read path strings. Dropping CAP_DAC_OVERRIDE only removes the permission bypass; normal file modes still apply. fs.protected_regular is a node-level sysctl that a Pod cannot set and does not express path rules."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/",
+    "https://kubernetes.io/docs/tutorials/security/apparmor/"
+  ]
+}

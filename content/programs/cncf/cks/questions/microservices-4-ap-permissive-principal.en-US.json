@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-ap-permissive-principal",
+    "stem": "ledger-api has an ALLOW AuthorizationPolicy naming the payments-client principal and a PERMISSIVE PeerAuthentication. A non-mesh Pod calls it in plaintext. What happens, and why?",
+    "options": [
+      {
+        "id": "allowed",
+        "text": "Allowed: PERMISSIVE skips authorization for plaintext requests, so any caller gets in"
+      },
+      {
+        "id": "upgraded",
+        "text": "Allowed after the server sidecar upgrades the connection and asks the client for a certificate"
+      },
+      {
+        "id": "denied",
+        "text": "Denied: a plaintext request has no principal, so it matches no ALLOW rule"
+      },
+      {
+        "id": "ignored",
+        "text": "Allowed: AuthorizationPolicy rules with principals apply only when STRICT mode is enforced"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "denied",
+    "correct_feedback": "principals are populated only for mTLS connections. A plaintext request cannot match a principal rule, so an ALLOW policy denies it. STRICT is still needed so that every caller presents an identity and plaintext is refused before authorization.",
+    "incorrect_feedback": "PERMISSIVE does not bypass authorization. A sidecar cannot upgrade a client that does not speak TLS. Principal rules are evaluated in PERMISSIVE too; they simply cannot match plaintext."
+  },
+  "references": [
+    "https://istio.io/latest/docs/reference/config/security/authorization-policy/",
+    "https://istio.io/latest/docs/tasks/security/authentication/mtls-migration/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-4-lost-audit-flags",
+    "stem": "Depois de uma atualização de minor com kubeadm, o log de auditoria do servidor de API para de crescer. Antes da atualização, `--audit-policy-file` e `--audit-log-path` tinham sido adicionadas editando `kube-apiserver.yaml` diretamente. Como fazer a configuração sobreviver às próximas atualizações?",
+    "options": [
+      {
+        "id": "chattr",
+        "text": "Tornar o manifesto imutável com `chattr +i` antes da próxima atualização"
+      },
+      {
+        "id": "kubelet",
+        "text": "Mover as flags para a configuração do kubelet, que o kubeadm preserva"
+      },
+      {
+        "id": "reedit",
+        "text": "Editar o manifesto à mão depois de cada atualização e anotar isso no runbook"
+      },
+      {
+        "id": "cluster-config",
+        "text": "Colocar as flags em `apiServer.extraArgs` da ClusterConfiguration e as montagens em `extraVolumes`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cluster-config",
+    "correct_feedback": "O kubeadm regenera os manifestos dos Pods estáticos a partir da ClusterConfiguration no ConfigMap `kubeadm-config`. As flags e os volumes declarados ali, ou aplicados como patches do kubeadm, são gravados em todo manifesto novo.",
+    "incorrect_feedback": "Um arquivo imutável faz a atualização falhar em vez de preservar a intenção. Flags do servidor de API não pertencem à configuração do kubelet. Edições manuais são justamente o passo que se esquece durante um incidente."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

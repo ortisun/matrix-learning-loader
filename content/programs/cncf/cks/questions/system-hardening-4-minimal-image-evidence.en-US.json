@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-4-minimal-image-evidence",
+    "stem": "A distroless container has no shell, cat or grep, so kubectl exec cannot read /proc/1/status. How do you collect the Seccomp and CapEff lines?",
+    "options": [
+      {
+        "id": "logs",
+        "text": "Run kubectl logs with --previous to print the status of the process"
+      },
+      {
+        "id": "describe",
+        "text": "Run kubectl describe pod, which prints the container's kernel status"
+      },
+      {
+        "id": "apiserver",
+        "text": "Query /api/v1/nodes/<node>/proxy/status for the Pod's processes"
+      },
+      {
+        "id": "host-pid",
+        "text": "On the node, get the PID with crictl inspect and read /proc/<pid>/status"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "host-pid",
+    "correct_feedback": "crictl inspect <container-id> | jq .info.pid gives the host PID of the container's main process; /proc/<pid>/status on the node shows the same fields.",
+    "incorrect_feedback": "Logs contain only the application's output. describe shows the spec and events, not kernel state. The kubelet proxy has no endpoint that reports process status."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html"
+  ]
+}

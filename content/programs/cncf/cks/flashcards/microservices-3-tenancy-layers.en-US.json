@@ -1,0 +1,388 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-3",
+  "deck": "microservices-3-tenancy-layers",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Tenancy models and isolation layers",
+  "cards": [
+    {
+      "id": "tenant-definition",
+      "front": "In Kubernetes multi-tenancy, what is a tenant?",
+      "back": "A group of users and workloads that the platform treats as one unit of isolation and accounting, such as a team, a customer, or a customer's submitted code.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "two-patterns",
+      "front": "Which two multi-tenancy patterns does the Kubernetes multi-tenancy guide describe?",
+      "back": "Multiple teams of one organization sharing a cluster, and multiple customers of a SaaS vendor sharing a cluster.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "hard-soft",
+      "front": "Why are the labels hard and soft multi-tenancy not enough for a design document?",
+      "back": "They have no single definition. A reviewable design states which layers each tenant shares and which control enforces each separation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "deciding-question",
+      "front": "Which question about a tenant most decides whether shared-kernel isolation is acceptable?",
+      "back": "Whose code runs: reviewed code you control, or arbitrary code from outside. Untrusted code calls for dedicated nodes or a sandboxed runtime.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/",
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "ns-per-tenant-shares",
+      "front": "In the namespace-per-tenant model, which layers do tenants still share?",
+      "back": "The API server and etcd, all cluster-scoped objects, nodes and kernels (unless you add node or runtime isolation), the CNI network and cluster DNS.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "cluster-scoped-examples",
+      "front": "Name five cluster-scoped resources that a namespace boundary cannot divide between tenants.",
+      "back": "Any five of: Nodes, PersistentVolumes, StorageClasses, CustomResourceDefinitions, admission webhook configurations, ClusterRoles, RuntimeClasses, Namespaces.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "virtual-cp-components",
+      "front": "What does a virtual control plane per tenant typically consist of?",
+      "back": "A tenant API server, controller manager and datastore running inside a host cluster, plus a syncer that copies the tenant's Pods and Services to the host cluster.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "virtual-cp-limit",
+      "front": "Which isolation problem does a virtual control plane per tenant not solve?",
+      "back": "Data-plane isolation: the synced Pods still run on the host cluster's shared nodes and kernels, so node isolation or sandboxes are still needed.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "virtual-cp-fit",
+      "front": "When is a virtual control plane per tenant a good fit?",
+      "back": "When tenants need their own CRDs, webhooks or cluster-admin experience, and a dedicated cluster per tenant is too expensive.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "cluster-per-tenant-shared",
+      "front": "With a cluster per tenant, what is usually still shared?",
+      "back": "The people and systems above the clusters: fleet CI/CD, the identity provider, the cloud organization and the operators.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "fleet-unique",
+      "front": "Why should namespace names be unique across the fleet?",
+      "back": "So a tenant can move between shared and dedicated clusters without renaming, and multi-cluster tools can address namespaces unambiguously.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "rolebinding-clusterrole",
+      "front": "How do you give a tenant group the built-in edit rules in only its own namespace?",
+      "back": "Create a RoleBinding in that namespace whose roleRef is the ClusterRole edit. A ClusterRoleBinding would grant the rules in every namespace.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "edit-netpol",
+      "front": "Can a subject bound to the built-in edit or admin role delete NetworkPolicies in its namespace?",
+      "back": "Yes. Both include write access to networkpolicies, so a tenant with them can remove a platform default-deny policy.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "admin-quota",
+      "front": "Can the built-in admin role write ResourceQuotas or LimitRanges?",
+      "back": "No. admin and edit can read resourcequotas and limitranges but not write them, and they cannot write the Namespace object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "namespace-patch-risk",
+      "front": "Why must tenants not have patch on their own Namespace object?",
+      "back": "They could change pod-security.kubernetes.io/enforce labels or remove labels that admission policy bindings select on, disabling their guardrails.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "can-i-impersonate",
+      "front": "Which command checks whether alice in group blue-devs can get Secrets in tenant-amber?",
+      "back": "`kubectl auth can-i get secrets -n tenant-amber --as=alice --as-group=blue-devs`. Pass the group, because many bindings name groups.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "flat-network",
+      "front": "What can a Pod reach before any NetworkPolicy selects it?",
+      "back": "Every other Pod in every namespace: Kubernetes networking is flat by default.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "tenant-default-deny",
+      "front": "Which NetworkPolicy isolates all Pods in a namespace for both directions?",
+      "back": "One with `podSelector: {}` and `policyTypes: [\"Ingress\", \"Egress\"]` and no rules.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "podselector-own-ns",
+      "front": "In a NetworkPolicy peer, which namespace does a podSelector without namespaceSelector match?",
+      "back": "Only the NetworkPolicy's own namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "dns-allow",
+      "front": "After a default-deny egress policy, what must you allow for name resolution?",
+      "back": "Egress to the kube-dns Pods in kube-system (namespace and Pod selectors) on port 53 over both UDP and TCP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cross-ns-dns",
+      "front": "Does default-deny networking stop a tenant from resolving other tenants' Service names?",
+      "back": "No. DNS answers any name it knows; CoreDNS can be configured to restrict cross-namespace lookups if names are sensitive.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "quota-vs-limitrange",
+      "front": "What is the difference between ResourceQuota and LimitRange?",
+      "back": "ResourceQuota caps the aggregate consumption and object counts of a namespace; LimitRange sets defaults and per-object minimums and maximums for containers, Pods and PVCs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "quota-requires-values",
+      "front": "A quota tracks requests.cpu. What happens to a new Pod that does not set a CPU request?",
+      "back": "The API server rejects it, unless a LimitRange supplies a default request at admission.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "limitrange-defaults",
+      "front": "Which LimitRange fields fill in missing container requests and limits?",
+      "back": "`defaultRequest` for requests and `default` for limits, under a limit of `type: Container`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/"
+      ]
+    },
+    {
+      "id": "limitrange-enforced-on",
+      "front": "On which object does a LimitRange violation appear when a Deployment exceeds max?",
+      "back": "The ReplicaSet: its Pod creations are rejected and it records FailedCreate events. The Deployment itself is accepted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/limit-range/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+      ]
+    },
+    {
+      "id": "nodeport-quota",
+      "front": "Why set services.nodeports and services.loadbalancers to 0 in a tenant quota?",
+      "back": "Both expose workloads outside the Pod network: a NodePort opens a port on every node, and a LoadBalancer can create an external endpoint.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/policy/resource-quotas/"
+      ]
+    },
+    {
+      "id": "pod-pids-limit",
+      "front": "Which kubelet setting stops one Pod's fork bomb from exhausting the node's PIDs?",
+      "back": "`podPidsLimit` in the kubelet configuration, which sets `pids.max` on each Pod's cgroup.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "psa-labels",
+      "front": "Which namespace label makes Pod Security reject Pods that violate restricted?",
+      "back": "`pod-security.kubernetes.io/enforce: restricted`, usually with `enforce-version: latest`.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "psa-no-runtimeclass",
+      "front": "Can Pod Security Admission require a RuntimeClass or a node pool?",
+      "back": "No. It checks fields such as privilege, host namespaces, capabilities, volumes and seccomp, not runtimeClassName or placement. Use an admission policy for those.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/"
+      ]
+    },
+    {
+      "id": "baseline-hostpath",
+      "front": "Does Pod Security baseline allow hostPath volumes?",
+      "back": "No. Baseline forbids hostPath, host namespaces, privileged containers, host ports and added capabilities beyond a small list.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "taint-role",
+      "front": "In node isolation, which half keeps other tenants off the dedicated nodes?",
+      "back": "A taint on the nodes, such as `tenant=blue:NoSchedule`; Pods without a matching toleration are not scheduled there.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "selector-role",
+      "front": "In node isolation, which half keeps the tenant on its dedicated nodes?",
+      "back": "A nodeSelector or required node affinity on the tenant's Pods. A toleration alone only permits the nodes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+      ]
+    },
+    {
+      "id": "toleration-meaning",
+      "front": "Does a toleration attract a Pod to a tainted node?",
+      "back": "No. It only allows the Pod to be scheduled there; without a selector the Pod can still land on any untainted node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "noexecute",
+      "front": "Which taint effect also evicts running Pods that do not tolerate it?",
+      "back": "`NoExecute`. `NoSchedule` affects only new scheduling, and `PreferNoSchedule` is a soft preference.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+      ]
+    },
+    {
+      "id": "node-restriction-prefix",
+      "front": "Which node label prefix can kubelets not set or change under the NodeRestriction plugin?",
+      "back": "`node-restriction.kubernetes.io/`, reserved for administrators to label nodes for workload isolation.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "why-prefix",
+      "front": "Why label dedicated nodes with a prefix kubelets cannot write?",
+      "back": "Otherwise a compromised kubelet could label its node as a tenant's dedicated node and attract that tenant's Pods and Secrets.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "podnodeselector",
+      "front": "Which admission plugin forces a node selector from a namespace annotation, and which annotation?",
+      "back": "PodNodeSelector, with `scheduler.alpha.kubernetes.io/node-selector` on the Namespace. It is not enabled by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "podtolerationrestriction",
+      "front": "Which admission plugin restricts the tolerations Pods in a namespace may use?",
+      "back": "PodTolerationRestriction, with the namespace annotations `scheduler.alpha.kubernetes.io/defaultTolerations` and `scheduler.alpha.kubernetes.io/tolerationsWhitelist`. Not enabled by default.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "daemonsets-shared",
+      "front": "What still runs on a tenant's dedicated nodes and is shared with every tenant?",
+      "back": "Platform DaemonSets such as the CNI agent, CSI node plugins and log shippers. They are privileged cross-tenant software.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "node-compromise",
+      "front": "What does an attacker who escapes to a node gain in a multi-tenant cluster?",
+      "back": "The files and memory of every Pod on that node, including other tenants' Secrets and tokens, and the kubelet's credentials limited by the Node authorizer.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/",
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "linux-namespaces",
+      "front": "Which Linux namespace types do containers typically use?",
+      "back": "Mount, PID, network, UTS, IPC and cgroup; user namespaces when hostUsers is false. Time namespaces exist but runtimes rarely use them.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "ns-vs-cgroup",
+      "front": "What is the difference between a Linux namespace and a cgroup?",
+      "back": "A namespace changes what a process can see; a cgroup limits and accounts for how much CPU, memory, I/O and PIDs it can use.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html",
+        "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+      ]
+    },
+    {
+      "id": "ns-inode",
+      "front": "How do you tell whether two processes share a network namespace?",
+      "back": "Compare `readlink /proc/PID/ns/net` for both: they share it exactly when the bracketed inode numbers match.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+      ]
+    },
+    {
+      "id": "shared-kernel",
+      "front": "Why can a container with no capabilities and a seccomp profile still compromise its node?",
+      "back": "It still enters the shared host kernel through allowed system calls; a bug on one of those paths gives kernel privileges, which bypass every container control.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "cve-2019-5736",
+      "front": "What did CVE-2019-5736 allow?",
+      "back": "A malicious container could overwrite the host's runc binary and gain root on the node the next time runc ran.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/"
+      ]
+    },
+    {
+      "id": "side-channels",
+      "front": "Which isolation choice addresses CPU side-channel attacks between tenants?",
+      "back": "Not sharing the hardware: dedicated physical hosts. Containers, user namespaces, gVisor and VMs on one host share CPU caches.",
+      "references": [
+        "https://gvisor.dev/docs/architecture_guide/security/"
+      ]
+    }
+  ]
+}

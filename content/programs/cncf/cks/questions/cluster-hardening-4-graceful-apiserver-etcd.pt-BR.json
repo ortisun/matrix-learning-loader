@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-4-graceful-apiserver-etcd",
+    "stem": "Por que a tarefa de atualização do kubeadm sugere `killall -s SIGTERM kube-apiserver` e uma breve pausa antes de executar `kubeadm upgrade` em um nó de um plano de controle HA?",
+    "options": [
+      {
+        "id": "free",
+        "text": "Para que o kubelet libere a porta do servidor de API antes de o kubeadm gravar o novo manifesto do Pod estático"
+      },
+      {
+        "id": "certs",
+        "text": "Para que os novos certificados sejam carregados antes que o processo antigo possa usá-los"
+      },
+      {
+        "id": "lease",
+        "text": "Para que o nó perca o lease e receba cordon automaticamente para a atualização"
+      },
+      {
+        "id": "graceful",
+        "text": "Para que as requisições em andamento terminem e os clientes migrem antes de o etcd reiniciar"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "graceful",
+    "correct_feedback": "O Pod estático do kube-apiserver continua rodando em um nó drenado. Quando o kubeadm substitui o etcd, as requisições já enviadas a ele ficam travadas; um encerramento gracioso deixa que elas terminem e que os clientes se reconectem a outro servidor de API atrás do balanceador de carga.",
+    "incorrect_feedback": "O kubelet reinicia os Pods estáticos por conta própria, os certificados são lidos quando o novo processo inicia, e um servidor de API parado não aplica cordon ao próprio nó."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

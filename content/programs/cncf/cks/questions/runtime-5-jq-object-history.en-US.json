@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-5-jq-object-history",
+    "stem": "You must reconstruct the history of the Secret `db-credentials` in namespace payments: who touched it, how and with what result. Which filter fits?",
+    "options": [
+      {
+        "id": "uri",
+        "text": "select(.requestURI | contains(\"payments\") and contains(\"db-credentials\"))"
+      },
+      {
+        "id": "objref",
+        "text": "select(.objectRef.namespace==\"payments\" and .objectRef.name==\"db-credentials\" and .objectRef.resource==\"secrets\")"
+      },
+      {
+        "id": "ann",
+        "text": "select(.annotations[\"secrets.k8s.io/name\"]==\"db-credentials\" and .stage==\"ResponseComplete\")"
+      },
+      {
+        "id": "user",
+        "text": "select(.user.username==\"db-credentials\" and .impersonatedUser.username==\"payments\")"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "objref",
+    "correct_feedback": "objectRef identifies the target precisely by resource, namespace and name. Project user, verb, stage and responseStatus.code after selecting.",
+    "incorrect_feedback": "A URI substring also matches other resources or namespaces that use the same name, such as a ConfigMap called db-credentials in payments. There is no secrets.k8s.io/name annotation, and the Secret's name is not a user."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/"
+  ]
+}

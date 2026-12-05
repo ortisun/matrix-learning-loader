@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-4-istio-cert-lifetime",
+    "stem": "Where does an Istio sidecar's workload certificate come from, and what keeps it valid?",
+    "options": [
+      {
+        "id": "cert-manager",
+        "text": "cert-manager issues a Certificate for every Pod and renews it ninety days before expiry"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet signs a certificate with the cluster CA when the Pod starts and rotates it weekly"
+      },
+      {
+        "id": "secret",
+        "text": "istiod writes a TLS Secret per ServiceAccount that the sidecar mounts and reloads on change"
+      },
+      {
+        "id": "istiod-sds",
+        "text": "The Istio agent sends a CSR to istiod and serves the certificate to Envoy over SDS, renewing it before expiry"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "istiod-sds",
+    "correct_feedback": "The agent generates the private key and CSR, istiod's CA signs it, and Envoy fetches the certificate from the agent through SDS. The agent monitors expiry and rotates certificates, which are short-lived (24 hours by default).",
+    "incorrect_feedback": "Istio does not store workload keys in Secrets by default. cert-manager can be plugged in as Istio's CA through istio-csr, but it is not the default path. The kubelet does not sign mesh certificates."
+  },
+  "references": [
+    "https://istio.io/latest/docs/concepts/security/"
+  ]
+}

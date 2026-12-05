@@ -1,0 +1,425 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-4",
+  "deck": "microservices-4-cni-encryption",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Criptografia do tráfego dos Pods no CNI: WireGuard e IPsec do Cilium",
+  "cards": [
+    {
+      "id": "default-plaintext",
+      "front": "O tráfego entre Pods é criptografado por padrão no Kubernetes?",
+      "back": "Não. O modelo de rede só promete que os Pods se alcançam sem NAT. O tráfego continua em texto claro, a menos que a aplicação, uma malha de serviços ou o plugin CNI o criptografe.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/"
+      ]
+    },
+    {
+      "id": "checklist-mesh",
+      "front": "O que a lista de verificação de segurança do Kubernetes sugere quando o plugin CNI não tem criptografia em trânsito?",
+      "back": "Usar uma malha de serviços para criptografar o tráfego dentro do cluster; a lista observa que nem todo plugin CNI oferece criptografia em trânsito.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/security-checklist/"
+      ]
+    },
+    {
+      "id": "encapsulation-not-encryption",
+      "front": "Um overlay VXLAN protege o tráfego dos Pods contra alguém que captura no uplink do nó?",
+      "back": "Não. O VXLAN encapsula o pacote do Pod em UDP (porta 8472 no Cilium), mas não o criptografa; tcpdump -A mostra o payload interno.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "termination-points",
+      "front": "Por que \"o tráfego dos Pods está criptografado\" é uma alegação incompleta?",
+      "back": "Toda camada de criptografia tem dois pontos de terminação. A alegação precisa do salto que cobre (nó a nó, proxy a proxy ou processo a processo), da identidade que comprova e dos caminhos que exclui.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption/",
+        "https://istio.io/latest/docs/concepts/security/"
+      ]
+    },
+    {
+      "id": "node-root-limit",
+      "front": "Qual observador derrota todas as camadas de criptografia de transporte de um Pod em um nó?",
+      "back": "Root naquele nó: ele lê a memória dos processos, os namespaces de rede dos Pods e as chaves, então vê os dados antes da criptografia ou depois da descriptografia.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "cilium-types",
+      "front": "Quais tipos de criptografia transparente o Cilium 1.20 oferece?",
+      "back": "IPsec, WireGuard e ztunnel (beta). Todos são habilitados com encryption.enabled=true mais encryption.type.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption/"
+      ]
+    },
+    {
+      "id": "wg-helm",
+      "front": "Quais valores do Helm habilitam o WireGuard do Cilium?",
+      "back": "encryption.enabled=true e encryption.type=wireguard, por exemplo helm upgrade cilium cilium/cilium -n kube-system --reuse-values --set encryption.enabled=true --set encryption.type=wireguard.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-configmap",
+      "front": "Qual chave do cilium-config habilita o WireGuard em um cluster não gerenciado pelo Helm, e o que precisa vir depois?",
+      "back": "enable-wireguard: \"true\", seguido de um reinício de todos os agentes, por exemplo kubectl -n kube-system rollout restart ds/cilium.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "reuse-values",
+      "front": "Por que usar --reuse-values ao fazer helm upgrade do Cilium para ligar a criptografia?",
+      "back": "Sem ele, todo valor não passado na linha de comando volta ao padrão do chart, o que pode desfazer configurações anteriores, inclusive a própria criptografia em upgrades posteriores.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-port",
+      "front": "Qual porta precisa estar aberta entre todos os nós para o WireGuard do Cilium?",
+      "back": "UDP 51871.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-interface",
+      "front": "Qual é o nome da interface WireGuard do Cilium?",
+      "back": "cilium_wg0.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-pubkey",
+      "front": "Onde cada agente do Cilium publica a chave pública WireGuard?",
+      "back": "Na anotação network.cilium.io/wg-pub-key do próprio objeto CiliumNode. As chaves privadas ficam no nó.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-kernel",
+      "front": "Qual o requisito de kernel do WireGuard no Cilium?",
+      "back": "Suporte a WireGuard no kernel (embutido ou como módulo no Linux 5.6 e posteriores); kernels mais antigos precisam do módulo fora da árvore.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-peers",
+      "front": "Com WireGuard em um cluster de N nós, quantos pares cada agente deve informar?",
+      "back": "N - 1: um par para cada outro nó. Menos que isso significa que a chave de algum nó não se propagou ou que o nó está inalcançável na UDP 51871.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/",
+        "https://docs.cilium.io/en/stable/cmdref/cilium-dbg_encrypt_status/"
+      ]
+    },
+    {
+      "id": "encrypt-status",
+      "front": "Qual comando imprime o estado da criptografia a partir de um agente do Cilium?",
+      "back": "kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg encrypt status (acrescente -o json para uma saída legível por máquina).",
+      "references": [
+        "https://docs.cilium.io/en/stable/cmdref/cilium-dbg_encrypt_status/"
+      ]
+    },
+    {
+      "id": "encrypt-status-wg-output",
+      "front": "O que cilium-dbg encrypt status mostra com WireGuard?",
+      "back": "Encryption: Wireguard e, por interface: Interface: cilium_wg0, Public key e Number of peers.",
+      "references": [
+        "https://docs.cilium.io/en/stable/cmdref/cilium-dbg_encrypt_status/"
+      ]
+    },
+    {
+      "id": "cilium-cli-status",
+      "front": "Qual comando da CLI cilium resume a criptografia de todos os nós a partir da sua estação de trabalho?",
+      "back": "cilium encryption status, com --per-node-details para uma linha por nó.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-debuginfo",
+      "front": "Como inspecionar as chaves dos pares WireGuard e os IPs permitidos a partir de um agente?",
+      "back": "cilium-dbg debuginfo --output json | jq .encryption. A public-key de cada par deve corresponder à anotação do nó remoto, e allowed-ips deve listar os IPs dos Pods daquele nó.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg-tunnel-double",
+      "front": "Como o tráfego dos Pods é transportado com WireGuard no modo de roteamento em túnel do Cilium?",
+      "back": "Ele é encapsulado duas vezes: primeiro VXLAN ou Geneve, depois WireGuard.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "wg0-capture",
+      "front": "O que um tcpdump na cilium_wg0 mostra?",
+      "back": "Pacotes internos em texto claro: a cilium_wg0 é onde os dados entram no túnel no remetente e saem dele no destinatário. Capture no uplink físico para obter evidência de criptografia.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "uplink-evidence-wg",
+      "front": "Com o WireGuard cobrindo um fluxo entre nós, o que uma captura na eth0 do nó mostra?",
+      "back": "Apenas datagramas UDP entre os IPs dos nós na porta 51871; uma string marcadora enviada na requisição não aparece.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "same-node",
+      "front": "O WireGuard ou o IPsec do Cilium criptografa o tráfego entre dois Pods no mesmo nó?",
+      "back": "Não. Pacotes destinados ao mesmo nó de onde foram enviados não são criptografados, por projeto.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/",
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "host-traffic",
+      "front": "O tráfego de Pods hostNetwork é criptografado pelo WireGuard padrão do Cilium?",
+      "back": "Não. O tráfego do host é tráfego de nó; ele precisa da criptografia nó a nó, encryption.nodeEncryption=true, que é beta.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "cp-opt-out",
+      "front": "Quais nós ficam fora da criptografia nó a nó do WireGuard por padrão?",
+      "back": "Os nós com o rótulo node-role.kubernetes.io/control-plane. O seletor é definido por node-encryption-opt-out-labels.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "external-leg",
+      "front": "O Cilium criptografa o trecho de um cliente externo até um NodePort?",
+      "back": "Não. A criptografia se aplica entre os nós do cluster; o trecho do cliente até o nó nunca é criptografado pelo Cilium.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "lb-exceptions",
+      "front": "Cite um caso de balanceamento de carga que a página do WireGuard do Cilium lista como não criptografado.",
+      "back": "Tráfego norte-sul redirecionado por um nó intermediário para outro nó com aceleração XDP, ou com DSR fora do modo Geneve.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "clustermesh-wg",
+      "front": "Um Cluster Mesh pode misturar clusters com WireGuard e clusters sem criptografia?",
+      "back": "Não. Todos os clusters precisam habilitar o WireGuard, e a UDP 51871 precisa estar aberta entre eles.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "mtu-chaining",
+      "front": "Qual valor do Helm evita a fragmentação do WireGuard quando o Cilium está encadeado com outro CNI?",
+      "back": "cni.enableRouteMTUForCNIChaining=true.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "discovery-window",
+      "front": "Por que os primeiros pacotes para um Pod remoto recém-criado podem sair sem criptografia?",
+      "back": "Até o IP dele se propagar, o Cilium trata o destino como fora do cluster. O modo estrito de saída, ou uma política de saída que limite reserved:world, fecha essa lacuna.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption/"
+      ]
+    },
+    {
+      "id": "strict-egress",
+      "front": "Quais valores do Helm ativam o modo estrito de saída da criptografia do Cilium?",
+      "back": "encryption.strictMode.egress.enabled=true e encryption.strictMode.egress.cidr definido como o CIDR IPv4 dos Pods; allowRemoteNodeIdentities=true, a menos que haja roteamento direto com CIDRs que não se sobrepõem.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption/"
+      ]
+    },
+    {
+      "id": "strict-egress-ipv6",
+      "front": "O modo estrito de saída protege o tráfego IPv6 dos Pods?",
+      "back": "Não. O CIDR do modo estrito precisa ser IPv4; o tráfego IPv6 não é protegido e pode vazar.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption/"
+      ]
+    },
+    {
+      "id": "strict-ingress",
+      "front": "O que encryption.strictMode.ingress.enabled faz, e o que exige?",
+      "back": "Descarta o tráfego interno do cluster destinado a Pods locais que não chegou pelo túnel WireGuard. Exige WireGuard (não IPsec) e não tem suporte com encadeamento de CNI.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption/"
+      ]
+    },
+    {
+      "id": "ipsec-secret",
+      "front": "Nome, namespace e chave do Secret de IPsec do Cilium?",
+      "back": "Secret cilium-ipsec-keys no kube-system (o namespace do Cilium), com uma única chave de dados chamada keys.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-key-fields",
+      "front": "Quais são os campos de uma chave IPsec do Cilium como 3+ rfc4106(gcm(aes)) <hex> 128?",
+      "back": "ID da chave (1 a 15), algoritmo, chave pré-compartilhada em hexadecimal (20 bytes: chave de 128 bits mais salt de 4 bytes) e tamanho do ICV em bits.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-plus",
+      "front": "O que significa o + depois do ID da chave IPsec?",
+      "back": "Usar chaves por túnel derivadas do segredo. Chaves globais sem + são inseguras e estão obsoletas desde o Cilium 1.16.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-enable",
+      "front": "Quais valores do Helm habilitam o IPsec do Cilium depois que o Secret da chave existe?",
+      "back": "encryption.enabled=true e encryption.type=ipsec; opcionalmente encryption.ipsec.interface, quando o uplink não é a interface da rota padrão.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-create-key",
+      "front": "Qual comando da CLI cilium gera o Secret da chave IPsec?",
+      "back": "cilium encrypt create-key --auth-algo rfc4106-gcm-aes (encrypt é um alias de encryption).",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-status",
+      "front": "O que cilium-dbg encrypt status mostra com IPsec?",
+      "back": "Encryption: IPsec, Decryption interface(s), Keys in use, Max Seq. Number e Errors, além dos contadores de erro XFRM quando ocorrem erros.",
+      "references": [
+        "https://docs.cilium.io/en/stable/cmdref/cilium-dbg_encrypt_status/",
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-keys-count",
+      "front": "Quantas chaves IPsec em uso um agente deve informar?",
+      "back": "Duas por nó remoto e por família de IP, e até quatro durante uma rotação de chave.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-capture",
+      "front": "Como ver o IPsec do Cilium na rede?",
+      "back": "tcpdump -n -i eth0 esp com roteamento direto (cilium_vxlan com túnel); as linhas mostram ESP(spi=...,seq=...).",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/",
+        "https://www.rfc-editor.org/rfc/rfc4303"
+      ]
+    },
+    {
+      "id": "esp-protocol",
+      "front": "Qual número de protocolo IP o ESP usa, e o que continua visível em cada cabeçalho ESP?",
+      "back": "Protocolo 50. Ficam visíveis o SPI, que identifica a associação de segurança, e o número de sequência anti-replay; o payload é criptografado.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4303"
+      ]
+    },
+    {
+      "id": "ipsec-rotate",
+      "front": "Qual a regra de ouro ao rotacionar a chave IPsec do Cilium?",
+      "back": "Sempre gravar o próximo ID de chave (voltando de 15 para 1) e nunca rotacionar durante um upgrade ou downgrade do Cilium.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-rotation-duration",
+      "front": "Por quanto tempo as chaves IPsec antiga e nova coexistem após uma rotação, por padrão?",
+      "back": "encryption.ipsec.keyRotationDuration, 5 minutos por padrão; aumente-o se XfrmInNoStates subir depois das rotações.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "xfrm-proto-error",
+      "front": "Qual a causa típica de XfrmInStateProtoError em nós com IPsec do Cilium?",
+      "back": "Divergência de chave ou de anti-replay entre os nós, muitas vezes por uma rotação sem incrementar o ID da chave.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "xfrm-pol-block",
+      "front": "O que XfrmOutPolBlock significa em um nó com IPsec do Cilium?",
+      "back": "O Cilium descartou pacotes que, de outra forma, teriam saído do nó sem criptografia.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "ipsec-limits",
+      "front": "Cite limitações do IPsec do Cilium segundo a documentação.",
+      "back": "Não tem suporte quando encadeado sobre outros plugins CNI, e as políticas de host não são suportadas; a descriptografia fica limitada a um núcleo de CPU por túnel.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "wg-crypto",
+      "front": "Qual cifra e qual transporte o WireGuard usa?",
+      "back": "ChaCha20-Poly1305 sobre UDP, com chaves Curve25519 e um handshake baseado no Noise; não há negociação de cifra.",
+      "references": [
+        "https://www.wireguard.com/protocol/"
+      ]
+    },
+    {
+      "id": "wg-vs-ipsec-fips",
+      "front": "Qual tipo de criptografia do Cilium atende a uma exigência de criptografia validada pelo FIPS?",
+      "back": "IPsec com AES-GCM apoiado em um módulo criptográfico de kernel validado; a suíte fixa ChaCha20-Poly1305 do WireGuard não é aprovada pelo FIPS.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/",
+        "https://www.wireguard.com/protocol/"
+      ]
+    },
+    {
+      "id": "wg-node-identity",
+      "front": "Qual identidade o WireGuard do Cilium comprova?",
+      "back": "A do nó: cada nó tem um par de chaves. Ele não consegue dizer qual workload enviou um pacote, então não consegue autorizar chamadores.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    },
+    {
+      "id": "ipsec-key-rbac",
+      "front": "Por que restringir get no Secret cilium-ipsec-keys?",
+      "back": "As chaves por túnel são derivadas dele, então quem o lê consegue descriptografar o tráfego ESP capturado entre os nós. Faça a rotação após qualquer exposição.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-ipsec/"
+      ]
+    },
+    {
+      "id": "helm-check",
+      "front": "Quais dois comandos revelam como o Cilium foi instalado antes de mudar a criptografia?",
+      "back": "helm list -n kube-system e helm get values cilium -n kube-system.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/network/encryption-wireguard/"
+      ]
+    }
+  ]
+}

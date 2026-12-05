@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title desc">
+  <title id="title">Kernel checkpoints on one system call from a container</title>
+  <desc id="desc">A container process makes a system call into the shared node kernel. The call passes four checkpoints in order: the seccomp filter, which sees only the syscall number, architecture and raw argument values and can allow, log, return an error or kill; discretionary access control and Linux capabilities, which compare the process UID, GID and effective capability set with the object; the AppArmor profile, which applies path, capability, network and mount rules; and finally the kernel object itself. Beside each checkpoint is the evidence that proves it is active: the Seccomp line in the process status file and audit records of type 1326, the CapEff line decoded with capsh, the profile name and mode in /proc/1/attr/current and apparmor DENIED records of type 1400. A footer notes that no_new_privs blocks privilege gain on exec and that Pod sysctls tune only namespaced kernel parameters.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="28" font-weight="700" font-size="16">Checkpoint in the kernel</text>
+    <text x="600" y="28" font-weight="700" font-size="16">Evidence that it is active</text>
+
+    <rect x="20" y="44" width="540" height="56" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="68" font-weight="700">Container process (for example UID 10001)</text>
+    <text x="40" y="88" font-size="13" fill="#6b7280">calls mkdir, openat, unshare, mount, socket ... via the syscall interface</text>
+
+    <path d="M290 102 L290 128" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="10" y="132" width="560" height="384" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="30" y="152" font-size="13" fill="#6b7280">Linux kernel of the node, shared by every container scheduled there</text>
+
+    <rect x="20" y="162" width="540" height="72" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="186" font-weight="700">1 seccomp filter (syscall entry)</text>
+    <text x="40" y="206" font-size="13">sees syscall number, architecture and raw argument values only</text>
+    <text x="40" y="224" font-size="13" fill="#c2410c">ALLOW · LOG · ERRNO (EPERM by default) · TRAP · KILL_PROCESS</text>
+
+    <path d="M290 236 L290 254" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="258" width="540" height="72" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="282" font-weight="700">2 Permissions and Linux capabilities</text>
+    <text x="40" y="302" font-size="13">UID, GID and file mode; privileged operations need a CAP_* bit</text>
+    <text x="40" y="320" font-size="13" fill="#c2410c">missing capability or permission: EPERM or EACCES</text>
+
+    <path d="M290 332 L290 350" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="354" width="540" height="72" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="378" font-weight="700">3 AppArmor profile (LSM hooks)</text>
+    <text x="40" y="398" font-size="13">rules on file paths, capabilities, network and mounts</text>
+    <text x="40" y="416" font-size="13" fill="#c2410c">enforce mode blocks · complain mode only logs</text>
+
+    <path d="M290 428 L290 446" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="450" width="540" height="56" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2.5"/>
+    <text x="40" y="474" font-weight="700">4 Kernel object</text>
+    <text x="40" y="494" font-size="13">file, socket, namespace, module, keyring, clock ...</text>
+
+    <rect x="590" y="162" width="290" height="72" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="606" y="186" font-size="13">grep Seccomp /proc/1/status</text>
+    <text x="606" y="206" font-size="13">Seccomp: 2 means filter mode</text>
+    <text x="606" y="224" font-size="13" fill="#6b7280">audit record type=1326</text>
+
+    <rect x="590" y="258" width="290" height="72" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="606" y="282" font-size="13">grep Cap /proc/1/status</text>
+    <text x="606" y="302" font-size="13">capsh --decode=&lt;CapEff&gt;</text>
+    <text x="606" y="320" font-size="13" fill="#6b7280">drop ALL gives 0000000000000000</text>
+
+    <rect x="590" y="354" width="290" height="72" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="606" y="378" font-size="13">cat /proc/1/attr/current</text>
+    <text x="606" y="398" font-size="13">profile-name (enforce)</text>
+    <text x="606" y="416" font-size="13" fill="#6b7280">apparmor="DENIED" type=1400</text>
+
+    <path d="M562 198 L586 198" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <path d="M562 294 L586 294" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <path d="M562 390 L586 390" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="20" y="530" width="860" height="56" rx="10" fill="none" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="40" y="553" font-size="13">no_new_privs (allowPrivilegeEscalation: false): exec cannot gain privileges from setuid bits or file capabilities</text>
+    <text x="40" y="573" font-size="13">Pod sysctls change only namespaced kernel parameters; privileged: true discards seccomp and AppArmor</text>
+  </g>
+</svg>

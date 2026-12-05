@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-runasgroup-default",
+    "stem": "A Pod sets `runAsUser: 10001` but no `runAsGroup`. `id` in the container prints `uid=10001 gid=0(root)`. Why is that worth fixing?",
+    "options": [
+      {
+        "id": "root",
+        "text": "A primary GID of 0 makes the process root and grants it all capabilities"
+      },
+      {
+        "id": "zero",
+        "text": "Group 0 often owns files in images, so the process gets group access to them"
+      },
+      {
+        "id": "psa",
+        "text": "Pod Security Admission Restricted always forbids a primary group of 0"
+      },
+      {
+        "id": "cosmetic",
+        "text": "It is cosmetic, because group IDs are not used in permission checks"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "zero",
+    "correct_feedback": "Many images make files and directories group-owned by 0 and group-writable. With GID 0, the process passes those group checks. Setting runAsGroup gives the process a primary group of your choice.",
+    "incorrect_feedback": "Root privileges come from UID 0 and capabilities, not GID 0. The Restricted standard checks runAsNonRoot and runAsUser, not runAsGroup. Group IDs are part of every permission check."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

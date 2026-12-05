@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "system-hardening-2-cloud-init-nopasswd",
+    "stem": "A new node from a cloud image has `/etc/sudoers.d/90-cloud-init-users` containing `ubuntu ALL=(ALL) NOPASSWD:ALL`. What does this mean for the node's threat model?",
+    "options": [
+      {
+        "id": "root-key",
+        "text": "Anyone with the ubuntu SSH key is root at once, with no second factor"
+      },
+      {
+        "id": "ok",
+        "text": "Nothing new, because the ubuntu account cannot log in until a password is set"
+      },
+      {
+        "id": "ignored",
+        "text": "Nothing, because sudo ignores files whose names begin with a digit"
+      },
+      {
+        "id": "logged",
+        "text": "Only an audit gap, because NOPASSWD commands are not written to the logs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "root-key",
+    "correct_feedback": "The cloud user logs in with the key from instance metadata, and the rule gives it every command as root without a password. A stolen key, or a compromise of any process running as ubuntu, is root on the node. Production nodes replace it with named accounts and narrow rules.",
+    "incorrect_feedback": "Key logins do not need a password. Leading digits are normal in sudoers.d names; only names with a dot or ending in ~ are skipped. NOPASSWD affects authentication, not logging."
+  },
+  "references": [
+    "https://www.sudo.ws/docs/man/sudoers.man/",
+    "https://man.openbsd.org/sshd_config"
+  ]
+}

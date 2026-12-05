@@ -1,0 +1,458 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "system-hardening-1",
+  "deck": "system-hardening-1-host-inventory",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Inventariar a superfície do host de um nó",
+  "cards": [
+    {
+      "id": "attack-surface",
+      "front": "O que é a superfície de ataque de um host?",
+      "back": "A soma dos pontos em que um atacante pode tentar entrar em um sistema, extrair dados dele ou ganhar mais privilégios depois de entrar. Em um nó, a maior parte dela vem do sistema operacional do host, não do Kubernetes.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "four-harms",
+      "front": "Cite as quatro formas pelas quais software desnecessário no host aumenta o risco.",
+      "back": "Mais código vulnerável para corrigir, mais pontos de entrada pela rede, mais ferramentas para um atacante depois de um comprometimento (living off the land) e mais caminhos até o root, como binários setuid e módulos carregáveis.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf",
+        "https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/"
+      ]
+    },
+    {
+      "id": "node-components",
+      "front": "Quais componentes todo nó de trabalho do Kubernetes executa para cumprir sua função principal?",
+      "back": "O kubelet, um runtime de contêiner que implementa a CRI e, em geral, o kube-proxy ou um plugin de rede que o substitui. Todo o resto precisa de um responsável e de um motivo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/overview/components/"
+      ]
+    },
+    {
+      "id": "live-off-land",
+      "front": "O que significa living off the land para um atacante em um nó?",
+      "back": "Usar binários que já estão instalados, como tcpdump, nc, nmap, gcc ou curl, em vez de baixar ferramentas, o que chama atenção e pode ser bloqueado por controles de egress.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "host-vs-image",
+      "front": "Por que uma análise limpa de imagem de contêiner não diz nada sobre os pacotes do host do nó?",
+      "back": "Scanners de imagem leem camadas de imagem. O banco de pacotes, as unidades, os processos e os sockets do host são um inventário separado, com controles separados.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "dpkg-l",
+      "front": "Qual comando lista todos os pacotes que o dpkg conhece, com seu estado?",
+      "back": "`dpkg -l`. Linhas que começam com `ii` são pacotes instalados; outros pares de estado, como `rc`, descrevem pacotes removidos ou quebrados.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html"
+      ]
+    },
+    {
+      "id": "dpkg-rc",
+      "front": "Na saída de `dpkg -l`, o que significa `rc`?",
+      "back": "Ação desejada remove, status atual config-files: o pacote foi removido, mas seus arquivos de configuração permanecem. `apt purge PKG` os remove.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html"
+      ]
+    },
+    {
+      "id": "dpkg-hold",
+      "front": "Na saída de `dpkg -l`, o que significa um `h` na primeira coluna?",
+      "back": "O pacote está em hold (definido com `apt-mark hold`), então o apt não o atualiza nem o remove automaticamente. O guia de instalação do kubeadm aplica hold a kubelet, kubeadm e kubectl.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html",
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "dpkg-search",
+      "front": "Qual comando do Debian mostra qual pacote é dono de um arquivo como `/usr/bin/nc`?",
+      "back": "`dpkg -S /usr/bin/nc`. Se nenhum pacote for dono dele, o dpkg-query informa `no path found matching pattern`.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html"
+      ]
+    },
+    {
+      "id": "dpkg-listfiles",
+      "front": "Qual comando do Debian lista os arquivos que um pacote instalou?",
+      "back": "`dpkg -L PACKAGE`.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html"
+      ]
+    },
+    {
+      "id": "dpkg-status",
+      "front": "Qual comando do Debian mostra o status, a versão e as dependências de um pacote?",
+      "back": "`dpkg -s PACKAGE`.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html"
+      ]
+    },
+    {
+      "id": "apt-showmanual",
+      "front": "Como listar os pacotes que alguém instalou explicitamente em um nó Debian, e não como dependências?",
+      "back": "`apt-mark showmanual`.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apt/apt-mark.8.en.html"
+      ]
+    },
+    {
+      "id": "rdepends",
+      "front": "No Debian, como ver quais pacotes instalados dependem de um pacote antes de removê-lo?",
+      "back": "`apt-cache rdepends --installed PACKAGE`. Em sistemas da família RHEL: `dnf repoquery --installed --whatrequires PACKAGE`.",
+      "references": [
+        "https://manpages.debian.org/bookworm/apt/apt-cache.8.en.html",
+        "https://dnf.readthedocs.io/en/latest/command_ref.html"
+      ]
+    },
+    {
+      "id": "rpm-qa",
+      "front": "Qual comando do RPM lista todos os pacotes instalados?",
+      "back": "`rpm -qa` (ou `dnf list installed`).",
+      "references": [
+        "https://rpm.org/docs/latest/man/rpm.8"
+      ]
+    },
+    {
+      "id": "rpm-qf",
+      "front": "Qual comando do RPM informa o pacote dono de um arquivo?",
+      "back": "`rpm -qf /path/to/file`.",
+      "references": [
+        "https://rpm.org/docs/latest/man/rpm.8"
+      ]
+    },
+    {
+      "id": "rpm-ql",
+      "front": "Qual comando do RPM lista os arquivos de um pacote instalado?",
+      "back": "`rpm -ql PACKAGE`.",
+      "references": [
+        "https://rpm.org/docs/latest/man/rpm.8"
+      ]
+    },
+    {
+      "id": "verify-files",
+      "front": "Como verificar se os arquivos instalados de um pacote foram modificados?",
+      "back": "`dpkg --verify PACKAGE` no Debian, `rpm -V PACKAGE` em sistemas da família RHEL. Os dois comparam os arquivos com as somas de verificação do banco de pacotes.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg.1.en.html",
+        "https://rpm.org/docs/latest/man/rpm.8"
+      ]
+    },
+    {
+      "id": "unowned-file",
+      "front": "O que significa quando `dpkg -S` ou `rpm -qf` não encontra dono para um binário em execução?",
+      "back": "O arquivo não foi instalado pelo gerenciador de pacotes: é uma cópia manual, um instalador, a gestão de configuração ou um atacante. Isso não prova comprometimento nem segurança; encontre o dono de outra forma.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html"
+      ]
+    },
+    {
+      "id": "db-blind-spot",
+      "front": "Cite três tipos de software que um inventário de pacotes não enxerga.",
+      "back": "Binários copiados para `/usr/local/bin` ou `/opt`, ferramentas instaladas com `curl | bash` ou pip, e binários estáticos deixados por um atacante.",
+      "references": [
+        "https://manpages.debian.org/bookworm/dpkg/dpkg-query.1.en.html"
+      ]
+    },
+    {
+      "id": "running-services",
+      "front": "Qual comando lista os serviços em execução agora?",
+      "back": "`systemctl list-units --type=service --state=running`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "enabled-services",
+      "front": "Qual comando lista os serviços que iniciam no boot?",
+      "back": "`systemctl list-unit-files --type=service --state=enabled`. Ele mostra o estado do arquivo de unidade, que decide o comportamento no boot.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "list-sockets",
+      "front": "Qual comando mostra os endereços em escuta mantidos por unidades socket do systemd e os serviços que elas ativam?",
+      "back": "`systemctl list-sockets` (acrescente `--all` para incluir sockets inativos). Leia a coluna ACTIVATES.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "list-timers",
+      "front": "Qual comando mostra ativações agendadas que poderiam reiniciar um serviço desabilitado?",
+      "back": "`systemctl list-timers --all`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html",
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html"
+      ]
+    },
+    {
+      "id": "unit-two-states",
+      "front": "Quais dois estados independentes toda unidade do systemd tem?",
+      "back": "O estado do arquivo de unidade (enabled, disabled, static, masked), que decide o comportamento no boot, e o estado em tempo de execução (active, inactive, failed), que descreve o agora.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "static-unit",
+      "front": "O que significa `static` na saída de `systemctl is-enabled`?",
+      "back": "A unidade não tem seção [Install], então não pode ser habilitada nem desabilitada; ela ainda executa quando um socket, um temporizador ou outra unidade a puxa.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "socket-activation",
+      "front": "Como um serviço pode estar inativo enquanto sua porta aceita conexões?",
+      "back": "Uma unidade `.socket` deixa o systemd fazer o bind da porta e iniciar o serviço na primeira conexão. `ss -p` mostra o listener pertencente ao systemd, PID 1.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html"
+      ]
+    },
+    {
+      "id": "status-pid",
+      "front": "Como descobrir a qual unidade do systemd um PID pertence?",
+      "back": "`systemctl status PID`. Ele mostra a unidade cujo control group contém o processo.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "systemctl-cat",
+      "front": "Qual comando mostra um arquivo de unidade e seus drop-ins como o systemd os vê?",
+      "back": "`systemctl cat UNIT`.",
+      "references": [
+        "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+      ]
+    },
+    {
+      "id": "ss-tulpn",
+      "front": "O que faz cada flag de `ss -tulpn`?",
+      "back": "`-t` TCP, `-u` UDP, `-l` apenas sockets em escuta, `-p` o processo dono, `-n` endereços e portas numéricos, sem resolução de nomes.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ss-root",
+      "front": "Por que `ss -p` deve rodar como root?",
+      "back": "O ss encontra os donos dos sockets por meio de `/proc/PID/fd`; sem root, ele não consegue ler processos de outros usuários e deixa a coluna Process vazia.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html",
+        "https://man7.org/linux/man-pages/man5/proc.5.html"
+      ]
+    },
+    {
+      "id": "ss-process-format",
+      "front": "O que `users:((\"python3\",pid=2317,fd=3))` na saída do ss informa?",
+      "back": "O socket pertence a um processo chamado python3, com PID 2317, por meio do descritor de arquivo 3.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "bind-any",
+      "front": "O que significa um listener em `0.0.0.0:PORT` ou `*:PORT`?",
+      "back": "Ele aceita conexões em todos os endereços do namespace de rede do host, então qualquer coisa que tenha rota até o nó consegue alcançá-lo.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/ip.7.html"
+      ]
+    },
+    {
+      "id": "bind-loopback",
+      "front": "Quem consegue alcançar um listener em `127.0.0.1:PORT` em um nó?",
+      "back": "Somente processos no próprio namespace de rede do nó, incluindo Pods com hostNetwork. Pods com namespace de rede próprio têm seu próprio loopback.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/ip.7.html",
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "udp-unconn",
+      "front": "Por que servidores UDP aparecem como `UNCONN` em vez de `LISTEN` no ss?",
+      "back": "O UDP não tem estado de escuta; um socket UDP não conectado e associado a uma porta recebe datagramas de qualquer par, o que faz dele um listener.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "ss-port-grep",
+      "front": "Como filtrar com grep a saída do ss pela porta 80 sem casar com 8080?",
+      "back": "Acrescente um espaço no final: `grep ':80 '`, ou use o filtro do próprio ss, `ss -tlnp 'sport = :80'`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "id": "lsof-listen",
+      "front": "Qual comando lsof lista listeners TCP com portas e endereços numéricos?",
+      "back": "`lsof -iTCP -sTCP:LISTEN -P -n`. `-P` mantém os números de porta, `-n` pula as consultas de DNS.",
+      "references": [
+        "https://manpages.debian.org/bookworm/lsof/lsof.8.en.html"
+      ]
+    },
+    {
+      "id": "lsof-port",
+      "front": "Qual comando lsof mostra todos os processos que usam a porta 8888?",
+      "back": "`lsof -i :8888 -P -n`.",
+      "references": [
+        "https://manpages.debian.org/bookworm/lsof/lsof.8.en.html"
+      ]
+    },
+    {
+      "id": "fuser",
+      "front": "Como o fuser pode mostrar quais PIDs usam a porta TCP 8888?",
+      "back": "`fuser -v 8888/tcp` (do psmisc).",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/fuser.1.html"
+      ]
+    },
+    {
+      "id": "proc-exe",
+      "front": "Como encontrar o executável que um processo realmente roda, independentemente do nome dele?",
+      "back": "`readlink -f /proc/PID/exe`. O nome do processo em `/proc/PID/comm` pode ser alterado pelo próprio processo.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc.5.html"
+      ]
+    },
+    {
+      "id": "proc-cgroup",
+      "front": "O que `cat /proc/PID/cgroup` informa sobre um processo?",
+      "back": "O caminho do seu control group, que nomeia a unidade do systemd que o iniciou ou, sob kubepods ou a slice do runtime, o contêiner ao qual ele pertence.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/cgroups.7.html"
+      ]
+    },
+    {
+      "id": "pod-sockets-hidden",
+      "front": "Por que o listener de um Pod não aparece no `ss` do nó dele?",
+      "back": "O Pod tem seu próprio namespace de rede, e o ss mostra apenas o namespace em que executa. O listener de um Pod com hostNetwork aparece.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/network_namespaces.7.html"
+      ]
+    },
+    {
+      "id": "nodeport-sockets",
+      "front": "Por que NodePorts e hostPorts muitas vezes não aparecem na saída do `ss` de um nó?",
+      "back": "O kube-proxy e o plugin CNI portmap os implementam com regras de iptables ou nftables que reescrevem pacotes, e não com sockets em escuta.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "port-10250",
+      "front": "O que escuta na porta TCP 10250 de todo nó?",
+      "back": "A API do kubelet, usada pelo servidor de API para logs, exec, attach e port-forward. Proteja-a com autenticação e autorização; não a feche.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-10248",
+      "front": "O que escuta em 127.0.0.1:10248 em um nó?",
+      "back": "O endpoint de saúde do kubelet (healthz), associado ao loopback.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-kube-proxy",
+      "front": "Quais portas o kube-proxy abre por padrão?",
+      "back": "Métricas em 127.0.0.1:10249 e seu health check em 10256.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "port-control-plane",
+      "front": "Quais portas TCP são esperadas apenas nos nós do plano de controle?",
+      "back": "6443 (kube-apiserver), 2379 e 2380 (etcd), 10257 (kube-controller-manager) e 10259 (kube-scheduler).",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "containerd-stream",
+      "front": "Por que o containerd pode escutar em uma porta aleatória do loopback?",
+      "back": "Por padrão, seu servidor de streaming da CRI atende sessões de exec, attach e port-forward em 127.0.0.1, em uma porta escolhida dinamicamente.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cri/"
+      ]
+    },
+    {
+      "id": "runtime-socket",
+      "front": "Por que `/run/containerd/containerd.sock` é tão sensível?",
+      "back": "Qualquer coisa que consiga escrever nele pode pedir ao runtime que crie contêineres, inclusive privilegiados e com montagens do host, o que equivale a root no nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/architecture/cri/"
+      ]
+    },
+    {
+      "id": "find-suid",
+      "front": "Qual comando encontra arquivos setuid no sistema de arquivos raiz?",
+      "back": "`find / -xdev -type f -perm -4000 2>/dev/null`. Use `-perm -2000` para setgid e `-perm /6000` para qualquer um dos dois.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/find.1.html"
+      ]
+    },
+    {
+      "id": "perm-dash-slash",
+      "front": "No find, qual é a diferença entre `-perm -6000` e `-perm /6000`?",
+      "back": "`-perm -6000` exige todos os bits (setuid e setgid); `-perm /6000` casa se qualquer um deles estiver ativo.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/find.1.html"
+      ]
+    },
+    {
+      "id": "find-xdev",
+      "front": "Por que usar `-xdev` ao procurar arquivos setuid?",
+      "back": "Ele mantém o find em um único sistema de arquivos, para que não percorra `/proc`, `/sys` ou montagens de rede; repita a busca em cada sistema de arquivos separado que importa.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/find.1.html"
+      ]
+    },
+    {
+      "id": "capital-s-mode",
+      "front": "O que significa um `S` maiúsculo em `-rwSr--r--`?",
+      "back": "O bit setuid está ativo, mas o dono não tem permissão de execução, o que geralmente indica um chmod descuidado.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/chmod.1.html"
+      ]
+    },
+    {
+      "id": "getcap",
+      "front": "Como encontrar arquivos com file capabilities?",
+      "back": "`getcap -r / 2>/dev/null`. Remova as desnecessárias com `setcap -r FILE`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+      ]
+    },
+    {
+      "id": "lsmod",
+      "front": "Qual comando mostra os módulos de kernel carregados e de onde ele os lê?",
+      "back": "`lsmod`, que formata `/proc/modules`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/lsmod.8.html"
+      ]
+    },
+    {
+      "id": "modinfo",
+      "front": "Qual comando mostra o arquivo, a descrição, as dependências e os aliases de um módulo?",
+      "back": "`modinfo MODULE`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man8/modprobe.8.html"
+      ]
+    }
+  ]
+}
