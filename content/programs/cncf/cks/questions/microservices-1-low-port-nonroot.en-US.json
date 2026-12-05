@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-low-port-nonroot",
+    "stem": "An application listens on port 80 inside the container and must now run under Restricted as UID 10001. Which change is the most reliable?",
+    "options": [
+      {
+        "id": "add-net-admin",
+        "text": "Add NET_ADMIN, which Restricted allows for port binding when ALL is dropped"
+      },
+      {
+        "id": "high-port",
+        "text": "Listen on 8080 and expose it through a Service with port 80 and targetPort 8080"
+      },
+      {
+        "id": "privileged-false",
+        "text": "Set privileged: false explicitly, which lets non-root users bind ports below 1024"
+      },
+      {
+        "id": "hostport-80",
+        "text": "Declare hostPort: 80 so the node binds the port and forwards traffic to the Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "high-port",
+    "correct_feedback": "A non-root process cannot bind ports below 1024 by default. Moving the listener above 1024 removes the need for any capability, and the Service keeps port 80 for clients. Adding NET_BIND_SERVICE is permitted but not always usable by a non-root process.",
+    "incorrect_feedback": "Restricted forbids adding NET_ADMIN. privileged: false is the default and grants nothing. Any non-zero hostPort violates Baseline."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+  ]
+}

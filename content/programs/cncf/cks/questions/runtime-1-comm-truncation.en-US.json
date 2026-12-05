@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-comm-truncation",
+    "stem": "A custom rule uses proc.name = update-alternatives and never fires, even though the program runs in a test container. What is the cause?",
+    "options": [
+      {
+        "id": "quotes",
+        "text": "Values containing a hyphen must be quoted, or the parser splits the word into two tokens"
+      },
+      {
+        "id": "parent",
+        "text": "proc.name is filled from the parent process at exec time, so it shows the shell that ran it"
+      },
+      {
+        "id": "truncated",
+        "text": "proc.name is the kernel comm value, limited to 15 visible characters"
+      },
+      {
+        "id": "exepath",
+        "text": "proc.name holds the full executable path, so the value must be /usr/bin/update-alternatives"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "truncated",
+    "correct_feedback": "proc.name comes from task->comm, a 16-byte buffer including the terminator, so the name appears as update-alternat. The stock package_mgmt_binaries list contains update-alternat for that reason. proc.exepath has the full path if you need it.",
+    "incorrect_feedback": "proc.exepath, not proc.name, holds the path. Hyphens do not need quotes in a value. proc.name describes the process that made the event; proc.pname is the parent's name."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html"
+  ]
+}

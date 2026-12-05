@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-daemonset-pod-choice",
+    "stem": "Falco runs as a DaemonSet with three replicas. A suspicious Pod runs on node-b. Which command reads the relevant alerts?",
+    "options": [
+      {
+        "id": "leader",
+        "text": "kubectl -n falco logs on the leader Pod named in the falco-leader Lease object"
+      },
+      {
+        "id": "deploy",
+        "text": "kubectl -n falco logs deploy/falco, which aggregates the output of every Falco replica"
+      },
+      {
+        "id": "same-node",
+        "text": "kubectl -n falco logs on the Falco Pod whose spec.nodeName is node-b, found with get pods -o wide"
+      },
+      {
+        "id": "any",
+        "text": "kubectl -n falco logs on any Falco Pod, because the DaemonSet replicas share one alert stream"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "same-node",
+    "correct_feedback": "Each Falco replica watches its own node's kernel and reports only that node's events. Find the replica on node-b with kubectl -n falco get pods -o wide and read its logs, or use a central destination such as Falcosidekick.",
+    "incorrect_feedback": "Replicas do not share or replicate alerts. A DaemonSet is not a Deployment, and Falco has no leader election for alerts."
+  },
+  "references": [
+    "https://falco.org/docs/setup/kubernetes/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "microservices-1-apiserver-down-after-edit",
+    "stem": "Em um plano de controle kubeadm, você adiciona --admission-control-config-file=/etc/kubernetes/psa/config.yaml ao kube-apiserver.yaml. O arquivo existe no nó, mas o servidor de API nunca volta. Qual é o erro mais provável?",
+    "options": [
+      {
+        "id": "no-restart",
+        "text": "O kubelet não foi reiniciado, então ainda executa o Pod antigo do servidor de API"
+      },
+      {
+        "id": "no-mount",
+        "text": "O Pod estático não tem volume hostPath nem volumeMount para esse diretório"
+      },
+      {
+        "id": "needs-reboot",
+        "text": "Mudanças na configuração de admissão só valem depois de reiniciar o nó"
+      },
+      {
+        "id": "needs-apply",
+        "text": "O manifesto precisa ser aplicado com kubectl apply -f depois da edição"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-mount",
+    "correct_feedback": "O kube-apiserver executa em um contêiner, então um caminho do host fica invisível para ele, a menos que o Pod estático o monte. Adicione um volume hostPath e um volumeMount para o diretório e depois confira com crictl ps e crictl logs.",
+    "incorrect_feedback": "O kubelet observa o diretório de manifestos e recria o Pod estático sozinho. Não é preciso reiniciar o nó. Pods estáticos são lidos do disco pelo kubelet, não aplicados pela API."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-admission-controller/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

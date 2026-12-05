@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-token-read-rule",
+    "stem": "Você quer saber quando qualquer processo que não seja o shop-operator lê o token projetado da ServiceAccount no namespace shop. Por que a regra da lição usa pmatch com os dois prefixos, /var/run/secrets/... e /run/secrets/...?",
+    "options": [
+      {
+        "id": "paths",
+        "text": "O mesmo arquivo pode ser alcançado por dois caminhos, porque /var/run costuma ser um link simbólico para /run"
+      },
+      {
+        "id": "versions",
+        "text": "O Kubernetes 1.37 moveu a montagem do token de /var/run/secrets para /run/secrets em Pods novos"
+      },
+      {
+        "id": "pmatch",
+        "text": "pmatch só aceita dois prefixos, então os dois caminhos precisam ser listados para o operador compilar"
+      },
+      {
+        "id": "mounts",
+        "text": "O kubelet monta o token duas vezes, uma para o runtime de contêiner e outra para a aplicação"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "paths",
+    "correct_feedback": "fd.name reflete o caminho que o processo usou, e muitas imagens fazem de /var/run um link simbólico para /run, então um atacante pode abrir o token por qualquer um dos caminhos. Teste com a imagem real e mantenha automountServiceAccountToken: false nos Pods que não precisam da API.",
+    "incorrect_feedback": "O kubelet monta o token uma vez, em /var/run/secrets/kubernetes.io/serviceaccount. A localização dele não mudou. pmatch aceita qualquer número de prefixos."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://kubernetes.io/docs/concepts/security/service-accounts/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-dry-run-server-vs-client",
+    "stem": "Before enforcing restricted on namespace orders, you want to learn which running Pods would violate it without changing anything. Which command gives that answer?",
+    "options": [
+      {
+        "id": "client",
+        "text": "kubectl label --dry-run=client --overwrite ns orders pod-security.kubernetes.io/enforce=restricted"
+      },
+      {
+        "id": "server",
+        "text": "kubectl label --dry-run=server --overwrite ns orders pod-security.kubernetes.io/enforce=restricted"
+      },
+      {
+        "id": "audit",
+        "text": "kubectl label --overwrite ns orders pod-security.kubernetes.io/audit=restricted, then read kubectl get events"
+      },
+      {
+        "id": "auth",
+        "text": "kubectl auth can-i create pods -n orders --as=system:serviceaccount:orders:default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "server",
+    "correct_feedback": "With --dry-run=server the API server runs the label update through admission, so PSA evaluates the running Pods against the new enforce level and returns warnings, but nothing is saved.",
+    "incorrect_feedback": "--dry-run=client never contacts the API server. An audit label writes annotations into the audit log for future requests, not events about existing Pods. auth can-i checks RBAC only."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_label/"
+  ]
+}

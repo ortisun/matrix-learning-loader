@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-checkpoint-api",
+    "stem": "Antes de parar um contêiner comprometido, quem responde ao incidente quer uma cópia do estado dos processos e da memória para a perícia. Qual recurso do Kubernetes oferece isso, e com qual ressalva?",
+    "options": [
+      {
+        "id": "debug",
+        "text": "kubectl debug com --copy-to, que clona o Pod em execução, inclusive a memória dos processos"
+      },
+      {
+        "id": "logs",
+        "text": "kubectl logs --previous, que despeja na saída padrão a memória da instância anterior do contêiner"
+      },
+      {
+        "id": "checkpoint",
+        "text": "A API de checkpoint do kubelet, beta desde a v1.30, se o runtime suportar; o arquivo guarda segredos"
+      },
+      {
+        "id": "cp",
+        "text": "kubectl cp de /proc/1/mem no contêiner, que transmite a memória pelo servidor de API"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "checkpoint",
+    "correct_feedback": "POST /checkpoint/{namespace}/{pod}/{container} no kubelet pede ao runtime CRI que grave um arquivo de checkpoint em /var/lib/kubelet/checkpoints. Exige suporte do runtime, e o arquivo pode conter chaves e senhas da memória, então restrinja-o.",
+    "incorrect_feedback": "kubectl debug --copy-to cria um Pod novo a partir do spec, não da memória. kubectl logs devolve a saída de log. kubectl cp usa tar dentro do contêiner, o que exige um binário tar em que você estaria confiando, e ler /proc/1/mem desse jeito não é confiável nem é um método de perícia suportado."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+  ]
+}

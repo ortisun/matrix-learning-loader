@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-outbound-private",
+    "stem": "Your rule uses the stock outbound macro and alerts for connections to 203.0.113.9 but stays silent when a compromised Pod connects to a database at 10.96.4.20. Why?",
+    "options": [
+      {
+        "id": "service",
+        "text": "Connections to ClusterIP addresses are made by kube-proxy, so the Pod's process never calls connect"
+      },
+      {
+        "id": "dns",
+        "text": "outbound needs a hostname resolved by cluster DNS, and the Pod used a literal address"
+      },
+      {
+        "id": "udp",
+        "text": "outbound matches only UDP sends, and the database connection uses TCP to port 5432"
+      },
+      {
+        "id": "rfc1918",
+        "text": "outbound excludes destinations in the RFC 1918 private ranges, and 10.96.4.20 is in 10.0.0.0/8"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rfc1918",
+    "correct_feedback": "The macro's condition excludes 0.0.0.0, loopback and fd.snet in (rfc_1918_addresses). For lateral movement inside the cluster, write a rule on evt.type = connect with the internal ranges you care about.",
+    "incorrect_feedback": "The Pod's process still calls connect to the ClusterIP; translation happens afterwards in the kernel's packet path. outbound covers TCP connect and some UDP sends. Falco does not see hostnames."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://falco.org/docs/concepts/rules/conditions/"
+  ]
+}

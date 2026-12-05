@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-journal-not-stdout",
+    "stem": "Falco runs as falco-modern-bpf.service. You enabled only stdout_output and disabled syslog_output to reduce duplication, and now no alerts appear anywhere on the node. Why?",
+    "options": [
+      {
+        "id": "buffer",
+        "text": "stdout is fully buffered under systemd, and the buffer is flushed only on shutdown"
+      },
+      {
+        "id": "null",
+        "text": "The unit sets StandardOutput=null, so standard output never reaches the journal"
+      },
+      {
+        "id": "stderr",
+        "text": "Falco writes alerts to stderr when running under systemd, and stderr is captured only by syslog"
+      },
+      {
+        "id": "json",
+        "text": "stdout_output requires json_output: true when Falco runs without a terminal attached"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "null",
+    "correct_feedback": "The packaged units discard standard output. On a package install you read alerts through syslog_output, which reaches the journal and syslog files, or through file_output or http_output.",
+    "incorrect_feedback": "Alerts are not written to stderr, which carries Falco's own log. stdout_output has no JSON requirement. Buffering would delay alerts, not remove them; here they are discarded by the unit."
+  },
+  "references": [
+    "https://falco.org/docs/setup/packages/",
+    "https://falco.org/docs/concepts/outputs/channels/"
+  ]
+}

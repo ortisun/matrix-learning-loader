@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-renamed-shell",
+    "stem": "Your shell rule matches proc.name in (shell_binaries). An attacker copies /bin/bash to /tmp/kworker inside the container and runs it. Which addition would still detect the program?",
+    "options": [
+      {
+        "id": "pname",
+        "text": "Add proc.pname in (shell_binaries) so the parent of the renamed binary is checked instead of the binary itself"
+      },
+      {
+        "id": "tty",
+        "text": "Add proc.tty != 0 so only interactive sessions are evaluated, which excludes the background copy"
+      },
+      {
+        "id": "upper",
+        "text": "Keep the stable Drop and execute new binary in container rule, which checks proc.is_exe_upper_layer"
+      },
+      {
+        "id": "cmdline",
+        "text": "Add proc.cmdline contains bash so the command line still names the original program after the copy"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "upper",
+    "correct_feedback": "The copied file lives in the container's writable overlay layer, so executing it sets proc.is_exe_upper_layer = true, which the stable drop-and-execute rule looks for. Matching proc.exepath against the real shell paths is another option.",
+    "incorrect_feedback": "The parent of /tmp/kworker is whatever started it, not necessarily a shell. The command line shows kworker, not bash. Requiring a terminal narrows the rule further and does nothing about the new name."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://falco.org/docs/reference/rules/default-rules/"
+  ]
+}

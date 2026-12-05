@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-fix-template-not-pod",
+    "stem": "A Deployment's Pods are rejected under Restricted. An engineer edits one existing Pod with kubectl edit to add the missing fields. Why does this not solve the problem?",
+    "options": [
+      {
+        "id": "template",
+        "text": "Those fields are immutable on a Pod, and the ReplicaSet creates new Pods from the old template"
+      },
+      {
+        "id": "rbac",
+        "text": "kubectl edit on Pods needs the escalate verb, which ordinary users never hold in a Restricted namespace"
+      },
+      {
+        "id": "cache",
+        "text": "PodSecurity caches its decision per ReplicaSet, so edits to Pods are ignored until the cache expires"
+      },
+      {
+        "id": "annotations",
+        "text": "Edits to a running Pod change only annotations, which PodSecurity ignores during evaluation"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "template",
+    "correct_feedback": "Security context fields cannot be changed on an existing Pod, and the controller creates replacements from its template. Fix the Deployment template, or the Helm values or Kustomize overlay that generate it, and roll it out.",
+    "incorrect_feedback": "No escalate verb applies to Pod edits, and PSA keeps no per-ReplicaSet cache. Pod updates can change more than annotations, but security context fields are immutable."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-admission/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

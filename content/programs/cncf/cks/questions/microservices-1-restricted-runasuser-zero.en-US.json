@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-restricted-runasuser-zero",
+    "stem": "A Pod in a Restricted namespace sets runAsNonRoot: true and runAsUser: 0 at Pod level, plus all the other Restricted fields. What is the result?",
+    "options": [
+      {
+        "id": "admitted-then-fails",
+        "text": "Admission accepts it, and the kubelet then refuses to start it at runtime"
+      },
+      {
+        "id": "admitted-root",
+        "text": "Admission accepts it, because runAsNonRoot: true overrides runAsUser"
+      },
+      {
+        "id": "rejected-nonroot",
+        "text": "Admission rejects it with runAsNonRoot != true for each container"
+      },
+      {
+        "id": "rejected-runasuser",
+        "text": "Admission rejects it with runAsUser=0 (pod must not set runAsUser=0)"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rejected-runasuser",
+    "correct_feedback": "Since policy version v1.23 Restricted has a separate check that forbids runAsUser: 0 at Pod or container level. Admission rejects the Pod before the kubelet ever sees it.",
+    "incorrect_feedback": "Without that check the kubelet would refuse to start the container, but the admission check comes first. runAsNonRoot does not override runAsUser. runAsNonRoot is true here, so that check passes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-hostpid-privileged-node-shell",
+    "stem": "An attacker can create Pods in namespace dev, which has no Pod Security labels on a cluster with default admission settings. Which Pod spec gives them the most direct route to a root shell in the node's own namespaces through nsenter?",
+    "options": [
+      {
+        "id": "hostnetwork-only",
+        "text": "hostNetwork: true with an unprivileged container running as UID 1000"
+      },
+      {
+        "id": "emptydir-root",
+        "text": "runAsUser: 0 with an emptyDir volume mounted at /host in the container"
+      },
+      {
+        "id": "netbind",
+        "text": "capabilities.add NET_BIND_SERVICE together with runAsNonRoot: false"
+      },
+      {
+        "id": "hostpid-privileged",
+        "text": "hostPID: true and a container with securityContext.privileged: true"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hostpid-privileged",
+    "correct_feedback": "hostPID shows the node's PID 1 to the container, and privileged grants every capability, including the CAP_SYS_ADMIN that nsenter needs to join PID 1's mount, network and other namespaces. Baseline blocks both fields.",
+    "incorrect_feedback": "hostNetwork alone shares only the network namespace and does not give an unprivileged process the capabilities to enter others. An emptyDir is a per-Pod scratch directory, not the host's root filesystem. NET_BIND_SERVICE only allows binding low ports."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+  ]
+}

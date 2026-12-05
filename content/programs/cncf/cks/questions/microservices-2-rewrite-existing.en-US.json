@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-2-rewrite-existing",
+    "stem": "After enabling aescbc encryption, a newly created Secret shows k8s:enc:aescbc:v1:key1: in etcd, but Secret legacy-db, created last month, is still readable as plaintext with etcdctl. Which command fixes that?",
+    "options": [
+      {
+        "id": "replace",
+        "text": "kubectl get secrets -A -o json | kubectl replace -f -"
+      },
+      {
+        "id": "rollout",
+        "text": "kubectl -n kube-system rollout restart deployment kube-apiserver"
+      },
+      {
+        "id": "annotate",
+        "text": "kubectl annotate secrets -A --all encryption.k8s.io/rewrite=true"
+      },
+      {
+        "id": "defrag",
+        "text": "etcdctl defrag --cluster, which re-encodes every stored key"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "replace",
+    "correct_feedback": "Encryption applies to writes. Reading and replacing every Secret makes kube-apiserver store each one again through the first provider.",
+    "incorrect_feedback": "kube-apiserver is a static Pod, not a Deployment, and restarting it does not rewrite data. There is no rewrite annotation. etcdctl defrag reclaims space without involving the API server's encryption."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+  ]
+}

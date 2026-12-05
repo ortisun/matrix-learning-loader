@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-select-legacy-root",
+    "stem": "A legacy service must start as root to chown its data directory and cannot be changed this quarter. The team owns its namespace. What is the most suitable profile decision?",
+    "options": [
+      {
+        "id": "privileged-forever",
+        "text": "Enforce privileged, since the service needs root and stricter levels would block it"
+      },
+      {
+        "id": "baseline-plan",
+        "text": "Enforce baseline now, warn and audit restricted, and track the image change as a dated exception"
+      },
+      {
+        "id": "restricted-runasuser",
+        "text": "Enforce restricted and set runAsUser: 0, since the runAsNonRoot check is skipped at UID 0"
+      },
+      {
+        "id": "no-labels",
+        "text": "Leave the namespace unlabeled, so the cluster default decides and nobody owns the decision"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "baseline-plan",
+    "correct_feedback": "Running as root is allowed by Baseline, which still blocks host namespaces, privileged mode and the other escalation paths. Warn and audit at restricted keep the remaining gap visible until the image is fixed.",
+    "incorrect_feedback": "Privileged gives away far more than root. Restricted explicitly rejects runAsUser: 0 for Pods without user namespaces. An unlabeled namespace hides the decision."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-outbound-private",
+    "stem": "A sua regra usa a macro padrão outbound e alerta para conexões a 203.0.113.9, mas fica em silêncio quando um Pod comprometido se conecta a um banco de dados em 10.96.4.20. Por quê?",
+    "options": [
+      {
+        "id": "service",
+        "text": "Conexões a endereços ClusterIP são feitas pelo kube-proxy, então o processo do Pod nunca chama connect"
+      },
+      {
+        "id": "dns",
+        "text": "outbound precisa de um nome resolvido pelo DNS do cluster, e o Pod usou um endereço literal"
+      },
+      {
+        "id": "udp",
+        "text": "outbound só casa com envios UDP, e a conexão ao banco usa TCP na porta 5432"
+      },
+      {
+        "id": "rfc1918",
+        "text": "outbound exclui destinos nas faixas privadas da RFC 1918, e 10.96.4.20 está em 10.0.0.0/8"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rfc1918",
+    "correct_feedback": "A condição da macro exclui 0.0.0.0, loopback e fd.snet in (rfc_1918_addresses). Para movimento lateral dentro do cluster, escreva uma regra sobre evt.type = connect com as faixas internas que lhe interessam.",
+    "incorrect_feedback": "O processo do Pod chama connect para o ClusterIP, sim; a tradução acontece depois, no caminho de pacotes do kernel. outbound cobre connect TCP e alguns envios UDP. O Falco não vê nomes de host."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://falco.org/docs/concepts/rules/conditions/"
+  ]
+}

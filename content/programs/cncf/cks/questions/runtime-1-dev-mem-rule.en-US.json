@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-dev-mem-rule",
+    "stem": "A task asks you to find which Pod reads /dev/mem. Which rule condition matches that access?",
+    "options": [
+      {
+        "id": "exec",
+        "text": "spawned_process and container and proc.cmdline contains /dev/mem"
+      },
+      {
+        "id": "right",
+        "text": "evt.type in (open, openat, openat2) and container and fd.name = /dev/mem"
+      },
+      {
+        "id": "mount",
+        "text": "evt.type = mount and container and fd.name = /dev/mem"
+      },
+      {
+        "id": "dir",
+        "text": "open_read and container and fd.directory = /dev/mem"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "right",
+    "correct_feedback": "Reading a device starts with an open-family call that names it, so an open with fd.name = /dev/mem in a container identifies the access, and the output can print the Pod name and the process that opened the device.",
+    "incorrect_feedback": "Searching command lines misses programs that open the device without naming it in their arguments. fd.directory is /dev for that file, not /dev/mem. Opening a device is not a mount."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/supported-fields/",
+    "https://man7.org/linux/man-pages/man2/openat.2.html"
+  ]
+}

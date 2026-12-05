@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-exec-without-tty",
+    "stem": "Quem responde ao incidente executa kubectl exec web-0 -- sh -c 'cat /etc/passwd' e se surpreende porque a regra padrão Terminal shell in container fica em silêncio. Por quê?",
+    "options": [
+      {
+        "id": "tty",
+        "text": "A regra exige proc.tty != 0, e kubectl exec sem -t não aloca terminal nenhum"
+      },
+      {
+        "id": "sh",
+        "text": "A lista shell_binaries contém bash e zsh, mas não o binário sh"
+      },
+      {
+        "id": "exec",
+        "text": "kubectl exec executa o comando pelo kubelet, então o kernel não vê execve"
+      },
+      {
+        "id": "priority",
+        "text": "A prioridade da regra é DEBUG, abaixo da prioridade mínima padrão"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tty",
+    "correct_feedback": "Terminal shell in container foi escrita para sessões interativas: a condição dela inclui proc.tty != 0 e um pai que é o entrypoint do contêiner. Um exec não interativo não tem terminal de controle, então você precisa de uma regra sem a condição de tty para vê-lo.",
+    "incorrect_feedback": "A regra é NOTICE, e a prioridade mínima padrão é debug, então ela carrega. O kernel vê um execve em qualquer exec, venha a requisição de onde vier. shell_binaries inclui sh."
+  },
+  "references": [
+    "https://falco.org/docs/reference/rules/default-rules/",
+    "https://falco.org/docs/reference/rules/supported-fields/"
+  ]
+}

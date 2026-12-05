@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "runtime-1-source-partition",
+    "stem": "Você quer uma regra do Falco que dispare quando um evento de auditoria pods/exec for seguido de um execve de shell naquele Pod. Por que não dá para escrevê-la como uma única regra?",
+    "options": [
+      {
+        "id": "plugin",
+        "text": "O plugin k8saudit não pode executar em um nó que também carrega um driver de syscall, então as fontes nunca coexistem"
+      },
+      {
+        "id": "source",
+        "text": "Cada regra tem uma única fonte de eventos, então vê eventos syscall ou k8s_audit, mas nunca os dois"
+      },
+      {
+        "id": "field",
+        "text": "Eventos de auditoria não têm campo de nome de Pod, então os eventos do plugin não podem ser ligados a um Pod"
+      },
+      {
+        "id": "time",
+        "text": "As condições do Falco não podem referenciar o horário do evento, então nenhuma regra relaciona dois eventos em sequência"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "source",
+    "correct_feedback": "As regras são divididas por fonte e avaliadas evento a evento. Correlacionar um evento de auditoria com um evento de syscall é feito mais adiante, por exemplo em um SIEM, por namespace, nome do Pod e horário.",
+    "incorrect_feedback": "As condições podem usar evt.time, mas uma regra continua avaliando um evento por vez. Plugins e a fonte syscall podem executar no mesmo Falco. O plugin k8saudit expõe campos do objeto alvo, inclusive o nome e o namespace dele."
+  },
+  "references": [
+    "https://falco.org/docs/concepts/event-sources/plugins/",
+    "https://falco.org/docs/concepts/event-sources/plugins/kubernetes-audit/"
+  ]
+}

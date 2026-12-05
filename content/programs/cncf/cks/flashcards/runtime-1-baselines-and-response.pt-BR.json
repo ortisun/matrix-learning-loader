@@ -1,0 +1,341 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "deck": "runtime-1-baselines-and-response",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Linhas de base de comportamento, saídas de alertas e resposta a incidentes",
+  "cards": [
+    {
+      "id": "prevent-vs-detect",
+      "front": "Qual é a diferença essencial entre o seccomp e o Falco para a mesma syscall?",
+      "back": "O seccomp impede a chamada; o Falco a avalia depois que o kernel a executou e alerta. A detecção complementa a prevenção, não a substitui.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/kernel/",
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "kernel-drops",
+      "front": "O que a métrica scap.n_drops conta?",
+      "back": "Eventos descartados no kernel porque o ring buffer estava cheio; as regras nunca os viram.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/",
+        "https://falco.org/docs/concepts/event-sources/kernel/dropped-events/"
+      ]
+    },
+    {
+      "id": "queue-drops",
+      "front": "O que falco.outputs_queue_num_drops conta?",
+      "back": "Alertas descartados porque a fila de saída atingiu a capacidade configurada; não diz nada sobre descartes no kernel.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/"
+      ]
+    },
+    {
+      "id": "drop-alert",
+      "front": "Quando o Falco emite o alerta Falco internal: syscall event drop?",
+      "back": "Quando os descartes no kernel passam de `syscall_event_drops.threshold` em um segundo, com limite de taxa, e só se a configuração `priority` for debug (o padrão).",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "counter-restart",
+      "front": "Como contadores cumulativos de descarte devem ser comparados através de um reinício do Falco?",
+      "back": "Só dentro de uma mesma vida do processo; um reinício os zera, e a própria janela do reinício não tem visibilidade.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/"
+      ]
+    },
+    {
+      "id": "quiet-stream",
+      "front": "O que você deve conferir quando o volume de alertas cai muito depois de uma mudança de configuração?",
+      "back": "Se as regras ainda carregam, se as fontes estão ativas, o filtro de prioridade e os contadores de descarte; um fluxo quieto pode ser um ponto cego.",
+      "references": [
+        "https://falco.org/docs/concepts/metrics/",
+        "https://falco.org/docs/concepts/event-sources/kernel/dropped-events/"
+      ]
+    },
+    {
+      "id": "baseline-def",
+      "front": "O que é uma linha de base de comportamento em execução?",
+      "back": "Uma descrição revisada e versionada dos processos, usuários, acessos a arquivos e destinos de rede esperados de uma carga, usada para sinalizar desvios.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "baseline-authorize",
+      "front": "Observar um comportamento durante a criação da linha de base o torna aprovado?",
+      "back": "Não. A observação informa a linha de base; um dono precisa revisá-la, porque a janela pode conter configuração errada ou um intruso.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "allowlist-vs-denylist",
+      "front": "Como uma regra de linha de base com lista de permissões difere das regras padrão?",
+      "back": "As regras padrão descrevem padrões ruins conhecidos (lista de negação); uma regra de linha de base sinaliza tudo o que fica fora do conjunto esperado de uma carga (lista de permissões).",
+      "references": [
+        "https://falco.org/docs/concepts/rules/style-guide/"
+      ]
+    },
+    {
+      "id": "baseline-scope",
+      "front": "Por que restringir uma regra de linha de base por namespace, nome do contêiner e imagem?",
+      "back": "Para que ela não julgue outras cargas, e para que uma imagem nova provoque uma revisão em vez de herdar em silêncio a lista de permissões antiga.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "approval-scope",
+      "front": "Uma aprovação cobre o processo P gravando o caminho A em uma janela de tempo. P grava o caminho B nessa janela. Classificação?",
+      "back": "Fora da aprovação: um desvio não explicado que precisa de revisão. Bater processo e horário não basta quando o caminho é diferente.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "open-vs-write",
+      "front": "O que um alerta de open_write prova?",
+      "back": "Que um arquivo foi aberto com acesso de escrita; não que bytes foram gravados nem que o conteúdo mudou.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/",
+        "https://man7.org/linux/man-pages/man2/openat.2.html"
+      ]
+    },
+    {
+      "id": "falco-user",
+      "front": "O user.name de um alerta do Falco é o usuário do Kubernetes que executou o kubectl exec?",
+      "back": "Não. É o usuário Linux dentro do contêiner; a identidade do Kubernetes está no log de auditoria do servidor de API para pods/exec.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+        "https://falco.org/docs/reference/rules/supported-fields/"
+      ]
+    },
+    {
+      "id": "source-partition",
+      "front": "Uma regra do Falco pode combinar um evento k8s_audit com um evento de syscall?",
+      "back": "Não. Cada regra tem uma fonte e é avaliada evento a evento; correlacione as fontes mais adiante.",
+      "references": [
+        "https://falco.org/docs/concepts/event-sources/plugins/"
+      ]
+    },
+    {
+      "id": "file-output",
+      "front": "Quais chaves gravam os alertas do Falco em um arquivo?",
+      "back": "`file_output.enabled: true`, `file_output.filename` e, opcionalmente, `keep_alive`; acrescente `json_output: true` para JSON lines.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://falco.org/docs/concepts/outputs/channels/"
+      ]
+    },
+    {
+      "id": "file-rotation",
+      "front": "O Falco rotaciona o arquivo de saída dele?",
+      "back": "Não. Rotacione externamente e envie SIGUSR1 para o Falco fechar e reabrir o arquivo.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "json-output",
+      "front": "O que json_output: true muda?",
+      "back": "Cada alerta vira um objeto JSON com time, rule, priority, source, hostname, tags, output e um mapa output_fields.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://falco.org/docs/concepts/outputs/formatting/"
+      ]
+    },
+    {
+      "id": "http-output",
+      "front": "Qual canal envia alertas ao Falcosidekick?",
+      "back": "O `http_output`, com `url` apontando para o Falcosidekick e `json_output: true`.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml",
+        "https://falco.org/docs/concepts/outputs/channels/"
+      ]
+    },
+    {
+      "id": "program-output",
+      "front": "O que o program_output faz?",
+      "back": "Envia os alertas para a entrada padrão de um programa; com `keep_alive: false`, o programa é criado a cada alerta.",
+      "references": [
+        "https://github.com/falcosecurity/falco/blob/master/falco.yaml"
+      ]
+    },
+    {
+      "id": "sidekick",
+      "front": "O que é o Falcosidekick?",
+      "back": "Um serviço do projeto Falco que recebe alertas JSON por HTTP e os encaminha para muitos destinos, com uma prioridade mínima por destino.",
+      "references": [
+        "https://github.com/falcosecurity/falcosidekick"
+      ]
+    },
+    {
+      "id": "tetragon",
+      "front": "O que o Tetragon consegue fazer que o Falco não faz?",
+      "back": "Impor no kernel, por ações de TracingPolicy como Sigkill (mata o chamador de forma síncrona) e Override (muda o valor de retorno de uma chamada).",
+      "references": [
+        "https://tetragon.io/docs/concepts/tracing-policy/selectors/",
+        "https://tetragon.io/docs/overview/"
+      ]
+    },
+    {
+      "id": "tetragon-kind",
+      "front": "Qual recurso configura o Tetragon?",
+      "back": "`TracingPolicy` (`apiVersion: cilium.io/v1alpha1`), com seletores e matchActions.",
+      "references": [
+        "https://tetragon.io/docs/concepts/tracing-policy/selectors/"
+      ]
+    },
+    {
+      "id": "tracee",
+      "front": "O que é o Tracee?",
+      "back": "Uma ferramenta eBPF de segurança em execução e perícia da Aqua Security que emite eventos e detecções baseadas em assinaturas, implantável como DaemonSet.",
+      "references": [
+        "https://aquasecurity.github.io/tracee/latest/"
+      ]
+    },
+    {
+      "id": "exam-docs",
+      "front": "Qual documentação de segurança em execução é permitida no exame CKS?",
+      "back": "falco.org/docs (mais a documentação do Kubernetes e outras da lista, como docs.cilium.io); os sites do Tetragon e do Tracee não estão listados.",
+      "references": [
+        "https://docs.linuxfoundation.org/tc-docs/certification/certification-resources-allowed"
+      ]
+    },
+    {
+      "id": "response-order",
+      "front": "Em que ordem você responde a um alerta confirmado do Falco?",
+      "back": "Triagem, identificação da carga, preservação das evidências, contenção da rede, parada da carga, eliminação da causa, verificação e aprendizado.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "crictl-map",
+      "front": "Como você associa o ID de contêiner de um alerta ao Pod dele no nó?",
+      "back": "`crictl ps --id <id>` mostra o Pod; `crictl inspect <id>` mostra os rótulos io.kubernetes.pod.name e de namespace.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "owner-ref",
+      "front": "Como você encontra o controlador dono de um Pod?",
+      "back": "`kubectl get pod <pod> -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}'`, e depois repita no ReplicaSet.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/garbage-collection/"
+      ]
+    },
+    {
+      "id": "scale-zero",
+      "front": "Qual comando para todos os Pods do Deployment web no namespace shop?",
+      "back": "`kubectl -n shop scale deployment web --replicas=0`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/"
+      ]
+    },
+    {
+      "id": "delete-not-stop",
+      "front": "Por que apagar o Pod de um Deployment comprometido não para a carga?",
+      "back": "O ReplicaSet dele cria na hora um substituto a partir do mesmo template.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "preserve",
+      "front": "O que você salva antes de escalar para zero uma carga comprometida?",
+      "back": "O YAML do Pod, a saída do describe, os logs com marcas de tempo, os eventos, os alertas do Falco do intervalo, o digest da imagem e a saída do inspect do runtime.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "image-digest",
+      "front": "Qual campo do Pod identifica a imagem exata que executou?",
+      "back": "`status.containerStatuses[].imageID`, que contém o digest.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "no-exec",
+      "front": "Por que evitar kubectl exec em um contêiner suspeito de comprometimento?",
+      "back": "Você executaria binários que o atacante pode controlar, acrescentaria os seus eventos ao registro e poderia disparar a limpeza do atacante.",
+      "references": [
+        "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKS_Curriculum%20v1.37.pdf"
+      ]
+    },
+    {
+      "id": "quarantine-np",
+      "front": "Qual NetworkPolicy isola os Pods rotulados quarantine=true?",
+      "back": "Uma com `podSelector.matchLabels: {quarantine: \"true\"}`, `policyTypes: [Ingress, Egress]` e nenhuma regra de ingress ou egress.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-additive",
+      "front": "Por que uma NetworkPolicy de quarentena deny-all pode falhar em isolar um Pod?",
+      "back": "As políticas só somam permissões; outra política que seleciona o Pod continua permitindo o tráfego dele.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cilium-deny",
+      "front": "Como o Cilium consegue impor uma negação que se sobrepõe às permissões?",
+      "back": "Com regras `ingressDeny` e `egressDeny` em uma CiliumNetworkPolicy; as regras de negação têm precedência sobre as de permissão.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "relabel",
+      "front": "O que acontece quando você muda o rótulo de um Pod para ele não casar mais com o seletor do ReplicaSet?",
+      "back": "O ReplicaSet o libera (remove a owner reference dele) e cria um substituto; o Pod liberado continua executando e precisa ser apagado manualmente.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "id": "stop-daemonset",
+      "front": "Como você para os Pods de um DaemonSet?",
+      "back": "Apague-o, ou faça patch no template de Pod dele com um nodeSelector que não case com nenhum nó; ele não tem campo replicas.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+      ]
+    },
+    {
+      "id": "hpa-zero",
+      "front": "Um HPA escala de volta um Deployment depois que você define replicas como 0?",
+      "back": "Não; o autoscaling fica desativado enquanto o alvo tem zero réplicas. Definir replicas acima de zero de novo o reativa.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "front": "O que a API de checkpoint do kubelet oferece para a perícia?",
+      "back": "POST /checkpoint/{namespace}/{pod}/{container} grava um checkpoint do contêiner (inclusive a memória) em /var/lib/kubelet/checkpoints; beta desde a v1.30, exige suporte do runtime.",
+      "references": [
+        "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+      ]
+    },
+    {
+      "id": "sa-token-rule",
+      "front": "Por que casar o caminho do token da ServiceAccount com pmatch em /var/run/secrets/... e em /run/secrets/...?",
+      "back": "O mesmo arquivo pode ser aberto por qualquer um dos caminhos quando /var/run é um link simbólico para /run, e fd.name reflete o caminho usado.",
+      "references": [
+        "https://falco.org/docs/reference/rules/supported-fields/",
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    }
+  ]
+}

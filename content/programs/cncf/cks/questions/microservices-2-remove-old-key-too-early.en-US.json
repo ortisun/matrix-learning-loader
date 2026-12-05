@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-2-remove-old-key-too-early",
+    "stem": "After rotating to key2, an engineer removes key1 before running the rewrite. Some Secrets now return an internal error on read. What is the recovery path?",
+    "options": [
+      {
+        "id": "rewrite",
+        "text": "Run the rewrite command now; kube-apiserver re-encrypts unreadable Secrets with key2 on the fly"
+      },
+      {
+        "id": "delete-recreate",
+        "text": "Delete the failing Secrets from etcd and recreate them from their consumers' memory"
+      },
+      {
+        "id": "identity",
+        "text": "Add identity first, which lets the API server read data encrypted with missing keys"
+      },
+      {
+        "id": "restore",
+        "text": "Restore key1 as a secondary key, restart the API servers, rewrite all Secrets, then remove it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "restore",
+    "correct_feedback": "Data encrypted with key1 needs key1 to be read. Put it back as a decryption key, rewrite everything with key2, verify, then remove key1.",
+    "incorrect_feedback": "The rewrite needs to read each object first, which fails without key1. Deleting entries from etcd is the documented last resort only when the key is lost for good. identity cannot decrypt anything."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/"
+  ]
+}

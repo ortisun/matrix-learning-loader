@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "microservices-1-runasnonroot-image-root",
+    "stem": "A Pod passes Restricted admission with runAsNonRoot: true but no runAsUser. It stays in CreateContainerConfigError with the event container has runAsNonRoot and image will run as root. What is the right fix?",
+    "options": [
+      {
+        "id": "remove-nonroot",
+        "text": "Remove runAsNonRoot, because Restricted only requires that runAsUser is not 0"
+      },
+      {
+        "id": "add-setuid",
+        "text": "Add the SETUID capability so the kubelet can switch the image's user at startup"
+      },
+      {
+        "id": "privesc-true",
+        "text": "Set allowPrivilegeEscalation: true so the entrypoint can drop root privileges itself"
+      },
+      {
+        "id": "set-runasuser",
+        "text": "Set a non-zero numeric runAsUser, or rebuild the image with a non-root USER"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "set-runasuser",
+    "correct_feedback": "Admission checks only the spec. The kubelet then checks the effective user: with no runAsUser, the image's USER is used, and root fails the runAsNonRoot check at container creation. A numeric non-root runAsUser or image USER fixes it.",
+    "incorrect_feedback": "Restricted requires runAsNonRoot: true, so removing it makes admission fail. Restricted forbids adding SETUID and requires allowPrivilegeEscalation: false."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ]
+}

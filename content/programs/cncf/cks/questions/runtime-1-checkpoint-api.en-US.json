@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "runtime-1-checkpoint-api",
+    "stem": "Before stopping a compromised container, a responder wants a copy of its process and memory state for forensics. Which Kubernetes feature provides that, and with what caveat?",
+    "options": [
+      {
+        "id": "debug",
+        "text": "kubectl debug with --copy-to, which clones the running Pod including its process memory"
+      },
+      {
+        "id": "logs",
+        "text": "kubectl logs --previous, which dumps the memory of the previous container instance to stdout"
+      },
+      {
+        "id": "checkpoint",
+        "text": "The kubelet checkpoint API, beta since v1.30, if the runtime supports it; the archive holds secrets"
+      },
+      {
+        "id": "cp",
+        "text": "kubectl cp from /proc/1/mem in the container, which streams memory through the API server"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "checkpoint",
+    "correct_feedback": "POST /checkpoint/{namespace}/{pod}/{container} on the kubelet asks the CRI runtime to write a checkpoint archive under /var/lib/kubelet/checkpoints. It needs runtime support, and the archive can contain keys and passwords from memory, so restrict it.",
+    "incorrect_feedback": "kubectl debug --copy-to creates a new Pod from the spec, not from memory. kubectl logs returns log output. kubectl cp uses tar inside the container, which needs a tar binary you would be trusting, and reading /proc/1/mem that way is neither reliable nor a supported forensics method."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/node/kubelet-checkpoint-api/"
+  ]
+}
