@@ -1,0 +1,73 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-custom-resource",
+  "version": 1,
+  "program": "cka",
+  "objective": "architecture-8",
+  "title": "Define a custom resource and create an object",
+  "instructions": "Create a CustomResourceDefinition for the namespaced kind Backup in the group lab.example.com, with the plural backups and one served and stored version v1 whose schema requires spec.schedule as a string. Then create a Backup named nightly in crd-lab with the schedule 0 2 * * *.",
+  "source": "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: crd-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "crd",
+      "description": "the backups.lab.example.com CRD exists",
+      "points": 25,
+      "type": "exists",
+      "resource": "customresourcedefinition/backups.lab.example.com"
+    },
+    {
+      "id": "scope",
+      "description": "Backup is namespaced",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "customresourcedefinition/backups.lab.example.com",
+      "path": "{.spec.scope}",
+      "equals": "Namespaced"
+    },
+    {
+      "id": "version",
+      "description": "v1 is the stored version",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "customresourcedefinition/backups.lab.example.com",
+      "path": "{.spec.versions[0].name}",
+      "equals": "v1"
+    },
+    {
+      "id": "object",
+      "description": "the nightly Backup has the schedule 0 2 * * *",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "backups.lab.example.com/nightly",
+      "namespace": "crd-lab",
+      "path": "{.spec.schedule}",
+      "equals": "0 2 * * *"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: backups.lab.example.com\nspec:\n  group: lab.example.com\n  scope: Namespaced\n  names:\n    plural: backups\n    singular: backup\n    kind: Backup\n  versions:\n  - name: v1\n    served: true\n    storage: true\n    schema:\n      openAPIV3Schema:\n        type: object\n        properties:\n          spec:\n            type: object\n            required: [schedule]\n            properties:\n              schedule:\n                type: string\n"
+    },
+    {
+      "kubectl": [
+        "wait",
+        "--for=condition=Established",
+        "customresourcedefinition/backups.lab.example.com",
+        "--timeout=60s"
+      ]
+    },
+    {
+      "apply": "apiVersion: lab.example.com/v1\nkind: Backup\nmetadata:\n  name: nightly\n  namespace: crd-lab\nspec:\n  schedule: \"0 2 * * *\"\n"
+    }
+  ]
+}

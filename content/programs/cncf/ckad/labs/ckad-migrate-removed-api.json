@@ -1,0 +1,68 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-migrate-removed-api",
+  "version": 1,
+  "program": "ckad",
+  "objective": "observability-1",
+  "title": "Recreate an object from a removed API version",
+  "instructions": "An old manifest describes a PodDisruptionBudget with apiVersion policy/v1beta1, named web-pdb, selecting app=web with minAvailable 2. That API version was removed. In deprecation-lab, create the same PodDisruptionBudget with the current API version.",
+  "source": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: deprecation-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: deprecation-lab\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "api",
+      "description": "web-pdb uses policy/v1",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "poddisruptionbudget/web-pdb",
+      "namespace": "deprecation-lab",
+      "path": "{.apiVersion}",
+      "equals": "policy/v1"
+    },
+    {
+      "id": "min",
+      "description": "web-pdb keeps two Pods available",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "poddisruptionbudget/web-pdb",
+      "namespace": "deprecation-lab",
+      "path": "{.spec.minAvailable}",
+      "equals": "2"
+    },
+    {
+      "id": "selector",
+      "description": "web-pdb selects app=web",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "poddisruptionbudget/web-pdb",
+      "namespace": "deprecation-lab",
+      "path": "{.spec.selector.matchLabels.app}",
+      "equals": "web"
+    },
+    {
+      "id": "ready",
+      "description": "web is rolled out",
+      "points": 15,
+      "type": "ready",
+      "resource": "deployment/web",
+      "namespace": "deprecation-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: policy/v1\nkind: PodDisruptionBudget\nmetadata:\n  name: web-pdb\n  namespace: deprecation-lab\nspec:\n  minAvailable: 2\n  selector:\n    matchLabels:\n      app: web\n"
+    }
+  ]
+}

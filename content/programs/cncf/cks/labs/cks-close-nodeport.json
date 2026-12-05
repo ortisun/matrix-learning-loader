@@ -1,0 +1,90 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-close-nodeport",
+  "version": 1,
+  "program": "cks",
+  "objective": "system-hardening-3",
+  "title": "Stop exposing an internal admin UI on every node",
+  "instructions": "The admin-ui Service in ops-lab is of type NodePort, so the admin interface is reachable on a port of every node. It is only used from inside the cluster. Change it to a ClusterIP Service that still listens on port 80 and targets 8080.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/service/#type-clusterip",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ops-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: admin-ui\n  namespace: ops-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: admin-ui\n  template:\n    metadata:\n      labels:\n        app: admin-ui\n    spec:\n      containers:\n      - name: admin-ui\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "apply": "apiVersion: v1\nkind: Service\nmetadata:\n  name: admin-ui\n  namespace: ops-lab\nspec:\n  type: NodePort\n  selector:\n    app: admin-ui\n  ports:\n  - port: 80\n    targetPort: 8080\n    nodePort: 31999\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "type",
+      "description": "admin-ui is a ClusterIP Service",
+      "points": 55,
+      "type": "jsonpath",
+      "resource": "service/admin-ui",
+      "namespace": "ops-lab",
+      "path": "{.spec.type}",
+      "equals": "ClusterIP"
+    },
+    {
+      "id": "port",
+      "description": "admin-ui still listens on port 80",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "service/admin-ui",
+      "namespace": "ops-lab",
+      "path": "{.spec.ports[0].port}",
+      "equals": "80"
+    },
+    {
+      "id": "answers",
+      "description": "admin-ui still answers inside the cluster",
+      "points": 35,
+      "type": "exec",
+      "namespace": "ops-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "wget",
+        "-q",
+        "-T",
+        "5",
+        "-O",
+        "-",
+        "http://admin-ui.ops-lab/hostname"
+      ],
+      "expect_exit": 0
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "ops-lab",
+        "patch",
+        "service",
+        "admin-ui",
+        "--type=json",
+        "-p",
+        "[{\"op\":\"replace\",\"path\":\"/spec/type\",\"value\":\"ClusterIP\"},{\"op\":\"remove\",\"path\":\"/spec/ports/0/nodePort\"}]"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "ops-lab",
+        "rollout",
+        "status",
+        "deployment/admin-ui",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-trusted-registry-policy",
+  "version": 1,
+  "program": "cks",
+  "objective": "supply-chain-3",
+  "title": "Admit only images from a trusted registry",
+  "instructions": "Create a ValidatingAdmissionPolicy named trusted-registry that rejects Pods whose containers use an image that does not start with registry.k8s.io/, with failurePolicy Fail, and a ValidatingAdmissionPolicyBinding named trusted-registry that denies such Pods in the prod-lab namespace only.",
+  "source": "https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: prod-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "expression",
+      "description": "the policy checks the registry prefix",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "validatingadmissionpolicy/trusted-registry",
+      "path": "{.spec.validations[0].expression}",
+      "contains": "registry.k8s.io/"
+    },
+    {
+      "id": "failure",
+      "description": "the policy fails closed",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "validatingadmissionpolicy/trusted-registry",
+      "path": "{.spec.failurePolicy}",
+      "equals": "Fail"
+    },
+    {
+      "id": "action",
+      "description": "the binding denies violations",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "validatingadmissionpolicybinding/trusted-registry",
+      "path": "{.spec.validationActions[0]}",
+      "equals": "Deny"
+    },
+    {
+      "id": "scope",
+      "description": "the binding applies to prod-lab",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "validatingadmissionpolicybinding/trusted-registry",
+      "path": "{.spec.matchResources.namespaceSelector.matchLabels.kubernetes\\.io/metadata\\.name}",
+      "equals": "prod-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: trusted-registry\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n    - apiGroups: [\"\"]\n      apiVersions: [\"v1\"]\n      operations: [\"CREATE\", \"UPDATE\"]\n      resources: [\"pods\"]\n  validations:\n  - expression: \"object.spec.containers.all(c, c.image.startsWith('registry.k8s.io/'))\"\n    message: images must come from registry.k8s.io\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: trusted-registry\nspec:\n  policyName: trusted-registry\n  validationActions: [Deny]\n  matchResources:\n    namespaceSelector:\n      matchLabels:\n        kubernetes.io/metadata.name: prod-lab\n"
+    }
+  ]
+}

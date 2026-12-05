@@ -1,0 +1,73 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-storage-class-binding",
+  "version": 1,
+  "program": "cka",
+  "objective": "storage-1",
+  "title": "Provision a claim through a new StorageClass",
+  "instructions": "Create a StorageClass named local-fast that uses the rancher.io/local-path provisioner, deletes volumes when their claims are deleted and waits for the first consumer before binding. In the storage-lab namespace, create a 1Gi ReadWriteOnce PersistentVolumeClaim named cache that uses local-fast, and a Pod named cache-user that runs docker.io/library/busybox:1.37 with the command sleep 3600 and mounts the claim at /cache. The claim must end up Bound and the Pod Ready.",
+  "source": "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: storage-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "provisioner",
+      "description": "local-fast uses the rancher.io/local-path provisioner",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "storageclass/local-fast",
+      "path": "{.provisioner}",
+      "equals": "rancher.io/local-path"
+    },
+    {
+      "id": "binding-mode",
+      "description": "local-fast waits for the first consumer",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "storageclass/local-fast",
+      "path": "{.volumeBindingMode}",
+      "equals": "WaitForFirstConsumer"
+    },
+    {
+      "id": "bound",
+      "description": "the cache claim is Bound",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "persistentvolumeclaim/cache",
+      "namespace": "storage-lab",
+      "path": "{.status.phase}",
+      "equals": "Bound"
+    },
+    {
+      "id": "pod-ready",
+      "description": "cache-user is Ready",
+      "points": 30,
+      "type": "ready",
+      "resource": "pod/cache-user",
+      "namespace": "storage-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: local-fast\nprovisioner: rancher.io/local-path\nreclaimPolicy: Delete\nvolumeBindingMode: WaitForFirstConsumer\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: cache\n  namespace: storage-lab\nspec:\n  accessModes: [ReadWriteOnce]\n  storageClassName: local-fast\n  resources:\n    requests:\n      storage: 1Gi\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: cache-user\n  namespace: storage-lab\nspec:\n  containers:\n  - name: app\n    image: docker.io/library/busybox:1.37\n    command: [\"sleep\", \"3600\"]\n    volumeMounts:\n    - name: cache\n      mountPath: /cache\n  volumes:\n  - name: cache\n    persistentVolumeClaim:\n      claimName: cache\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "storage-lab",
+        "wait",
+        "--for=condition=Ready",
+        "pod/cache-user",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

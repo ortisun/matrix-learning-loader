@@ -1,0 +1,90 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-ingress-with-tls",
+  "version": 1,
+  "program": "ckad",
+  "objective": "networking-3",
+  "title": "Publish an application over HTTPS with an Ingress",
+  "instructions": "In tls-lab, create an Ingress named secure-shop with ingressClassName nginx that serves the host shop.lab.test over TLS with the existing Secret shop-tls, and sends every path (/, Prefix) to the shop Service on port 80.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: tls-lab\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: shop-tls\n  namespace: tls-lab\ntype: kubernetes.io/tls\ndata:\n  tls.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJsYWIKLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=\n  tls.key: LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JSUJsYWIKLS0tLS1FTkQgUFJJVkFURSBLRVktLS0tLQo=\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: shop\n  namespace: tls-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: shop\n  template:\n    metadata:\n      labels:\n        app: shop\n    spec:\n      containers:\n      - name: shop\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "tls-lab",
+        "expose",
+        "deployment/shop",
+        "--port=80",
+        "--target-port=8080"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "tls-host",
+      "description": "TLS covers shop.lab.test",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "ingress/secure-shop",
+      "namespace": "tls-lab",
+      "path": "{.spec.tls[0].hosts[0]}",
+      "equals": "shop.lab.test"
+    },
+    {
+      "id": "tls-secret",
+      "description": "TLS uses the shop-tls Secret",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "ingress/secure-shop",
+      "namespace": "tls-lab",
+      "path": "{.spec.tls[0].secretName}",
+      "equals": "shop-tls"
+    },
+    {
+      "id": "host",
+      "description": "the rule serves shop.lab.test",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "ingress/secure-shop",
+      "namespace": "tls-lab",
+      "path": "{.spec.rules[0].host}",
+      "equals": "shop.lab.test"
+    },
+    {
+      "id": "backend",
+      "description": "/ goes to the shop Service",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "ingress/secure-shop",
+      "namespace": "tls-lab",
+      "path": "{.spec.rules[0].http.paths[0].backend.service.name}",
+      "equals": "shop"
+    },
+    {
+      "id": "class",
+      "description": "secure-shop uses the nginx class",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "ingress/secure-shop",
+      "namespace": "tls-lab",
+      "path": "{.spec.ingressClassName}",
+      "equals": "nginx"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: secure-shop\n  namespace: tls-lab\nspec:\n  ingressClassName: nginx\n  tls:\n  - hosts: [shop.lab.test]\n    secretName: shop-tls\n  rules:\n  - host: shop.lab.test\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: shop\n            port:\n              number: 80\n"
+    }
+  ]
+}

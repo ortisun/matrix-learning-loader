@@ -1,0 +1,88 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-nodeport-service",
+  "version": 1,
+  "program": "cka",
+  "objective": "networking-3",
+  "title": "Expose a Deployment on a fixed NodePort",
+  "instructions": "In expose-lab, expose the web Deployment (its Pods listen on 8080) with a Service named web-np of type NodePort. The Service must listen on port 80, forward to port 8080 and use node port 30080.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: expose-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: expose-lab\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "type",
+      "description": "web-np is a NodePort Service",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "service/web-np",
+      "namespace": "expose-lab",
+      "path": "{.spec.type}",
+      "equals": "NodePort"
+    },
+    {
+      "id": "nodeport",
+      "description": "web-np uses node port 30080",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "service/web-np",
+      "namespace": "expose-lab",
+      "path": "{.spec.ports[0].nodePort}",
+      "equals": "30080"
+    },
+    {
+      "id": "target",
+      "description": "web-np forwards to 8080",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "service/web-np",
+      "namespace": "expose-lab",
+      "path": "{.spec.ports[0].targetPort}",
+      "equals": "8080"
+    },
+    {
+      "id": "answers",
+      "description": "http://web-np.expose-lab/hostname answers",
+      "points": 35,
+      "type": "exec",
+      "namespace": "expose-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "wget",
+        "-q",
+        "-T",
+        "5",
+        "-O",
+        "-",
+        "http://web-np.expose-lab/hostname"
+      ],
+      "expect_exit": 0
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web-np\n  namespace: expose-lab\nspec:\n  type: NodePort\n  selector:\n    app: web\n  ports:\n  - port: 80\n    targetPort: 8080\n    nodePort: 30080\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "expose-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

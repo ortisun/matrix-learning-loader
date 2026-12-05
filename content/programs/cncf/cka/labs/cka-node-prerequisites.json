@@ -1,0 +1,60 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-node-prerequisites",
+  "version": 1,
+  "program": "cka",
+  "objective": "architecture-2",
+  "title": "Persist the kernel settings a kubeadm node needs",
+  "instructions": "Prepare the control-plane node for a kubeadm installation in a way that survives reboots. Create /etc/modules-load.d/k8s.conf so that the br_netfilter module loads at boot, and /etc/sysctl.d/99-kubernetes-cri.conf with net.ipv4.ip_forward = 1 and net.bridge.bridge-nf-call-iptables = 1. You can reach the node's file system with kubectl debug node/<name> -it --image=docker.io/library/busybox:1.37, where it is mounted at /host.",
+  "source": "https://kubernetes.io/docs/setup/production-environment/container-runtimes/#prerequisite-ipv4-forwarding-optional",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: prereq-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "module",
+      "description": "br_netfilter loads at boot",
+      "points": 30,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/etc/modules-load.d/k8s.conf",
+      "exists": true,
+      "contains": "br_netfilter"
+    },
+    {
+      "id": "forward",
+      "description": "IP forwarding is persisted",
+      "points": 35,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/etc/sysctl.d/99-kubernetes-cri.conf",
+      "exists": true,
+      "contains": "net.ipv4.ip_forward = 1"
+    },
+    {
+      "id": "bridge",
+      "description": "bridged traffic passes iptables",
+      "points": 35,
+      "type": "node_file",
+      "node": "control-plane",
+      "path": "/etc/sysctl.d/99-kubernetes-cri.conf",
+      "exists": true,
+      "contains": "net.bridge.bridge-nf-call-iptables = 1"
+    }
+  ],
+  "solution": [
+    {
+      "node_shell": {
+        "node": "control-plane",
+        "script": "printf 'br_netfilter\\n' > /etc/modules-load.d/k8s.conf\nprintf 'net.ipv4.ip_forward = 1\\nnet.bridge.bridge-nf-call-iptables = 1\\n' > /etc/sysctl.d/99-kubernetes-cri.conf\n"
+      }
+    }
+  ]
+}

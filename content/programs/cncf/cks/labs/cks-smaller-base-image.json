@@ -1,0 +1,75 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-smaller-base-image",
+  "version": 1,
+  "program": "cks",
+  "objective": "supply-chain-1",
+  "title": "Switch to a smaller base image",
+  "instructions": "The web Deployment in image-lab runs docker.io/library/nginx:1.27, which ships a full Debian userland. Switch it to the Alpine-based variant of the same release, docker.io/library/nginx:1.27-alpine, so that the image contains far fewer packages, and make sure it rolls out.",
+  "source": "https://kubernetes.io/docs/concepts/security/security-checklist/#images",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: image-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: image-lab\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: docker.io/library/nginx:1.27\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "image",
+      "description": "web runs nginx:1.27-alpine",
+      "points": 60,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "image-lab",
+      "path": "{.spec.template.spec.containers[0].image}",
+      "equals": "docker.io/library/nginx:1.27-alpine"
+    },
+    {
+      "id": "updated",
+      "description": "both replicas are updated",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "image-lab",
+      "path": "{.status.updatedReplicas}",
+      "equals": "2"
+    },
+    {
+      "id": "ready",
+      "description": "web is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/web",
+      "namespace": "image-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "image-lab",
+        "set",
+        "image",
+        "deployment/web",
+        "web=docker.io/library/nginx:1.27-alpine"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "image-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

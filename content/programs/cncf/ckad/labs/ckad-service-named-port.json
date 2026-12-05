@@ -1,0 +1,88 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-service-named-port",
+  "version": 1,
+  "program": "ckad",
+  "objective": "networking-2",
+  "title": "Expose an application through a named port",
+  "instructions": "In svc-lab, the backend Deployment's container declares a port named http (8080). Create a ClusterIP Service named backend that selects app=backend, listens on port 80 and targets the container port by its name, so that http://backend.svc-lab/hostname answers.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/service/#field-spec-ports",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: svc-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: backend\n  namespace: svc-lab\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: backend\n  template:\n    metadata:\n      labels:\n        app: backend\n    spec:\n      containers:\n      - name: backend\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n        ports:\n        - name: http\n          containerPort: 8080\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "type",
+      "description": "backend is a ClusterIP Service",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "service/backend",
+      "namespace": "svc-lab",
+      "path": "{.spec.type}",
+      "equals": "ClusterIP"
+    },
+    {
+      "id": "port",
+      "description": "backend listens on port 80",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "service/backend",
+      "namespace": "svc-lab",
+      "path": "{.spec.ports[0].port}",
+      "equals": "80"
+    },
+    {
+      "id": "target",
+      "description": "backend targets the named port http",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "service/backend",
+      "namespace": "svc-lab",
+      "path": "{.spec.ports[0].targetPort}",
+      "equals": "http"
+    },
+    {
+      "id": "answers",
+      "description": "http://backend.svc-lab/hostname answers",
+      "points": 50,
+      "type": "exec",
+      "namespace": "svc-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "wget",
+        "-q",
+        "-T",
+        "5",
+        "-O",
+        "-",
+        "http://backend.svc-lab/hostname"
+      ],
+      "expect_exit": 0
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: Service\nmetadata:\n  name: backend\n  namespace: svc-lab\nspec:\n  selector:\n    app: backend\n  ports:\n  - port: 80\n    targetPort: http\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "svc-lab",
+        "rollout",
+        "status",
+        "deployment/backend",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

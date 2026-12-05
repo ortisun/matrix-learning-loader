@@ -1,0 +1,67 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-bootstrap-token",
+  "version": 1,
+  "program": "cka",
+  "objective": "architecture-3",
+  "title": "Create a bootstrap token for joining nodes",
+  "instructions": "A new node will join the cluster with kubeadm. Create a bootstrap token with the ID lab123 that kubeadm can use to join nodes: it must be usable for authentication and for signing, and it must put the joining node in the system:bootstrappers:kubeadm:default-node-token group. You can run kubeadm token create on the control-plane node, or create the bootstrap token Secret yourself in kube-system.",
+  "source": "https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: join-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "type",
+      "description": "the token Secret has the bootstrap token type",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "secret/bootstrap-token-lab123",
+      "namespace": "kube-system",
+      "path": "{.type}",
+      "equals": "bootstrap.kubernetes.io/token"
+    },
+    {
+      "id": "auth",
+      "description": "the token is usable for authentication",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "secret/bootstrap-token-lab123",
+      "namespace": "kube-system",
+      "path": "{.data.usage-bootstrap-authentication}",
+      "equals": "dHJ1ZQ=="
+    },
+    {
+      "id": "signing",
+      "description": "the token is usable for signing",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "secret/bootstrap-token-lab123",
+      "namespace": "kube-system",
+      "path": "{.data.usage-bootstrap-signing}",
+      "equals": "dHJ1ZQ=="
+    },
+    {
+      "id": "groups",
+      "description": "the token adds the default node token group",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "secret/bootstrap-token-lab123",
+      "namespace": "kube-system",
+      "path": "{.data.auth-extra-groups}",
+      "equals": "c3lzdGVtOmJvb3RzdHJhcHBlcnM6a3ViZWFkbTpkZWZhdWx0LW5vZGUtdG9rZW4="
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: v1\nkind: Secret\nmetadata:\n  name: bootstrap-token-lab123\n  namespace: kube-system\ntype: bootstrap.kubernetes.io/token\nstringData:\n  token-id: lab123\n  token-secret: 0123456789abcdef\n  usage-bootstrap-authentication: \"true\"\n  usage-bootstrap-signing: \"true\"\n  auth-extra-groups: system:bootstrappers:kubeadm:default-node-token\n"
+    }
+  ]
+}

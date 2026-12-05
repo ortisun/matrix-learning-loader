@@ -1,0 +1,92 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-no-default-token",
+  "version": 1,
+  "program": "cks",
+  "objective": "cluster-hardening-2",
+  "title": "Stop exposing default ServiceAccount tokens",
+  "instructions": "In token-lab, the app Deployment runs as the default ServiceAccount and mounts its token, although it never calls the API. Set automountServiceAccountToken to false on the default ServiceAccount of token-lab, create a ServiceAccount named app with automountServiceAccountToken false, and make the Deployment use it.",
+  "source": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#opt-out-of-api-credential-automounting",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: token-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app\n  namespace: token-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: app\n  template:\n    metadata:\n      labels:\n        app: app\n    spec:\n      containers:\n      - name: app\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "default",
+      "description": "the default ServiceAccount does not automount",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "serviceaccount/default",
+      "namespace": "token-lab",
+      "path": "{.automountServiceAccountToken}",
+      "equals": "false"
+    },
+    {
+      "id": "app-sa",
+      "description": "the app ServiceAccount does not automount",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "serviceaccount/app",
+      "namespace": "token-lab",
+      "path": "{.automountServiceAccountToken}",
+      "equals": "false"
+    },
+    {
+      "id": "uses",
+      "description": "the Deployment uses the app ServiceAccount",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/app",
+      "namespace": "token-lab",
+      "path": "{.spec.template.spec.serviceAccountName}",
+      "equals": "app"
+    },
+    {
+      "id": "ready",
+      "description": "app is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/app",
+      "namespace": "token-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "token-lab",
+        "patch",
+        "serviceaccount",
+        "default",
+        "-p",
+        "{\"automountServiceAccountToken\": false}"
+      ]
+    },
+    {
+      "apply": "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: app\n  namespace: token-lab\nautomountServiceAccountToken: false\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app\n  namespace: token-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: app\n  template:\n    metadata:\n      labels:\n        app: app\n    spec:\n      serviceAccountName: app\n      containers:\n      - name: app\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "token-lab",
+        "rollout",
+        "status",
+        "deployment/app",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

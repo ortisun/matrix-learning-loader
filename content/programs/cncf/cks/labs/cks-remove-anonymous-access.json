@@ -1,0 +1,67 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-remove-anonymous-access",
+  "version": 1,
+  "program": "cks",
+  "objective": "cluster-hardening-3",
+  "title": "Remove anonymous access to the API",
+  "instructions": "Someone granted the anonymous user read access to the cluster. Find the binding that gives system:anonymous permissions and remove it, so that unauthenticated requests can no longer list Pods or namespaces.",
+  "source": "https://kubernetes.io/docs/reference/access-authn-authz/authentication/#anonymous-requests",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: anon-lab\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: public-read\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: ClusterRole\n  name: view\nsubjects:\n- apiGroup: rbac.authorization.k8s.io\n  kind: User\n  name: system:anonymous\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "no-pods",
+      "description": "an unauthenticated request cannot list Pods",
+      "points": 35,
+      "type": "exec",
+      "namespace": "anon-lab",
+      "image": "docker.io/library/alpine:3.22",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 2; wget -q -T 5 --no-check-certificate -O - https://kubernetes.default.svc/api/v1/namespaces/default/pods"
+      ],
+      "expect_exit": 1
+    },
+    {
+      "id": "binding",
+      "description": "the public-read binding is gone",
+      "points": 40,
+      "type": "absent",
+      "resource": "clusterrolebinding/public-read"
+    },
+    {
+      "id": "version",
+      "description": "unauthenticated health and version endpoints still answer",
+      "points": 25,
+      "type": "exec",
+      "namespace": "anon-lab",
+      "image": "docker.io/library/alpine:3.22",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 2; wget -q -T 10 --no-check-certificate -O - https://kubernetes.default.svc/version"
+      ],
+      "expect_exit": 0,
+      "stdout_contains": "gitVersion"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "delete",
+        "clusterrolebinding",
+        "public-read"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-probes-and-replicas",
+  "version": 1,
+  "program": "cka",
+  "objective": "workloads-4",
+  "title": "Make a Deployment self-healing",
+  "instructions": "In heal-lab, change the web Deployment so that it runs three replicas, receives traffic only when an HTTP GET on /hostname port 8080 succeeds (readiness probe) and is restarted when TCP port 8080 stops accepting connections (liveness probe).",
+  "source": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: heal-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: heal-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "replicas",
+      "description": "web runs three replicas",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "heal-lab",
+      "path": "{.spec.replicas}",
+      "equals": "3"
+    },
+    {
+      "id": "readiness",
+      "description": "the readiness probe checks /hostname",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "heal-lab",
+      "path": "{.spec.template.spec.containers[0].readinessProbe.httpGet.path}",
+      "equals": "/hostname"
+    },
+    {
+      "id": "liveness",
+      "description": "the liveness probe checks TCP 8080",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "heal-lab",
+      "path": "{.spec.template.spec.containers[0].livenessProbe.tcpSocket.port}",
+      "equals": "8080"
+    },
+    {
+      "id": "ready",
+      "description": "web is rolled out",
+      "points": 30,
+      "type": "ready",
+      "resource": "deployment/web",
+      "namespace": "heal-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: heal-lab\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n        readinessProbe:\n          httpGet:\n            path: /hostname\n            port: 8080\n          periodSeconds: 5\n        livenessProbe:\n          tcpSocket:\n            port: 8080\n          initialDelaySeconds: 5\n          periodSeconds: 10\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "heal-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

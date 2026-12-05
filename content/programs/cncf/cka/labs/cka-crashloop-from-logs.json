@@ -1,0 +1,65 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-crashloop-from-logs",
+  "version": 1,
+  "program": "cka",
+  "objective": "troubleshooting-4",
+  "title": "Fix a crashing container from its logs",
+  "instructions": "The report Deployment in logs-lab keeps restarting. Read the container's output to find out what it needs, then fix the Deployment so that it runs in daily mode and stays Ready.",
+  "source": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/#examine-pod-logs",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: logs-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: report\n  namespace: logs-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: report\n  template:\n    metadata:\n      labels:\n        app: report\n    spec:\n      containers:\n      - name: report\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"if [ -z \\\"$REPORT_MODE\\\" ]; then echo 'fatal: REPORT_MODE is not set; use daily or weekly' >&2; exit 1; fi; echo started in $REPORT_MODE mode; touch /tmp/ready; sleep 3600\"]\n        readinessProbe:\n          exec:\n            command: [\"cat\", \"/tmp/ready\"]\n          periodSeconds: 2\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "env",
+      "description": "REPORT_MODE is set to daily",
+      "points": 50,
+      "type": "jsonpath",
+      "resource": "deployment/report",
+      "namespace": "logs-lab",
+      "path": "{.spec.template.spec.containers[0].env[?(@.name==\"REPORT_MODE\")].value}",
+      "equals": "daily"
+    },
+    {
+      "id": "ready",
+      "description": "report is rolled out",
+      "points": 50,
+      "type": "ready",
+      "resource": "deployment/report",
+      "namespace": "logs-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "logs-lab",
+        "set",
+        "env",
+        "deployment/report",
+        "REPORT_MODE=daily"
+      ]
+    },
+    {
+      "kubectl": [
+        "-n",
+        "logs-lab",
+        "rollout",
+        "status",
+        "deployment/report",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

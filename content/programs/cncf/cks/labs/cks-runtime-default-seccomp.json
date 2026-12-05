@@ -1,0 +1,78 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-runtime-default-seccomp",
+  "version": 1,
+  "program": "cks",
+  "objective": "system-hardening-4",
+  "title": "Apply the runtime's default seccomp profile",
+  "instructions": "The worker Deployment in seccomp-lab runs without a seccomp profile. Make its Pods use the container runtime's default seccomp profile at the Pod level, forbid privilege escalation and drop all capabilities in its container.",
+  "source": "https://kubernetes.io/docs/tutorials/security/seccomp/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: seccomp-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: worker\n  namespace: seccomp-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: worker\n  template:\n    metadata:\n      labels:\n        app: worker\n    spec:\n      containers:\n      - name: worker\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "seccomp",
+      "description": "Pods use the RuntimeDefault profile",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "deployment/worker",
+      "namespace": "seccomp-lab",
+      "path": "{.spec.template.spec.securityContext.seccompProfile.type}",
+      "equals": "RuntimeDefault"
+    },
+    {
+      "id": "escalation",
+      "description": "privilege escalation is forbidden",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/worker",
+      "namespace": "seccomp-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation}",
+      "equals": "false"
+    },
+    {
+      "id": "caps",
+      "description": "all capabilities are dropped",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/worker",
+      "namespace": "seccomp-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.capabilities.drop[0]}",
+      "equals": "ALL"
+    },
+    {
+      "id": "ready",
+      "description": "worker is rolled out",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/worker",
+      "namespace": "seccomp-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: worker\n  namespace: seccomp-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: worker\n  template:\n    metadata:\n      labels:\n        app: worker\n    spec:\n      securityContext:\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: worker\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        securityContext:\n          allowPrivilegeEscalation: false\n          capabilities:\n            drop: [ALL]\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "seccomp-lab",
+        "rollout",
+        "status",
+        "deployment/worker",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

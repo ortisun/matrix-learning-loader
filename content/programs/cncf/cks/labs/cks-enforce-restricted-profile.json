@@ -1,0 +1,96 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-enforce-restricted-profile",
+  "version": 1,
+  "program": "cks",
+  "objective": "microservices-1",
+  "title": "Enforce the restricted Pod Security Standard",
+  "instructions": "Make the secure-lab namespace enforce the restricted Pod Security Standard (label pod-security.kubernetes.io/enforce). Then change the web Deployment so that new Pods are admitted under that profile, and restart it so that the running Pods comply.",
+  "source": "https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: secure-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: secure-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "enforce",
+      "description": "secure-lab enforces restricted",
+      "points": 30,
+      "type": "jsonpath",
+      "resource": "namespace/secure-lab",
+      "path": "{.metadata.labels.pod-security\\.kubernetes\\.io/enforce}",
+      "equals": "restricted"
+    },
+    {
+      "id": "non-root",
+      "description": "web runs as non-root",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "secure-lab",
+      "path": "{.spec.template.spec.securityContext.runAsNonRoot}",
+      "equals": "true"
+    },
+    {
+      "id": "seccomp",
+      "description": "web uses RuntimeDefault",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "secure-lab",
+      "path": "{.spec.template.spec.securityContext.seccompProfile.type}",
+      "equals": "RuntimeDefault"
+    },
+    {
+      "id": "caps",
+      "description": "web drops all capabilities",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "secure-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.capabilities.drop[0]}",
+      "equals": "ALL"
+    },
+    {
+      "id": "ready",
+      "description": "web is rolled out under the profile",
+      "points": 25,
+      "type": "ready",
+      "resource": "deployment/web",
+      "namespace": "secure-lab"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "label",
+        "namespace",
+        "secure-lab",
+        "pod-security.kubernetes.io/enforce=restricted",
+        "--overwrite"
+      ]
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: secure-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n        securityContext:\n          allowPrivilegeEscalation: false\n          capabilities:\n            drop: [ALL]\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "secure-lab",
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

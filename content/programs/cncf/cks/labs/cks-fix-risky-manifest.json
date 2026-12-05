@@ -1,0 +1,88 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-fix-risky-manifest",
+  "version": 1,
+  "program": "cks",
+  "objective": "supply-chain-4",
+  "title": "Fix the findings of a manifest review",
+  "instructions": "A static analysis of the agent Deployment in review-lab reported that it runs privileged and shares the host network and PID namespaces. Change it so that hostNetwork and hostPID are explicitly false, and the container is explicitly not privileged and cannot escalate privileges.",
+  "source": "https://kubernetes.io/docs/concepts/security/pod-security-standards/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "cluster-admin"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: review-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: agent\n  namespace: review-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: agent\n  template:\n    metadata:\n      labels:\n        app: agent\n    spec:\n      hostNetwork: true\n      hostPID: true\n      containers:\n      - name: agent\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        securityContext:\n          privileged: true\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "hostnetwork",
+      "description": "hostNetwork is false",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/agent",
+      "namespace": "review-lab",
+      "path": "{.spec.template.spec.hostNetwork}",
+      "matches": "^(false)?$"
+    },
+    {
+      "id": "hostpid",
+      "description": "hostPID is false",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/agent",
+      "namespace": "review-lab",
+      "path": "{.spec.template.spec.hostPID}",
+      "matches": "^(false)?$"
+    },
+    {
+      "id": "privileged",
+      "description": "the container is not privileged",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/agent",
+      "namespace": "review-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.privileged}",
+      "equals": "false"
+    },
+    {
+      "id": "escalation",
+      "description": "privilege escalation is forbidden",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/agent",
+      "namespace": "review-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation}",
+      "equals": "false"
+    },
+    {
+      "id": "ready",
+      "description": "agent is rolled out",
+      "points": 20,
+      "type": "ready",
+      "resource": "deployment/agent",
+      "namespace": "review-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: agent\n  namespace: review-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: agent\n  template:\n    metadata:\n      labels:\n        app: agent\n    spec:\n      hostNetwork: false\n      hostPID: false\n      containers:\n      - name: agent\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        securityContext:\n          privileged: false\n          allowPrivilegeEscalation: false\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "review-lab",
+        "rollout",
+        "status",
+        "deployment/agent",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

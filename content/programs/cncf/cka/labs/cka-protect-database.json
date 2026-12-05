@@ -1,0 +1,86 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-protect-database",
+  "version": 1,
+  "program": "cka",
+  "objective": "networking-2",
+  "title": "Allow only the API to reach the database",
+  "instructions": "In np-lab, the db Pods (label app=db) listen on TCP 8080 behind the db Service. Create a NetworkPolicy named db-ingress that selects the db Pods and allows ingress only from Pods labeled role=api on TCP port 8080. All other ingress to db must be denied.",
+  "source": "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: np-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: db\n  namespace: np-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: db\n  template:\n    metadata:\n      labels:\n        app: db\n    spec:\n      containers:\n      - name: db\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "np-lab",
+        "expose",
+        "deployment/db",
+        "--port=8080"
+      ]
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: np-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n      role: api\n  template:\n    metadata:\n      labels:\n        app: api\n        role: api\n    spec:\n      containers:\n      - name: api\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "selector",
+      "description": "db-ingress selects the db Pods",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "networkpolicy/db-ingress",
+      "namespace": "np-lab",
+      "path": "{.spec.podSelector.matchLabels.app}",
+      "equals": "db"
+    },
+    {
+      "id": "from",
+      "description": "ingress is allowed from role=api",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "networkpolicy/db-ingress",
+      "namespace": "np-lab",
+      "path": "{.spec.ingress[0].from[0].podSelector.matchLabels.role}",
+      "equals": "api"
+    },
+    {
+      "id": "port",
+      "description": "ingress is allowed on port 8080",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "networkpolicy/db-ingress",
+      "namespace": "np-lab",
+      "path": "{.spec.ingress[0].ports[0].port}",
+      "equals": "8080"
+    },
+    {
+      "id": "blocked",
+      "description": "other Pods cannot reach db",
+      "points": 40,
+      "type": "exec",
+      "namespace": "np-lab",
+      "image": "docker.io/library/busybox:1.37",
+      "command": [
+        "sh",
+        "-c",
+        "sleep 3; wget -q -T 3 -O - http://db.np-lab:8080/hostname"
+      ],
+      "expect_exit": 1
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: db-ingress\n  namespace: np-lab\nspec:\n  podSelector:\n    matchLabels:\n      app: db\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          role: api\n    ports:\n    - protocol: TCP\n      port: 8080\n"
+    }
+  ]
+}

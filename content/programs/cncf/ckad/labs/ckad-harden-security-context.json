@@ -1,0 +1,98 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-harden-security-context",
+  "version": 1,
+  "program": "ckad",
+  "objective": "environment-8",
+  "title": "Harden a container with a security context",
+  "instructions": "In secctx-lab, change the api Deployment so that its Pods run as user 1000 and group 3000 with fsGroup 2000, and its container has a read-only root file system, cannot escalate privileges and drops all Linux capabilities.",
+  "source": "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: secctx-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: secctx-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n      - name: api\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "user",
+      "description": "Pods run as UID 1000",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "secctx-lab",
+      "path": "{.spec.template.spec.securityContext.runAsUser}",
+      "equals": "1000"
+    },
+    {
+      "id": "group",
+      "description": "Pods run as GID 3000",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "secctx-lab",
+      "path": "{.spec.template.spec.securityContext.runAsGroup}",
+      "equals": "3000"
+    },
+    {
+      "id": "fsgroup",
+      "description": "volumes belong to group 2000",
+      "points": 10,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "secctx-lab",
+      "path": "{.spec.template.spec.securityContext.fsGroup}",
+      "equals": "2000"
+    },
+    {
+      "id": "readonly",
+      "description": "the root file system is read-only",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "secctx-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem}",
+      "equals": "true"
+    },
+    {
+      "id": "caps",
+      "description": "all capabilities are dropped",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "secctx-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.capabilities.drop[0]}",
+      "equals": "ALL"
+    },
+    {
+      "id": "ready",
+      "description": "api is rolled out",
+      "points": 30,
+      "type": "ready",
+      "resource": "deployment/api",
+      "namespace": "secctx-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: secctx-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      securityContext:\n        runAsUser: 1000\n        runAsGroup: 3000\n        fsGroup: 2000\n      containers:\n      - name: api\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"sleep 3600\"]\n        securityContext:\n          readOnlyRootFilesystem: true\n          allowPrivilegeEscalation: false\n          capabilities:\n            drop: [ALL]\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "secctx-lab",
+        "rollout",
+        "status",
+        "deployment/api",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

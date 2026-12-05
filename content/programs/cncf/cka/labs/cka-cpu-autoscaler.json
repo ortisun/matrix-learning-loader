@@ -1,0 +1,90 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cka-cpu-autoscaler",
+  "version": 1,
+  "program": "cka",
+  "objective": "workloads-3",
+  "title": "Autoscale a Deployment on CPU",
+  "instructions": "In autoscale-lab, give the web Deployment's container a CPU request of 100m. Then create an autoscaling/v2 HorizontalPodAutoscaler named web that scales the web Deployment between 2 and 6 replicas to keep average CPU utilization at 60%.",
+  "source": "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: autoscale-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: autoscale-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: registry.k8s.io/e2e-test-images/agnhost:2.53\n        args:\n        - \"netexec\"\n        - \"--http-port=8080\"\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "request",
+      "description": "web requests 100m CPU",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/web",
+      "namespace": "autoscale-lab",
+      "path": "{.spec.template.spec.containers[0].resources.requests.cpu}",
+      "equals": "100m"
+    },
+    {
+      "id": "target",
+      "description": "the autoscaler targets the web Deployment",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "horizontalpodautoscaler/web",
+      "namespace": "autoscale-lab",
+      "path": "{.spec.scaleTargetRef.name}",
+      "equals": "web"
+    },
+    {
+      "id": "min",
+      "description": "the minimum is 2 replicas",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "horizontalpodautoscaler/web",
+      "namespace": "autoscale-lab",
+      "path": "{.spec.minReplicas}",
+      "equals": "2"
+    },
+    {
+      "id": "max",
+      "description": "the maximum is 6 replicas",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "horizontalpodautoscaler/web",
+      "namespace": "autoscale-lab",
+      "path": "{.spec.maxReplicas}",
+      "equals": "6"
+    },
+    {
+      "id": "utilization",
+      "description": "the CPU target is 60%",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "horizontalpodautoscaler/web",
+      "namespace": "autoscale-lab",
+      "path": "{.spec.metrics[0].resource.target.averageUtilization}",
+      "equals": "60"
+    }
+  ],
+  "solution": [
+    {
+      "kubectl": [
+        "-n",
+        "autoscale-lab",
+        "set",
+        "resources",
+        "deployment/web",
+        "--requests=cpu=100m"
+      ]
+    },
+    {
+      "apply": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: web\n  namespace: autoscale-lab\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: web\n  minReplicas: 2\n  maxReplicas: 6\n  metrics:\n  - type: Resource\n    resource:\n      name: cpu\n      target:\n        type: Utilization\n        averageUtilization: 60\n"
+    }
+  ]
+}

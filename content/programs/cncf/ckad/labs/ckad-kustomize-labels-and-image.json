@@ -1,0 +1,83 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "ckad-kustomize-labels-and-image",
+  "version": 1,
+  "program": "ckad",
+  "objective": "deployment-4",
+  "title": "Customize a Deployment with Kustomize",
+  "instructions": "Write a kustomization.yaml that takes a Deployment named api (label app=api, image docker.io/library/nginx:1.26, one replica) and sets the namespace kz-lab, adds the label team=payments to the Deployment and its Pods, sets two replicas and changes the image tag to 1.27. Apply it with kubectl apply -k.",
+  "source": "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: kz-lab\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "exists",
+      "description": "the api Deployment exists in kz-lab",
+      "points": 20,
+      "type": "exists",
+      "resource": "deployment/api",
+      "namespace": "kz-lab"
+    },
+    {
+      "id": "label",
+      "description": "api Pods carry team=payments",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "kz-lab",
+      "path": "{.spec.template.metadata.labels.team}",
+      "equals": "payments"
+    },
+    {
+      "id": "replicas",
+      "description": "api runs two replicas",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "kz-lab",
+      "path": "{.spec.replicas}",
+      "equals": "2"
+    },
+    {
+      "id": "image",
+      "description": "api uses nginx 1.27",
+      "points": 25,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "kz-lab",
+      "path": "{.spec.template.spec.containers[0].image}",
+      "equals": "docker.io/library/nginx:1.27"
+    },
+    {
+      "id": "ready",
+      "description": "api is rolled out",
+      "points": 15,
+      "type": "ready",
+      "resource": "deployment/api",
+      "namespace": "kz-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: kz-lab\n  labels:\n    app: api\n    team: payments\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: api\n      team: payments\n  template:\n    metadata:\n      labels:\n        app: api\n        team: payments\n    spec:\n      containers:\n      - name: api\n        image: docker.io/library/nginx:1.27\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "kz-lab",
+        "rollout",
+        "status",
+        "deployment/api",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}

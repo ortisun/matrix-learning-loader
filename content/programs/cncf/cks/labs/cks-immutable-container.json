@@ -1,0 +1,78 @@
+{
+  "format": "kubernetes-task/v1",
+  "id": "cks-immutable-container",
+  "version": 1,
+  "program": "cks",
+  "objective": "runtime-4",
+  "title": "Make a container's file system immutable",
+  "instructions": "The api Deployment in immutable-lab writes only to /tmp. Make its container's root file system read-only, forbid privilege escalation, and give it a writable emptyDir volume named tmp mounted at /tmp so that it keeps running.",
+  "source": "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+  "ttl_seconds": 1800,
+  "cluster": {
+    "nodes": 1,
+    "access": "namespace"
+  },
+  "setup": [
+    {
+      "apply": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: immutable-lab\n"
+    },
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: immutable-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n      - name: api\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"date > /tmp/started; sleep 3600\"]\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "readonly",
+      "description": "the root file system is read-only",
+      "points": 35,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "immutable-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem}",
+      "equals": "true"
+    },
+    {
+      "id": "escalation",
+      "description": "privilege escalation is forbidden",
+      "points": 15,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "immutable-lab",
+      "path": "{.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation}",
+      "equals": "false"
+    },
+    {
+      "id": "tmp",
+      "description": "/tmp is an emptyDir",
+      "points": 20,
+      "type": "jsonpath",
+      "resource": "deployment/api",
+      "namespace": "immutable-lab",
+      "path": "{.spec.template.spec.containers[0].volumeMounts[?(@.mountPath==\"/tmp\")].name}",
+      "equals": "tmp"
+    },
+    {
+      "id": "ready",
+      "description": "api keeps running",
+      "points": 30,
+      "type": "ready",
+      "resource": "deployment/api",
+      "namespace": "immutable-lab"
+    }
+  ],
+  "solution": [
+    {
+      "apply": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: immutable-lab\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      volumes:\n      - name: tmp\n        emptyDir: {}\n      containers:\n      - name: api\n        image: docker.io/library/busybox:1.37\n        command: [\"sh\", \"-c\", \"date > /tmp/started; sleep 3600\"]\n        securityContext:\n          readOnlyRootFilesystem: true\n          allowPrivilegeEscalation: false\n        volumeMounts:\n        - name: tmp\n          mountPath: /tmp\n"
+    },
+    {
+      "kubectl": [
+        "-n",
+        "immutable-lab",
+        "rollout",
+        "status",
+        "deployment/api",
+        "--timeout=80s"
+      ]
+    }
+  ]
+}
