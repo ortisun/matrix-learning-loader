@@ -460,7 +460,7 @@ async function verifyCompletion(page, lessonUrl, locale) {
   if (english) {
     await page.getByRole("button", {name: "Mark as completed"}).click();
     await page.getByRole("heading", {name: "Lesson completed"}).waitFor();
-    assert.match(new URL(page.url()).hash, /#lesson-completion/);
+    assert.match(new URL(page.url()).hash, /#lesson-next/, "a finished lesson leads to its practice");
     assert.match(await section.textContent(), /Marked as completed on \d{4}-\d{2}-\d{2}\./);
     assert.equal(await page.locator('nav.lesson-outline li[data-state="current"] a[aria-current="page"]').count(), 1);
   } else {

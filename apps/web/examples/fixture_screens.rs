@@ -7,7 +7,8 @@
 
 use learning_domain::examination::AccessProfile;
 use learning_web::{
-    LabCriterionResult, Locale, Page,
+    LabCriterionResult, Link, Locale, Page,
+    lesson_page::{Completion, LessonContext, TopicLab},
     practical_exam_tasks::{AttemptScore, ExamCheck, ExamReview, ExamTask, LessonLink},
     practical_examination::{PracticalExam, PracticalResult},
 };
@@ -203,6 +204,38 @@ fn graded_exam() -> PracticalExam {
     }
 }
 
+/// The end of a CKS lesson: questions and the lab of its topic.
+fn finished_lesson() -> Page {
+    Page::Lesson {
+        edition: "edition-uuid".into(),
+        program: Link {
+            id: "program-uuid".into(),
+            title: "Certified Kubernetes Security Specialist".into(),
+        },
+        title: "Negar egress por padrão sem quebrar o DNS".into(),
+        body: "Uma NetworkPolicy de egress isola os Pods selecionados para todo tráfego de saída que ela não liberar.\n\n## Liberar só o DNS\n\nPermita UDP e TCP na porta 53 e nada mais.".into(),
+        sources: vec!["https://kubernetes.io/docs/concepts/services-networking/network-policies/".into()],
+        revision: 1,
+        study: None,
+        highlights: None,
+        context: Box::new(LessonContext {
+            labs: 1,
+            questions: 12,
+            completion: Some(Completion {
+                completed_on: Some("2026-12-05".into()),
+                csrf: "c".into(),
+            }),
+            topic_labs: vec![TopicLab {
+                scenario: "scenario-uuid".into(),
+                request: "request-uuid".into(),
+                csrf: "launch".into(),
+                title: "Deny egress by default but keep DNS".into(),
+            }],
+            ..Default::default()
+        }),
+    }
+}
+
 fn write(dir: &std::path::Path, name: &str, locale: Locale, page: Page) {
     let body = learning_web::render(locale, page);
     let html = format!(
@@ -228,4 +261,5 @@ fn main() {
         Locale::Portuguese,
         Page::PracticalExam(Box::new(graded_exam())),
     );
+    write(dir, "lesson-next", Locale::Portuguese, finished_lesson());
 }

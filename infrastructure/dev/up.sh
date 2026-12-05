@@ -204,16 +204,22 @@ fi
 
 # Kubernetes task laboratories on kind (ADR 0018). Each published task file is
 # a reviewed scenario; here they are seeded as approved local fixtures.
-if ! seeded labs:kubernetes-tasks; then
-    for lab in content/programs/cncf/cka/labs/*.json; do
+# Every kind task of CKA, CKAD and CKS, so each lesson can open the lab of
+# its own topic; a task already seeded is skipped.
+if ! seeded labs:kubernetes-tasks:v2; then
+    for lab in content/programs/cncf/{cka,ckad,cks}/labs/*.json; do
         [[ -f $lab ]] || continue
+        jq -e '.format == "kubernetes-task/v1"' "$lab" >/dev/null || continue
         db -v spec="$(jq -c . "$lab")" <<'SQL'
 INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,specification,ttl_seconds,approved)
 SELECT (:'spec'::jsonb)->>'program','1.37',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,
-       ((:'spec'::jsonb)->>'ttl_seconds')::integer,true;
+       ((:'spec'::jsonb)->>'ttl_seconds')::integer,true
+WHERE NOT EXISTS(SELECT FROM simulation.scenario AS seeded
+    WHERE seeded.program_id=(:'spec'::jsonb)->>'program'
+      AND seeded.specification->>'id'=(:'spec'::jsonb)->>'id');
 SQL
     done
-    mark labs:kubernetes-tasks
+    mark labs:kubernetes-tasks:v2
 fi
 
 # Optional: laboratory drafts through OpenAI (ADR 0012) when a key is present.

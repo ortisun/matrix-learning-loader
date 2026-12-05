@@ -70,7 +70,17 @@ async fn change(
         serde_json::from_str(&raw).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     match outcome.status.as_str() {
         "ok" => Ok(notebook::private(
-            Redirect::to(&format!("/{code}/lessons/{edition}#lesson-completion")).into_response(),
+            // A finished lesson leads to its practice: questions and the
+            // laboratory of the same topic.
+            Redirect::to(&format!(
+                "/{code}/lessons/{edition}#{}",
+                if completed {
+                    "lesson-next"
+                } else {
+                    "lesson-completion"
+                }
+            ))
+            .into_response(),
         )),
         "restricted" => Err(StatusCode::LOCKED),
         "not_found" => Err(StatusCode::NOT_FOUND),
