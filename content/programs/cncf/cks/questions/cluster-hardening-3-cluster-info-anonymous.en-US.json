@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-cluster-info-anonymous",
+    "stem": "During a binding review you find a RoleBinding in `kube-public` that lets `system:anonymous` read the ConfigMap `cluster-info`. What is the right assessment?",
+    "options": [
+      {
+        "id": "leak-secrets",
+        "text": "It exposes the cluster's bootstrap token Secrets to anyone who reaches the endpoint"
+      },
+      {
+        "id": "remove-now",
+        "text": "It grants cluster-admin to anonymous users and must be deleted immediately"
+      },
+      {
+        "id": "audit-only",
+        "text": "It only affects audit logging and has no authorization effect at all"
+      },
+      {
+        "id": "kubeadm-join",
+        "text": "It is a kubeadm default that lets joining nodes discover the API endpoint and CA; it holds no secrets"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubeadm-join",
+    "correct_feedback": "kubeadm creates this binding so that `kubeadm join` can fetch the API server address and CA, validated against the token's signature. The ConfigMap is public by design.",
+    "incorrect_feedback": "The Role covers one ConfigMap, not Secrets or cluster-admin rights. Removing it breaks token-based discovery for new nodes, and RBAC bindings always affect authorization, not only logging."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+  ]
+}

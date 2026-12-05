@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-jsonpath-escape",
+    "stem": "You want to print the expiry date of the certificate stored in Secret `portal-tls`. Which command works?",
+    "options": [
+      {
+        "id": "unescaped",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls.crt}' | base64 -d | openssl x509 -noout -enddate`"
+      },
+      {
+        "id": "no-decode",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls\\.crt}' | openssl x509 -noout -enddate`"
+      },
+      {
+        "id": "describe",
+        "text": "`kubectl describe secret portal-tls | openssl x509 -noout -enddate`"
+      },
+      {
+        "id": "escaped",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -enddate`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "escaped",
+    "correct_feedback": "The key name contains a dot, so JSONPath needs `tls\\.crt`. The value under `data` is Base64, so it must be decoded to PEM before `openssl x509` can parse it.",
+    "incorrect_feedback": "Without the escape, JSONPath looks for a nested field `crt` under `tls` and prints nothing. Without `base64 -d`, OpenSSL receives Base64 of PEM and fails to find a certificate. `kubectl describe` shows only key sizes, never the data."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets",
+    "https://docs.openssl.org/3.0/man1/openssl-x509/"
+  ]
+}

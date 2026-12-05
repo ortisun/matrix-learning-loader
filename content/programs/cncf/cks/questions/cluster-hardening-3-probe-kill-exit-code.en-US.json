@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-probe-kill-exit-code",
+    "stem": "`crictl inspect` on an exited kube-apiserver container shows exit code 137 after it had run for four minutes, and the kubelet journal reports failed startup probes. What does this pattern indicate?",
+    "options": [
+      {
+        "id": "probe-kill",
+        "text": "The kubelet killed it after repeated probe failures; check what the probes receive"
+      },
+      {
+        "id": "bad-flag",
+        "text": "The process rejected a flag; check the first line of its logs for the name"
+      },
+      {
+        "id": "oom-node",
+        "text": "The node ran out of disk; check `df -h` on `/var/lib/containerd`"
+      },
+      {
+        "id": "cert-expired",
+        "text": "Its serving certificate expired mid-run; check `kubeadm certs check-expiration` on the node"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe-kill",
+    "correct_feedback": "Exit code 137 means SIGKILL after the grace period, and a container that ran for minutes was alive. Failed probes, for example 401 after disabling anonymous access, make the kubelet kill and restart it.",
+    "incorrect_feedback": "A bad flag makes the process exit within a second with code 1. Disk exhaustion and expired certificates have their own messages and do not produce a run-then-kill pattern tied to probe failures."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

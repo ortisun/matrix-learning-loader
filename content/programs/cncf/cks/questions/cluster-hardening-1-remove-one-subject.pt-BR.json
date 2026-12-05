@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-remove-one-subject",
+    "stem": "A ClusterRoleBinding oncall-admins lista dois sujeitos: User alice no índice 0 e Group sre-oncall no índice 1. Alice saiu da equipe. Qual comando remove somente ela?",
+    "options": [
+      {
+        "id": "merge-null",
+        "text": "kubectl patch clusterrolebinding oncall-admins --type=merge -p '{\"subjects\":[{\"name\":\"alice\",\"$patch\":\"delete\"}]}'"
+      },
+      {
+        "id": "unset",
+        "text": "kubectl set subject clusterrolebinding oncall-admins --user=alice --remove"
+      },
+      {
+        "id": "json-remove",
+        "text": "kubectl patch clusterrolebinding oncall-admins --type=json -p='[{\"op\":\"remove\",\"path\":\"/subjects/0\"}]'"
+      },
+      {
+        "id": "delete-binding",
+        "text": "kubectl delete clusterrolebinding oncall-admins --selector=user=alice"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "json-remove",
+    "correct_feedback": "Um JSON patch remove o elemento de um índice específico. Confira o índice antes com uma listagem jsonpath, porque remover o índice errado remove o sujeito errado.",
+    "incorrect_feedback": "Um seletor de rótulos não seleciona um sujeito dentro de uma associação, e excluir a associação remove também o grupo. Um JSON merge patch substitui a lista subjects inteira pela informada e não tem a diretiva $patch, então não removeria somente alice. kubectl set subject adiciona sujeitos, mas não tem a flag --remove."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

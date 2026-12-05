@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-incident-response-order",
+    "stem": "A token from a default kube-api-access mount of Pod web-1 leaked. The ServiceAccount had list on secrets. Which response order limits damage best?",
+    "options": [
+      {
+        "id": "rotate-key-first",
+        "text": "Rotate sa.key and restart kube-apiserver, then let the kubelet remount all tokens"
+      },
+      {
+        "id": "wait-for-expiry",
+        "text": "Wait for the token's one-hour expiry, then rotate any Secrets that were read"
+      },
+      {
+        "id": "disable-automount",
+        "text": "Set automount to false on the ServiceAccount, then restart web-1 in place"
+      },
+      {
+        "id": "delete-narrow-audit",
+        "text": "Delete web-1, remove the secrets grant, then search the audit log for requests by that identity"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "delete-narrow-audit",
+    "correct_feedback": "Deleting the Pod revokes its bound token once the Pod object is gone; removing the grant limits any other credential for that identity; the audit log (filtered on the user name and credential ID) shows what was read so you can rotate those Secrets.",
+    "incorrect_feedback": "Rotating the signing key invalidates every token in the cluster and is rarely proportionate. The default token is extended to up to a year, so waiting does not help. Disabling automount does not revoke a token that has already been copied."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

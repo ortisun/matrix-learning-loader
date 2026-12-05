@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-dns-protocols",
+    "stem": "Your allow-dns policy permits UDP 53 to the CoreDNS Pods. Most lookups work, but a few large answers fail intermittently. What is the most likely fix?",
+    "options": [
+      {
+        "id": "tcp53",
+        "text": "Also allow TCP 53, because DNS retries over TCP when an answer is too large"
+      },
+      {
+        "id": "udp5353",
+        "text": "Also allow UDP 5353, because CoreDNS answers large queries from mDNS"
+      },
+      {
+        "id": "svc-ip",
+        "text": "Allow the kube-dns ClusterIP with ipBlock so the Service balances large queries"
+      },
+      {
+        "id": "ndots",
+        "text": "Lower ndots to 1 in the Pod's dnsConfig so queries never exceed the UDP size"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tcp53",
+    "correct_feedback": "A DNS answer that does not fit in a UDP response is truncated and the client retries over TCP 53. Allow both protocols to the DNS Pods.",
+    "incorrect_feedback": "Port 5353 is multicast DNS, not cluster DNS. Plugins usually evaluate egress after the Service address is translated, so the ClusterIP rule does not help, and Service load balancing has nothing to do with answer size. ndots changes how many search domains are tried, not response size."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://www.rfc-editor.org/rfc/rfc7766"
+  ]
+}

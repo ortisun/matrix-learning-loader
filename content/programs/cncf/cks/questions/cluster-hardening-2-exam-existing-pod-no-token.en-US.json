@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-exam-existing-pod-no-token",
+    "stem": "An exam task says: the running Pod audit in namespace ops must not mount a ServiceAccount token; keep its name and image. What is the fastest correct approach?",
+    "options": [
+      {
+        "id": "patch-running-pod",
+        "text": "Run kubectl patch pod audit with automountServiceAccountToken: false; the kubelet unmounts the token"
+      },
+      {
+        "id": "delete-volume-mount",
+        "text": "Run kubectl edit pod audit and delete the kube-api-access volume and its volumeMount from the container"
+      },
+      {
+        "id": "replace-force",
+        "text": "Export the Pod to YAML, add automountServiceAccountToken: false to spec, then kubectl replace --force"
+      },
+      {
+        "id": "annotate-pod",
+        "text": "Annotate the Pod with automountServiceAccountToken=false and run kubectl rollout restart on it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "replace-force",
+    "correct_feedback": "Volumes and the automount field cannot be changed on a running Pod, so the Pod must be recreated. kubectl replace --force deletes and recreates it from the edited manifest, keeping the name and image.",
+    "incorrect_feedback": "The API rejects updates to those Pod fields; the kubelet would not unmount a token anyway. An annotation has no effect on admission, and rollout restart works on Deployments, StatefulSets and DaemonSets, not on bare Pods."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_replace/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-probe-kill-exit-code",
+    "stem": "`crictl inspect` em um contêiner kube-apiserver encerrado mostra o código de saída 137 depois de ele ter rodado por quatro minutos, e o journal do kubelet relata falhas na probe de startup. O que esse padrão indica?",
+    "options": [
+      {
+        "id": "probe-kill",
+        "text": "O kubelet o matou após falhas repetidas das probes; verifique o que as probes recebem"
+      },
+      {
+        "id": "bad-flag",
+        "text": "O processo rejeitou uma flag; procure o nome dela na primeira linha dos logs"
+      },
+      {
+        "id": "oom-node",
+        "text": "O nó ficou sem espaço em disco; verifique `df -h` em `/var/lib/containerd`"
+      },
+      {
+        "id": "cert-expired",
+        "text": "O certificado de serviço expirou durante a execução; rode `kubeadm certs check-expiration` no nó"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probe-kill",
+    "correct_feedback": "O código de saída 137 significa SIGKILL após o período de tolerância, e um contêiner que rodou por minutos estava vivo. Probes que falham, por exemplo com 401 depois de desabilitar o acesso anônimo, fazem o kubelet matá-lo e reiniciá-lo.",
+    "incorrect_feedback": "Uma flag inválida faz o processo sair em menos de um segundo com código 1. Falta de disco e certificados expirados têm mensagens próprias e não produzem um padrão de execução seguida de morte ligado a falhas de probes."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

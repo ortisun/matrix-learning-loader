@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-union-of-bindings",
+    "stem": "The ServiceAccount payments:reporter was given a Role that allows only list on pods. A review still shows that kubectl auth can-i get secrets -n payments --as=system:serviceaccount:payments:reporter answers yes. What explains this?",
+    "options": [
+      {
+        "id": "deny-missing",
+        "text": "The new Role needs an explicit deny rule on secrets because RBAC allows every resource it does not list"
+      },
+      {
+        "id": "admission-allows",
+        "text": "Pod Security admission allows Secret reads for any ServiceAccount in a namespace labeled as enforce=baseline"
+      },
+      {
+        "id": "another-grant",
+        "text": "Another RoleBinding or ClusterRoleBinding, possibly to one of its groups, also grants the account access"
+      },
+      {
+        "id": "role-cache",
+        "text": "The API server caches the old rules for each ServiceAccount until its Pods are restarted by their controller"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "another-grant",
+    "correct_feedback": "RBAC permissions are the union of every rule bound to the user name or to any of its groups. A narrow Role adds a permission; it never removes one that another binding grants, so you must find and change that other binding.",
+    "incorrect_feedback": "RBAC decisions use the current objects on every request; there is no per-ServiceAccount cache to flush. RBAC has no deny rules and does not allow unlisted resources. Pod Security admission evaluates Pod specifications, not Secret reads."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

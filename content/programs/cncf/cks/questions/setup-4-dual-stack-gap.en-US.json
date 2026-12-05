@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-dual-stack-gap",
+    "stem": "A dual-stack cluster blocks metadata with ipBlock 0.0.0.0/0 except 169.254.169.254/32 and a second peer ipBlock ::/0. The nodes have the AWS IPv6 metadata endpoint enabled. What is the gap?",
+    "options": [
+      {
+        "id": "v4-open",
+        "text": "The IPv4 except is ignored when an IPv6 peer exists in the same egress rule"
+      },
+      {
+        "id": "dns-open",
+        "text": "AAAA lookups for the metadata hostname bypass the IPv4 except entry on every network plugin"
+      },
+      {
+        "id": "v6-open",
+        "text": "fd00:ec2::254 is allowed by the ::/0 peer, so Pods can still reach metadata over IPv6"
+      },
+      {
+        "id": "none",
+        "text": "None, because the hypervisor answers IPv6 metadata only for node processes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "v6-open",
+    "correct_feedback": "The IPv6 peer allows every IPv6 destination, including fd00:ec2::254. Add except: [fd00:ec2::254/128] to the ::/0 peer.",
+    "incorrect_feedback": "Peers are evaluated independently, so the IPv4 except still applies. Attackers use IP literals, not names, and the IPv6 endpoint answers Pods just as the IPv4 one does."
+  },
+  "references": [
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

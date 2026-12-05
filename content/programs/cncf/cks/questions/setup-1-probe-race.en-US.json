@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-probe-race",
+    "stem": "On a lightly loaded kind cluster, a one-shot kubectl run --rm probe in a default-deny egress namespace connects to a CoreDNS Pod on TCP 9153 at once, yet a long-lived probe Pod with the same labels times out. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "dns-exempt",
+        "text": "Port 9153 is exempt from policy because CoreDNS answers metrics"
+      },
+      {
+        "id": "race",
+        "text": "The new Pod's own egress isolation had not been programmed yet"
+      },
+      {
+        "id": "labels",
+        "text": "kubectl run ignores --labels for Pods created with the --rm flag"
+      },
+      {
+        "id": "node",
+        "text": "One-shot Pods use the node's network namespace until they exit"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "race",
+    "correct_feedback": "Policies are applied eventually, and some implementations program a new Pod's address into the filter a moment after it starts. Use a long-lived probe, a short delay or a repeated test before you trust an unexpected allow.",
+    "incorrect_feedback": "No port is exempt from policy because of its purpose. --labels works with --rm. kubectl run Pods use the Pod network unless hostNetwork is set in an override."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+  ]
+}

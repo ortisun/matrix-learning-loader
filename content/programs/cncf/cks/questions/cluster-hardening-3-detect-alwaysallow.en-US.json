@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-detect-alwaysallow",
+    "stem": "Which quick test reveals that an API server is running with `AlwaysAllow` somewhere in its chain?",
+    "options": [
+      {
+        "id": "whoami-admin",
+        "text": "`kubectl auth whoami` returns `kubernetes-admin` for `admin.conf`"
+      },
+      {
+        "id": "can-i-nobody",
+        "text": "`kubectl auth can-i get secrets -A --as=nobody` returns `yes`"
+      },
+      {
+        "id": "version-200",
+        "text": "An anonymous `curl -k https://<cp>:6443/version` returns 200"
+      },
+      {
+        "id": "crb-count",
+        "text": "`kubectl get clusterrolebindings` lists more than fifty bindings"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "can-i-nobody",
+    "correct_feedback": "An identity with no bindings at all should be refused. If it may read every Secret, some authorizer allows requests that RBAC does not, and `AlwaysAllow` is the usual cause.",
+    "incorrect_feedback": "`whoami` for the administrator is expected. `/version` is public by design through `system:public-info-viewer`, and the number of bindings says nothing about the authorizer chain."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

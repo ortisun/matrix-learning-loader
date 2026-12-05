@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-anonymous-false-restart-loop",
+    "stem": "Você acrescenta `--anonymous-auth=false` a um servidor de API do kubeadm. Ele inicia e responde ao `kubectl`, mas a cada poucos minutos o contêiner é encerrado e reiniciado. Qual é a causa mais provável?",
+    "options": [
+      {
+        "id": "flag-unknown",
+        "text": "A flag não existe mais na v1.37, então o processo termina durante a inicialização"
+      },
+      {
+        "id": "probes-401",
+        "text": "As probes HTTPS do kubelet em `/livez` e `/readyz` não levam credenciais e agora recebem 401"
+      },
+      {
+        "id": "etcd-auth",
+        "text": "O etcd recusa o certificado de cliente do servidor de API quando o acesso anônimo é desligado no servidor"
+      },
+      {
+        "id": "admin-locked",
+        "text": "O `admin.conf` dependia do acesso anônimo, e as requisições dele agora são rejeitadas"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probes-401",
+    "correct_feedback": "As probes de startup, liveness e readiness do kubeadm chamam os caminhos de saúde sem credenciais. Com a autenticação anônima desligada, elas recebem 401, falham, e o kubelet reinicia o contêiner depois do limite de falhas.",
+    "incorrect_feedback": "`--anonymous-auth` continua sendo uma flag válida; uma flag desconhecida faria o processo terminar imediatamente, não depois de minutos. O etcd usa seu próprio certificado de cliente, e o `admin.conf` se autentica com um certificado de cliente, não de forma anônima."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

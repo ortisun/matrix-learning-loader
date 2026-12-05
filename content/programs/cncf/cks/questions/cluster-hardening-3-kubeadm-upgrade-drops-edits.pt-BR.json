@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-kubeadm-upgrade-drops-edits",
+    "stem": "Meses depois de editar à mão `/etc/kubernetes/manifests/kube-apiserver.yaml` para acrescentar a flag `--authentication-config` e a montagem, um `kubeadm upgrade` as remove sem aviso. Como a alteração deveria ter sido feita?",
+    "options": [
+      {
+        "id": "kubelet-config",
+        "text": "Na `KubeletConfiguration`, em `staticPodPath`, apontando para um diretório de sobrescrita que os upgrades ignoram"
+      },
+      {
+        "id": "configmap-patch",
+        "text": "Em um ConfigMap em `kube-system` que o kubeadm mescla em todos os manifestos"
+      },
+      {
+        "id": "immutable-file",
+        "text": "Com `chattr +i` no manifesto, para que o kubeadm não consiga sobrescrevê-lo"
+      },
+      {
+        "id": "cluster-config",
+        "text": "Na `ClusterConfiguration` do kubeadm, em `apiServer.extraArgs` e `extraVolumes`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cluster-config",
+    "correct_feedback": "O `kubeadm upgrade` regenera os manifestos dos Pods estáticos a partir da `ClusterConfiguration`. Flags e volumes registrados ali por `extraArgs` e `extraVolumes` sobrevivem aos upgrades; edições manuais, não.",
+    "incorrect_feedback": "`staticPodPath` apenas define o diretório. O kubeadm lê sua configuração do ConfigMap `kubeadm-config`, mas não mescla ConfigMaps arbitrários, e um arquivo imutável quebra o upgrade em vez de preservar a intenção."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+  ]
+}

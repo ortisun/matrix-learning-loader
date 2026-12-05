@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-anonymous-can-i-fails",
+    "stem": "Você executa `kubectl auth can-i list pods --as=system:anonymous` e recebe `selfsubjectaccessreviews.authorization.k8s.io is forbidden: User \"system:anonymous\" cannot create resource`. Como obter uma resposta real?",
+    "options": [
+      {
+        "id": "add-sudo",
+        "text": "Repetir o comando com `--as-group=system:masters` para contornar o erro"
+      },
+      {
+        "id": "create-sar",
+        "text": "Criar, como administrador, uma SubjectAccessReview com `spec.user: system:anonymous`"
+      },
+      {
+        "id": "bind-basic-user",
+        "text": "Associar `system:basic-user` a `system:anonymous` para permitir a revisão e repetir a mesma verificação"
+      },
+      {
+        "id": "result-no",
+        "text": "Nada: o próprio erro prova que o anônimo não pode listar Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "create-sar",
+    "correct_feedback": "Personificar o usuário anônimo faz o kubectl enviar a autoavaliação como esse usuário, que não pode criar revisões. Uma SubjectAccessReview criada por um administrador pergunta ao autorizador sobre qualquer usuário e grupos e retorna `allowed` e o `reason` que decidiu.",
+    "incorrect_feedback": "Acrescentar `system:masters` muda a identidade testada, então a resposta passa a ser sobre um superusuário. Conceder direitos de revisão a chamadores anônimos enfraquece o cluster só para executar um teste. O erro diz respeito à API de revisão, não aos Pods."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/#checking-api-access",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

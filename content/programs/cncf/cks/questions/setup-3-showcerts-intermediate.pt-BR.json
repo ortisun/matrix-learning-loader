@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-showcerts-intermediate",
+    "stem": "Qual comando permite contar quantos certificados a borda realmente envia para `portal.example.test`, para diagnosticar um intermediário ausente?",
+    "options": [
+      {
+        "id": "x509",
+        "text": "`openssl x509 -in tls.crt -noout -text | grep -c 'BEGIN CERTIFICATE'`"
+      },
+      {
+        "id": "showcerts",
+        "text": "`openssl s_client -connect ADDR:443 -servername portal.example.test -showcerts </dev/null`"
+      },
+      {
+        "id": "verify",
+        "text": "`openssl verify -CAfile ca.crt -untrusted intermediate.crt -show_chain tls.crt`"
+      },
+      {
+        "id": "describe",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -text`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "showcerts",
+    "correct_feedback": "`-showcerts` imprime cada certificado da cadeia que o servidor apresentou, então você vê se o intermediário está presente tal como a borda o serve.",
+    "incorrect_feedback": "`openssl x509` lê apenas o primeiro certificado da entrada, e os dois comandos baseados em arquivo inspecionam material local ou armazenado, não o que o servidor envia. `openssl verify` com `-untrusted` monta uma cadeia a partir de arquivos que você fornece, o que pode dar certo mesmo quando a borda omite o intermediário."
+  },
+  "references": [
+    "https://docs.openssl.org/3.0/man1/openssl-s_client/"
+  ]
+}

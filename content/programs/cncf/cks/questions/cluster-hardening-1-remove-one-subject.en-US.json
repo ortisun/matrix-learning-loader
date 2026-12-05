@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-remove-one-subject",
+    "stem": "The ClusterRoleBinding oncall-admins lists two subjects: User alice at index 0 and Group sre-oncall at index 1. Alice left the team. Which command removes only her?",
+    "options": [
+      {
+        "id": "merge-null",
+        "text": "kubectl patch clusterrolebinding oncall-admins --type=merge -p '{\"subjects\":[{\"name\":\"alice\",\"$patch\":\"delete\"}]}'"
+      },
+      {
+        "id": "unset",
+        "text": "kubectl set subject clusterrolebinding oncall-admins --user=alice --remove"
+      },
+      {
+        "id": "json-remove",
+        "text": "kubectl patch clusterrolebinding oncall-admins --type=json -p='[{\"op\":\"remove\",\"path\":\"/subjects/0\"}]'"
+      },
+      {
+        "id": "delete-binding",
+        "text": "kubectl delete clusterrolebinding oncall-admins --selector=user=alice"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "json-remove",
+    "correct_feedback": "A JSON patch removes the element at a given index. Check the index first with a jsonpath listing, because removing the wrong index removes the wrong subject.",
+    "incorrect_feedback": "A label selector cannot select a subject inside a binding, and deleting the binding removes the group too. A JSON merge patch replaces the whole subjects list with the one given, and it has no $patch directive, so it would not remove only alice. kubectl set subject can add subjects but has no --remove flag."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

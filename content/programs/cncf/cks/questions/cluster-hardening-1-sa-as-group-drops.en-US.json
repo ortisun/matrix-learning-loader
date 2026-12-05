@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-sa-as-group-drops",
+    "stem": "A Role in tools is bound to the group system:serviceaccounts:tools. kubectl auth can-i list configmaps -n tools --as=system:serviceaccount:tools:builder says yes, but adding --as-group=release makes it say no. Why?",
+    "options": [
+      {
+        "id": "release-deny",
+        "text": "The group release carries a deny rule for configmaps that overrides the grant made to the namespace group"
+      },
+      {
+        "id": "order",
+        "text": "Group flags are evaluated before the user flag, so the user part of the request is ignored"
+      },
+      {
+        "id": "invalid",
+        "text": "--as-group is invalid for ServiceAccounts, so the API server answers no for any such request"
+      },
+      {
+        "id": "explicit-groups",
+        "text": "With any --as-group, only the listed groups are used, so the ServiceAccount groups are no longer added"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "explicit-groups",
+    "correct_feedback": "When you impersonate a ServiceAccount without groups, the API server adds its ServiceAccount groups. Once you set groups explicitly, those are the groups used, so include system:serviceaccounts and system:serviceaccounts:tools when you need them.",
+    "incorrect_feedback": "RBAC has no deny rules. The user name is still used together with the groups. --as-group is valid with a ServiceAccount user; it simply replaces the automatic groups."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-grant-narrow-first",
+    "stem": "A running controller's ServiceAccount must move from a broad ClusterRoleBinding to a narrow Role in its namespace. In which order should you work to avoid an outage?",
+    "options": [
+      {
+        "id": "together",
+        "text": "Apply both changes in one kubectl apply so the API server swaps them atomically"
+      },
+      {
+        "id": "delete-first",
+        "text": "Delete the ClusterRoleBinding, watch which requests fail, then add exactly those rules"
+      },
+      {
+        "id": "narrow-first",
+        "text": "Create and verify the narrow Role and RoleBinding, then delete the ClusterRoleBinding"
+      },
+      {
+        "id": "restart",
+        "text": "Delete the ClusterRoleBinding, create the Role, then restart the controller to pick it up"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "narrow-first",
+    "correct_feedback": "RBAC is additive, so the narrow grant can coexist with the broad one. Verify it with can-i, then remove the broad binding; the controller never loses access it needs.",
+    "incorrect_feedback": "Removing first causes failures in production. RBAC changes apply to the next request, so no restart is needed. A single apply is not an atomic swap across objects."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

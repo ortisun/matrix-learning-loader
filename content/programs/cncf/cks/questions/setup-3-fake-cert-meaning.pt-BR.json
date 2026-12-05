@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-fake-cert-meaning",
+    "stem": "`curl -v https://portal.example.test/` contra o ingress-nginx mostra `subject: O=Acme Co; CN=Kubernetes Ingress Controller Fake Certificate`. Qual conclusão se justifica?",
+    "options": [
+      {
+        "id": "ca-compromised",
+        "text": "A CA do cluster foi comprometida e está emitindo certificados fraudulentos"
+      },
+      {
+        "id": "expected",
+        "text": "Esse é o certificado normal de qualquer host atrás do ingress-nginx sem cert-manager"
+      },
+      {
+        "id": "client-bug",
+        "text": "O curl não enviou SNI porque o host contém um ponto que ele não consegue codificar"
+      },
+      {
+        "id": "no-match",
+        "text": "O handshake não correspondeu a nenhuma entrada TLS carregável, então o controlador serviu seu padrão autoassinado"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-match",
+    "correct_feedback": "O ingress-nginx gera um certificado padrão autoassinado com esse subject e o apresenta sempre que o nome SNI está ausente, é desconhecido ou aponta para um Secret que ele não conseguiu carregar. O próprio subject é o diagnóstico: verifique o SNI, `tls.hosts`, o Secret e os logs do controlador.",
+    "incorrect_feedback": "O certificado falso é criado pelo controlador, não pela CA do cluster. Um Ingress configurado corretamente com um Secret válido apresenta o certificado desse Secret sem cert-manager. O curl envia SNI para qualquer nome DNS na URL."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/tls/",
+    "https://github.com/kubernetes/ingress-nginx/blob/main/internal/net/ssl/ssl.go"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-crb-to-rb",
+    "stem": "The ServiceAccount payments:ci-deployer is bound to the edit ClusterRole by the ClusterRoleBinding ci-deployer-edit, but it deploys only to payments. What is the minimal change that removes its access to every other namespace without changing the role?",
+    "options": [
+      {
+        "id": "rb-then-delete",
+        "text": "Create a RoleBinding in payments to ClusterRole edit for the account, then delete the ClusterRoleBinding"
+      },
+      {
+        "id": "edit-roleref",
+        "text": "Change the ClusterRoleBinding's roleRef to a Role named edit in the payments namespace instead"
+      },
+      {
+        "id": "add-namespace",
+        "text": "Add metadata.namespace: payments to the ClusterRoleBinding so that it applies there only"
+      },
+      {
+        "id": "annotate",
+        "text": "Annotate the ClusterRoleBinding with rbac.authorization.kubernetes.io/scope set to payments"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rb-then-delete",
+    "correct_feedback": "A RoleBinding applies the ClusterRole's namespaced rules in its own namespace only. Creating it first and deleting the ClusterRoleBinding second avoids an outage.",
+    "incorrect_feedback": "A ClusterRoleBinding cannot reference a Role, and roleRef is immutable anyway. ClusterRoleBindings are cluster-scoped and ignore a namespace. No annotation limits a binding's scope."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_rolebinding/"
+  ]
+}

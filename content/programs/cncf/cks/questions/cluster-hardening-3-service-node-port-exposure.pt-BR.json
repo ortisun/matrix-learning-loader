@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-service-node-port-exposure",
+    "stem": "Um firewall permite TCP 6443 apenas a partir da VPN de administração, mas uma varredura vinda da internet alcança o servidor de API na porta 30443 de todos os nós. `kubectl get svc kubernetes -n default` mostra `TYPE NodePort`. Qual é a causa?",
+    "options": [
+      {
+        "id": "kube-proxy",
+        "text": "O kube-proxy publica por padrão todo Service ClusterIP em uma NodePort"
+      },
+      {
+        "id": "service-node-port",
+        "text": "O servidor de API tem `--kubernetes-service-node-port=30443`"
+      },
+      {
+        "id": "bind-address",
+        "text": "`--bind-address=0.0.0.0` abre a API em todas as portas entre 30000 e 32767"
+      },
+      {
+        "id": "advertise",
+        "text": "`--advertise-address` recebeu um IP público, o que cria uma NodePort"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "service-node-port",
+    "correct_feedback": "Quando `--kubernetes-service-node-port` é diferente de zero, o servidor de API reconcilia o Service `kubernetes` como tipo NodePort nessa porta, publicando a API em todos os nós e contornando uma regra que cobre apenas a 6443. Remova a flag para voltar a ClusterIP.",
+    "incorrect_feedback": "O kube-proxy apenas implementa o tipo de Service que recebe. `--bind-address` escolhe uma interface para a porta segura, e `--advertise-address` define o endereço do endpoint; nenhuma das duas cria uma NodePort."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+  ]
+}

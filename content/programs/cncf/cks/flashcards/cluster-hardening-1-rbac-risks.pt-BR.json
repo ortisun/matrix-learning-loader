@@ -1,0 +1,352 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "deck": "cluster-hardening-1-rbac-risks",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Modelo do RBAC e permissões perigosas",
+  "cards": [
+    {
+      "id": "authz-stages",
+      "front": "Em que ordem o kube-apiserver processa uma requisição e onde o RBAC se encaixa?",
+      "back": "Autenticação (quem faz a chamada), depois autorização (esta identidade pode fazer isto? o RBAC é um dos autorizadores) e, por fim, admissão para escritas e conexões. Leituras terminam após a autorização.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "rbac-attributes",
+      "front": "Quais atributos da requisição o RBAC avalia?",
+      "back": "Usuário, grupos, verbo, grupo da API, recurso, sub-recurso, namespace e nome do objeto, ou o caminho e o verbo para URLs que não são recursos. Ele nunca vê o corpo do objeto.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "authorizer-verdicts",
+      "front": "Quais são as três respostas possíveis de um autorizador e como a cadeia termina?",
+      "back": "Permitir, negar ou não opinar. A primeira permissão ou negação encerra a avaliação; se nenhum autorizador opinar, a requisição é negada.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "rbac-no-deny",
+      "front": "Uma regra de RBAC pode negar uma requisição?",
+      "back": "Não. O RBAC apenas permite ou não opina, por isso as permissões se somam. Para retirar um acesso, altere a função ou a associação que o concede, ou use um autorizador webhook ou a admissão para uma negação explícita.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "effective-union",
+      "front": "Quais são as permissões efetivas de RBAC de uma identidade?",
+      "back": "A união de todas as regras de todas as funções associadas ao seu nome de usuário ou a qualquer um de seus grupos, por meio de RoleBindings no namespace e de todas as ClusterRoleBindings.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "masters-bypass",
+      "front": "Por que o RBAC não consegue restringir membros de system:masters?",
+      "back": "Uma verificação embutida permite toda requisição de system:masters antes que o RBAC ou um autorizador webhook seja consultado. Excluir associações não tem efeito sobre eles.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "always-allow-in-chain",
+      "front": "Qual é o efeito de --authorization-mode=AlwaysAllow,RBAC?",
+      "back": "Tudo é permitido: AlwaysAllow responde primeiro e encerra a avaliação, então os objetos de RBAC nunca fazem diferença.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "authenticated-group",
+      "front": "Quem pertence ao grupo system:authenticated?",
+      "back": "Todo chamador autenticado: pessoas, todo token de ServiceAccount de todos os namespaces e as credenciais dos nós. Uma concessão a esse grupo alcança qualquer Pod comprometido.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "unauthenticated-group",
+      "front": "Quem recebe uma permissão associada a system:unauthenticated?",
+      "back": "Requisições anônimas, quando a autenticação anônima está habilitada. Na prática, qualquer pessoa que alcance o servidor de API pela rede.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "sa-groups",
+      "front": "Quais grupos um token de ServiceAccount carrega?",
+      "back": "system:serviceaccounts, system:serviceaccounts:<namespace> e system:authenticated. Seu nome de usuário é system:serviceaccount:<namespace>:<name>.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "list-secrets-data",
+      "front": "list em secrets revela os dados dos Secrets?",
+      "back": "Sim. list e watch retornam os objetos completos, incluindo data. Não existe verbo de RBAC que exponha somente os nomes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "create-pods-path",
+      "front": "Por que create em pods equivale a quase tudo em um namespace?",
+      "back": "Um Pod pode montar qualquer Secret ou ConfigMap do namespace e executar como qualquer ServiceAccount dele, usando seu token; sem a aplicação do Pod Security, ele também pode ser privilegiado e assumir o controle do nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "workload-controllers",
+      "front": "Quais recursos devem ser revisados com o mesmo cuidado que create em pods?",
+      "back": "Todo controlador que cria Pods: deployments, replicasets, statefulsets, daemonsets, jobs, cronjobs e replicationcontrollers. O Pod executa com o template escrito por quem fez a requisição.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "psa-limits-pods",
+      "front": "Qual controle limita o caminho de tomada do nó por um principal que pode criar Pods?",
+      "back": "A admissão, normalmente o Pod Security Admission aplicando Baseline ou Restricted no namespace. O RBAC não enxerga a spec do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+      ]
+    },
+    {
+      "id": "exec-verb",
+      "front": "Qual verbo o RBAC verifica para kubectl exec, attach e port-forward na v1.37?",
+      "back": "create em pods/exec, pods/attach e pods/portforward, também para conexões WebSocket (AuthorizePodWebsocketUpgradeCreatePermission, beta e habilitado por padrão desde a v1.35).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "debug-verb",
+      "front": "Qual permissão o kubectl debug precisa para adicionar um contêiner efêmero?",
+      "back": "patch em pods/ephemeralcontainers (update também funciona para esse sub-recurso). Ele injeta um contêiner escolhido pelo chamador em um Pod em execução.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/"
+      ]
+    },
+    {
+      "id": "token-request-verb",
+      "front": "Qual permissão o kubectl create token usa e por que ela é sensível?",
+      "back": "create em serviceaccounts/token. Ela emite um token válido para qualquer ServiceAccount no escopo, com todas as permissões dessa conta.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "nodes-proxy-get",
+      "front": "Por que get em nodes/proxy não é somente leitura?",
+      "back": "Os endpoints de exec e attach do kubelet aceitam upgrades para WebSocket enviados como HTTP GET, que o kubelet autoriza com get. Os comandos então executam em Pods sem admissão nem auditoria da API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "kubelet-path-map",
+      "front": "Para quais sub-recursos de nodes os caminhos do kubelet são mapeados?",
+      "back": "/stats para nodes/stats, /metrics para nodes/metrics, /logs para nodes/log, /spec para nodes/spec, /checkpoint para nodes/checkpoint e todos os demais caminhos para nodes/proxy.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "fine-grained-kubelet",
+      "front": "O que o KubeletFineGrainedAuthz acrescenta e qual é seu status na v1.37?",
+      "back": "Estável desde a v1.36: /pods e /runningPods/ verificam nodes/pods, /healthz verifica nodes/healthz e /configz verifica nodes/configz, antes de recorrer a nodes/proxy.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "api-proxy-path",
+      "front": "Qual sub-recurso autoriza GET /api/v1/nodes/NAME/proxy/metrics?",
+      "back": "nodes/proxy. Toda requisição pelo caminho de proxy de nós do servidor de API é verificada como proxy, seja qual for o caminho do kubelet que vem depois.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "impersonate-resources",
+      "front": "Em quais recursos o verbo impersonate é concedido?",
+      "back": "users, groups e serviceaccounts no grupo principal; uids e userextras/<key> em authentication.k8s.io.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/"
+      ]
+    },
+    {
+      "id": "impersonate-scope",
+      "front": "Por que impersonate em groups equivale, na prática, a superusuário?",
+      "back": "Quem personifica pode indicar um grupo associado a cluster-admin e passa a ser autorizado como esse grupo. Restrinja a personificação com resourceNames.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "constrained-impersonation",
+      "front": "O que é a personificação restrita e qual é seu status na v1.37?",
+      "back": "Beta e habilitada por padrão desde a v1.36 (feature gate ConstrainedImpersonation). Verbos como impersonate:user-info e impersonate-on:user-info:<verb> limitam o que quem personifica pode fazer.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+      ]
+    },
+    {
+      "id": "escalate-verb",
+      "front": "O que o verbo escalate em roles ou clusterroles permite?",
+      "back": "Criar ou atualizar funções com permissões que o autor não possui, contornando a verificação de escalonamento da API de RBAC.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "bind-verb",
+      "front": "O que o verbo bind em roles ou clusterroles permite?",
+      "back": "Criar associações a uma função cujas permissões o autor não possui. Restrinja-o com resourceNames às funções que podem ser repassadas.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "escalation-check-role",
+      "front": "Quando alguém pode criar ou atualizar uma Role sem escalate?",
+      "back": "Somente se já possuir todas as permissões que ela contém, no mesmo escopo.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "escalation-check-binding",
+      "front": "Quando alguém pode criar uma associação a uma função sem bind?",
+      "back": "Somente se já possuir todas as permissões da função referenciada no escopo da associação. Também precisa da permissão comum de create na associação.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "escalation-error",
+      "front": "Qual texto de erro indica a verificação de escalonamento do RBAC?",
+      "back": "is attempting to grant RBAC permissions not currently held, seguido das regras que faltam ao autor.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "wildcard-future",
+      "front": "Por que curingas em regras de RBAC são arriscados além dos recursos atuais?",
+      "back": "* corresponde a todo recurso, grupo ou verbo que existe hoje e a todos que forem adicionados depois, incluindo novos recursos personalizados e sub-recursos.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "core-wildcard",
+      "front": "resources: [\"*\"] em apiGroups [\"\"] inclui Secrets?",
+      "back": "Sim. secrets é um recurso do grupo principal, então um curinga no grupo principal lê todos os Secrets.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cluster-admin-rules",
+      "front": "Quais regras a ClusterRole cluster-admin contém?",
+      "back": "Verbos * em recursos * de grupos da API *, e verbos * em URLs * que não são recursos.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cluster-admin-rb",
+      "front": "O que cluster-admin concede quando associada por uma RoleBinding?",
+      "back": "Controle total daquele namespace, incluindo suas Roles, RoleBindings e o próprio objeto Namespace, mas nada com escopo de cluster.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "edit-role-risk",
+      "front": "Por que a função predefinida edit chega perto de admin dentro de um namespace?",
+      "back": "Ela lê Secrets, cria cargas de trabalho, emite tokens e personifica ServiceAccounts ali, por isso alcança as permissões de toda ServiceAccount. Ela não consegue gerenciar Roles nem RoleBindings.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "view-excludes",
+      "front": "O que a função predefinida view exclui deliberadamente?",
+      "back": "Secrets, Roles e RoleBindings. Ler Secrets exporia credenciais.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "pv-hostpath",
+      "front": "Por que somente administradores e provisionadores devem criar PersistentVolumes?",
+      "back": "Um PersistentVolume hostPath dá a qualquer Pod que o reivindique acesso ao sistema de arquivos do nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "csr-approval-perms",
+      "front": "Quais permissões aprovam uma CertificateSigningRequest?",
+      "back": "update em certificatesigningrequests/approval e approve em signers (resourceName = nome do signer), além de get, list e watch em certificatesigningrequests.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "csr-escalation",
+      "front": "Por que aprovar CSRs pode ser um escalonamento de privilégios?",
+      "back": "O signer kube-apiserver-client emite o subject que a CSR solicitar, então uma CSR aprovada pode carregar qualquer nome de usuário ou grupo, inclusive system:masters.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "webhook-config-risk",
+      "front": "Por que restringir o acesso de escrita a mutatingwebhookconfigurations?",
+      "back": "O webhook registrado recebe todo objeto correspondente durante a admissão e pode modificá-lo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "namespace-patch",
+      "front": "O que patch em namespaces, concedido por uma RoleBinding, pode fazer?",
+      "back": "Alterar os rótulos desse Namespace, por exemplo reduzindo seu nível enforce do Pod Security ou fazendo-o corresponder ao seletor de namespace de uma NetworkPolicy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "object-dos",
+      "front": "Qual risco vizinho ao RBAC a contagem de objetos do ResourceQuota resolve?",
+      "back": "Negação de serviço pela criação de muitos objetos, ou de objetos grandes, que esgotam o etcd ou o servidor de API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    }
+  ]
+}

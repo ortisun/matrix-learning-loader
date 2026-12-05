@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-create-token-permission",
+    "stem": "A CI identity must be able to run kubectl -n ci create token deployer and nothing more. Which RBAC rule allows it?",
+    "options": [
+      {
+        "id": "get-serviceaccounts",
+        "text": "get on serviceaccounts in ci, with resourceNames: [deployer]"
+      },
+      {
+        "id": "create-secrets",
+        "text": "create on secrets in ci, with type kubernetes.io/service-account-token"
+      },
+      {
+        "id": "token-subresource",
+        "text": "create on serviceaccounts/token in ci, with resourceNames: [deployer]"
+      },
+      {
+        "id": "impersonate-sa",
+        "text": "impersonate on serviceaccounts in ci, with resourceNames: [deployer]"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "token-subresource",
+    "correct_feedback": "kubectl create token issues a TokenRequest, which is a create on the token subresource of the ServiceAccount. resourceNames limits it to deployer, so the CI identity cannot mint tokens for other ServiceAccounts.",
+    "incorrect_feedback": "Reading the ServiceAccount does not issue tokens. RBAC rules cannot filter by Secret type, and creating token Secrets produces long-lived tokens. impersonate is a different, broader power that kubectl create token does not use."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-verify-min-version",
+    "stem": "After setting `ssl-protocols: \"TLSv1.3\"`, which pair of commands gives evidence that the policy is enforced for `portal.example.test`?",
+    "options": [
+      {
+        "id": "describe",
+        "text": "`kubectl describe ingress portal` shows `TLSv1.3`, and `kubectl get cm` shows the new value"
+      },
+      {
+        "id": "curl-k",
+        "text": "`curl -k https://portal.example.test/` returns 200, and `curl -k --http1.1` also returns 200"
+      },
+      {
+        "id": "pair",
+        "text": "`s_client -tls1_2` against the host gets a protocol alert while `-tls1_3` succeeds"
+      },
+      {
+        "id": "logs",
+        "text": "The controller logs show a reload, and the Pod's restart count is unchanged"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pair",
+    "correct_feedback": "Forcing each version from a client and observing a refusal for TLS 1.2 and success for TLS 1.3 tests what the endpoint negotiates, which is the only proof that matters.",
+    "incorrect_feedback": "Ingress objects do not show protocol versions, and a ConfigMap value is intent, not evidence. Successful requests at whatever version the client prefers prove nothing about older versions. A reload shows configuration was processed, not what it enforces."
+  },
+  "references": [
+    "https://docs.openssl.org/3.0/man1/openssl-s_client/",
+    "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+  ]
+}

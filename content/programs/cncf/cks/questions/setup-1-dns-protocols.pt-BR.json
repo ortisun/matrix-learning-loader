@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-dns-protocols",
+    "stem": "Sua política allow-dns permite UDP 53 para os Pods do CoreDNS. A maioria das consultas funciona, mas algumas respostas grandes falham de forma intermitente. Qual é a correção mais provável?",
+    "options": [
+      {
+        "id": "tcp53",
+        "text": "Permitir também TCP 53, pois o DNS repete via TCP quando a resposta é grande demais"
+      },
+      {
+        "id": "udp5353",
+        "text": "Permitir também UDP 5353, porque o CoreDNS responde consultas grandes via mDNS"
+      },
+      {
+        "id": "svc-ip",
+        "text": "Permitir o ClusterIP do kube-dns com ipBlock para que o Service balanceie as consultas grandes"
+      },
+      {
+        "id": "ndots",
+        "text": "Reduzir ndots para 1 no dnsConfig do Pod para que as consultas nunca excedam o tamanho UDP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tcp53",
+    "correct_feedback": "Uma resposta DNS que não cabe em uma resposta UDP é truncada, e o cliente repete a consulta via TCP 53. Permita os dois protocolos para os Pods de DNS.",
+    "incorrect_feedback": "A porta 5353 é DNS multicast, não o DNS do cluster. Os plugins normalmente avaliam a saída depois da tradução do endereço do Service, então a regra para o ClusterIP não ajuda, e o balanceamento de carga do Service não tem relação com o tamanho da resposta. O ndots muda quantos domínios de busca são tentados, não o tamanho da resposta."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://www.rfc-editor.org/rfc/rfc7766"
+  ]
+}

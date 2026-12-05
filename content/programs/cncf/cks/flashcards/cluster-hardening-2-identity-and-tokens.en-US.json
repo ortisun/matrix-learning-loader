@@ -1,0 +1,385 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "deck": "cluster-hardening-2-identity-and-tokens",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "ServiceAccount identity, automounting and bound tokens",
+  "cards": [
+    {
+      "id": "sa-user-name",
+      "front": "What user name does kube-apiserver give the ServiceAccount api in namespace shop?",
+      "back": "`system:serviceaccount:shop:api`. Use exactly this string in `--as`, in audit searches and when reading 403 messages.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "sa-groups",
+      "front": "Which groups does every ServiceAccount in namespace shop belong to when it authenticates?",
+      "back": "`system:serviceaccounts`, `system:serviceaccounts:shop` and `system:authenticated`. Bindings to any of them apply to the ServiceAccount.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "three-questions",
+      "front": "Which three independent questions does ServiceAccount hardening answer, and which field or object controls each?",
+      "back": "Identity: `spec.serviceAccountName`. Credential: `automountServiceAccountToken` or an explicit projected token. Permission: RoleBindings and ClusterRoleBindings. Changing one does not change the others.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "default-sa-created",
+      "front": "Which component creates the `default` ServiceAccount in each namespace, and what happens if you delete it?",
+      "back": "The ServiceAccount controller in kube-controller-manager. It recreates `default` right away, with a new UID.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/"
+      ]
+    },
+    {
+      "id": "default-sa-assigned",
+      "front": "What does the ServiceAccount admission controller do when a Pod omits `spec.serviceAccountName`?",
+      "back": "It sets the field to `default`, the namespace's default ServiceAccount.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "missing-sa-rejected",
+      "front": "What happens to a Pod that names a ServiceAccount that does not exist in its namespace?",
+      "back": "Admission rejects it. For a Deployment the ReplicaSet shows `FailedCreate` events and no Pods appear until the ServiceAccount exists.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "sa-name-immutable",
+      "front": "Can you change `spec.serviceAccountName` on a running Pod?",
+      "back": "No. It can only be set at creation or in a template. Recreate a bare Pod (`kubectl replace --force`) or change the controller's template.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "sa-deprecated-alias",
+      "front": "What is `spec.serviceAccount` in a Pod spec?",
+      "back": "A deprecated alias for `spec.serviceAccountName`. To clear both from a template, set both to empty explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "set-sa-command",
+      "front": "Which kubectl command makes Deployment `web` run as ServiceAccount `web-sa`?",
+      "back": "`kubectl set serviceaccount deployment web web-sa` (add `-n NS`). It changes the template, so a rollout replaces the Pods.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_set/kubectl_set_serviceaccount/"
+      ]
+    },
+    {
+      "id": "default-sa-permissions",
+      "front": "With RBAC, what permissions does a namespace's `default` ServiceAccount have out of the box?",
+      "back": "None of its own: only what built-in bindings give `system:authenticated` and `system:serviceaccounts`: self-reviews, discovery and health URLs, issuer discovery and reading ClusterTrustBundles (public CA certificates).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "basic-user-role",
+      "front": "What does the built-in ClusterRole `system:basic-user` allow, and who has it?",
+      "back": "Creating SelfSubjectReviews, SelfSubjectAccessReviews and SelfSubjectRulesReviews. It is bound to `system:authenticated`, so every token can ask who it is and what it may do.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "issuer-discovery-role",
+      "front": "Which built-in binding lets every ServiceAccount read `/openid/v1/jwks`?",
+      "back": "The ClusterRoleBinding for `system:service-account-issuer-discovery`, bound to the group `system:serviceaccounts`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "default-sharing-risk",
+      "front": "Why is it risky for several workloads to run as `default`?",
+      "back": "Any grant to `default` reaches all of them, including Pods created later, and audit logs cannot tell which workload made a request.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "disable-default-automount",
+      "front": "Which command stops new Pods that use `default` in namespace `shop` from getting a token?",
+      "back": "`kubectl -n shop patch serviceaccount default -p '{\"automountServiceAccountToken\":false}'`. Existing Pods keep their volume until they are recreated.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "automount-precedence",
+      "front": "A ServiceAccount sets `automountServiceAccountToken: false` and the Pod sets `true`. Is a token mounted?",
+      "back": "Yes. When both specify a value, the Pod spec takes precedence.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "automount-pod-false",
+      "front": "The ServiceAccount leaves automount unset and the Pod sets `automountServiceAccountToken: false`. Is a token mounted?",
+      "back": "No. The Pod's false wins, whatever the ServiceAccount says.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "automount-inherit",
+      "front": "The ServiceAccount sets automount to false and the Pod leaves the field unset. Is a token mounted?",
+      "back": "No. A Pod that does not set the field inherits the ServiceAccount's opt-out.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "automount-when-applied",
+      "front": "When is the automount decision applied to a Pod?",
+      "back": "Once, by admission, when the Pod is created. Changing the ServiceAccount later does not alter Pods that already exist.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "automount-check",
+      "front": "How do you check that a Pod really has no automatically mounted token?",
+      "back": "Look for a `kube-api-access-*` volume (a projected `serviceAccountToken` source) in `.spec.volumes` and for mounts at `/var/run/secrets/kubernetes.io/serviceaccount`; the automount field itself may be empty.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "automount-per-pod",
+      "front": "Can automounting be enabled for only one container of a Pod?",
+      "back": "No, it is per Pod. Disable it and mount an explicit projected `serviceAccountToken` volume only in the container that needs it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "admission-skip-mount",
+      "front": "What does admission do for a container that already mounts something at `/var/run/secrets/kubernetes.io/serviceaccount`?",
+      "back": "It skips adding the token mount to that container.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "kube-api-access-sources",
+      "front": "Which three sources make up the `kube-api-access-*` projected volume?",
+      "back": "A `serviceAccountToken` (path `token`, `expirationSeconds: 3607`), the `kube-root-ca.crt` ConfigMap (`ca.crt`) and the downward API (`namespace`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "mount-path",
+      "front": "Where is the automatic API credential mounted in Linux containers?",
+      "back": "`/var/run/secrets/kubernetes.io/serviceaccount`, with the files `token`, `ca.crt` and `namespace`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "default-mode",
+      "front": "What file mode does the `kube-api-access` volume use by default?",
+      "back": "`defaultMode: 420`, which is octal 0644: readable by every user in the container.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "token-0600",
+      "front": "When does the kubelet make the projected token file mode 0600?",
+      "back": "When all containers in the Pod set the same `runAsUser`; the token is then owned by that user.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "imagepullsecrets-copy",
+      "front": "What does ServiceAccount admission do with the ServiceAccount's `imagePullSecrets`?",
+      "back": "If the Pod has no `imagePullSecrets`, admission copies the ServiceAccount's list into the Pod spec.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "tokenrequest-api",
+      "front": "Which API issues the tokens that Pods use since v1.22?",
+      "back": "The TokenRequest API: a `create` on the `serviceaccounts/<name>/token` subresource. Each token has an expiry and an audience and can be bound to an object.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "bound-object-kinds",
+      "front": "To which object kinds can `kubectl create token` bind a token?",
+      "back": "Pod, Secret and Node (`--bound-object-kind`). The token stops working when that object is deleted.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "pod-bound-revocation",
+      "front": "When does kube-apiserver reject a token bound to a Pod that is being deleted?",
+      "back": "As soon as the Pod object is gone or replaced by one with a new UID. If the deleted Pod lingers, for example on a finalizer, from 60 seconds after its `deletionTimestamp`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "sa-uid-claim",
+      "front": "Why does deleting and recreating a ServiceAccount invalidate its old tokens?",
+      "back": "Tokens carry the ServiceAccount's UID; the recreated object has a new UID, so the check fails.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "create-token-default",
+      "front": "What lifetime and audience does `kubectl create token NAME` use without flags?",
+      "back": "A server-chosen lifetime, one hour by default and capped by `--service-account-max-token-expiration`, and the Kubernetes API audience.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+      ]
+    },
+    {
+      "id": "create-token-rbac",
+      "front": "Which RBAC rule does `kubectl create token deployer` need?",
+      "back": "`create` on `serviceaccounts/token`, ideally limited with `resourceNames: [deployer]`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "projected-fields",
+      "front": "Which fields does a `serviceAccountToken` projection accept?",
+      "back": "`audience` (defaults to the API server), `expirationSeconds` (default 3600, minimum 600) and `path` (relative to the mount).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "expiration-minimum",
+      "front": "What is the minimum `expirationSeconds` for a projected token?",
+      "back": "600 seconds (10 minutes). Lower values fail validation.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "kubelet-rotation",
+      "front": "When does the kubelet refresh a projected token?",
+      "back": "When the token is older than 80% of its TTL or older than 24 hours. Applications must re-read the file.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "subpath-no-rotation",
+      "front": "What goes wrong when a projected token is mounted with `subPath`?",
+      "back": "The container never receives updates, so the token eventually expires inside it.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+      ]
+    },
+    {
+      "id": "marker-3607",
+      "front": "Why does the automatic token request `expirationSeconds: 3607`?",
+      "back": "It marks the admission-injected token. With `--service-account-extend-token-expiration=true` (default) such tokens are issued for up to a year, with a warning time about an hour out.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "stale-token-annotation",
+      "front": "Which audit annotation flags a client still using an extended default token after its warning time?",
+      "back": "`authentication.k8s.io/stale-token`, with the subject and the seconds past the threshold; the metric `serviceaccount_stale_tokens_total` counts them.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "max-expiration-flag",
+      "front": "What does `--service-account-max-token-expiration` do when a TokenRequest asks for a longer lifetime?",
+      "back": "The token is issued with the maximum instead; the request is not rejected.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "audience-check",
+      "front": "What does kube-apiserver do with a ServiceAccount token whose `aud` is `vault`?",
+      "back": "It fails authentication (401), because `vault` is not one of its `--api-audiences`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "api-audiences-default",
+      "front": "What are the API audiences when `--api-audiences` is not set?",
+      "back": "A single-element list containing the `--service-account-issuer` URL.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "receiver-checks",
+      "front": "What must an external service check before accepting a Kubernetes ServiceAccount token?",
+      "back": "The signature against the cluster's keys, `iss`, its own name in `aud`, and `exp`/`nbf`. TokenReview additionally detects deleted bound objects.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://www.rfc-editor.org/rfc/rfc7519"
+      ]
+    },
+    {
+      "id": "tokenreview-benefit",
+      "front": "What does the TokenReview API detect that offline JWKS validation cannot?",
+      "back": "That the token's bound Pod, Secret, Node or ServiceAccount has been deleted.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/service-accounts/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/authentication-resources/token-review-v1/"
+      ]
+    },
+    {
+      "id": "discovery-endpoints",
+      "front": "Where does kube-apiserver publish its ServiceAccount issuer metadata and keys?",
+      "back": "`/.well-known/openid-configuration` and `/openid/v1/jwks`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+      ]
+    },
+    {
+      "id": "node-claims",
+      "front": "Does kube-apiserver verify the node name and UID embedded in a Pod-bound token?",
+      "back": "No. They are informational for integrators; a copied token works from any network location that reaches the API.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    },
+    {
+      "id": "jti-credential-id",
+      "front": "How can you link an audit event to one specific ServiceAccount token?",
+      "back": "The token's `jti` appears in the user's extra field `authentication.kubernetes.io/credential-id`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+      ]
+    }
+  ]
+}

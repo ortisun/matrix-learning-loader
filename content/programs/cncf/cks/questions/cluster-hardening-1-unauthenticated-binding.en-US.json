@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-unauthenticated-binding",
+    "stem": "An audit finds a ClusterRoleBinding that grants list on nodes to the group system:unauthenticated. Anonymous authentication is enabled on the API server. What is the exposure?",
+    "options": [
+      {
+        "id": "internal",
+        "text": "Only Pods inside the cluster network can use it, since their requests have no client certificate"
+      },
+      {
+        "id": "network",
+        "text": "Anyone who can reach the API server over the network can list Nodes without any credential"
+      },
+      {
+        "id": "kubelets",
+        "text": "Only kubelets that have not finished TLS bootstrapping can list Nodes while they wait for approval"
+      },
+      {
+        "id": "none",
+        "text": "None, because unauthenticated requests are rejected with 401 before any authorizer runs"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "network",
+    "correct_feedback": "With anonymous authentication enabled, a request without credentials becomes system:anonymous in group system:unauthenticated and is then authorized like any other. A grant to that group is a grant to the network.",
+    "incorrect_feedback": "Requests without credentials are rejected with 401 only when anonymous authentication is disabled; invalid credentials are always rejected. The group is not limited to in-cluster Pods or to bootstrapping kubelets."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

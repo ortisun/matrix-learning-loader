@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-one-shot-race",
+    "stem": "Seconds after applying a metadata block, you run kubectl run t --rm -i --image=busybox:1.37 -- wget -T 3 -qO- http://169.254.169.254/ and get data back. A minute later, a long-lived Pod in the same namespace is blocked. What explains the difference?",
+    "options": [
+      {
+        "id": "rm-flag",
+        "text": "The --rm flag starts Pods outside the namespace's network policies"
+      },
+      {
+        "id": "image",
+        "text": "BusyBox wget ignores the policy because it opens raw sockets"
+      },
+      {
+        "id": "race",
+        "text": "The test Pod connected before the policy was processed"
+      },
+      {
+        "id": "stdin",
+        "text": "Attached Pods with -i use the node's network namespace for stdin"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "race",
+    "correct_feedback": "Policies are enforced asynchronously. A Pod created before the plugin handled a brand-new policy may start unprotected. Test from a ready Pod after a short pause, and repeat negative tests.",
+    "incorrect_feedback": "--rm and -i only control cleanup and attachment, not networking; wget uses ordinary TCP sockets that the policy filters like any other."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

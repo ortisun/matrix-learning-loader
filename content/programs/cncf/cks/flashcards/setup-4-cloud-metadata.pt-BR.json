@@ -1,0 +1,419 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "deck": "setup-4-cloud-metadata",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Metadados de instâncias de nuvem: ameaças, bloqueios com NetworkPolicy e controles dos provedores",
+  "cards": [
+    {
+      "id": "link-local-block",
+      "front": "Qual bloco IPv4 é link-local, e roteadores podem encaminhar pacotes destinados a ele?",
+      "back": "169.254.0.0/16 (RFC 3927). Roteadores não devem encaminhá-lo; seus endereços valem apenas no enlace local.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc3927"
+      ]
+    },
+    {
+      "id": "imds-address",
+      "front": "Qual endereço IPv4 a AWS, o Google Cloud e o Azure usam para os metadados da instância?",
+      "back": "169.254.169.254. No Google Cloud, ele também é acessível como metadata.google.internal.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+        "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/workload-identity",
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/instance-metadata-service"
+      ]
+    },
+    {
+      "id": "aws-imds-ipv6",
+      "front": "Qual é o endereço IPv6 dos metadados da instância na AWS, e ele vem habilitado por padrão?",
+      "back": "fd00:ec2::254. Funciona apenas em instâncias Nitro em sub-redes com IPv6 e precisa ser habilitado explicitamente (HttpProtocolIpv6); habilitá-lo mantém o endpoint IPv4 ativo.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "fd00-range",
+      "front": "fd00:ec2::254 é um endereço IPv6 link-local?",
+      "back": "Não. Ele pertence à faixa de endereços locais únicos fd00::/8 (RFC 4193). Endereços IPv6 link-local começam com fe80::/10.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc4193",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "snat-node",
+      "front": "Por que o serviço de metadados enxerga a requisição de um Pod como vinda do nó?",
+      "back": "Para destinos fora da rede de Pods, a maioria dos plugins CNI aplica source NAT ao tráfego do Pod para o IP do nó, então o serviço não consegue distinguir o Pod do nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+      ]
+    },
+    {
+      "id": "ttl",
+      "front": "O que um roteador faz com um pacote cujo TTL chegaria a zero ao ser encaminhado?",
+      "back": "Descarta o pacote (geralmente enviando um ICMP time exceeded). Cada salto de encaminhamento decrementa o TTL em um.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc791"
+      ]
+    },
+    {
+      "id": "t1552",
+      "front": "Qual técnica do MITRE ATT&CK cobre o roubo de credenciais dos metadados de instâncias de nuvem?",
+      "back": "T1552.005, Unsecured Credentials: Cloud Instance Metadata API.",
+      "references": [
+        "https://attack.mitre.org/techniques/T1552/005/"
+      ]
+    },
+    {
+      "id": "aws-cred-path",
+      "front": "Qual caminho do IMDS da AWS lista a função da instância cujas credenciais podem ser obtidas?",
+      "back": "/latest/meta-data/iam/security-credentials/ ; acrescentar o nome da função retorna AccessKeyId, SecretAccessKey, Token e Expiration.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+      ]
+    },
+    {
+      "id": "bearer-creds",
+      "front": "Credenciais temporárias de uma função roubadas do IMDS podem ser usadas fora do nó?",
+      "back": "Sim. São credenciais ao portador (bearer), utilizáveis de qualquer lugar até expirarem, a menos que condições da política IAM restrinjam seu uso.",
+      "references": [
+        "https://attack.mitre.org/techniques/T1552/005/"
+      ]
+    },
+    {
+      "id": "ssrf-vs-rce",
+      "front": "Qual atacante as exigências de cabeçalho e token dos metadados detêm, e qual não detêm?",
+      "back": "Detêm o SSRF que controla apenas a URL, que não consegue definir métodos nem cabeçalhos. Não detêm execução de código no Pod, que pode enviar qualquer requisição.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/instance-metadata-service"
+      ]
+    },
+    {
+      "id": "imdsv2-put",
+      "front": "Como um cliente obtém um token de sessão do IMDSv2?",
+      "back": "PUT /latest/api/token com o cabeçalho X-aws-ec2-metadata-token-ttl-seconds definido entre 1 e 21600.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+      ]
+    },
+    {
+      "id": "imdsv2-get",
+      "front": "Qual cabeçalho transporta o token do IMDSv2 nas requisições GET de metadados?",
+      "back": "X-aws-ec2-metadata-token.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+      ]
+    },
+    {
+      "id": "httptokens",
+      "front": "O que significam os valores optional e required de HttpTokens na AWS?",
+      "back": "optional aceita IMDSv1 e IMDSv2; required aceita apenas requisições IMDSv2 que apresentem um token de sessão.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "hop-limit",
+      "front": "O que HttpPutResponseHopLimit controla, e qual é sua faixa de valores?",
+      "back": "O TTL IP da resposta (PUT) que entrega o token do IMDSv2, de 1 a 64. Um limite de 1 impede que os tokens cheguem a contêineres a um salto de roteamento além do nó.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "hop-limit-v1",
+      "front": "Um limite de saltos de 1 impede requisições IMDSv1 vindas de Pods?",
+      "back": "Não. Ele limita apenas a resposta que entrega o token do IMDSv2. Combine-o com HttpTokens required para bloquear Pods na rede de Pods.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html",
+        "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
+      ]
+    },
+    {
+      "id": "hop-limit-hostnet",
+      "front": "Um limite de saltos de 1 impede que Pods com hostNetwork obtenham tokens do IMDSv2?",
+      "back": "Não. Eles compartilham a pilha de rede do nó, então a resposta não precisa de um salto extra.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "aws-modify",
+      "front": "Qual comando da AWS CLI altera as opções de metadados de uma instância em execução?",
+      "back": "aws ec2 modify-instance-metadata-options --instance-id ID --http-tokens required --http-put-response-hop-limit 1 --http-endpoint enabled",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-existing-instances.html"
+      ]
+    },
+    {
+      "id": "aws-describe",
+      "front": "Como ler as opções de metadados efetivas de uma instância?",
+      "back": "aws ec2 describe-instances --instance-ids ID --query 'Reservations[].Instances[].MetadataOptions'",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+      ]
+    },
+    {
+      "id": "aws-precedence",
+      "front": "Em que ordem as opções de metadados do EC2 são decididas no lançamento da instância?",
+      "back": "Primeiro os valores da instância ou do modelo de lançamento, depois os padrões da conta na Região e, por fim, a AMI (para HttpTokens e o limite de saltos).",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "aws-account-defaults",
+      "front": "Os padrões de IMDS no nível da conta alteram instâncias existentes?",
+      "back": "Não. Eles valem apenas para instâncias lançadas depois; substitua ou modifique os nós existentes.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "ami-v2",
+      "front": "O que uma AMI registrada com ImdsSupport v2.0 define no lançamento?",
+      "back": "HttpTokens required e limite de saltos 2, a menos que as configurações de lançamento ou da conta tenham precedência.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "eks-dont-disable",
+      "front": "Por que as orientações do EKS desaconselham desativar o IMDS nos nós?",
+      "back": "Componentes do nó, como o node termination handler, dependem dos metadados da instância. Em vez disso, use somente IMDSv2 com limite de saltos 1 para bloquear os Pods.",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
+      ]
+    },
+    {
+      "id": "irsa-inherit",
+      "front": "IRSA ou EKS Pod Identity impedem que um Pod use o perfil de instância do nó?",
+      "back": "Não. Eles mudam a origem das credenciais do SDK; o Pod ainda pode consultar o IMDS para obter a função do nó, a menos que os metadados estejam bloqueados.",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
+      ]
+    },
+    {
+      "id": "pod-identity-addr",
+      "front": "Onde o EKS Pod Identity Agent fornece credenciais?",
+      "back": "http://169.254.170.23/v1/credentials, injetado nos Pods como AWS_CONTAINER_CREDENTIALS_FULL_URI, com um arquivo de token projetado.",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html"
+      ]
+    },
+    {
+      "id": "gcp-header",
+      "front": "Qual cabeçalho o servidor de metadados do Compute Engine exige?",
+      "back": "Metadata-Flavor: Google.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/workload-identity"
+      ]
+    },
+    {
+      "id": "gke-metadata",
+      "front": "Qual configuração do pool de nós executa o servidor de metadados do GKE?",
+      "back": "--workload-metadata=GKE_METADATA (gcloud container node-pools create ou update), com o workload pool PROJECT_ID.svc.id.goog habilitado no cluster.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/workload-identity"
+      ]
+    },
+    {
+      "id": "gke-metadata-server",
+      "front": "Como o servidor de metadados do GKE protege as credenciais do nó?",
+      "back": "Ele roda como DaemonSet, intercepta no nó as requisições de metadados dos Pods e retorna credenciais da ServiceAccount do Kubernetes do Pod, não as do nó.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/workload-identity"
+      ]
+    },
+    {
+      "id": "gke-hostnet",
+      "front": "Quais Pods contornam a Workload Identity Federation for GKE?",
+      "back": "Pods com hostNetwork: true; suas requisições de metadados vão para o servidor de metadados do Compute Engine.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/workload-identity"
+      ]
+    },
+    {
+      "id": "gke-concealment",
+      "front": "Qual é a situação da ocultação de metadados do GKE (--workload-metadata=SECURE)?",
+      "back": "Descontinuada. A Workload Identity Federation for GKE a substitui, e os dois são incompatíveis. Ela ocultava kube-env e o token de identidade da instância.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/how-to/protecting-cluster-metadata"
+      ]
+    },
+    {
+      "id": "kube-env",
+      "front": "Por que o atributo kube-env do GKE era sensível?",
+      "back": "Ele continha credenciais do kubelet que um atacante poderia usar para obter uma identidade de nó.",
+      "references": [
+        "https://docs.cloud.google.com/kubernetes-engine/docs/how-to/protecting-cluster-metadata"
+      ]
+    },
+    {
+      "id": "azure-imds",
+      "front": "Quais duas regras de requisição o IMDS do Azure impõe?",
+      "back": "As requisições devem incluir Metadata: true e não podem incluir o cabeçalho X-Forwarded-For.",
+      "references": [
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/instance-metadata-service"
+      ]
+    },
+    {
+      "id": "np-no-deny",
+      "front": "Como expressar \"negar 169.254.169.254\" em uma NetworkPolicy do Kubernetes?",
+      "back": "Não é possível negar diretamente. Selecione os Pods para saída e permita ipBlock cidr 0.0.0.0/0 com except 169.254.169.254/32.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-except-subset",
+      "front": "Que regra cada entrada de ipBlock.except precisa satisfazer?",
+      "back": "Deve ser um subconjunto estrito do cidr do peer; caso contrário, o servidor de API rejeita a política.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-union",
+      "front": "Como várias NetworkPolicies que selecionam o mesmo Pod se combinam para saída?",
+      "back": "Como uma união: uma conexão é permitida se qualquer política que selecione o Pod a permitir. Uma permissão ampla em uma política reabre os metadados bloqueados por outra.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-policytypes",
+      "front": "Qual é o valor de policyTypes quando omitido em uma política que tem apenas regras de saída?",
+      "back": "[Ingress, Egress]. Ingress sempre é incluído, então a política também isola a entrada. Escreva policyTypes: [Egress].",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-empty-selector",
+      "front": "O que spec.podSelector: {} seleciona?",
+      "back": "Todos os Pods do namespace da política, inclusive Pods criados depois.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-hostnetwork",
+      "front": "Como a NetworkPolicy trata Pods com hostNetwork?",
+      "back": "A API não define. A maioria dos plugins não consegue distingui-los, ignora-os nos seletores e trata seu tráfego como tráfego do nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-existing",
+      "front": "Uma nova NetworkPolicy encerra conexões que já estavam abertas?",
+      "back": "Depende da implementação. Teste com conexões novas e reinicie as cargas de trabalho se uma sessão antiga precisar terminar.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "np-ipv6",
+      "front": "Em um cluster AWS dual-stack, qual entrada de except bloqueia os metadados IPv6?",
+      "back": "fd00:ec2::254/128, em um peer separado com cidr ::/0.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html"
+      ]
+    },
+    {
+      "id": "np-ns-scope",
+      "front": "Uma NetworkPolicy protege um namespace criado depois dela?",
+      "back": "Não. NetworkPolicy tem escopo de namespace; namespaces novos começam sem políticas até que alguém as adicione.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cilium-cidr",
+      "front": "As regras CIDR do Cilium, incluindo ipBlock do Kubernetes, correspondem a Pods do cluster por padrão?",
+      "back": "Não. Por padrão, seletores CIDR não correspondem a Pods nem nós do cluster; permita-os com regras de rótulo, namespace ou entidade.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cilium-deny",
+      "front": "O que prevalece no Cilium: uma regra de negação ou uma regra de permissão de outra política?",
+      "back": "A regra de negação, venha a permissão de uma CiliumNetworkPolicy, de uma política de todo o cluster ou de uma NetworkPolicy do Kubernetes.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "cilium-enable-default-deny",
+      "front": "O que enableDefaultDeny: {egress: false} faz em uma política do Cilium?",
+      "back": "A política é ignorada na decisão sobre se os endpoints selecionados passam a negar a saída por padrão, então uma política só de negação remove apenas o que nega.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/intro/"
+      ]
+    },
+    {
+      "id": "linklocal-others",
+      "front": "Cite dois serviços link-local que um bloqueio de 169.254.0.0/16 quebraria.",
+      "back": "O EKS Pod Identity Agent em 169.254.170.23 e o NodeLocal DNSCache em seu endereço link-local (comumente 169.254.20.10).",
+      "references": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html",
+        "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/"
+      ]
+    },
+    {
+      "id": "verify-pod",
+      "front": "Qual Pod de teste fornece evidência válida do bloqueio de metadados de uma carga de trabalho?",
+      "back": "Um Pod pronto no mesmo namespace, com os mesmos rótulos, testado após uma breve pausa e com um controle positivo bem-sucedido.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "verify-timeout",
+      "front": "O que um timeout de um Pod de teste para 169.254.169.254 costuma significar?",
+      "back": "Que os pacotes estão sendo descartados, que é como a maioria das implementações de NetworkPolicy bloqueia. Uma conexão recusada significa que algo respondeu com um reset.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "verify-401",
+      "front": "O GET de um Pod ao IMDS da AWS retorna 401. Os metadados estão bloqueados?",
+      "back": "Não. O 401 vem do próprio IMDS (IMDSv2 exigido, sem token): o caminho de rede está aberto.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+      ]
+    },
+    {
+      "id": "verify-race",
+      "front": "Por que kubectl run --rm -i ... wget pode dar um resultado falso logo após aplicar uma política?",
+      "back": "O novo Pod se conecta em menos de um segundo; se o plugin ainda não processou uma política recém-criada, o Pod pode iniciar sem proteção.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "falco-metadata",
+      "front": "Onde ficam as regras do Falco para contêineres que contatam os metadados da nuvem?",
+      "back": "Em falco-incubating_rules.yaml (Contact EC2 Instance Metadata Service From Container; Contact cloud metadata service from container), não nas regras padrão.",
+      "references": [
+        "https://github.com/falcosecurity/rules/blob/main/rules/falco-incubating_rules.yaml"
+      ]
+    },
+    {
+      "id": "proxy-gap",
+      "front": "Por que um proxy de saída usado pelos Pods também precisa bloquear os metadados?",
+      "back": "A NetworkPolicy vê apenas a conexão do Pod ao proxy; o proxy se conecta ao destino final em nome do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    }
+  ]
+}

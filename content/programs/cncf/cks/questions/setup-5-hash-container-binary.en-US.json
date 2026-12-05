@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-5-hash-container-binary",
+    "stem": "You need the SHA-512 of the kube-apiserver binary running in its static Pod. From the control-plane node, which command gives it?",
+    "options": [
+      {
+        "id": "host-path",
+        "text": "sha512sum /usr/local/bin/kube-apiserver on the host filesystem"
+      },
+      {
+        "id": "manifest",
+        "text": "sha512sum /etc/kubernetes/manifests/kube-apiserver.yaml"
+      },
+      {
+        "id": "kubectl-exec",
+        "text": "kubectl exec kube-apiserver -- sha512sum /usr/local/bin/kube-apiserver"
+      },
+      {
+        "id": "proc-exe",
+        "text": "sha512sum /proc/$(pgrep -x kube-apiserver)/exe"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "proc-exe",
+    "correct_feedback": "/proc/PID/exe resolves to the executable inside the container's mount namespace, so hashing it from the host gives the digest of the running binary.",
+    "incorrect_feedback": "The API server binary lives in the image, not on the host path. Hashing the manifest hashes YAML. The kube-apiserver image is distroless and has no shell or sha512sum to exec."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-system-masters-bypass",
+    "stem": "An auditor deletes every RoleBinding and ClusterRoleBinding that names the user ops-robot, yet the robot's kubeconfig can still delete any object. kubectl auth whoami with that kubeconfig shows the groups system:masters and system:authenticated. Why?",
+    "options": [
+      {
+        "id": "node-authorizer",
+        "text": "The Node authorizer grants full access to any identity whose certificate was signed by the CA"
+      },
+      {
+        "id": "aggregation",
+        "text": "The aggregation controller restored the bindings because ops-robot is a protected system identity"
+      },
+      {
+        "id": "masters",
+        "text": "Members of system:masters are allowed by a built-in check that runs before RBAC is consulted"
+      },
+      {
+        "id": "cache",
+        "text": "The API server keeps authorization decisions for each client certificate until the TLS session ends"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "masters",
+    "correct_feedback": "kube-apiserver allows every request from members of system:masters before any configured authorizer runs, so no RBAC change can restrict them. The only remedies are the certificate's expiry or replacing the CA that signed it.",
+    "incorrect_feedback": "Aggregation rewrites the rules of aggregated ClusterRoles, not bindings. Authorization is evaluated per request, not per TLS session. The Node authorizer only handles kubelet identities in the system:nodes group and limits them to their own node's objects."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

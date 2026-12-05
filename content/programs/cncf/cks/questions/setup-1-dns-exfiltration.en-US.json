@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-dns-exfiltration",
+    "stem": "Namespace shop has default-deny egress and allows UDP and TCP 53 to CoreDNS for every Pod. What can an attacker in a shop Pod still do with that DNS path, and which tool narrows it?",
+    "options": [
+      {
+        "id": "direct",
+        "text": "Open TCP 443 to any internet host through CoreDNS; a tighter UDP-only rule removes this path"
+      },
+      {
+        "id": "tunnel",
+        "text": "Encode data into queries for a domain they own; Cilium DNS rules can limit queried names"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing harmful, because CoreDNS answers only cluster.local names and never forwards out"
+      },
+      {
+        "id": "api",
+        "text": "Reach the API server through the DNS Pods; removing TCP 53 from the rule prevents it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tunnel",
+    "correct_feedback": "DNS queries are forwarded to upstream resolvers, so data encoded in query names for an attacker's domain leaves the cluster. Standard NetworkPolicy cannot inspect DNS; Cilium's rules.dns with matchName or matchPattern limits which names a Pod may query.",
+    "incorrect_feedback": "CoreDNS resolves names; it does not proxy TCP 443 or API traffic. By default CoreDNS forwards names outside the cluster domain to upstream resolvers, which is exactly why tunnelling works. Removing TCP 53 breaks large answers without stopping exfiltration."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://docs.cilium.io/en/stable/security/policy/layer7/"
+  ]
+}

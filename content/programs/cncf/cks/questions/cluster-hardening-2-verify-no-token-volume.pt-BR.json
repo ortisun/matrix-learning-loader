@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-verify-no-token-volume",
+    "stem": "Um revisor executa kubectl get pod report -o jsonpath='{.spec.automountServiceAccountToken}', recebe saída vazia e escreve no relatório que o Pod não está endurecido. Qual verificação mostra de fato se o Pod tem um token da API?",
+    "options": [
+      {
+        "id": "inspect-sa-secrets",
+        "text": "Inspecionar a lista .secrets da ServiceAccount em busca de um Secret com o token do Pod"
+      },
+      {
+        "id": "inspect-events",
+        "text": "Inspecionar os eventos do Pod em busca de um evento TokenMounted emitido pelo kubelet"
+      },
+      {
+        "id": "inspect-annotation",
+        "text": "Inspecionar as anotações do Pod em busca de kubernetes.io/service-account.token-mounted"
+      },
+      {
+        "id": "inspect-volumes",
+        "text": "Inspecionar .spec.volumes em busca de uma fonte projetada serviceAccountToken e as montagens dos contêineres"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "inspect-volumes",
+    "correct_feedback": "Um campo vazio só significa que o Pod não o definiu; ele pode herdar false da ServiceAccount. A admissão não grava de volta o valor efetivo. O Pod armazenado tem ou não tem um volume projetado com uma fonte serviceAccountToken (kube-api-access-xxxxx) e as montagens correspondentes.",
+    "incorrect_feedback": "Desde a v1.24 nenhum Secret é gerado por ServiceAccount, então .secrets não diz nada sobre o token projetado de um Pod. Não existe evento TokenMounted nem anotação token-mounted."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+  ]
+}

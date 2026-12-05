@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-patched-default-old-pods",
+    "stem": "Você aplica um patch na ServiceAccount default do namespace web com automountServiceAccountToken: false. Uma hora depois, uma varredura ainda encontra /var/run/secrets/kubernetes.io/serviceaccount/token nos Pods do Deployment existente frontend. O que explica isso?",
+    "options": [
+      {
+        "id": "kubelet-cache",
+        "text": "O kubelet guarda em cache as configurações da ServiceAccount por 24 horas antes de desmontar tokens"
+      },
+      {
+        "id": "admission-at-creation",
+        "text": "A admissão decidiu o volume quando esses Pods foram criados; só Pods novos veem a mudança"
+      },
+      {
+        "id": "deployment-override",
+        "text": "Deployments sempre definem automountServiceAccountToken: true no template do Pod"
+      },
+      {
+        "id": "needs-restart-apiserver",
+        "text": "O plugin de admissão de ServiceAccount só recarrega a configuração após reiniciar o servidor de API"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "admission-at-creation",
+    "correct_feedback": "O controlador de admissão de ServiceAccount altera um Pod uma única vez, quando ele é criado. Pods existentes mantêm o volume com que foram admitidos; um rollout (por exemplo, kubectl rollout restart deployment frontend) cria Pods substitutos sem o token.",
+    "incorrect_feedback": "O kubelet não remove volumes de Pods em execução por causa de mudanças na ServiceAccount, Deployments não injetam o campo, e a admissão lê a ServiceAccount a cada criação de Pod, sem precisar reiniciar o servidor de API."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+  ]
+}

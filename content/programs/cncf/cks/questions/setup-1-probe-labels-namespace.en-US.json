@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-probe-labels-namespace",
+    "stem": "A policy in shop admits app=web Pods from namespace frontend on TCP 8080. Which throwaway Pod is a valid positive test of that rule?",
+    "options": [
+      {
+        "id": "right",
+        "text": "kubectl -n frontend run t --rm -it --restart=Never --image=busybox:1.36 --labels=app=web -- wget -qO- -T 3 http://api.shop"
+      },
+      {
+        "id": "ns",
+        "text": "kubectl -n shop run t --rm -it --restart=Never --image=busybox:1.36 --labels=app=web -- wget -qO- -T 3 http://api.shop:80"
+      },
+      {
+        "id": "label",
+        "text": "kubectl -n frontend run web --rm -it --restart=Never --image=busybox:1.36 -- wget -qO- -T 3 http://api.shop:80"
+      },
+      {
+        "id": "exec",
+        "text": "kubectl -n shop exec deploy/api -- wget -qO- -T 3 http://localhost:8080 run from inside the protected api Pod"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "right",
+    "correct_feedback": "The test Pod must carry the peer's labels in the peer's namespace. --labels sets app=web; the Pod name is irrelevant. The api Service forwards port 80 to the container port 8080 that the rule names.",
+    "incorrect_feedback": "A Pod in shop does not match a peer that names frontend. Naming the Pod web does not label it app=web; kubectl run labels it run=web. A request to localhost inside the destination never crosses the policy at all."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

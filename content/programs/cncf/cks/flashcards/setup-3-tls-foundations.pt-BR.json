@@ -1,0 +1,172 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "deck": "setup-3-tls-foundations",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Fundamentos de TLS, X.509 e SNI para a borda",
+  "cards": [
+    {
+      "id": "tls-guarantees",
+      "front": "Quais três propriedades uma conexão TLS verificada oferece?",
+      "back": "Confidencialidade, integridade e autenticação do servidor perante o cliente.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8446"
+      ]
+    },
+    {
+      "id": "san-not-cn",
+      "front": "Qual campo do certificado os clientes modernos comparam com o nome de host solicitado?",
+      "back": "Os nomes DNS do Subject Alternative Name (SAN). O Common Name não é usado na verificação da identidade do serviço.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9525"
+      ]
+    },
+    {
+      "id": "cert-wildcard-depth",
+      "front": "Quais nomes um SAN de certificado `*.example.test` cobre?",
+      "back": "Exatamente um rótulo, na posição mais à esquerda: `a.example.test`, mas não `example.test` nem `a.b.example.test`.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9525"
+      ]
+    },
+    {
+      "id": "sni-definition",
+      "front": "O que é SNI e onde ele é enviado?",
+      "back": "Server Name Indication: o nome de host solicitado, enviado em texto claro no ClientHello para que o servidor possa escolher um certificado.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6066#section-3"
+      ]
+    },
+    {
+      "id": "sni-no-ip",
+      "front": "Por que um cliente que se conecta a `https://203.0.113.10/` não envia SNI?",
+      "back": "O SNI transporta apenas nomes de host DNS; endereços IP não são permitidos nele.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc6066#section-3"
+      ]
+    },
+    {
+      "id": "tls13-cert-encrypted",
+      "front": "No TLS 1.3, o certificado do servidor fica visível para observadores passivos?",
+      "back": "Não. No TLS 1.3 a mensagem Certificate é criptografada; no TLS 1.2 ela era enviada em texto claro.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8446"
+      ]
+    },
+    {
+      "id": "alpn",
+      "front": "O que o ALPN negocia?",
+      "back": "O protocolo de aplicação, como `h2` ou `http/1.1`, oferecido pelo cliente e escolhido pelo servidor durante o handshake.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc7301"
+      ]
+    },
+    {
+      "id": "tls10-11-deprecated",
+      "front": "Qual RFC torna obsoletos o TLS 1.0 e o TLS 1.1?",
+      "back": "A RFC 8996 (2021).",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8996"
+      ]
+    },
+    {
+      "id": "forward-secrecy",
+      "front": "Qual troca de chaves oferece sigilo direto (forward secrecy) nas suítes de cifras do TLS 1.2?",
+      "back": "Diffie-Hellman efêmero: ECDHE ou DHE. A troca de chaves RSA estática não oferece.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8446"
+      ]
+    },
+    {
+      "id": "tls13-suites",
+      "front": "Cite uma suíte de cifras do TLS 1.3 e sua propriedade.",
+      "back": "Por exemplo, `TLS_AES_128_GCM_SHA256`. Todas as suítes do TLS 1.3 são AEAD e têm sigilo direto.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc8446"
+      ]
+    },
+    {
+      "id": "key-pair-check",
+      "front": "Como provar que uma chave privada corresponde a um certificado sem imprimir a chave?",
+      "back": "Compare `openssl x509 -in tls.crt -noout -pubkey | openssl sha256` com `openssl pkey -in tls.key -pubout | openssl sha256`.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "x509-inspect",
+      "front": "Qual comando mostra o SAN, o emissor e a validade de um certificado?",
+      "back": "`openssl x509 -in tls.crt -noout -subject -issuer -dates -ext subjectAltName`.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-x509/"
+      ]
+    },
+    {
+      "id": "openssl-verify-host",
+      "front": "Qual comando verifica uma cadeia e um nome de host a partir de arquivos?",
+      "back": "`openssl verify -CAfile ca.crt -untrusted intermediate.crt -verify_hostname HOST tls.crt`.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-verify/"
+      ]
+    },
+    {
+      "id": "s-client-servername",
+      "front": "Qual opção do `openssl s_client` define o SNI explicitamente?",
+      "back": "`-servername HOST`. Desde o OpenSSL 1.1.1, o SNI também é enviado automaticamente quando `-connect` indica um nome de host, mas não quando indica um endereço IP.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-s_client/"
+      ]
+    },
+    {
+      "id": "s-client-continues",
+      "front": "O `openssl s_client` para quando a verificação do certificado falha?",
+      "back": "Não. Ele informa o resultado em `Verify return code` e continua, a menos que você adicione `-verify_return_error`.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-s_client/"
+      ]
+    },
+    {
+      "id": "s-client-showcerts",
+      "front": "Qual opção do `s_client` imprime a cadeia completa que o servidor envia?",
+      "back": "`-showcerts`.",
+      "references": [
+        "https://docs.openssl.org/3.0/man1/openssl-s_client/"
+      ]
+    },
+    {
+      "id": "curl-k-meaning",
+      "front": "O que o `curl -k` desabilita?",
+      "back": "Tanto a verificação da cadeia de certificados quanto a verificação do nome de host. Um sucesso prova apenas que um handshake foi concluído.",
+      "references": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "id": "openssl3-seclevel",
+      "front": "Por que `openssl s_client -tls1_1` pode falhar localmente com `no protocols available`?",
+      "back": "O OpenSSL 3 só permite TLS 1.0 e 1.1 no nível de segurança 0; adicione `-cipher 'DEFAULT:@SECLEVEL=0'` para testar se o servidor recusa essas versões.",
+      "references": [
+        "https://docs.openssl.org/3.0/man3/SSL_CTX_set_security_level/"
+      ]
+    },
+    {
+      "id": "421-misdirected",
+      "front": "O que `421 Misdirected Request` informa a um cliente?",
+      "back": "Esta conexão não pode atender àquela autoridade (muitas vezes após o reaproveitamento de uma conexão HTTP/2); repita o pedido em uma nova conexão.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9110#name-421-misdirected-request"
+      ]
+    },
+    {
+      "id": "curl-unknown-issuer",
+      "front": "O que significa o erro `unable to get local issuer certificate` do curl?",
+      "back": "A cadeia não chega a uma raiz confiável: falta um intermediário ou a CA não está no repositório de confiança do cliente.",
+      "references": [
+        "https://curl.se/docs/manpage.html",
+        "https://docs.openssl.org/3.0/man1/openssl-verify/"
+      ]
+    }
+  ]
+}

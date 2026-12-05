@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-config-file-mount",
+    "stem": "You add `--authentication-config=/etc/kubernetes/authn/config.yaml` to the kube-apiserver manifest and create that file on the node. The container now exits with `no such file or directory`. What is missing?",
+    "options": [
+      {
+        "id": "chmod",
+        "text": "Execute permission on the file, because the API server runs it as a plugin"
+      },
+      {
+        "id": "kubelet-reload",
+        "text": "A kubelet restart, because static Pods only read new files on the node after the kubelet restarts"
+      },
+      {
+        "id": "configmap",
+        "text": "A ConfigMap in `kube-system` holding the file, referenced by the flag"
+      },
+      {
+        "id": "hostpath-mount",
+        "text": "A `hostPath` volume and `volumeMount` that put the directory inside the container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "hostpath-mount",
+    "correct_feedback": "The flag names a path inside the container. kubeadm mounts only specific directories, such as `/etc/kubernetes/pki`, so a new directory needs a `hostPath` volume and a matching `volumeMount`.",
+    "incorrect_feedback": "The file is read, not executed. The kubelet already restarted the Pod after the edit, and static Pods cannot use ConfigMaps at all."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

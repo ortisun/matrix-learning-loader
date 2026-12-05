@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-workload-create-escalation",
+    "stem": "No namespace payments, a ServiceAccount do CI pode criar e aplicar patch em Deployments, mas não tem outras permissões. O namespace também contém a ServiceAccount backup-admin, associada a uma ClusterRole que lê Secrets em todo o cluster. Nenhum nível do Pod Security é aplicado. O que um token de CI roubado consegue?",
+    "options": [
+      {
+        "id": "nothing",
+        "text": "Nada além de Deployments, porque o RBAC verifica as permissões de quem criou cada Pod gerado pelo controlador"
+      },
+      {
+        "id": "logs",
+        "text": "Apenas ler logs de Pods, porque os Pods de um Deployment herdam as permissões da conta de CI"
+      },
+      {
+        "id": "use-sa",
+        "text": "Executar um Pod como backup-admin definindo serviceAccountName e depois ler Secrets em todos os namespaces"
+      },
+      {
+        "id": "quota",
+        "text": "Apenas esgotar a cota, porque um template de Pod não pode escolher uma ServiceAccount além da default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "use-sa",
+    "correct_feedback": "Um Pod pode ser executado como qualquer ServiceAccount do seu namespace. O controlador de Deployment cria os Pods a partir do template do atacante, e o Pod recebe o token de backup-admin e, portanto, seu acesso a Secrets em todo o cluster. A criação de cargas de trabalho deve ser revisada como a criação de Pods.",
+    "incorrect_feedback": "Quem cria os Pods é o controlador, não a conta de CI, e o RBAC não verifica se o autor do Deployment poderia usar a ServiceAccount. Pods não herdam as permissões de quem os criou, e templates podem citar qualquer ServiceAccount do namespace."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/concepts/security/service-accounts/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-dns-symptom",
+    "stem": "Right after a default-deny egress policy is applied to namespace shop, wget -T 2 http://api/hostname from a shop Pod fails with bad address 'api'. The api Pods are healthy. What failed first?",
+    "options": [
+      {
+        "id": "api-ingress",
+        "text": "The api Pods' ingress, which the egress baseline also isolates"
+      },
+      {
+        "id": "dns",
+        "text": "The name lookup to the cluster DNS Pods, which the baseline now blocks"
+      },
+      {
+        "id": "svc",
+        "text": "The api Service, whose ClusterIP is removed while policies reconcile"
+      },
+      {
+        "id": "kubelet",
+        "text": "The kubelet's readiness probe, which marks api unready under the baseline"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dns",
+    "correct_feedback": "bad address is a name resolution error: the query to CoreDNS is an egress connection, and the default deny dropped it. Add egress to the kube-dns Pods on UDP and TCP 53.",
+    "incorrect_feedback": "An egress-only policy does not isolate ingress. Policies never delete Services or ClusterIPs. Probes come from the node, which is always allowed into the Pod, and an unready Pod would give a timeout or refusal, not a lookup error."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+  ]
+}

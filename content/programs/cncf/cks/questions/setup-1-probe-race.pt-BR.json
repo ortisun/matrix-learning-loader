@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-probe-race",
+    "stem": "Em um cluster kind com pouca carga, um teste avulso com kubectl run --rm em um namespace com negação padrão de saída conecta de imediato a um Pod do CoreDNS em TCP 9153, mas um Pod de teste de longa duração com os mesmos rótulos dá timeout. Qual é a explicação mais provável?",
+    "options": [
+      {
+        "id": "dns-exempt",
+        "text": "A porta 9153 é isenta de política porque o CoreDNS serve métricas nela"
+      },
+      {
+        "id": "race",
+        "text": "O isolamento de saída do novo Pod ainda não tinha sido programado"
+      },
+      {
+        "id": "labels",
+        "text": "O kubectl run ignora --labels em Pods criados com a flag --rm"
+      },
+      {
+        "id": "node",
+        "text": "Pods avulsos usam o namespace de rede do nó até terminarem"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "race",
+    "correct_feedback": "As políticas são aplicadas de forma eventual, e algumas implementações programam o endereço de um Pod novo no filtro um instante depois que ele inicia. Use um teste de longa duração, uma pequena espera ou um teste repetido antes de confiar em uma permissão inesperada.",
+    "incorrect_feedback": "Nenhuma porta é isenta de política por causa da sua finalidade. --labels funciona com --rm. Pods criados por kubectl run usam a rede de Pods, a menos que hostNetwork seja definido em um override."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+  ]
+}

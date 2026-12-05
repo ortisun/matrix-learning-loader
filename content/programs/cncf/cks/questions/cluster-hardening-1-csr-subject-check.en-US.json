@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-csr-subject-check",
+    "stem": "A CertificateSigningRequest for signer kubernetes.io/kube-apiserver-client is pending. Before approving it, what should you check and how?",
+    "options": [
+      {
+        "id": "subject",
+        "text": "The requested subject, by decoding spec.request and reading it with openssl req -noout -subject"
+      },
+      {
+        "id": "username",
+        "text": "The spec.username field only, because it is the name that the certificate will carry"
+      },
+      {
+        "id": "usages",
+        "text": "Only spec.usages, because a client auth usage prevents any group membership in the issued certificate"
+      },
+      {
+        "id": "expiry",
+        "text": "Only spec.expirationSeconds, because short certificates cannot carry privileged groups"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "subject",
+    "correct_feedback": "The certificate's user name and groups come from the CSR's subject (CN and O). Anyone who can get a request approved with O=system:masters obtains a super-user credential.",
+    "incorrect_feedback": "spec.username records who submitted the CSR, not the name in the certificate. Usages and lifetime do not restrict which groups the subject names."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

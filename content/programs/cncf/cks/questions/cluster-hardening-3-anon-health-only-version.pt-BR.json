@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-anon-health-only-version",
+    "stem": "O acesso anônimo está configurado com uma `AuthenticationConfiguration` cujas condições listam `/livez`, `/readyz` e `/healthz`. A associação padrão `system:public-info-viewer` não foi alterada. O que um `GET /version` sem autenticação retorna?",
+    "options": [
+      {
+        "id": "v401",
+        "text": "401, porque `/version` não está entre os caminhos anônimos"
+      },
+      {
+        "id": "v200",
+        "text": "200, porque `system:public-info-viewer` ainda permite `/version`"
+      },
+      {
+        "id": "v403",
+        "text": "403, porque o RBAC avalia a requisição anônima e a recusa"
+      },
+      {
+        "id": "v404",
+        "text": "404, porque o caminho fica oculto para chamadores anônimos"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "v401",
+    "correct_feedback": "Caminhos fora das condições não podem ser acessados anonimamente: a requisição não se autentica, então falha com 401 antes de o RBAC ser consultado. Um teste em kind v1.37 retornou 200 para `/livez` e 401 para `/version`.",
+    "incorrect_feedback": "A associação de RBAC só importa para requisições que se autenticam, então não consegue tornar `/version` anônimo de novo. Um 403 exigiria que a requisição passasse antes pela autenticação, e o servidor de API não oculta caminhos com 404."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

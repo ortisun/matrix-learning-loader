@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-stale-binding",
+    "stem": "A ServiceAccount analytics:exporter foi excluída há meses, mas a ClusterRoleBinding dela para uma ClusterRole que lê Secrets continua lá. Por que isso é um risco?",
+    "options": [
+      {
+        "id": "none",
+        "text": "Não há risco: o RBAC remove as associações sozinho quando o sujeito é excluído"
+      },
+      {
+        "id": "recreate",
+        "text": "Quem criar uma ServiceAccount com esse nome em analytics herda a associação existente"
+      },
+      {
+        "id": "ghost-token",
+        "text": "Os tokens antigos da conta excluída continuam válidos enquanto a associação existir"
+      },
+      {
+        "id": "orphan",
+        "text": "A associação órfã agora concede sua função a todas as ServiceAccounts do namespace analytics"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "recreate",
+    "correct_feedback": "O RBAC não verifica se os sujeitos existem. Uma nova ServiceAccount com o mesmo namespace e o mesmo nome corresponde à associação antiga e recebe suas permissões. Exclua as associações quando excluir seus sujeitos.",
+    "incorrect_feedback": "Associações não passam por coleta de lixo junto com seus sujeitos. Tokens vinculados de uma ServiceAccount excluída deixam de ser validados porque o UID da conta não existe mais, não por causa da associação. Uma associação órfã continua citando um sujeito específico."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

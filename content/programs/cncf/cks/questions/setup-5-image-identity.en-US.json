@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-5-image-identity",
+    "stem": "`cosign verify registry.k8s.io/kube-apiserver:v1.37.0` fails with 'none of the expected identities matched'. The command pinned krel-staging@k8s-releng-prod.iam.gserviceaccount.com. What is the likely fix?",
+    "options": [
+      {
+        "id": "regexp",
+        "text": "Use --certificate-identity-regexp '.*' so any release identity is accepted"
+      },
+      {
+        "id": "issuer",
+        "text": "Change the issuer to https://token.actions.githubusercontent.com"
+      },
+      {
+        "id": "tlog",
+        "text": "Add --insecure-ignore-tlog, because image signatures are not in Rekor"
+      },
+      {
+        "id": "trust-id",
+        "text": "Pin krel-trust@k8s-releng-prod.iam.gserviceaccount.com, the image signing identity"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "trust-id",
+    "correct_feedback": "Kubernetes signs release images under krel-trust@k8s-releng-prod.iam.gserviceaccount.com and binaries under krel-staging@. Both use the https://accounts.google.com issuer.",
+    "incorrect_feedback": "Accepting any identity removes the authenticity guarantee entirely. The Kubernetes release identities are Google service accounts, not GitHub Actions workflows. Skipping the transparency log check weakens verification and does not address an identity mismatch."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+  ]
+}

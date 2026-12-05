@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-nodelocal-dns",
+    "stem": "Um cluster usa NodeLocal DNSCache. Depois de uma negação padrão de saída mais uma regra allow-dns para os Pods do CoreDNS, as consultas a partir de Pods de shop dão timeout. Qual acréscimo normalmente resolve?",
+    "options": [
+      {
+        "id": "kube-proxy",
+        "text": "Uma regra de saída para os Pods do kube-proxy em kube-system, que encaminham o DNS de cada nó"
+      },
+      {
+        "id": "coredns-9153",
+        "text": "Uma regra de saída para os Pods do CoreDNS em TCP 9153, que o cache usa nas suas consultas"
+      },
+      {
+        "id": "link-local",
+        "text": "Uma regra de saída ipBlock para o endereço do DNS local do nó, em geral 169.254.20.10/32, na porta 53"
+      },
+      {
+        "id": "hostport",
+        "text": "Uma regra de saída para a hostPort 53 do nó, selecionada com um podSelector para node-local-dns"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "link-local",
+    "correct_feedback": "Com NodeLocal DNSCache, os Pods consultam um endereço link-local no próprio nó, não os Pods do CoreDNS, então a política precisa de um ipBlock para esse endereço em UDP e TCP 53. Confira o endereço que a sua distribuição configura.",
+    "incorrect_feedback": "O kube-proxy não encaminha DNS. A porta 9153 é a porta de métricas do CoreDNS. O cache roda com rede do host, então um podSelector normalmente não consegue selecioná-lo; um ipBlock é a forma confiável."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

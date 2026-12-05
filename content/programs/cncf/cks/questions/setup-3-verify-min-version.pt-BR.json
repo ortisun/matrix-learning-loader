@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-verify-min-version",
+    "stem": "Depois de definir `ssl-protocols: \"TLSv1.3\"`, qual par de comandos oferece evidência de que a política é aplicada em `portal.example.test`?",
+    "options": [
+      {
+        "id": "describe",
+        "text": "`kubectl describe ingress portal` mostra `TLSv1.3`, e `kubectl get cm` mostra o novo valor"
+      },
+      {
+        "id": "curl-k",
+        "text": "`curl -k https://portal.example.test/` retorna 200, e `curl -k --http1.1` também retorna 200"
+      },
+      {
+        "id": "pair",
+        "text": "`s_client -tls1_2` contra o host recebe um alerta de protocolo, e `-tls1_3` funciona"
+      },
+      {
+        "id": "logs",
+        "text": "Os logs do controlador mostram um reload, e o número de reinícios do Pod não muda"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pair",
+    "correct_feedback": "Forçar cada versão a partir de um cliente e observar a recusa do TLS 1.2 e o sucesso do TLS 1.3 testa o que o endpoint realmente negocia, que é a única prova que importa.",
+    "incorrect_feedback": "Objetos Ingress não mostram versões de protocolo, e um valor no ConfigMap é intenção, não evidência. Requisições bem-sucedidas na versão que o cliente prefere não provam nada sobre versões antigas. Um reload mostra que a configuração foi processada, não o que ela impõe."
+  },
+  "references": [
+    "https://docs.openssl.org/3.0/man1/openssl-s_client/",
+    "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+  ]
+}

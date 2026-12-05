@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-anonymous-conditions-config",
+    "stem": "You must refuse anonymous requests everywhere except the health endpoints that kubeadm's probes use. Which configuration achieves this on v1.37?",
+    "options": [
+      {
+        "id": "authn-config",
+        "text": "An `AuthenticationConfiguration` with `anonymous.enabled: true` and `conditions` for `/livez`, `/readyz` and `/healthz`"
+      },
+      {
+        "id": "rbac-only",
+        "text": "`--anonymous-auth=false` together with a ClusterRoleBinding of `system:public-info-viewer` to `system:anonymous`"
+      },
+      {
+        "id": "authz-config",
+        "text": "An `AuthorizationConfiguration` with an anonymous authorizer limited to `/livez`, `/readyz` and `/healthz`"
+      },
+      {
+        "id": "probe-exec",
+        "text": "`--anonymous-auth=true` with the kubelet probes changed to `exec` probes that run `curl` inside the container"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "authn-config",
+    "correct_feedback": "The anonymous authenticator configuration, GA since v1.34, enables anonymous authentication only for the listed paths. Every other path then requires a credential even if RBAC would allow anonymous access.",
+    "incorrect_feedback": "With anonymous authentication disabled, no binding can make a credential-less request authenticate. `AuthorizationConfiguration` has no anonymous authorizer type. The API server image has no shell or curl, and leaving anonymous on does not restrict it."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

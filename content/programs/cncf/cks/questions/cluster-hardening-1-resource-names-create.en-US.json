@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-resource-names-create",
+    "stem": "A Role grants create on configmaps with resourceNames: [\"app-config\"]. A user tries kubectl create configmap app-config -n app --from-literal=a=b. What happens and why?",
+    "options": [
+      {
+        "id": "allowed",
+        "text": "It is allowed, because the requested name matches the only entry in resourceNames"
+      },
+      {
+        "id": "forbidden",
+        "text": "It is forbidden: the name of a new object is unknown at authorization, so the rule never matches"
+      },
+      {
+        "id": "allowed-once",
+        "text": "It is allowed once, after which resourceNames blocks any later updates to app-config"
+      },
+      {
+        "id": "admission",
+        "text": "It is forbidden by admission, which rejects names set by imperative kubectl commands"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "forbidden",
+    "correct_feedback": "A create request for a top-level resource is authorized without an object name, so a rule restricted by resourceNames cannot match it. Grant create separately, or create the object as an administrator and grant only get or update by name.",
+    "incorrect_feedback": "resourceNames cannot restrict create on top-level resources. It does not track first or later requests, and admission does not reject imperative names."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

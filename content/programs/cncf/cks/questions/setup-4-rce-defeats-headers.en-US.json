@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-rce-defeats-headers",
+    "stem": "Every node requires IMDSv2 and you rely on that alone. An attacker gains a shell in a Pod on the Pod network of a node whose hop limit is 2. What happens?",
+    "options": [
+      {
+        "id": "blocked-token",
+        "text": "The attacker cannot create a token, because IMDSv2 rejects requests from containers"
+      },
+      {
+        "id": "blocked-header",
+        "text": "The attacker is stopped because curl cannot set the X-aws-ec2-metadata-token header"
+      },
+      {
+        "id": "blocked-ttl",
+        "text": "The attacker gets a token that expires before any credential request can complete"
+      },
+      {
+        "id": "gets-creds",
+        "text": "The attacker sends the PUT and the token header with curl and reads the node role"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "gets-creds",
+    "correct_feedback": "IMDSv2 defeats URL-only SSRF, not code execution. With a shell, the attacker performs the PUT and sends the token header; a hop limit of 2 lets the response reach a Pod-network container. Only a network block, the hop limit of 1 with tokens required, or removing value from the node role stops this.",
+    "incorrect_feedback": "IMDSv2 does not identify containers, curl can set any header, and the caller chooses the token TTL (1 to 21600 seconds), so expiry is not a barrier."
+  },
+  "references": [
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+    "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
+  ]
+}

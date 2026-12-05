@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Verify what a node is actually running</title>
+  <desc id="desc">On a kubeadm control-plane node the kubelet is a host binary started by systemd, while kube-apiserver runs from a container image as a static Pod. The kubelet is checked by hashing the file the process executes through /proc/PID/exe and comparing it with the release .sha512 file. The kube-apiserver image is checked by its digest, read from the Pod status imageID or crictl, and compared with the digest that cosign verify reports for the signed release image. Version strings are recorded but are not integrity evidence.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="30" y="16" width="440" height="300" rx="12" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="50" y="42" font-weight="700">Control-plane node</text>
+
+    <rect x="50" y="58" width="400" height="104" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="70" y="82" font-weight="700">kubelet (host binary, systemd)</text>
+    <text x="70" y="104" font-size="13" font-family="ui-monospace, monospace">systemctl cat kubelet → /usr/bin/kubelet</text>
+    <text x="70" y="124" font-size="13" font-family="ui-monospace, monospace">sha512sum /proc/$(pgrep -x kubelet)/exe</text>
+    <text x="70" y="146" font-size="13" fill="#6b7280">hashes the file the running process executes</text>
+
+    <rect x="50" y="180" width="400" height="120" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="70" y="204" font-weight="700">kube-apiserver (static Pod, container image)</text>
+    <text x="70" y="226" font-size="13" font-family="ui-monospace, monospace">kubectl get pod … -o jsonpath=</text>
+    <text x="70" y="244" font-size="13" font-family="ui-monospace, monospace">  '{.status.containerStatuses[0].imageID}'</text>
+    <text x="70" y="264" font-size="13" font-family="ui-monospace, monospace">crictl images --digests</text>
+    <text x="70" y="286" font-size="13" fill="#6b7280">image digest = hash of the image manifest</text>
+
+    <rect x="560" y="58" width="310" height="104" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="580" y="82" font-weight="700">Release reference</text>
+    <text x="580" y="104" font-size="13" font-family="ui-monospace, monospace">dl.k8s.io/release/v1.37.0/</text>
+    <text x="580" y="122" font-size="13" font-family="ui-monospace, monospace">  bin/linux/ARCH/kubelet.sha512</text>
+    <text x="580" y="146" font-size="13" fill="#6b7280">same version, OS and architecture</text>
+
+    <rect x="560" y="180" width="310" height="120" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="580" y="204" font-weight="700">Signed image reference</text>
+    <text x="580" y="226" font-size="13" font-family="ui-monospace, monospace">cosign verify registry.k8s.io/</text>
+    <text x="580" y="244" font-size="13" font-family="ui-monospace, monospace">  kube-apiserver:v1.37.0 …</text>
+    <text x="580" y="264" font-size="13" font-family="ui-monospace, monospace">  "docker-manifest-digest"</text>
+    <text x="580" y="286" font-size="13" fill="#6b7280">identity krel-trust@… pinned</text>
+
+    <path d="M450 110 L556 110" stroke="#6b7280" stroke-width="2" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="503" y="100" text-anchor="middle" font-size="13" fill="#6b7280">compare</text>
+    <path d="M450 240 L556 240" stroke="#6b7280" stroke-width="2" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="503" y="230" text-anchor="middle" font-size="13" fill="#6b7280">compare</text>
+
+    <rect x="30" y="340" width="840" height="110" rx="12" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="50" y="366" font-weight="700" fill="#c2410c">Not integrity evidence on its own</text>
+    <text x="50" y="390" font-size="13">kubelet --version, kubectl version, kubectl get nodes (VERSION), /version gitVersion: a modified binary prints any string</text>
+    <text x="50" y="412" font-size="13">an image tag such as :v1.37.0 is a movable name; the digest is the content address</text>
+    <text x="50" y="434" font-size="13">a hash of a different architecture or patch release never matches, and that mismatch is not tampering</text>
+  </g>
+</svg>

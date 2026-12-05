@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-rolebinding-wrong-namespace",
+    "stem": "You created a Role and RoleBinding for ServiceAccount api in namespace shop, but kubectl auth can-i get pods --as=system:serviceaccount:shop:api -n shop says no. The manifests had no metadata.namespace. What happened?",
+    "options": [
+      {
+        "id": "needs-clusterrole",
+        "text": "ServiceAccounts can only be authorized through ClusterRoles, not Roles"
+      },
+      {
+        "id": "cache-delay",
+        "text": "RBAC changes take up to ten minutes to propagate to the authorizer"
+      },
+      {
+        "id": "created-in-default",
+        "text": "They were created in the kubeconfig's current namespace"
+      },
+      {
+        "id": "needs-token-remount",
+        "text": "The Pod must remount its token before the new permissions apply"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "created-in-default",
+    "correct_feedback": "Without metadata.namespace or -n, kubectl uses the kubeconfig's current namespace. The binding then grants only there. Check with kubectl get role,rolebinding -A | grep api and recreate them with -n shop.",
+    "incorrect_feedback": "Roles work for ServiceAccounts. RBAC changes are effective almost immediately and are evaluated per request, so no token remount is needed."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-exec-needs-create",
+    "stem": "Em um cluster v1.37 com feature gates padrão, uma Role de suporte concede get em pods e get em pods/exec. Um engenheiro de suporte com um kubectl atual executa kubectl exec em um Pod desse namespace. O que acontece?",
+    "options": [
+      {
+        "id": "allowed-websocket",
+        "text": "Funciona, porque o exec por WebSocket começa com uma requisição HTTP GET, que corresponde ao verbo get"
+      },
+      {
+        "id": "forbidden-create",
+        "text": "É proibido: exec exige create em pods/exec, mesmo quando a conexão usa WebSockets"
+      },
+      {
+        "id": "allowed-both",
+        "text": "Funciona, porque get em pods implica todos os verbos no sub-recurso pods/exec"
+      },
+      {
+        "id": "needs-attach",
+        "text": "É proibido até que get em pods/attach seja adicionado, já que exec abre um fluxo de attach"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "forbidden-create",
+    "correct_feedback": "Desde a v1.35, o feature gate AuthorizePodWebsocketUpgradeCreatePermission, beta e ativado por padrão, faz o servidor de API exigir create em pods/exec, attach e portforward também nas requisições por WebSocket. Conceda create em pods/exec quando exec for realmente necessário.",
+    "incorrect_feedback": "Na v1.37, o GET do WebSocket também é verificado quanto a create. Permissões em um recurso nunca se estendem aos sub-recursos dele. Exec não precisa de pods/attach."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/"
+  ]
+}

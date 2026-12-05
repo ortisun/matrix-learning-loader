@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-revoke-long-lived-token",
+    "stem": "A non-expiring token from a manually created Secret was pasted into a public issue. What revokes it immediately without breaking other workloads of the same ServiceAccount?",
+    "options": [
+      {
+        "id": "delete-rolebindings",
+        "text": "Delete the ServiceAccount's RoleBindings and recreate them a minute later"
+      },
+      {
+        "id": "rotate-sa-key",
+        "text": "Rotate sa.key and restart kube-apiserver with the new key"
+      },
+      {
+        "id": "disable-automount",
+        "text": "Set automountServiceAccountToken: false on the ServiceAccount"
+      },
+      {
+        "id": "delete-secret",
+        "text": "Delete the Secret that holds the leaked token"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "delete-secret",
+    "correct_feedback": "A Secret-based token is checked against its Secret, so deleting the Secret revokes exactly that token. Projected tokens of the same ServiceAccount are unaffected.",
+    "incorrect_feedback": "Recreating bindings leaves the token able to authenticate and regain them. Rotating the signing key without keeping the old public key invalidates every token in the cluster, which is far from targeted. Automounting has no effect on a token that already exists in a Secret."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+  ]
+}

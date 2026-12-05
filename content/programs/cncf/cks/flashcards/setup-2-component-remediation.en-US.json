@@ -1,0 +1,503 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-2",
+  "deck": "setup-2-component-remediation",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Remediating and verifying component settings",
+  "cards": [
+    {
+      "id": "static-pod-path",
+      "front": "Where are control plane flags changed on a kubeadm node?",
+      "back": "In the static Pod manifests under `/etc/kubernetes/manifests` (kube-apiserver.yaml, kube-controller-manager.yaml, kube-scheduler.yaml, etcd.yaml).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-pod-apply",
+      "front": "What applies an edited static Pod manifest?",
+      "back": "The kubelet notices the file change and recreates the container; there is no kubectl apply and no automatic rollback.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-pod-backup",
+      "front": "Why must a manifest backup not stay in /etc/kubernetes/manifests?",
+      "back": "The kubelet runs every file there except dot-files, whatever the extension, so `kube-apiserver.yaml.bak` becomes a second API server Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-pod-mounts",
+      "front": "What must accompany a new file flag in a static Pod manifest?",
+      "back": "A `hostPath` volume and a `volumeMount`, because static Pods cannot use ConfigMaps or Secrets and see only mounted host paths.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "watch-restart",
+      "front": "Command: watch the API server container restart after a manifest edit.",
+      "back": "`watch crictl ps --name kube-apiserver` on the node; use `crictl ps -a` and `crictl logs <id>` if it exits.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "apiserver-authz",
+      "front": "Which API server flag value satisfies CIS 1.2.6 to 1.2.8?",
+      "back": "`--authorization-mode=Node,RBAC`: no AlwaysAllow, and both Node and RBAC present.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "alwaysallow-anon",
+      "front": "What does the API server do with anonymous auth when AlwaysAllow is configured?",
+      "back": "It resets anonymous authentication to false and logs a warning; every authenticated identity is still fully authorized.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "noderestriction",
+      "front": "Which admission plugin pairs with the Node authorizer (CIS 1.2.14)?",
+      "back": "`NodeRestriction`, enabled with `--enable-admission-plugins=NodeRestriction`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "anonymous-user",
+      "front": "What identity does an anonymous API request get?",
+      "back": "Username `system:anonymous`, group `system:unauthenticated`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "anonymous-default",
+      "front": "What is the default of the API server's --anonymous-auth flag?",
+      "back": "`true`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "anonymous-probes",
+      "front": "What happens to a kubeadm API server started with --anonymous-auth=false?",
+      "back": "Its unauthenticated startup and liveness probes to /livez get 401, so the kubelet kills and restarts the container repeatedly.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "anonymous-conditions",
+      "front": "How do you allow anonymous requests only to health endpoints (v1.34+)?",
+      "back": "An `AuthenticationConfiguration` with `anonymous.enabled: true` and `conditions` listing `/livez`, `/readyz`, `/healthz`, passed with `--authentication-config`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/config-api/apiserver-config.v1/"
+      ]
+    },
+    {
+      "id": "anonymous-exclusive",
+      "front": "Can --anonymous-auth be combined with an anonymous section in --authentication-config?",
+      "back": "No. If the file configures the anonymous authenticator, `--anonymous-auth` must not be set.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "profiling-default",
+      "front": "What is the default of --profiling on the API server, controller manager and scheduler?",
+      "back": "`true` on all three, so a missing flag means profiling is on.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+      ]
+    },
+    {
+      "id": "profiling-fix",
+      "front": "Which manifests need --profiling=false for CIS 1.2.15, 1.3.2 and 1.4.1?",
+      "back": "kube-apiserver.yaml, kube-controller-manager.yaml and kube-scheduler.yaml.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "profiling-verify",
+      "front": "What does `kubectl get --raw /debug/pprof/` return after --profiling=false?",
+      "back": "`Error from server (NotFound): the server could not find the requested resource`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "scheduler-config-profiling",
+      "front": "When is kube-scheduler's --profiling flag ignored?",
+      "back": "When the scheduler is started with `--config`; then set `enableProfiling: false` in the KubeSchedulerConfiguration.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/",
+        "https://kubernetes.io/docs/reference/config-api/kube-scheduler-config.v1/"
+      ]
+    },
+    {
+      "id": "bind-address",
+      "front": "What do CIS 1.3.7 and 1.4.2 require, and what is kubeadm's default?",
+      "back": "`--bind-address=127.0.0.1` for the controller manager and scheduler, so ports 10257 and 10259 listen on loopback. kubeadm already sets it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/"
+      ]
+    },
+    {
+      "id": "audit-flags",
+      "front": "Which four API server flags do CIS 1.2.16 to 1.2.19 check?",
+      "back": "`--audit-log-path`, `--audit-log-maxage` (>= 30), `--audit-log-maxbackup` (>= 10), `--audit-log-maxsize` (>= 100).",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-policy-needed",
+      "front": "What happens with --audit-log-path set but no --audit-policy-file?",
+      "back": "No audit events are recorded at all.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "audit-defaults-137",
+      "front": "What are the v1.37 defaults of --audit-log-maxage, --audit-log-maxbackup and --audit-log-maxsize?",
+      "back": "366 days, 100 files and 100 MB. kube-bench still needs the flags written explicitly.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "audit-rule-order",
+      "front": "How does the API server pick an audit level when several policy rules match?",
+      "back": "The first matching rule in the policy wins.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+      ]
+    },
+    {
+      "id": "kubelet-cert-authority",
+      "front": "What must exist before setting --kubelet-certificate-authority (CIS 1.2.5)?",
+      "back": "Kubelet serving certificates signed by the cluster CA, for example via `serverTLSBootstrap: true` and approved CSRs; otherwise logs and exec fail.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "extend-token",
+      "front": "What does CIS 1.2.30 ask, and what is the default?",
+      "back": "`--service-account-extend-token-expiration=false`; the default is true, so kubeadm clusters fail it.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "etcd-flags",
+      "front": "Which etcd flags do CIS 2.1 to 2.6 check?",
+      "back": "`--cert-file`/`--key-file`, `--client-cert-auth=true`, no `--auto-tls=true`, `--peer-cert-file`/`--peer-key-file`, `--peer-client-cert-auth=true`, no `--peer-auto-tls=true`.",
+      "references": [
+        "https://etcd.io/docs/v3.6/op-guide/security/"
+      ]
+    },
+    {
+      "id": "etcd-ca",
+      "front": "Where is etcd's separate CA on a kubeadm control plane node?",
+      "back": "`/etc/kubernetes/pki/etcd/ca.crt` and `ca.key`, distinct from the cluster CA in `/etc/kubernetes/pki/ca.crt`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "etcd-owner",
+      "front": "Why does 1.1.12 (etcd data dir owned by etcd:etcd) fail on kubeadm?",
+      "back": "kubeadm runs etcd as root and creates no etcd user; `/var/lib/etcd` is `700 root:root`. Record it as an exception.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/",
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "pki-modes",
+      "front": "Which modes do CIS 1.1.20 and 1.1.21 expect in /etc/kubernetes/pki?",
+      "back": "644 or stricter for `*.crt`, 600 for `*.key`, all owned by root:root (1.1.19).",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/",
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "kubelet-config-mode",
+      "front": "Which kubelet file does kubeadm write with mode 644, failing CIS 4.1.9?",
+      "back": "`/var/lib/kubelet/config.yaml`. Fix with `chmod 600`; no restart needed.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md",
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/"
+      ]
+    },
+    {
+      "id": "service-file",
+      "front": "Command: find the kubelet unit and drop-in files to check CIS 4.1.1.",
+      "back": "`systemctl cat kubelet`, which prints each file's path as a comment line before its contents.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "kubelet-layers",
+      "front": "In which order does the kubelet merge its settings?",
+      "back": "File API defaults, then the `--config` file, then `.conf` drop-ins from `--config-dir` in lexical order, then command-line flags (highest).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/"
+      ]
+    },
+    {
+      "id": "kubelet-flag-defaults",
+      "front": "Which insecure defaults does a kubelet keep when started without a config file?",
+      "back": "`--anonymous-auth=true`, `--authorization-mode=AlwaysAllow`, `--read-only-port=10255`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kubelet/"
+      ]
+    },
+    {
+      "id": "kubelet-file-defaults",
+      "front": "What are the KubeletConfiguration file defaults for anonymous, authorization and readOnlyPort?",
+      "back": "`authentication.anonymous.enabled: false`, `authorization.mode: Webhook`, `readOnlyPort: 0`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-anon-field",
+      "front": "KubeletConfiguration field for CIS 4.2.1?",
+      "back": "`authentication.anonymous.enabled: false`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-authz-field",
+      "front": "KubeletConfiguration field for CIS 4.2.2?",
+      "back": "`authorization.mode: Webhook`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-client-ca",
+      "front": "KubeletConfiguration field for CIS 4.2.3 on kubeadm?",
+      "back": "`authentication.x509.clientCAFile: /etc/kubernetes/pki/ca.crt`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "readonly-field",
+      "front": "KubeletConfiguration field that closes port 10255?",
+      "back": "`readOnlyPort: 0`",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "readonly-threat",
+      "front": "What does the kubelet's read-only port expose?",
+      "back": "Pod specs and node data over plain HTTP without authentication or authorization.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubelet-401",
+      "front": "What does `curl -sk https://127.0.0.1:10250/pods` return with anonymous auth disabled?",
+      "back": "`Unauthorized` (HTTP 401).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "kubelet-403-anon",
+      "front": "What does a kubelet with anonymous on and Webhook authorization return to an unauthenticated /pods request?",
+      "back": "403 `Forbidden (user=system:anonymous, verb=get, resource=nodes, subresource(s)=[pods proxy])`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "kubelet-paths",
+      "front": "Which RBAC subresources do kubelet paths map to?",
+      "back": "`/stats` nodes/stats, `/metrics` nodes/metrics, `/logs` nodes/log; `/pods`, `/healthz`, `/configz` check their own subresource first (stable in v1.36), then nodes/proxy; everything else, including exec, nodes/proxy.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "nodes-proxy-get",
+      "front": "Why is get on nodes/proxy not read-only?",
+      "back": "Exec through the kubelet can use a WebSocket upgrade over HTTP GET, so get on nodes/proxy can run commands in any container on the node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "apiserver-kubelet-rbac",
+      "front": "How does kubeadm let the API server use the kubelet API under Webhook authorization?",
+      "back": "ClusterRoleBinding `kubeadm:apiserver-kubelet-client` binds user `kube-apiserver-kubelet-client` to ClusterRole `system:kubelet-api-admin`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+        "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/"
+      ]
+    },
+    {
+      "id": "kubelet-restart",
+      "front": "What applies a change to /var/lib/kubelet/config.yaml?",
+      "back": "`systemctl restart kubelet`. Running containers keep running.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/"
+      ]
+    },
+    {
+      "id": "daemon-reload",
+      "front": "When do you need `systemctl daemon-reload` for the kubelet?",
+      "back": "After editing the unit file or a systemd drop-in such as 10-kubeadm.conf, before restarting.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "flags-env",
+      "front": "Where does kubeadm store per-node kubelet flags?",
+      "back": "`/var/lib/kubelet/kubeadm-flags.env` in `KUBELET_KUBEADM_ARGS`. Admin overrides go in `KUBELET_EXTRA_ARGS` (`/etc/default/kubelet` or `/etc/sysconfig/kubelet`).",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+      ]
+    },
+    {
+      "id": "configz",
+      "front": "Command: read the kubelet's effective configuration through the API.",
+      "back": "`kubectl get --raw /api/v1/nodes/<node>/proxy/configz`",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+      ]
+    },
+    {
+      "id": "cmdline",
+      "front": "Command: print the kubelet's exact arguments on the node.",
+      "back": "`cat /proc/$(pgrep -o kubelet)/cmdline | tr '\\0' '\\n'`",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kubelet/"
+      ]
+    },
+    {
+      "id": "pkd-behavior",
+      "front": "What does protectKernelDefaults: true do?",
+      "back": "The kubelet exits with an error if kernel tunables differ from its expected values, instead of silently changing them. Default false.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "pkd-sysctls",
+      "front": "Which sysctls does the kubelet expect when protectKernelDefaults is on?",
+      "back": "vm.overcommit_memory=1, vm.panic_on_oom=0, kernel.panic=10, kernel.panic_on_oops=1, kernel.keys.root_maxkeys=1000000, kernel.keys.root_maxbytes=25000000.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+        "https://man7.org/linux/man-pages/man5/proc_sys_kernel.5.html"
+      ]
+    },
+    {
+      "id": "pkd-error",
+      "front": "What log line shows a protectKernelDefaults failure?",
+      "back": "`invalid kernel flag: <name>, expected value: <v>, actual value: <a>` in `journalctl -u kubelet`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "rotate-certs",
+      "front": "What does rotateCertificates: true renew, and what is its default?",
+      "back": "The kubelet's client certificate, through CSRs before expiry. Default false; kubeadm sets true.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tls/certificate-rotation/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "client-cert-file",
+      "front": "Where is the kubelet's current client certificate on kubeadm nodes?",
+      "back": "`/var/lib/kubelet/pki/kubelet-client-current.pem`, a symlink to the latest rotated certificate.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tls/certificate-rotation/"
+      ]
+    },
+    {
+      "id": "server-tls-bootstrap",
+      "front": "What does serverTLSBootstrap: true do?",
+      "back": "The kubelet requests its serving certificate from the API (signer kubernetes.io/kubelet-serving) instead of self-signing. The CSRs need manual or custom approval.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "rotate-server-gate",
+      "front": "What is the status of the RotateKubeletServerCertificate feature gate in v1.37?",
+      "back": "Beta and enabled by default since v1.12.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-tls-bootstrapping/"
+      ]
+    },
+    {
+      "id": "seccomp-default",
+      "front": "What does seccompDefault: true do (CIS 4.2.14)?",
+      "back": "Containers without a seccomp profile run with RuntimeDefault instead of Unconfined.",
+      "references": [
+        "https://kubernetes.io/docs/tutorials/security/seccomp/",
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "pod-pids",
+      "front": "Which KubeletConfiguration field limits processes per Pod (CIS 4.2.13)?",
+      "back": "`podPidsLimit`; the default -1 means no limit.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "streaming-timeout",
+      "front": "What does CIS 4.2.5 require of streamingConnectionIdleTimeout?",
+      "back": "It must not be 0 (no timeout). The default is 4h.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/"
+      ]
+    },
+    {
+      "id": "kubeadm-persist",
+      "front": "How do you make kubelet hardening survive kubeadm upgrades?",
+      "back": "Edit the `kube-system/kubelet-config` ConfigMap, then on each node run `kubeadm upgrade node phase kubelet-config` and restart the kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-reconfigure/"
+      ]
+    }
+  ]
+}

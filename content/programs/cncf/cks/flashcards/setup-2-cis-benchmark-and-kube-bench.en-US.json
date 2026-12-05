@@ -1,0 +1,459 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-2",
+  "deck": "setup-2-cis-benchmark-and-kube-bench",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "CIS benchmark, kube-bench and file modes",
+  "cards": [
+    {
+      "id": "cis-benchmark-what",
+      "front": "What is the CIS Kubernetes Benchmark?",
+      "back": "A consensus-built configuration baseline for self-managed Kubernetes components, published by the Center for Internet Security as numbered recommendations with audit and remediation steps.",
+      "references": [
+        "https://www.cisecurity.org/benchmark/kubernetes"
+      ]
+    },
+    {
+      "id": "five-sections",
+      "front": "Name the five top-level sections of the CIS Kubernetes Benchmark.",
+      "back": "1 Control Plane Components, 2 etcd, 3 Control Plane Configuration, 4 Worker Nodes, 5 Policies.",
+      "references": [
+        "https://www.cisecurity.org/benchmark/kubernetes",
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "section-1-groups",
+      "front": "Which groups make up section 1 of the CIS Kubernetes Benchmark?",
+      "back": "1.1 control plane node configuration files, 1.2 API server, 1.3 controller manager, 1.4 scheduler.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "section-4-groups",
+      "front": "Which groups make up section 4 (Worker Nodes)?",
+      "back": "4.1 worker node configuration files, 4.2 kubelet, 4.3 kube-proxy.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "automated-manual",
+      "front": "What is the difference between an Automated and a Manual recommendation?",
+      "back": "Automated: the state can be decided mechanically from the system. Manual: a person must judge it, because the correct value depends on context, policy or external evidence.",
+      "references": [
+        "https://www.cisecurity.org/benchmark/kubernetes"
+      ]
+    },
+    {
+      "id": "scored-legacy",
+      "front": "Where does the old Scored / Not Scored vocabulary survive?",
+      "back": "In kube-bench check definitions, which carry a `scored: true|false` field. CIS itself now uses Automated and Manual.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "levels",
+      "front": "What distinguishes Level 1 from Level 2 recommendations?",
+      "back": "Level 1 is broadly applicable with little operational impact. Level 2 adds defense in depth for high-security environments and may cost functionality.",
+      "references": [
+        "https://www.cisecurity.org/benchmark/kubernetes"
+      ]
+    },
+    {
+      "id": "managed-benchmarks",
+      "front": "Why do EKS, GKE and AKS have their own CIS benchmarks?",
+      "back": "The provider operates the control plane and places node files differently, so the recommendations and responsibilities differ from self-managed Kubernetes.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/platforms.md",
+        "https://www.cisecurity.org/benchmark/kubernetes"
+      ]
+    },
+    {
+      "id": "kb-what",
+      "front": "What is kube-bench?",
+      "back": "An open-source tool from Aqua Security that implements the CIS Kubernetes Benchmark as YAML checks, runs audit commands on a node and reports PASS, FAIL, WARN or INFO.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench"
+      ]
+    },
+    {
+      "id": "kb-mapping-recent",
+      "front": "In kube-bench v0.17.0, which config does Kubernetes 1.34 or 1.35 map to?",
+      "back": "`cis-2.0` (CIS Kubernetes Benchmark v2.0). 1.32 to 1.33 map to `cis-1.12`, 1.29 to 1.31 to `cis-1.11`.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/platforms.md"
+      ]
+    },
+    {
+      "id": "kb-mapping-137",
+      "front": "Which benchmark does kube-bench v0.17.0 pick for Kubernetes 1.37, and how?",
+      "back": "`cis-2.0`. 1.37 is not in its version table, so it decrements the minor version (1.36, then 1.35) until it finds an entry.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/platforms.md",
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-pin",
+      "front": "How do you stop kube-bench from choosing the benchmark by version detection?",
+      "back": "Pass `--benchmark <name>`, for example `--benchmark cis-2.0`. It cannot be combined with `--version`.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-version-flag",
+      "front": "What does `kube-bench --version 1.33` do?",
+      "back": "Skips version detection and maps Kubernetes 1.33 to a benchmark through the version table (here `cis-1.12`).",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-targets",
+      "front": "Which kube-bench targets exist for the CIS Kubernetes benchmarks?",
+      "back": "`master` (section 1), `etcd` (2), `controlplane` (3), `node` (4) and `policies` (5); managed service benchmarks add `managedservices`.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md",
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/platforms.md"
+      ]
+    },
+    {
+      "id": "kb-run-targets",
+      "front": "Command: run only the control plane and etcd checks with kube-bench.",
+      "back": "`kube-bench run --targets master,etcd`",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-autodetect",
+      "front": "When kube-bench is started without the run subcommand, when does it run master checks?",
+      "back": "Only if it sees a running API server process on the node; etcd checks only if it sees etcd. Node and policies checks always run. `kube-bench run` without `--targets` runs every target.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-check",
+      "front": "Command: re-run only checks 4.2.1 and 4.2.4.",
+      "back": "`kube-bench run --targets node --check 4.2.1,4.2.4` (short form `-c`).",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-group",
+      "front": "Which kube-bench flag runs every check in one group, such as 1.2?",
+      "back": "`--group 1.2` (short form `-g`).",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-skip",
+      "front": "What does `--skip 1.1.12` do, and how is the check reported?",
+      "back": "kube-bench does not evaluate 1.1.12 and prints it as INFO. `--skip` accepts check and group IDs.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-pass",
+      "front": "What does [PASS] mean in kube-bench output?",
+      "back": "The audit ran and the expected condition holds.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-fail",
+      "front": "What does [FAIL] mean in kube-bench output?",
+      "back": "A scored check ran and its condition does not hold, or its audit could not run.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-warn",
+      "front": "What does [WARN] mean in kube-bench output?",
+      "back": "A non-scored check did not pass, or the check is manual and was not evaluated. It needs a human decision; it is not a pass.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-info",
+      "front": "What does [INFO] mean in kube-bench output?",
+      "back": "A section or group heading, or a check that was skipped.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-manual-type",
+      "front": "How does kube-bench report a check with `type: manual`?",
+      "back": "Always as WARN, with the remediation text, without running any test.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-remediations",
+      "front": "What appears in the `== Remediations <target> ==` section?",
+      "back": "The remediation text of every FAIL and WARN check, with variables such as the manifest path already substituted, or the reason an audit did not run.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-summary",
+      "front": "What does `== Summary node ==` list?",
+      "back": "The number of checks that ended PASS, FAIL, WARN and INFO for that target; `== Summary total ==` adds all targets.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-flag-first",
+      "front": "When a kubelet check has both a flag and a config path test, which does kube-bench use?",
+      "back": "The process command line first; the configuration file only if the flag is not present, mirroring the kubelet's precedence.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "kb-bitmask",
+      "front": "How does kube-bench test 'permissions 600 or more restrictive'?",
+      "back": "With a bitmask: the file may not grant any permission bit that 600 does not. 600, 400 and 000 pass; 640 and 644 fail.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md",
+        "https://man7.org/linux/man-pages/man1/chmod.1.html"
+      ]
+    },
+    {
+      "id": "kb-exit-code",
+      "front": "How do you make kube-bench exit non-zero when checks fail?",
+      "back": "`--exit-code <n>` returns n if one or more checks FAIL. WARN does not trigger it; the default exit code is 0.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-json",
+      "front": "How do you save kube-bench results as a JSON file?",
+      "back": "`--json --outputfile <path>`. `--outputfile` only applies with `--json` or `--junit`.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-include-output",
+      "front": "Which flag prints what kube-bench actually saw for a failing check?",
+      "back": "`--include-test-output`, which adds the raw audit output under each FAIL.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-quiet",
+      "front": "Which flags trim kube-bench output to results only?",
+      "back": "`--noremediations` and `--nosummary`; `--noresults` hides the results section and `--nototals` the total summary.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-scored-flags",
+      "front": "What do `--scored` and `--unscored` control?",
+      "back": "Whether scored and non-scored checks run. Both default to true; `--unscored=false` drops the non-scored checks.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-job-file",
+      "front": "Which kube-bench manifest runs the master target on a control plane node?",
+      "back": "`job-master.yaml`: it adds node affinity and tolerations for the control-plane role and runs `kube-bench run --targets master`.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md"
+      ]
+    },
+    {
+      "id": "kb-job-hostpid",
+      "front": "Why does the kube-bench Job set `hostPID: true`?",
+      "back": "So `ps` inside the Pod sees the host's kubelet, API server and etcd processes, whose arguments most checks inspect.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md"
+      ]
+    },
+    {
+      "id": "kb-job-mounts",
+      "front": "Which host paths does the kube-bench Job mount read-only, among others?",
+      "back": "`/etc/kubernetes`, `/var/lib/kubelet`, `/var/lib/etcd`, `/etc/systemd`, `/lib/systemd`, CNI directories and `/usr/bin` at `/usr/local/mount-from-host/bin`.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md"
+      ]
+    },
+    {
+      "id": "kb-usr-bin",
+      "front": "Why is the host's /usr/bin mounted into the kube-bench Pod?",
+      "back": "So kube-bench can run the host's `kubelet --version` or `kubectl version` to detect the Kubernetes version. Not needed if you pass `--version` or `--benchmark`.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md"
+      ]
+    },
+    {
+      "id": "kb-docker",
+      "front": "Command: run kube-bench node checks with Docker on a node.",
+      "back": "`docker run --rm --pid=host -v /etc:/etc:ro -v /var:/var:ro docker.io/aquasec/kube-bench:<tag> run --targets node`",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md"
+      ]
+    },
+    {
+      "id": "kb-logs",
+      "front": "How do you read the result of a kube-bench Job?",
+      "back": "`kubectl logs job/<name>` (or the Pod name) after the Job completes; `kubectl wait --for=condition=complete job/<name>` waits for it.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md"
+      ]
+    },
+    {
+      "id": "kb-pin-image",
+      "front": "Why pin the kube-bench image tag instead of using latest?",
+      "back": "Different tool versions carry different checks and version mappings, so runs with `latest` are not comparable over time.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md",
+        "https://github.com/aquasecurity/kube-bench"
+      ]
+    },
+    {
+      "id": "kb-paths",
+      "front": "How does kube-bench find a component's manifest or config file?",
+      "back": "It probes a list of known paths per component and distribution from its config.yaml; a non-standard path is reported as missing, not as compliant.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "kb-remediation-trust",
+      "front": "Should you paste kube-bench remediation text into a manifest verbatim?",
+      "back": "No. It is guidance and can be imprecise; for example the 1.2.3 text writes `--enable-admission-plugin` instead of `--enable-admission-plugins`. Check flags in the Kubernetes reference.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "kb-policies-warn",
+      "front": "Why does the policies target report only WARN?",
+      "back": "Every section 5 check in cis-2.0 is Manual (RBAC, Pod Security, NetworkPolicy, Secrets), so a person must review them.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "manual-why",
+      "front": "Give three reasons a CIS recommendation is Manual.",
+      "back": "The fix can break availability, the value is a tuning decision, or the evidence lives outside the node (key management, identity design, workload intent).",
+      "references": [
+        "https://www.cisecurity.org/benchmark/kubernetes"
+      ]
+    },
+    {
+      "id": "pkd-history",
+      "front": "Is protectKernelDefaults in CIS Kubernetes Benchmark v2.0?",
+      "back": "No. It was recommendation 4.2.6 up to CIS v1.24 and is absent from v1.7 onwards, where 4.2.6 checks makeIPTablesUtilChains.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/controls.md"
+      ]
+    },
+    {
+      "id": "cite-release",
+      "front": "How should you cite a CIS recommendation in a report?",
+      "back": "With the benchmark release, for example 'CIS Kubernetes v2.0, 4.2.1', because numbers move between releases.",
+      "references": [
+        "https://www.cisecurity.org/benchmark/kubernetes"
+      ]
+    },
+    {
+      "id": "exam-docs",
+      "front": "Can you open the kube-bench GitHub docs during the CKS exam?",
+      "back": "Not by default. Permitted are kubernetes.io docs and blog, listed project docs, and links in a task's quick reference. kube-bench's own output carries the remediation text.",
+      "references": [
+        "https://docs.linuxfoundation.org/tc-docs/certification/certification-resources-allowed"
+      ]
+    },
+    {
+      "id": "per-node",
+      "front": "Why must node checks run on every node or node pool?",
+      "back": "Section 4 inspects the local kubelet's files and flags, which can differ between nodes.",
+      "references": [
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md"
+      ]
+    },
+    {
+      "id": "exception",
+      "front": "What must an accepted CIS exception record?",
+      "back": "An owner, the reason, a compensating control, an expiry or review date and the evidence that supported the decision.",
+      "references": [
+        "https://www.cisecurity.org/benchmark/kubernetes"
+      ]
+    },
+    {
+      "id": "mode-600",
+      "front": "What does mode 600 mean?",
+      "back": "rw-------: the owner reads and writes; group and others have no access.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/chmod.1.html"
+      ]
+    },
+    {
+      "id": "mode-644",
+      "front": "What does mode 644 mean?",
+      "back": "rw-r--r--: the owner reads and writes; group and others can read.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/chmod.1.html"
+      ]
+    },
+    {
+      "id": "stat-command",
+      "front": "Command: print octal mode, owner and group of the static Pod manifests.",
+      "back": "`stat -c '%a %U:%G %n' /etc/kubernetes/manifests/*.yaml`",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/stat.1.html"
+      ]
+    },
+    {
+      "id": "find-keys",
+      "front": "Command: list private keys under /etc/kubernetes/pki whose mode is not 600.",
+      "back": "`find /etc/kubernetes/pki -name '*.key' ! -perm 600`",
+      "references": [
+        "https://kubernetes.io/docs/setup/best-practices/certificates/"
+      ]
+    },
+    {
+      "id": "verify-pair",
+      "front": "What makes a CIS fix verified?",
+      "back": "A targeted kube-bench PASS plus an independent signal, such as a 401 from the kubelet, NotFound from /debug/pprof, or the process arguments.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+        "https://github.com/aquasecurity/kube-bench/blob/main/docs/flags-and-commands.md"
+      ]
+    },
+    {
+      "id": "chmod-effect",
+      "front": "Does a chmod on admin.conf need a component restart?",
+      "back": "No. The kernel checks permissions on every open, so the change is effective immediately.",
+      "references": [
+        "https://man7.org/linux/man-pages/man1/chmod.1.html"
+      ]
+    }
+  ]
+}

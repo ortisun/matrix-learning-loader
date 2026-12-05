@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-union-of-bindings",
+    "stem": "A ServiceAccount payments:reporter recebeu uma Role que permite apenas list em pods. Uma revisão ainda mostra que kubectl auth can-i get secrets -n payments --as=system:serviceaccount:payments:reporter responde yes. O que explica isso?",
+    "options": [
+      {
+        "id": "deny-missing",
+        "text": "A nova Role precisa de uma regra de negação explícita em secrets, pois o RBAC permite todo recurso que ela não lista"
+      },
+      {
+        "id": "admission-allows",
+        "text": "O Pod Security Admission permite ler Secrets a qualquer ServiceAccount de um namespace rotulado com enforce=baseline"
+      },
+      {
+        "id": "another-grant",
+        "text": "Outra RoleBinding ou ClusterRoleBinding, talvez para um dos grupos da conta, também concede esse mesmo acesso a ela"
+      },
+      {
+        "id": "role-cache",
+        "text": "O servidor de API mantém em cache as regras antigas de cada ServiceAccount até o controlador reiniciar os Pods dela"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "another-grant",
+    "correct_feedback": "As permissões do RBAC são a união de todas as regras associadas ao nome de usuário ou a qualquer um de seus grupos. Uma Role restrita acrescenta uma permissão; ela nunca remove uma permissão concedida por outra associação, então você precisa encontrar e alterar essa outra associação.",
+    "incorrect_feedback": "As decisões do RBAC usam os objetos atuais a cada requisição; não existe cache por ServiceAccount para limpar. O RBAC não tem regras de negação e não permite recursos não listados. O Pod Security Admission avalia especificações de Pods, não leituras de Secrets."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

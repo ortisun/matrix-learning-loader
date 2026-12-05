@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-cnp-l7-403",
+    "stem": "Uma CiliumNetworkPolicy em app=api permite app=web em TCP 8080 com regras http apenas para GET /products(/.*)?. De um Pod web, executa-se curl -X DELETE http://api:8080/products/7. O que o cliente observa?",
+    "options": [
+      {
+        "id": "403",
+        "text": "Uma resposta HTTP 403 com Access denied, gerada pelo proxy Envoy do Cilium"
+      },
+      {
+        "id": "timeout",
+        "text": "Um timeout de conexão, pois o SYN é descartado pelo datapath eBPF"
+      },
+      {
+        "id": "reset",
+        "text": "Um reset TCP no handshake, pois o DELETE é filtrado na camada 4"
+      },
+      {
+        "id": "404",
+        "text": "Um HTTP 404 do Pod api, pois o proxy remove o método antes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "403",
+    "correct_feedback": "Regras HTTP de camada 7 são aplicadas pelo Envoy depois que a conexão TCP é permitida. Uma requisição que não corresponde a nenhuma regra recebe 403 Access denied em vez de ser descartada.",
+    "incorrect_feedback": "A conexão em si é permitida na camada 4, então não há timeout nem reset. O proxy recusa a requisição; ele não encaminha uma requisição modificada para a aplicação."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/policy/layer7/"
+  ]
+}

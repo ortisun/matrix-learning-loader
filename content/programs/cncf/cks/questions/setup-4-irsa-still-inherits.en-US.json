@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-irsa-still-inherits",
+    "stem": "An EKS workload uses IRSA for its own S3 access. Nothing else was changed on the nodes. What can a remote-code-execution attacker in that Pod still do?",
+    "options": [
+      {
+        "id": "nothing",
+        "text": "Nothing more, because IRSA removes the instance profile from the Pod's reach"
+      },
+      {
+        "id": "only-irsa",
+        "text": "Use only the IRSA role, because the SDK no longer consults instance metadata"
+      },
+      {
+        "id": "node-role",
+        "text": "Query instance metadata directly for the node role's credentials"
+      },
+      {
+        "id": "sts-only",
+        "text": "Call STS for new roles, but not use the instance profile's existing grants"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-role",
+    "correct_feedback": "IRSA changes where the SDK looks first; it does not block 169.254.169.254. EKS best practices state that such a Pod can still inherit the instance profile's rights unless you block metadata access, for example with IMDSv2 required and hop limit 1, or a NetworkPolicy.",
+    "incorrect_feedback": "An attacker with a shell does not need the SDK's credential chain; they query IMDS directly. Workload identity and the metadata block are two separate controls, and you need both."
+  },
+  "references": [
+    "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
+  ]
+}

@@ -1,0 +1,482 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-5",
+  "deck": "setup-5-release-verification",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Verifying Kubernetes release binaries",
+  "cards": [
+    {
+      "id": "url-pattern",
+      "front": "What is the URL pattern for a Kubernetes release binary on dl.k8s.io?",
+      "back": "`https://dl.k8s.io/release/<version>/bin/<os>/<arch>/<binary>`, for example `https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl`.",
+      "references": [
+        "https://kubernetes.io/releases/download/",
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "companion-files",
+      "front": "Which four companion files does dl.k8s.io publish next to each release binary?",
+      "back": "`<binary>.sha256`, `<binary>.sha512`, `<binary>.sig` (signature) and `<binary>.cert` (Fulcio certificate).",
+      "references": [
+        "https://kubernetes.io/releases/download/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "sha256-file-content",
+      "front": "What exactly is inside a Kubernetes `kubectl.sha256` file?",
+      "back": "Only the 64-character hexadecimal SHA-256 digest: no file name and no trailing newline.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "check-line",
+      "front": "Which command verifies kubectl against kubectl.sha256 as the install guide shows?",
+      "back": "`echo \"$(cat kubectl.sha256)  kubectl\" | sha256sum --check`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "bare-check-error",
+      "front": "What does `sha256sum --check kubectl.sha256` print with a Kubernetes checksum file, and why?",
+      "back": "`no properly formatted checksum lines found`, because the file holds only the digest and --check needs `<digest>  <file name>` lines. No comparison runs.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/",
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "ok-output",
+      "front": "What does a successful `sha256sum --check` print for kubectl?",
+      "back": "`kubectl: OK`, with exit status 0.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "failed-output",
+      "front": "What does `sha256sum --check` print on a digest mismatch, and with which exit status?",
+      "back": "`kubectl: FAILED` followed by `sha256sum: WARNING: 1 computed checksum did NOT match`, exit status 1.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/",
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "check-format",
+      "front": "What is the line format that `sha256sum --check` reads?",
+      "back": "The digest, two spaces, then the file name (or a space and an asterisk for binary mode), one file per line.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "status-flag",
+      "front": "Which `sha256sum --check` option prints nothing and reports only through the exit status?",
+      "back": "`--status`. Exit 0 means every listed file matched.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "quiet-flag",
+      "front": "What does `--quiet` change in `sha256sum --check`?",
+      "back": "It suppresses the `OK` line for matching files; failures are still printed.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "ignore-missing",
+      "front": "Which `sha256sum --check` option skips files listed in the check file that are not present?",
+      "back": "`--ignore-missing`. Useful with a multi-file checksum list when you downloaded only some files.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "strict-flag",
+      "front": "What does `--strict` do in `sha256sum --check`?",
+      "back": "It makes the command exit non-zero if any line in the check file is improperly formatted.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "failed-open",
+      "front": "What does `FAILED open or read` mean in `sha512sum --check` output?",
+      "back": "The listed file could not be opened at that path, for example because it is missing. The check exits non-zero.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "hex-lengths",
+      "front": "How many hexadecimal characters does a SHA-256 digest have, and a SHA-512 digest?",
+      "back": "SHA-256: 64. SHA-512: 128.",
+      "references": [
+        "https://csrc.nist.gov/pubs/fips/180-4/upd1/final"
+      ]
+    },
+    {
+      "id": "wrong-algorithm",
+      "front": "What happens if you pipe a 128-character SHA-512 value to `sha256sum --check`?",
+      "back": "It reports `no properly formatted checksum lines found`; no comparison runs. Use `sha512sum` for `.sha512` files.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "macos-shasum",
+      "front": "Which macOS command computes a SHA-512 digest compatible with the Linux check format?",
+      "back": "`shasum -a 512 FILE`; `shasum -a 512 -c` reads the same `<digest>  <name>` lines.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "no-md5",
+      "front": "Does dl.k8s.io publish MD5 or SHA-1 files for v1.37 release binaries?",
+      "back": "No. Only `.sha256` and `.sha512`; requests for `.md5` or `.sha1` return 404.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "stable-txt",
+      "front": "What does https://dl.k8s.io/release/stable.txt return?",
+      "back": "The newest stable patch release version, for example `v1.37.3`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "stable-minor-txt",
+      "front": "How do you get the newest patch release of the 1.36 line?",
+      "back": "`curl -sL https://dl.k8s.io/release/stable-1.36.txt`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "latest-txt",
+      "front": "Why avoid latest.txt when choosing a version to install?",
+      "back": "It can point to a pre-release, such as `v1.38.0-beta.0`.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "pin-version",
+      "front": "Why should a bootstrap script not resolve stable.txt at run time?",
+      "back": "The value changes over time, so different nodes and reference digests can end up describing different builds. Resolve once and pin the version.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "tarball-digests",
+      "front": "Where are the SHA-512 digests of Kubernetes release tarballs listed?",
+      "back": "In `CHANGELOG-1.37.md` under the release's Downloads section, and as `.sha512` files next to each tarball on dl.k8s.io.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.37.md"
+      ]
+    },
+    {
+      "id": "server-tarball-layout",
+      "front": "Where are the binaries inside kubernetes-server-linux-amd64.tar.gz?",
+      "back": "In `kubernetes/server/bin/`, next to image archives such as `kube-apiserver.tar` and `.docker_tag` files.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.37.md"
+      ]
+    },
+    {
+      "id": "windows-name",
+      "front": "What is the checksum file name for kubectl on Windows?",
+      "back": "`kubectl.exe.sha256` (and `.sha512`), under `bin/windows/<arch>/`.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "curl-f",
+      "front": "Why use `curl -f` when downloading release files?",
+      "back": "It fails on HTTP errors instead of saving the error page under the binary's name.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "verify-blob-cmd",
+      "front": "Which cosign command verifies the signature of the kubectl binary?",
+      "back": "`cosign verify-blob kubectl --signature kubectl.sig --certificate kubectl.cert --certificate-identity krel-staging@k8s-releng-prod.iam.gserviceaccount.com --certificate-oidc-issuer https://accounts.google.com`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "binary-identity",
+      "front": "Which certificate identity signs Kubernetes release binaries?",
+      "back": "`krel-staging@k8s-releng-prod.iam.gserviceaccount.com`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "image-identity",
+      "front": "Which certificate identity signs Kubernetes release images on registry.k8s.io?",
+      "back": "`krel-trust@k8s-releng-prod.iam.gserviceaccount.com`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "oidc-issuer",
+      "front": "Which OIDC issuer do you pin when verifying Kubernetes release signatures?",
+      "back": "`https://accounts.google.com`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "identity-required",
+      "front": "Since which cosign version are --certificate-identity and --certificate-oidc-issuer required for keyless verification?",
+      "back": "Cosign 2.0. Earlier versions needed `COSIGN_EXPERIMENTAL=1` instead.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "cosign-min-version",
+      "front": "Which cosign version does the Kubernetes verification guide list as a prerequisite?",
+      "back": "cosign v2.5.0 or later.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "cosign3-notice",
+      "front": "What does cosign v3 print when you pass --signature and --certificate?",
+      "back": "Deprecation notices recommending `--bundle`; verification still runs and prints `Verified OK` with exit status 0.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/",
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "sig-content",
+      "front": "What is in a Kubernetes `.sig` file?",
+      "back": "A base64-encoded signature over the binary.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "cert-content",
+      "front": "What is in a Kubernetes `.cert` file?",
+      "back": "A base64-encoded PEM X.509 certificate issued by Fulcio to the release identity.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "cert-lifetime",
+      "front": "How long was the Fulcio certificate for kubectl v1.37.0 valid?",
+      "back": "Ten minutes (16:24:39 to 16:34:39 GMT on 26 August 2026).",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "expired-cert-ok",
+      "front": "Why does a Kubernetes binary signature still verify after its certificate expired?",
+      "back": "Rekor's signed timestamp shows the signature was made inside the certificate's validity window.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "fulcio",
+      "front": "What is Fulcio's role in keyless signing?",
+      "back": "It is the Sigstore CA: it checks an OIDC token and issues a short-lived certificate binding a fresh public key to that identity.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "rekor",
+      "front": "What is Rekor's role in keyless signing?",
+      "back": "It is the append-only transparency log that records signatures, certificates and artifact digests with signed timestamps.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "trust-root",
+      "front": "How does cosign obtain the Fulcio root and Rekor keys?",
+      "back": "Through Sigstore's TUF (The Update Framework) trusted-root repository.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "ignore-tlog",
+      "front": "Why not add --insecure-ignore-tlog to cosign?",
+      "back": "It disables the transparency log check that proves the signature was made while the short-lived certificate was valid.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "regexp-risk",
+      "front": "What is the risk of `--certificate-identity-regexp '.*@k8s-releng-prod.iam.gserviceaccount.com'`?",
+      "back": "It accepts every service account in that project, not only the release identity. Pin the exact string.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "offline-cosign",
+      "front": "Does cosign verify-blob with .sig and .cert need network access?",
+      "back": "Yes. Without a bundle, cosign looks the entry up in the public Rekor log.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    },
+    {
+      "id": "provenance-file",
+      "front": "What is provenance.json in a Kubernetes release directory?",
+      "back": "A Sigstore bundle with signed SLSA provenance that lists every artifact digest, the builder and the source commit.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "provenance-cmd",
+      "front": "Which cosign command checks a binary against the release provenance?",
+      "back": "`cosign verify-blob-attestation kubectl --bundle provenance.json --type slsaprovenance1` with the krel-staging identity and Google issuer.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "hash-def",
+      "front": "What is a cryptographic hash function?",
+      "back": "A function that maps input of any length to a fixed-length digest, deterministically, so that inverting it or finding collisions is infeasible.",
+      "references": [
+        "https://csrc.nist.gov/pubs/fips/180-4/upd1/final"
+      ]
+    },
+    {
+      "id": "second-preimage",
+      "front": "Which hash property stops an attacker from building a malicious binary with a published digest?",
+      "back": "Second-preimage resistance: given one input, finding a different input with the same digest is infeasible.",
+      "references": [
+        "https://csrc.nist.gov/pubs/fips/180-4/upd1/final"
+      ]
+    },
+    {
+      "id": "avalanche",
+      "front": "What does the avalanche effect mean for comparing digests?",
+      "back": "One changed input bit flips about half the output bits, so similar digests say nothing about similar files. Only a full match counts.",
+      "references": [
+        "https://csrc.nist.gov/pubs/fips/180-4/upd1/final"
+      ]
+    },
+    {
+      "id": "md5-sha1-broken",
+      "front": "Why are MD5 and SHA-1 unsuitable for release integrity?",
+      "back": "Practical collision attacks exist for both (SHA-1 since 2017).",
+      "references": [
+        "https://csrc.nist.gov/pubs/fips/180-4/upd1/final"
+      ]
+    },
+    {
+      "id": "integrity",
+      "front": "What does a matching digest comparison prove?",
+      "back": "That the candidate's bytes equal the bytes the expected digest describes. Its value depends on where the expected digest came from.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "authenticity",
+      "front": "What does authenticity add to integrity?",
+      "back": "Evidence of who published the bytes, for example a signature verified against a pinned identity and issuer.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "same-source-pair",
+      "front": "Why is a checksum from the same mirror as the binary weak evidence?",
+      "back": "Whoever controls the mirror can replace both files, so a match proves only that they agree with each other.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "tls-limit",
+      "front": "What does HTTPS to dl.k8s.io not prove?",
+      "back": "That the content the genuine server sends is what the release process produced.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "wrong-artifact-signed",
+      "front": "Does a valid release signature prove you chose the right architecture?",
+      "back": "No. Every architecture's binary is validly signed. Bind version, OS and architecture separately.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/",
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "not-vuln-free",
+      "front": "Does a verified checksum and signature mean the binary is safe to run?",
+      "back": "No. It proves bytes and publisher, not the absence of vulnerabilities fixed in later patches.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "install-cmd",
+      "front": "Which command installs a verified kubectl as the install guide shows?",
+      "back": "`sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "apt-keyring",
+      "front": "Where does the kubeadm guide store the pkgs.k8s.io signing key on Debian-based systems?",
+      "back": "`/etc/apt/keyrings/kubernetes-apt-keyring.gpg`, referenced with `signed-by=` in the APT source.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "apt-mark-hold",
+      "front": "Which command keeps APT from upgrading Kubernetes packages automatically?",
+      "back": "`sudo apt-mark hold kubelet kubeadm kubectl`",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "rpm-gpgcheck",
+      "front": "Which repository settings make DNF/YUM verify Kubernetes RPM signatures?",
+      "back": "`gpgcheck=1` and `gpgkey=https://pkgs.k8s.io/core:/stable:/v1.37/rpm/repodata/repomd.xml.key`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    }
+  ]
+}

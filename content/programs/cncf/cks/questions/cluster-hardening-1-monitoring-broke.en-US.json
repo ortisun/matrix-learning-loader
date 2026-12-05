@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-monitoring-broke",
+    "stem": "After you removed nodes/proxy from a monitoring agent and granted nodes/metrics and nodes/stats, the agent still fails to fetch some kubelet data. What is the most likely cause?",
+    "options": [
+      {
+        "id": "node-authorizer",
+        "text": "The Node authorizer denies all kubelet subresources to callers that are not kubelets"
+      },
+      {
+        "id": "namespace",
+        "text": "The ClusterRole was bound with a RoleBinding in monitoring, which covers node subresources"
+      },
+      {
+        "id": "paths",
+        "text": "The agent still calls kubelet paths through the API server proxy URL, which maps to nodes/proxy"
+      },
+      {
+        "id": "cache",
+        "text": "The kubelet caches authorization answers for its whole lifetime, so each node must be rebooted first"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "paths",
+    "correct_feedback": "Requests to /api/v1/nodes/NAME/proxy/... are authorized as nodes/proxy whatever kubelet path follows. Point the agent at the kubelet's /metrics and /stats endpoints directly, or at the matching API paths, so the fine-grained subresources apply.",
+    "incorrect_feedback": "The kubelet's webhook authorizer caches decisions only briefly. The Node authorizer limits kubelet identities, not other callers. A RoleBinding cannot grant cluster-scoped node subresources at all, which would make every call fail rather than some."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

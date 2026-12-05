@@ -1,0 +1,495 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "deck": "setup-1-network-policy-security",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "NetworkPolicy como controle de segurança",
+  "cards": [
+    {
+      "id": "default-non-isolated",
+      "front": "Antes que alguma NetworkPolicy selecione um Pod, o que ele pode enviar e receber?",
+      "back": "Tudo: por padrão, um Pod não está isolado para entrada nem para saída, então aceita toda conexão de entrada e pode abrir qualquer conexão de saída.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "isolated-ingress-when",
+      "front": "Quando um Pod fica isolado para entrada?",
+      "back": "Quando alguma NetworkPolicy do namespace dele o seleciona com spec.podSelector e inclui Ingress em policyTypes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "isolated-egress-when",
+      "front": "Quando um Pod fica isolado para saída?",
+      "back": "Quando alguma NetworkPolicy do namespace dele o seleciona e inclui Egress em policyTypes.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "union-of-rules",
+      "front": "Três políticas selecionam o mesmo Pod para entrada. Qual tráfego é permitido?",
+      "back": "A união de todas as regras de entrada delas. Não há ordem, prioridade nem sobreposição entre políticas.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "no-deny-rule",
+      "front": "Como negar tráfego com a NetworkPolicy padrão?",
+      "back": "Isolando os Pods (selecionando-os) e não permitindo o tráfego. A API não tem regra de negação nem campo de ação.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "both-ends",
+      "front": "Quais duas verificações precisam passar para uma nova conexão do Pod A para o Pod B?",
+      "back": "A saída de A (políticas no namespace de A) e a entrada de B (políticas no namespace de B). Um lado não isolado sempre passa.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "replies-implicit",
+      "front": "É preciso uma regra para o tráfego de resposta de uma conexão permitida?",
+      "back": "Não. As respostas de uma conexão permitida são permitidas implicitamente, porque o plugin rastreia a conexão.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "node-exception",
+      "front": "Qual tráfego para um Pod isolado para entrada é sempre permitido?",
+      "back": "Conexões vindas do próprio nó do Pod (e de loopback). Por isso as probes do kubelet continuam funcionando sob negação padrão.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "hostnetwork-undefined",
+      "front": "Como a NetworkPolicy trata Pods com hostNetwork?",
+      "back": "O comportamento é indefinido. A maioria dos plugins não consegue distingui-los do nó, ignora-os nos seletores e trata o tráfego deles como tráfego do nó.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "psa-hostnetwork",
+      "front": "Qual é o nível mais baixo do Pod Security que proíbe hostNetwork?",
+      "back": "Baseline. Ele proíbe hostNetwork, hostPID, hostIPC e portas do host, o que impede que cargas de trabalho contornem a política de rede no nível do Pod.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+      ]
+    },
+    {
+      "id": "enforcement-plugin",
+      "front": "Qual componente aplica a NetworkPolicy?",
+      "back": "O plugin de rede (CNI). O servidor de API apenas armazena o objeto; o kube-proxy e o kubelet não o leem.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "flannel-alone",
+      "front": "O Flannel, sozinho, aplica NetworkPolicy?",
+      "back": "Não. Ele fornece apenas conectividade; é preciso acrescentar um mecanismo de políticas.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "kind-enforces",
+      "front": "A partir de qual versão do kind o CNI padrão aplica NetworkPolicy?",
+      "back": "kind v0.24.0, por meio do projeto kube-network-policies do SIG Network.",
+      "references": [
+        "https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0",
+        "https://github.com/kubernetes-sigs/kube-network-policies"
+      ]
+    },
+    {
+      "id": "first-test",
+      "front": "Qual é o primeiro teste de qualquer política nova em um cluster desconhecido?",
+      "back": "Uma conexão que a política deveria bloquear. Se ela ainda funcionar, o seletor está errado ou nada aplica as políticas.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "default-deny-all-spec",
+      "front": "Qual spec nega toda entrada e saída para todos os Pods de um namespace?",
+      "back": "podSelector: {} com policyTypes: [Ingress, Egress] e nenhuma regra.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "policytypes-default",
+      "front": "O que o servidor de API coloca em policyTypes quando você o omite?",
+      "back": "Sempre Ingress; Egress somente se a política tiver pelo menos uma regra de saída.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "egress-only-trap",
+      "front": "Você omite policyTypes em uma política que só tem regras de saída. O que mais acontece?",
+      "back": "policyTypes assume [Ingress, Egress]; sem regras de entrada, os Pods selecionados passam a não aceitar nenhuma conexão.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ingress-empty-list",
+      "front": "O que ingress: [] significa para Pods selecionados e isolados para entrada?",
+      "back": "Nenhuma regra: nega toda entrada.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "ingress-empty-rule",
+      "front": "O que ingress: [{}] significa em uma NetworkPolicy do Kubernetes?",
+      "back": "Uma regra sem from e sem ports: permite todas as origens em todas as portas.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "rule-no-from",
+      "front": "Uma regra tem ports, mas não tem from. O que ela admite?",
+      "back": "Todas as origens, mas somente nas portas listadas.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "rule-no-ports",
+      "front": "Uma regra tem from, mas não tem ports. O que ela admite?",
+      "back": "As origens listadas em todas as portas e protocolos.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "and-peer",
+      "front": "O que corresponde a um item de from com namespaceSelector e podSelector juntos?",
+      "back": "Pods que têm os rótulos de Pod E estão em um namespace correspondente.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "or-peer",
+      "front": "O que corresponde a dois itens separados de from, um namespaceSelector e um podSelector?",
+      "back": "Todos os Pods dos namespaces correspondentes OU os Pods correspondentes no próprio namespace da política.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "podselector-alone",
+      "front": "A qual namespace se refere um podSelector de par sem namespaceSelector?",
+      "back": "Somente ao próprio namespace da política.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "nssel-empty",
+      "front": "O que corresponde a um namespaceSelector: {} em um par?",
+      "back": "Pods em todos os namespaces.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "nssel-empty-plus-pod",
+      "front": "Por que namespaceSelector: {} com podSelector app=x é arriscado em um cluster multi-inquilino?",
+      "back": "Qualquer inquilino que consiga criar um Pod com o rótulo app=x no próprio namespace corresponde ao par.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/security/multi-tenancy/"
+      ]
+    },
+    {
+      "id": "metadata-name-label",
+      "front": "Qual rótulo de namespace identifica exatamente um namespace e não pode ser alterado?",
+      "back": "kubernetes.io/metadata.name, definido pelo plano de controle com o nome do namespace e imutável.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "custom-ns-label-risk",
+      "front": "Quem pode entrar em um par que usa namespaceSelector team=obs?",
+      "back": "Qualquer um que possa criar Namespaces com rótulos ou aplicar patch neles, porque consegue acrescentar team=obs a outro namespace.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "id": "describe-from-count",
+      "front": "Como distinguir pares E de pares OU na saída de kubectl describe netpol?",
+      "back": "Conte os blocos From:. Um bloco com os dois seletores é um par (E); dois blocos são dois pares (OU).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_describe/"
+      ]
+    },
+    {
+      "id": "ipblock-purpose",
+      "front": "Para que serve o ipBlock?",
+      "back": "Para faixas de endereços externas ao cluster, como nós, o endereço do host do servidor de API, metadados, sistemas locais (on-premises) e a internet. IPs de Pods são efêmeros; selecione Pods por rótulo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "except-subset",
+      "front": "Qual regra toda entrada except de um ipBlock precisa seguir?",
+      "back": "Precisa ser um subconjunto estrito de cidr; caso contrário, a API rejeita a política.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "ipblock-no-selectors",
+      "front": "Um mesmo par pode conter ipBlock e podSelector juntos?",
+      "back": "Não. Coloque-os em itens separados da lista.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "ipblock-nat",
+      "front": "O ipBlock vê os endereços antes ou depois do NAT?",
+      "back": "A API não define; depende do plugin, da nuvem e da implementação de Service.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "container-port",
+      "front": "Qual porta uma regra deve indicar quando um Service mapeia 80 para targetPort 8080?",
+      "back": "8080, a porta do contêiner. Nas implementações comuns, o filtro do Pod vê a conexão depois da tradução feita pelo Service.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "named-port",
+      "front": "Onde uma porta nomeada em uma NetworkPolicy é resolvida?",
+      "back": "Nos nomes de containerPort do Pod de destino, Pod a Pod; nunca em um Service.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "protocol-default",
+      "front": "Qual é o protocolo padrão de uma entrada de ports?",
+      "back": "TCP.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+      ]
+    },
+    {
+      "id": "endport",
+      "front": "O que endPort faz e o que ele exige?",
+      "back": "Transforma port no início de um intervalo inclusivo. port precisa estar definido e ser numérico, e endPort precisa ser maior ou igual a port. Estável desde a v1.25.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "endport-unsupported",
+      "front": "O que acontece quando um plugin não suporta endPort?",
+      "back": "Ele aplica a regra apenas à porta única, então teste uma porta no meio do intervalo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "icmp-undefined",
+      "front": "Por que ping não é um teste válido de NetworkPolicy?",
+      "back": "As políticas cobrem TCP, UDP e SCTP; o comportamento de ICMP é indefinido e varia conforme o plugin.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "dns-blocked",
+      "front": "O que quebra primeiro depois de uma negação padrão de saída?",
+      "back": "A resolução de nomes: as consultas ao CoreDNS são tráfego de saída. O wget do busybox informa bad address.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "dns-rule-shape",
+      "front": "Como é um par de saída correto para DNS?",
+      "back": "Um único item: namespaceSelector kubernetes.io/metadata.name=kube-system E podSelector k8s-app=kube-dns, em UDP 53 e TCP 53.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "dns-tcp",
+      "front": "Por que permitir TCP 53 além de UDP 53?",
+      "back": "Respostas DNS truncadas são repetidas por TCP.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+        "https://www.rfc-editor.org/rfc/rfc7766"
+      ]
+    },
+    {
+      "id": "nodelocaldns",
+      "front": "Com NodeLocal DNSCache, para onde os Pods enviam as consultas DNS?",
+      "back": "Para um endereço link-local no próprio nó, geralmente 169.254.20.10, que precisa de uma regra ipBlock própria.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/"
+      ]
+    },
+    {
+      "id": "dns-exfil",
+      "front": "Por que uma regra que permite DNS ainda deixa um canal de dados?",
+      "back": "Os dados podem ser codificados nos nomes consultados de um domínio do atacante, e os resolvedores encaminham essas consultas adiante.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+      ]
+    },
+    {
+      "id": "metadata-address",
+      "front": "Qual endereço serve os metadados da instância na AWS, no Azure e no Google Cloud?",
+      "back": "169.254.169.254, um endereço link-local.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+        "https://www.rfc-editor.org/rfc/rfc3927"
+      ]
+    },
+    {
+      "id": "metadata-ipv6-aws",
+      "front": "Qual endereço IPv6 serve os metadados de instância do EC2 quando o endpoint IPv6 está habilitado?",
+      "back": "fd00:ec2::254, em instâncias Nitro. Regras de saída em pilha dupla (dual-stack) também precisam excluí-lo.",
+      "references": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+      ]
+    },
+    {
+      "id": "metadata-except",
+      "front": "Qual par de saída permite a internet, mas não os metadados da nuvem?",
+      "back": "ipBlock com cidr 0.0.0.0/0 e except [169.254.169.254/32].",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "metadata-reopen",
+      "front": "Por que outra política pode reabrir um except de metadados?",
+      "back": "As permissões são uma união. Uma segunda política que selecione os mesmos Pods e permita 0.0.0.0/0 inclui o endereço de metadados.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "private-excepts",
+      "front": "Por que acrescentar except 10.0.0.0/8, 172.16.0.0/12 e 192.168.0.0/16 a uma regra para a internet?",
+      "back": "Para manter nós, o endereço do host do servidor de API e sistemas internos fora de uma regra destinada a hosts externos.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc1918"
+      ]
+    },
+    {
+      "id": "apiserver-endpoints",
+      "front": "Como encontrar os endereços do servidor de API para um ipBlock de saída?",
+      "back": "kubectl get endpointslices -n default -l kubernetes.io/service-name=kubernetes",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "apiserver-not-pod",
+      "front": "Por que nenhum podSelector consegue corresponder ao servidor de API na saída?",
+      "back": "Os endpoints do Service kubernetes são endereços de host nos nós do plano de controle, não Pods.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://kubernetes.io/docs/concepts/services-networking/service/"
+      ]
+    },
+    {
+      "id": "kubelet-port",
+      "front": "Em qual porta a API do kubelet escuta e o que a protege em primeiro lugar?",
+      "back": "TCP 10250. Primeiro, a autenticação do kubelet e a autorização por webhook; a política de saída é uma segunda camada.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "etcd-ports",
+      "front": "Quais portas o etcd usa em um plano de controle kubeadm empilhado (stacked)?",
+      "back": "TCP 2379 para clientes e 2380 para pares.",
+      "references": [
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "nodeport-range",
+      "front": "Qual é o intervalo padrão de NodePort nos endereços dos nós?",
+      "back": "30000–32767.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+      ]
+    },
+    {
+      "id": "new-namespace",
+      "front": "Um namespace novo herda alguma NetworkPolicy?",
+      "back": "Não. As políticas pertencem a um namespace, então um namespace novo permite tudo até que sua linha de base seja criada.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "existing-connections",
+      "front": "Uma alteração de política corta conexões existentes?",
+      "back": "Depende da implementação. Teste sempre com uma conexão nova.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "pod-lifecycle",
+      "front": "Um Pod novo pode iniciar com menos conectividade do que suas políticas permitem?",
+      "back": "Sim. As regras de permissão podem ser aplicadas depois do isolamento, então as aplicações devem repetir as primeiras conexões.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "allow-same-ns",
+      "front": "Qual par de entrada admite somente Pods do próprio namespace da política?",
+      "back": "podSelector: {} sozinho em uma lista from.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cannot-do",
+      "front": "Cite quatro coisas que a NetworkPolicy padrão não consegue fazer.",
+      "back": "Negação explícita, padrões para todo o cluster, regras de camada 7 ou TLS, nomes de domínio, selecionar Services ou nós pelo nome e registrar logs.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    }
+  ]
+}

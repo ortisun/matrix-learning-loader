@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-gateway-redirect-loop",
+    "stem": "A Gateway has listeners `http` (80) and `https` (443). An HTTPRoute with a `RequestRedirect` filter (`scheme: https`) has a `parentRefs` entry naming the Gateway without `sectionName`. Users report endless redirects over HTTPS. Why?",
+    "options": [
+      {
+        "id": "status-code",
+        "text": "The default status code 302 makes browsers retry the same URL"
+      },
+      {
+        "id": "missing-port",
+        "text": "The filter lacks `port: 443`, so the redirect points back to port 80"
+      },
+      {
+        "id": "both-listeners",
+        "text": "Without `sectionName` it also attaches to the HTTPS listener, which redirects HTTPS to itself"
+      },
+      {
+        "id": "no-backend",
+        "text": "The route has no `backendRefs`, so the gateway keeps re-evaluating the rule instead of returning 404"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "both-listeners",
+    "correct_feedback": "A parentRef without `sectionName` attaches to every listener that accepts the route. Attach the redirect route with `sectionName: http` only, and the application route to `https`.",
+    "incorrect_feedback": "302 is a normal redirect and does not loop by itself. With `scheme: https` and no port, the redirect uses the default port 443. A redirect rule needs no `backendRefs`."
+  },
+  "references": [
+    "https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/",
+    "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+  ]
+}

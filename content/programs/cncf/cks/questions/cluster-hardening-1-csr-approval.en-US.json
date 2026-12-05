@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-csr-approval",
+    "stem": "Which combination of permissions lets a principal issue itself a client certificate with any user name or group, including system:masters?",
+    "options": [
+      {
+        "id": "create-only",
+        "text": "create on certificatesigningrequests alone, because client-signer CSRs are approved automatically"
+      },
+      {
+        "id": "approve-set",
+        "text": "create on CSRs, update on certificatesigningrequests/approval and approve on the client signer"
+      },
+      {
+        "id": "get-secrets",
+        "text": "get on secrets in kube-system, which holds the CA key used by the signer"
+      },
+      {
+        "id": "sign",
+        "text": "update on certificatesigningrequests/status, which writes the issued certificate field"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "approve-set",
+    "correct_feedback": "The kubernetes.io/kube-apiserver-client signer issues any subject the CSR requests once it is approved, and its requests are never auto-approved. Creating and approving together is a path to any identity, which is why approvers must read the subject.",
+    "incorrect_feedback": "Client-signer CSRs are not auto-approved, so create alone is not enough. A kubeadm cluster keeps the CA key on control plane disks, not in a Secret. Writing status directly is the signer's permission and needs a valid certificate the caller cannot produce without the CA key."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+  ]
+}
