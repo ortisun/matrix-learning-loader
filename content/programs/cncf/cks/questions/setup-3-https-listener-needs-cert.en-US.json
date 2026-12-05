@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-https-listener-needs-cert",
+    "stem": "You apply a Gateway whose listener has `protocol: HTTPS`, `port: 443` and `tls: {mode: Terminate}`, but no `certificateRefs` and no `options`. What happens?",
+    "options": [
+      {
+        "id": "default-cert",
+        "text": "The Gateway is accepted and the implementation serves its default certificate"
+      },
+      {
+        "id": "passthrough",
+        "text": "The listener falls back to passthrough mode, because that is the default whenever no certificate is referenced"
+      },
+      {
+        "id": "http",
+        "text": "The listener silently serves plain HTTP on port 443"
+      },
+      {
+        "id": "rejected",
+        "text": "The API server rejects it, because a `Terminate` listener needs `certificateRefs` or `options`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "rejected",
+    "correct_feedback": "The Gateway CRD carries a CEL rule on the listener TLS configuration: when the mode is `Terminate`, at least one certificate reference or implementation-specific option is required, so the mistake fails at `kubectl apply`. (A listener with no `tls` block at all is not caught by CEL; the implementation marks it invalid in status.)",
+    "incorrect_feedback": "There is no implicit default certificate in the API. `Terminate` is the default mode, and passthrough is allowed only with protocol `TLS`. Nothing downgrades to HTTP silently."
+  },
+  "references": [
+    "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/",
+    "https://gateway-api.sigs.k8s.io/guides/user-guides/tls/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-grant-narrow-first",
+    "stem": "A ServiceAccount de um controlador em execução precisa passar de uma ClusterRoleBinding ampla para uma Role restrita no seu namespace. Em que ordem você deve trabalhar para evitar uma indisponibilidade?",
+    "options": [
+      {
+        "id": "together",
+        "text": "Aplicar as duas mudanças em um único kubectl apply para que o servidor de API as troque de forma atômica"
+      },
+      {
+        "id": "delete-first",
+        "text": "Excluir a ClusterRoleBinding, observar quais requisições falham e então adicionar exatamente essas regras"
+      },
+      {
+        "id": "narrow-first",
+        "text": "Criar e verificar a Role e a RoleBinding restritas e, só depois disso, excluir a ClusterRoleBinding"
+      },
+      {
+        "id": "restart",
+        "text": "Excluir a ClusterRoleBinding, criar a Role e reiniciar o controlador para que ele a reconheça"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "narrow-first",
+    "correct_feedback": "O RBAC é aditivo, então a concessão restrita pode coexistir com a ampla. Verifique-a com can-i e depois remova a associação ampla; o controlador nunca perde um acesso de que precisa.",
+    "incorrect_feedback": "Remover primeiro provoca falhas em produção. Mudanças de RBAC valem a partir da próxima requisição, então não é preciso reiniciar nada. Um único apply não faz uma troca atômica entre objetos."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-kubectl-proxy-exposure",
+    "stem": "On a shared jump host you find `kubectl proxy --address=0.0.0.0 --accept-hosts='.*'` running under an administrator's account. Why is this a finding?",
+    "options": [
+      {
+        "id": "disables-rbac",
+        "text": "It disables RBAC for every request that passes through the proxy port"
+      },
+      {
+        "id": "opens-6443",
+        "text": "It opens port 6443 on the jump host to the internet for the API server"
+      },
+      {
+        "id": "caches-secrets",
+        "text": "It caches every Secret the administrator reads in a local file for other users"
+      },
+      {
+        "id": "lends-identity",
+        "text": "Anyone reaching that port sends API requests with the administrator's credentials over plain HTTP"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "lends-identity",
+    "correct_feedback": "`kubectl proxy` forwards requests using the caller's kubeconfig credentials. Bound to all interfaces with permissive host filtering, it hands that identity to anyone who can reach the port.",
+    "incorrect_feedback": "The API server still authorizes every request with RBAC; the problem is that the identity is the administrator's. The proxy listens on its own port (8001 by default), and it does not cache Secrets to disk."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_proxy/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-fake-cert-meaning",
+    "stem": "`curl -v https://portal.example.test/` against ingress-nginx shows `subject: O=Acme Co; CN=Kubernetes Ingress Controller Fake Certificate`. Which conclusion is justified?",
+    "options": [
+      {
+        "id": "ca-compromised",
+        "text": "The cluster CA has been compromised and is issuing rogue certificates"
+      },
+      {
+        "id": "expected",
+        "text": "This is the normal certificate for any host behind ingress-nginx without cert-manager"
+      },
+      {
+        "id": "client-bug",
+        "text": "curl failed to send SNI because the host contains a dot that it cannot encode"
+      },
+      {
+        "id": "no-match",
+        "text": "The handshake matched no loadable TLS entry, so the controller served its self-signed default"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "no-match",
+    "correct_feedback": "ingress-nginx generates a self-signed default certificate with that subject and presents it whenever the SNI name is absent, unknown, or mapped to a Secret it could not load. The subject itself is the diagnosis: check the SNI, `tls.hosts`, the Secret and the controller logs.",
+    "incorrect_feedback": "The fake certificate is created by the controller, not by the cluster CA. A correctly configured Ingress with a valid Secret presents that Secret's certificate without cert-manager. curl sends SNI for any DNS name in the URL."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/tls/",
+    "https://github.com/kubernetes/ingress-nginx/blob/main/internal/net/ssl/ssl.go"
+  ]
+}

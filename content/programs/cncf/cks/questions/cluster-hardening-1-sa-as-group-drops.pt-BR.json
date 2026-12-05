@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-sa-as-group-drops",
+    "stem": "Uma Role em tools está associada ao grupo system:serviceaccounts:tools. kubectl auth can-i list configmaps -n tools --as=system:serviceaccount:tools:builder responde yes, mas acrescentar --as-group=release faz a resposta virar no. Por quê?",
+    "options": [
+      {
+        "id": "release-deny",
+        "text": "O grupo release traz uma regra de negação explícita para configmaps que anula a concessão feita ao grupo do namespace"
+      },
+      {
+        "id": "order",
+        "text": "As flags de grupo são avaliadas antes da flag de usuário, então a parte do usuário na requisição é ignorada"
+      },
+      {
+        "id": "invalid",
+        "text": "--as-group é inválido para ServiceAccounts, então o servidor de API responde no a qualquer requisição desse tipo"
+      },
+      {
+        "id": "explicit-groups",
+        "text": "Com qualquer --as-group, só os grupos listados são usados, então os grupos da ServiceAccount deixam de ser incluídos"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "explicit-groups",
+    "correct_feedback": "Ao personificar uma ServiceAccount sem informar grupos, o servidor de API acrescenta os grupos de ServiceAccount dela. Quando você define grupos explicitamente, são esses os grupos usados; inclua system:serviceaccounts e system:serviceaccounts:tools quando precisar deles.",
+    "incorrect_feedback": "O RBAC não tem regras de negação. O nome de usuário continua sendo usado junto com os grupos. --as-group é válido com um usuário de ServiceAccount; ele apenas substitui os grupos automáticos."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/"
+  ]
+}

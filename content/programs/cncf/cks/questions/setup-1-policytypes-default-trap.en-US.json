@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-policytypes-default-trap",
+    "stem": "A developer applies a policy that selects app=api, has one egress rule to app=db on TCP 5432 and omits policyTypes. Right afterwards the web Pods can no longer reach api. Why?",
+    "options": [
+      {
+        "id": "egress-only",
+        "text": "policyTypes defaulted to [Egress], so web's own egress to api is now blocked too"
+      },
+      {
+        "id": "db-port",
+        "text": "The egress rule's port 5432 also applies to ingress, so only 5432 is accepted on api"
+      },
+      {
+        "id": "defaulted",
+        "text": "policyTypes defaulted to [Ingress, Egress], so api is isolated for ingress"
+      },
+      {
+        "id": "selector",
+        "text": "The egress peer app=db replaces the policy's podSelector, so web is isolated instead"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "defaulted",
+    "correct_feedback": "When policyTypes is omitted, Ingress is always added and Egress is added because the policy has an egress rule. The policy has no ingress rules, so api now accepts nothing. Write policyTypes: [Egress] explicitly.",
+    "incorrect_feedback": "The defaulted list includes Ingress, and the policy selects api, not web, so web's egress is unaffected. Ports in an egress rule only describe destinations of that rule. A peer selector never changes which Pods the policy selects."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/networking/network-policy-v1/"
+  ]
+}

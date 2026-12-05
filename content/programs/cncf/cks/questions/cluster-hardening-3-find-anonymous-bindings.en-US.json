@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-find-anonymous-bindings",
+    "stem": "Which command best finds every RoleBinding and ClusterRoleBinding that grants something to anonymous callers?",
+    "options": [
+      {
+        "id": "can-i-list",
+        "text": "`kubectl auth can-i --list --as=system:anonymous`, which prints every rule granted to unauthenticated callers"
+      },
+      {
+        "id": "grep-roles",
+        "text": "`kubectl get clusterroles -o yaml | grep anonymous`, which shows every role that mentions the anonymous user"
+      },
+      {
+        "id": "jq-subjects",
+        "text": "`kubectl get clusterrolebindings,rolebindings -A -o json | jq` filtering subjects named `system:anonymous` or `system:unauthenticated`"
+      },
+      {
+        "id": "describe-sa",
+        "text": "`kubectl describe serviceaccount default -A`, which lists the anonymous permissions of each namespace"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "jq-subjects",
+    "correct_feedback": "Grants live in the subjects of bindings. Filtering bindings in all namespaces for the anonymous user and the unauthenticated group finds every grant, including namespaced RoleBindings.",
+    "incorrect_feedback": "`can-i --as=system:anonymous` makes kubectl send a SelfSubjectRulesReview as the anonymous user, which is normally forbidden. Roles do not name subjects, and ServiceAccounts are authenticated identities unrelated to anonymous access."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

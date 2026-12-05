@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-subpath-token-not-refreshed",
+    "stem": "An application mounts its projected token file with subPath: token. It works for a while and then gets 401 responses until the container restarts. What is the cause?",
+    "options": [
+      {
+        "id": "subpath-wrong-audience",
+        "text": "A subPath mount drops the audience field, so the API server rejects the token"
+      },
+      {
+        "id": "subpath-wrong-owner",
+        "text": "A subPath mount resets the file owner, so the kubelet cannot write the new token"
+      },
+      {
+        "id": "subpath-no-update",
+        "text": "Projected volume content mounted through subPath is never updated, so the token expires"
+      },
+      {
+        "id": "subpath-legacy",
+        "text": "A subPath mount forces the kubelet to fall back to a legacy Secret-based token"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "subpath-no-update",
+    "correct_feedback": "Containers that mount a projected source with subPath do not receive updates. The kubelet refreshes the volume, but the container keeps the original file, which eventually expires. Mount the directory instead.",
+    "incorrect_feedback": "subPath does not change the token's claims, its ownership or its source; the issue is that updates never reach the container."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/projected-volumes/"
+  ]
+}

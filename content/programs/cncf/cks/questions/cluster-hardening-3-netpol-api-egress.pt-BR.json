@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-netpol-api-egress",
+    "stem": "Você escreve uma NetworkPolicy de egress que permite aos Pods de `apps` alcançar apenas `10.96.0.1:443`, o Service `kubernetes`, e as chamadas deles à API começam a falhar. Qual é a explicação mais provável?",
+    "options": [
+      {
+        "id": "api-exempt",
+        "text": "A NetworkPolicy não consegue selecionar tráfego para o servidor de API, então a política bloqueia todo egress"
+      },
+      {
+        "id": "translated-endpoint",
+        "text": "Muitos plugins avaliam o endpoint traduzido, então a política precisa permitir os endereços do servidor de API na 6443"
+      },
+      {
+        "id": "needs-ingress",
+        "text": "A política também precisa de uma regra de ingress do servidor de API de volta aos Pods"
+      },
+      {
+        "id": "wrong-protocol",
+        "text": "O tráfego da API usa UDP, então uma regra de porta TCP nunca o casa"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "translated-endpoint",
+    "correct_feedback": "O endereço do Service é traduzido para o endpoint do servidor de API na rede do host, e se a política enxerga o IP do Service ou o endpoint depende do plugin CNI. Permita os endereços reais do endpoint e a porta 6443, e então teste com o seu plugin.",
+    "incorrect_feedback": "A NetworkPolicy consegue selecionar esse tráfego, mas o endereço que casa depende da implementação. O tráfego de retorno de uma conexão permitida não precisa de regra de ingress, e a API usa TCP."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

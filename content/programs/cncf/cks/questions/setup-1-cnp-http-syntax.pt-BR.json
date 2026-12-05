@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-cnp-http-syntax",
+    "stem": "Qual trecho de CiliumNetworkPolicy permite GET /healthz de app=web para app=api em TCP 8080?",
+    "options": [
+      {
+        "id": "k8s-ports",
+        "text": "from podSelector app=web; ports [{port: 8080, protocol: TCP}], http [{method: GET, path: \"/healthz\"}] na regra"
+      },
+      {
+        "id": "l7-field",
+        "text": "fromEndpoints app=web; toPorts: ports [{port: \"8080\", protocol: HTTP}], rules [{get: \"/healthz\", allow: true}] na regra"
+      },
+      {
+        "id": "top-level",
+        "text": "fromEndpoints app=web; http [{method: GET, path: \"/healthz\"}] no nível do spec, mais ports [{port: \"8080\"}]"
+      },
+      {
+        "id": "correct",
+        "text": "fromEndpoints app=web; toPorts: ports [{port: \"8080\", protocol: TCP}], rules.http [{method: GET, path: \"/healthz\"}]"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "correct",
+    "correct_feedback": "O Cilium aninha regras L7 em toPorts: a lista ports (porta como string, protocolo TCP) e um bloco rules com entradas http de method e path.",
+    "incorrect_feedback": "from e podSelector são campos da NetworkPolicy do Kubernetes, e as políticas padrão não têm seção http. HTTP não é um valor de protocolo, e get não é um campo de regra. Regras http não são um campo no nível do spec; elas ficam dentro de uma entrada de toPorts."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/policy/layer7/",
+    "https://docs.cilium.io/en/stable/security/policy/layer4/"
+  ]
+}

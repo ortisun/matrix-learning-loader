@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-ciphers-tls13",
+    "stem": "You remove every AES-128 suite from `ssl-ciphers` in the ingress-nginx ConfigMap, then a TLS 1.3 client still negotiates `TLS_AES_128_GCM_SHA256`. Why?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "NGINX keeps the old cipher list cached in memory until the controller Pod is restarted"
+      },
+      {
+        "id": "client-wins",
+        "text": "TLS 1.3 lets the client override the server's cipher choice whenever both support it"
+      },
+      {
+        "id": "separate",
+        "text": "OpenSSL configures TLS 1.3 suites apart from the TLS 1.2 cipher list"
+      },
+      {
+        "id": "sni",
+        "text": "The client's SNI selects a server block that ignores the global ConfigMap cipher list"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "separate",
+    "correct_feedback": "OpenSSL configures TLS 1.3 cipher suites separately from the classic cipher string used by NGINX's `ssl_ciphers`. All five TLS 1.3 suites are AEAD and forward secret, so cipher hardening is mainly about TLS 1.2; versions are controlled by `ssl-protocols`.",
+    "incorrect_feedback": "The controller reloads NGINX on ConfigMap changes without a restart. In TLS 1.3 the server still chooses from the client's offer. SNI does not bypass the global configuration."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/",
+    "https://www.rfc-editor.org/rfc/rfc8446"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-firewall-lockout",
+    "stem": "You restrict TCP 6443 on the control plane security group to the admin VPN range only. Minutes later, nodes become `NotReady`. What did the rule miss?",
+    "options": [
+      {
+        "id": "etcd-port",
+        "text": "etcd's port 2379 must be opened to the admin VPN for kubectl to work"
+      },
+      {
+        "id": "kubelet-port",
+        "text": "The kubelet port 10250 must be opened to the internet so that nodes can send their heartbeats"
+      },
+      {
+        "id": "node-clients",
+        "text": "Kubelets and in-cluster clients are API clients too and need 6443 from node subnets"
+      },
+      {
+        "id": "dns-port",
+        "text": "The API server needs inbound UDP 53 from the VPN for name resolution"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "node-clients",
+    "correct_feedback": "Kubelets renew their Leases and report status through the API server, and Pods, controllers and the load balancer reach it as well. A rule must allow every legitimate client, not only humans.",
+    "incorrect_feedback": "kubectl never talks to etcd directly, the kubelet port carries API server to kubelet traffic rather than heartbeats, and the API server does not need inbound DNS. Node heartbeats go to 6443."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/controlling-access/"
+  ]
+}

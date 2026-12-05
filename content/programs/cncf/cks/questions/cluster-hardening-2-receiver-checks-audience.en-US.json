@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-receiver-checks-audience",
+    "stem": "Your internal service accepts Kubernetes ServiceAccount tokens and verifies only the signature with the cluster's JWKS. Why is that unsafe?",
+    "options": [
+      {
+        "id": "jwks-secret",
+        "text": "The JWKS endpoint exposes the private signing key to every relying party"
+      },
+      {
+        "id": "signature-optional",
+        "text": "ServiceAccount tokens are unsigned unless the receiver requests a signature"
+      },
+      {
+        "id": "needs-mtls",
+        "text": "Signature checks only work when the token arrives over mutual TLS with a client certificate"
+      },
+      {
+        "id": "token-replay",
+        "text": "Any token the cluster signs, even one meant for another service, will be accepted"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "token-replay",
+    "correct_feedback": "The signature only proves that the cluster issued the token. The receiver must also require its own identifier in aud, check iss and exp, and ideally use TokenReview to detect deleted bound objects. Otherwise a token minted for one service can be replayed at another.",
+    "incorrect_feedback": "The JWKS contains only public keys. Every ServiceAccount token is signed, and JWT signature verification does not depend on the transport, although TLS is still needed to protect the bearer token in transit."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/service-accounts/",
+    "https://www.rfc-editor.org/rfc/rfc7519"
+  ]
+}

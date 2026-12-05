@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-2-anonymous-probe-restarts",
+    "stem": "Você acrescenta --anonymous-auth=false a um servidor de API kubeadm. Ele inicia e atende o kubectl, mas alguns minutos depois o kubelet o reinicia, de novo e de novo. Por quê?",
+    "options": [
+      {
+        "id": "node-authz",
+        "text": "O kubelet perde acesso ao seu objeto Node e despeja o Pod"
+      },
+      {
+        "id": "probes",
+        "text": "As probes não autenticadas do kubelet em /livez recebem 401 e falham"
+      },
+      {
+        "id": "bootstrap",
+        "text": "Os tokens de bootstrap param de funcionar e o scheduler não se autentica"
+      },
+      {
+        "id": "certs",
+        "text": "O certificado de serviço do servidor de API é trocado a cada reinício"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probes",
+    "correct_feedback": "As probes de startup e de liveness do kubeadm são GETs HTTPS simples em /livez, sem credenciais. Sem acesso anônimo elas recebem 401, que conta como falha, e o kubelet mata o contêiner ao atingir o limite de falhas.",
+    "incorrect_feedback": "Componentes como o kubelet e o scheduler se autenticam com certificados de cliente, não de forma anônima, então continuam funcionando; Pods estáticos não são despejados pela API, e o certificado de serviço é um arquivo que não muda no reinício."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

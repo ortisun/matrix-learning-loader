@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-cert-revoke-by-rbac",
+    "stem": "A leaked certificate has the subject `CN=sam` and no organization. What is the fastest way to make it harmless?",
+    "options": [
+      {
+        "id": "rotate-ca",
+        "text": "Rotate the cluster client CA and reissue every client certificate in use"
+      },
+      {
+        "id": "remove-bindings",
+        "text": "Delete every RoleBinding and ClusterRoleBinding that names user `sam`"
+      },
+      {
+        "id": "delete-csr",
+        "text": "Delete the CertificateSigningRequest that issued the certificate"
+      },
+      {
+        "id": "deny-binding",
+        "text": "Create a RoleBinding with a deny rule for user `sam`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "remove-bindings",
+    "correct_feedback": "Without groups beyond `system:authenticated`, the certificate's only rights come from bindings that name `sam`. Removing them makes every meaningful request return 403 while the certificate still authenticates.",
+    "incorrect_feedback": "Rotating the CA works but disrupts every client and is needed only when authorization cannot help, as with `system:masters`. Deleting the CSR changes nothing, and RBAC has no deny rules."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

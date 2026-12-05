@@ -1,0 +1,367 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "deck": "cluster-hardening-3-access-operations",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Acesso ao servidor de API na prática: certificados, exposição e edições seguras",
+  "cards": [
+    {
+      "id": "cert-cn-o",
+      "front": "Como o servidor de API mapeia um certificado de cliente para uma identidade?",
+      "back": "O CN do subject vira o nome de usuário e cada O vira um grupo; `system:authenticated` é acrescentado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "client-ca-file",
+      "front": "Qual flag habilita a autenticação por certificado de cliente?",
+      "back": "`--client-ca-file`, o pacote de CAs usado para verificar certificados de cliente. O kubeadm o aponta para `/etc/kubernetes/pki/ca.crt`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "cert-revocation",
+      "front": "O Kubernetes oferece revogação de certificados de cliente?",
+      "back": "Não. Um certificado emitido continua válido até `notAfter`; o servidor de API não consulta CRL nem OCSP.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "revoke-options",
+      "front": "Um usuário com certificado precisa perder o acesso agora. Quais são as opções, da menos à mais disruptiva?",
+      "back": "Remover as associações do usuário (e as de seus grupos, se forem exclusivos), contar com uma expiração curta, acrescentar um autorizador webhook que negue o acesso ou trocar a CA de clientes e reemitir todos os certificados de cliente.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "masters-cert-leak",
+      "front": "Como invalidar um certificado `O=system:masters` vazado antes de ele expirar?",
+      "back": "Somente fazendo o servidor de API deixar de confiar no emissor: trocar a CA de clientes e reemitir todos os certificados de cliente. O RBAC não tem efeito sobre ele.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "shared-group-cert",
+      "front": "Por que remover as associações do usuário não basta para um certificado vazado com `O=team-blue`?",
+      "back": "O grupo está gravado no certificado; qualquer associação a `team-blue` continua valendo. Remover as associações do grupo afeta todos os seus membros.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "csr-signer",
+      "front": "Qual signer emite certificados de cliente de usuários para o servidor de API?",
+      "back": "`kubernetes.io/kube-apiserver-client`. O controller manager nunca aprova suas requisições automaticamente.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "csr-usages",
+      "front": "Quais `usages` uma CSR para `kube-apiserver-client` precisa incluir?",
+      "back": "`client auth`. Somente `digital signature`, `key encipherment` e `client auth` são permitidos.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "csr-expiration-min",
+      "front": "Qual é o valor mínimo de `spec.expirationSeconds` em uma CSR?",
+      "back": "600 segundos (dez minutos).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "csr-lifetime",
+      "front": "Por quanto tempo vale um certificado emitido pelo signer embutido?",
+      "back": "O menor valor entre `spec.expirationSeconds` e a `--cluster-signing-duration` do controller manager (padrão de um ano).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "csr-approve",
+      "front": "Qual comando aprova uma CSR pendente?",
+      "back": "`kubectl certificate approve <name>`; `kubectl certificate deny <name>` a recusa.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "csr-fetch",
+      "front": "Como extrair o certificado emitido de uma CSR aprovada?",
+      "back": "`kubectl get csr <name> -o jsonpath='{.status.certificate}' | base64 -d > user.crt`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "csr-request-field",
+      "front": "O que vai em `spec.request` de um objeto CSR?",
+      "back": "A requisição PKCS#10 em PEM, codificada em base64 sem quebras de linha (por exemplo, `base64 < user.csr | tr -d '\\n'`).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "delete-csr",
+      "front": "Excluir uma CertificateSigningRequest revoga o certificado?",
+      "back": "Não. O objeto é apenas o registro da requisição; o certificado emitido continua funcionando até expirar.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+      ]
+    },
+    {
+      "id": "kubeconfig-user",
+      "front": "Qual comando acrescenta um usuário com certificado a um kubeconfig?",
+      "back": "`kubectl config set-credentials <user> --client-certificate=user.crt --client-key=user.key --embed-certs=true` e, em seguida, `kubectl config set-context` para combiná-lo com um cluster.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "whoami",
+      "front": "Qual comando mostra o nome de usuário e os grupos que o servidor de API atribui à sua credencial?",
+      "back": "`kubectl auth whoami` (uma SelfSubjectReview).",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_whoami/"
+      ]
+    },
+    {
+      "id": "admin-conf",
+      "front": "Qual subject o certificado do `admin.conf` do kubeadm tem desde a v1.29?",
+      "back": "`CN=kubernetes-admin, O=kubeadm:cluster-admins`; o grupo é associado a `cluster-admin` por uma ClusterRoleBinding removível.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "super-admin-conf",
+      "front": "O que é `/etc/kubernetes/super-admin.conf`?",
+      "back": "Um kubeconfig com `CN=kubernetes-super-admin, O=system:masters` que contorna o RBAC. Mantenha-o offline, apenas para acesso de emergência.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "static-token-file",
+      "front": "Por que evitar `--token-auth-file`?",
+      "back": "Tokens estáticos nunca expiram, e alterar o arquivo exige reiniciar o servidor de API, então rotação e revogação são lentas.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "authn-config-flag",
+      "front": "Qual flag carrega uma `AuthenticationConfiguration` e com quais flags ela conflita?",
+      "back": "`--authentication-config`; ela conflita com `--oidc-*` quando define autenticadores JWT e com `--anonymous-auth` quando tem um bloco `anonymous`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "authn-config-reload",
+      "front": "O servidor de API precisa ser reiniciado depois de editar o arquivo de configuração de autenticação?",
+      "back": "Não. Ele recarrega o arquivo quando há alteração. Substitua-o de forma atômica (grave um arquivo temporário e depois renomeie).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "jwt-prefix",
+      "front": "Por que definir `claimMappings.username.prefix` em um autenticador JWT?",
+      "back": "Para impedir que nomes externos colidam com usuários existentes, como identidades `system:`; os sujeitos do RBAC passam a usar o nome com prefixo.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "kubernetes-service-nodeport",
+      "front": "O que faz um valor diferente de zero em `--kubernetes-service-node-port`?",
+      "back": "Faz o servidor de API reconciliar o Service `kubernetes` como NodePort nessa porta, publicando a API em todos os nós. Deixe-a em 0 ou sem definir.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "kubectl-proxy-risk",
+      "front": "Por que `kubectl proxy --address=0.0.0.0` é perigoso?",
+      "back": "Ele encaminha requisições HTTP sem criptografia ao servidor de API com as suas credenciais, então quem alcançar a porta age como você.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_proxy/"
+      ]
+    },
+    {
+      "id": "private-endpoint",
+      "front": "Um endpoint privado da API dispensa a autenticação?",
+      "back": "Não. Pods, nós e hosts comprometidos dentro da rede ainda conseguem alcançá-lo.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "api-clients-list",
+      "front": "Além dos administradores, quais clientes um firewall na frente da 6443 precisa permitir?",
+      "back": "Os kubelets de todos os nós, as cargas de trabalho e os controladores do cluster pelo Service `kubernetes`, as verificações de saúde do balanceador de carga e quaisquer webhooks ou ferramentas que chamem a API.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "netpol-api",
+      "front": "Por que uma NetworkPolicy de egress para o servidor de API é delicada?",
+      "back": "O IP do Service é traduzido para um endpoint na rede do host, e os plugins diferem quanto ao endereço que a política enxerga. Permita os endereços dos endpoints do servidor de API na 6443 e teste com o seu CNI.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "manifest-path",
+      "front": "Onde ficam as flags do kube-apiserver em um nó do plano de controle kubeadm?",
+      "back": "Na lista `command` de `/etc/kubernetes/manifests/kube-apiserver.yaml`, um Pod estático que o kubelet executa a partir do seu `staticPodPath`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "mirror-pod",
+      "front": "O que acontece se você excluir com kubectl o Pod espelho do kube-apiserver?",
+      "back": "O kubelet o recria; o Pod estático continua executando o manifesto em disco. Altere o arquivo para alterar o Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "backup-location",
+      "front": "Onde fazer o backup do manifesto do servidor de API antes de editá-lo?",
+      "back": "Fora de `/etc/kubernetes/manifests`, por exemplo em `/root/backup/`. Todo arquivo não oculto nesse diretório é lido como um Pod estático.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "duplicate-manifest",
+      "front": "O que acontece quando dois arquivos no diretório de manifestos definem um Pod com o mesmo nome?",
+      "back": "O kubelet rejeita um deles com um evento `FailedValidation` de nome duplicado; qual sobrevive depende da ordem dos arquivos, então uma edição pode ser ignorada silenciosamente.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "hidden-files",
+      "front": "Quais arquivos em `/etc/kubernetes/manifests` o kubelet ignora?",
+      "back": "Somente os arquivos cujo nome começa com ponto. Extensões como `.bak` não impedem que um arquivo seja lido.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "config-mount",
+      "front": "Uma nova flag aponta para `/etc/kubernetes/authn/config.yaml`. O que mais o manifesto precisa ter?",
+      "back": "Um volume `hostPath` para o diretório e um `volumeMount` no mesmo caminho, porque as flags se referem a caminhos dentro do contêiner.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "watch-restart",
+      "front": "Como acompanhar o reinício do servidor de API depois de editar o manifesto?",
+      "back": "No nó: `watch crictl ps -a --name kube-apiserver` até um novo contêiner permanecer `Running`. Enquanto isso, o `kubectl` fica indisponível.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "no-container",
+      "front": "Depois de uma edição, nenhum novo contêiner kube-apiserver aparece. Onde está o erro?",
+      "back": "No journal do kubelet (`journalctl -u kubelet`): geralmente um erro de YAML ou de campo que impediu o kubelet de montar o Pod.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "crash-container",
+      "front": "Novos contêineres kube-apiserver continuam terminando. Onde está o erro?",
+      "back": "Em `crictl logs <id>` do contêiner encerrado mais recente, ou em `/var/log/pods/kube-system_kube-apiserver-*/`: flags desconhecidas, arquivos ausentes, opções conflitantes.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "exit-137",
+      "front": "Um contêiner do servidor de API rodou por minutos e terminou com código 137. O que isso sugere?",
+      "back": "O kubelet o encerrou, normalmente após falhas nas probes de startup ou de liveness. Verifique o que as probes recebem.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+      ]
+    },
+    {
+      "id": "running-flags",
+      "front": "Como confirmar as flags do servidor de API que está de fato em execução?",
+      "back": "`ps -ef | grep [k]ube-apiserver` no nó mostra os argumentos do processo ativo, que podem diferir do arquivo durante um reinício.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "kubeadm-extraargs",
+      "front": "Como fazer alterações de flags do servidor de API sobreviverem ao `kubeadm upgrade`?",
+      "back": "Registre-as na `ClusterConfiguration` em `apiServer.extraArgs` e `extraVolumes`; as atualizações regeneram os manifestos a partir dela.",
+      "references": [
+        "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+      ]
+    },
+    {
+      "id": "ha-rollout",
+      "front": "Como alterar flags do servidor de API em um plano de controle com vários nós?",
+      "back": "Um nó por vez, verificando cada um antes do próximo, para que um erro nunca derrube todos os servidores de API.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "positive-control",
+      "front": "Por que combinar um teste negativo de acesso com um controle positivo?",
+      "back": "Um servidor de API quebrado também faz requisições falharem. Mostre que administradores, nós e controladores continuam tendo sucesso no mesmo momento.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "detect-alwaysallow",
+      "front": "Qual verificação rápida revela uma cadeia de autorizadores aberta?",
+      "back": "`kubectl auth can-i get secrets -A --as=nobody`. Um usuário sem associações deveria receber `no`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "kubernetes-service",
+      "front": "Qual Service dá aos Pods um endereço estável para o servidor de API?",
+      "back": "`kubernetes` no namespace `default` (DNS `kubernetes.default.svc`), do tipo ClusterIP, mantido pelo servidor de API.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "bootstrap-token-identity",
+      "front": "Como qual identidade um bootstrap token se autentica?",
+      "back": "`system:bootstrap:<token-id>` no grupo `system:bootstrappers`; os kubelets em processo de ingresso o usam para solicitar seus certificados.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    }
+  ]
+}

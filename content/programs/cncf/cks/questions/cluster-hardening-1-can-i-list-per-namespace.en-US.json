@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-can-i-list-per-namespace",
+    "stem": "kubectl auth can-i --list -n payments --as=system:serviceaccount:payments:ci-deployer shows only Deployment rights. Yet the same token deleted a ConfigMap in namespace billing. What is the most likely gap in the audit?",
+    "options": [
+      {
+        "id": "list-namespace",
+        "text": "--list covers one namespace, so a RoleBinding in billing does not appear in this output"
+      },
+      {
+        "id": "list-cache",
+        "text": "--list reads a cached rules review that is refreshed only when the ServiceAccount is recreated"
+      },
+      {
+        "id": "list-verbs",
+        "text": "--list prints read verbs only, so the delete verb is omitted from every row of the table"
+      },
+      {
+        "id": "list-cluster",
+        "text": "--list hides ClusterRoleBindings, so a cluster-wide grant never appears in its output"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "list-namespace",
+    "correct_feedback": "--list evaluates rules for one namespace: RoleBindings there plus cluster-wide grants. A RoleBinding in billing that names the payments ServiceAccount shows up only with --list -n billing or a direct can-i in billing.",
+    "incorrect_feedback": "Cluster-wide grants do appear in every namespace's --list output. The review is computed on request, not cached per ServiceAccount, and every allowed verb is printed."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

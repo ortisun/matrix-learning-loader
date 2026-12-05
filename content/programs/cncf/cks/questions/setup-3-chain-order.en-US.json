@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-chain-order",
+    "stem": "Clients using curl fail with `unable to get local issuer certificate` while browsers work. The Secret's `tls.crt` contains only the leaf certificate. How should you rebuild `tls.crt`?",
+    "options": [
+      {
+        "id": "leaf-intermediate",
+        "text": "Leaf first, followed by the intermediate CA certificate, all PEM, with the root optional"
+      },
+      {
+        "id": "root-first",
+        "text": "Root CA first, then the intermediate, then the leaf, so clients see the trust anchor first"
+      },
+      {
+        "id": "intermediate-in-ca",
+        "text": "Leave `tls.crt` alone and add the intermediate under a `ca.crt` key in the same Secret"
+      },
+      {
+        "id": "key-included",
+        "text": "Append the private key after the leaf in `tls.crt` so the controller can sign the chain"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "leaf-intermediate",
+    "correct_feedback": "A server sends the chain in the order it is configured: leaf, then each intermediate. Clients such as curl do not fetch missing intermediates, while many browsers do, which explains the split. The root is already in the client trust store. ingress-nginx's TLS guide warns that a wrong order prevents it from importing the certificate.",
+    "incorrect_feedback": "Root-first order breaks the chain the server sends. A `ca.crt` key in a serving Secret is not sent to clients by the Ingress TLS contract. The private key belongs only in `tls.key`, and putting it in `tls.crt` risks exposing it."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/tls/",
+    "https://www.rfc-editor.org/rfc/rfc5280"
+  ]
+}

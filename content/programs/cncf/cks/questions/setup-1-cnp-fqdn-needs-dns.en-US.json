@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-cnp-fqdn-needs-dns",
+    "stem": "A CiliumNetworkPolicy selects app=reporter with only an egress rule toFQDNs matchName api.vendor.example on TCP 443. The Pod cannot even resolve the name. What is missing?",
+    "options": [
+      {
+        "id": "world",
+        "text": "A toEntities world rule on TCP 443, because toFQDNs only filters after the world entity allows it"
+      },
+      {
+        "id": "ccnp",
+        "text": "A CiliumClusterwideNetworkPolicy, because toFQDNs is ignored in namespaced Cilium policies"
+      },
+      {
+        "id": "dns-rule",
+        "text": "An egress rule to kube-dns on port 53 with rules.dns, so lookups go through the proxy"
+      },
+      {
+        "id": "cidr",
+        "text": "A toCIDR rule with the vendor's current addresses, because toFQDNs needs a seed address list"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dns-rule",
+    "correct_feedback": "The egress section isolates the Pod, so DNS is blocked, and toFQDNs learns addresses only from DNS answers that Cilium's DNS proxy sees. A DNS rule to kube-dns with rules.dns (for example matchPattern \"*\") fixes both.",
+    "incorrect_feedback": "Adding world would allow every external host and defeat the FQDN restriction. toFQDNs works in namespaced policies. It needs no seed CIDRs; it learns addresses from DNS."
+  },
+  "references": [
+    "https://docs.cilium.io/en/stable/security/policy/layer3/",
+    "https://docs.cilium.io/en/stable/security/policy/layer7/"
+  ]
+}

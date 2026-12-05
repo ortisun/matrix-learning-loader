@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-unauthenticated-binding",
+    "stem": "Uma auditoria encontra uma ClusterRoleBinding que concede list em nodes ao grupo system:unauthenticated. A autenticação anônima está habilitada no servidor de API. Qual é a exposição?",
+    "options": [
+      {
+        "id": "internal",
+        "text": "Só Pods dentro da rede do cluster podem usá-la, já que suas requisições não têm certificado de cliente"
+      },
+      {
+        "id": "network",
+        "text": "Qualquer um que alcance o servidor de API pela rede pode listar Nodes sem apresentar credencial alguma"
+      },
+      {
+        "id": "kubelets",
+        "text": "Só kubelets que ainda não concluíram o TLS bootstrapping podem listar Nodes enquanto aguardam aprovação"
+      },
+      {
+        "id": "none",
+        "text": "Nenhuma, porque requisições não autenticadas são rejeitadas com 401 antes de qualquer autorizador"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "network",
+    "correct_feedback": "Com a autenticação anônima habilitada, uma requisição sem credenciais vira system:anonymous no grupo system:unauthenticated e então é autorizada como qualquer outra. Uma concessão a esse grupo é uma concessão à rede.",
+    "incorrect_feedback": "Requisições sem credenciais só são rejeitadas com 401 quando a autenticação anônima está desabilitada; credenciais inválidas são sempre rejeitadas. O grupo não se limita a Pods do cluster nem a kubelets em bootstrapping."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

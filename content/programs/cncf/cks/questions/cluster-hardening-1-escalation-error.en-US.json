@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-escalation-error",
+    "stem": "A namespace admin runs kubectl create role secret-writer --verb=create,update --resource=secrets -n team and gets: user \"dana\" ... is attempting to grant RBAC permissions not currently held. Dana has create on roles in team. What is the cause?",
+    "options": [
+      {
+        "id": "admission",
+        "text": "A validating admission policy forbids Roles that mention secrets in any namespace"
+      },
+      {
+        "id": "immutable",
+        "text": "Roles are immutable after creation, so the name must be removed from the cluster first"
+      },
+      {
+        "id": "missing-create",
+        "text": "Dana lacks create on roles.rbac.authorization.k8s.io in the team namespace"
+      },
+      {
+        "id": "escalation-check",
+        "text": "Dana does not hold the rule she is writing, and she lacks the escalate verb"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "escalation-check",
+    "correct_feedback": "The RBAC API checks that whoever writes a role already holds every permission in it, unless they have escalate. The message lists the rule she lacks. Ordinary create on roles was already satisfied.",
+    "incorrect_feedback": "A missing create on roles would produce an ordinary Forbidden error, not the 'not currently held' message. No admission policy is involved in this message. Role rules are mutable, and this is a create of a new role."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

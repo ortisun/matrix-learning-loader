@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-csr-approval",
+    "stem": "Qual combinação de permissões permite que um principal emita para si mesmo um certificado de cliente com qualquer nome de usuário ou grupo, inclusive system:masters?",
+    "options": [
+      {
+        "id": "create-only",
+        "text": "create em certificatesigningrequests apenas, porque CSRs do signer de cliente são aprovadas automaticamente"
+      },
+      {
+        "id": "approve-set",
+        "text": "create em CSRs, update em certificatesigningrequests/approval e approve no signer de cliente"
+      },
+      {
+        "id": "get-secrets",
+        "text": "get em secrets no kube-system, que guarda a chave da CA usada pelo signer"
+      },
+      {
+        "id": "sign",
+        "text": "update em certificatesigningrequests/status, que grava o campo do certificado emitido"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "approve-set",
+    "correct_feedback": "O signer kubernetes.io/kube-apiserver-client emite qualquer subject que a CSR solicite depois de aprovada, e suas solicitações nunca são aprovadas automaticamente. Criar e aprovar juntos é um caminho para qualquer identidade, e por isso os aprovadores precisam ler o subject.",
+    "incorrect_feedback": "CSRs do signer de cliente não são aprovadas automaticamente, então create sozinho não basta. Um cluster kubeadm guarda a chave da CA nos discos do plano de controle, não em um Secret. Gravar o status diretamente é permissão do signer e exige um certificado válido que o chamador não consegue produzir sem a chave da CA."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+  ]
+}

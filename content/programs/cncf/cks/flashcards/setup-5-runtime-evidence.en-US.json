@@ -1,0 +1,373 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-5",
+  "deck": "setup-5-runtime-evidence",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Verifying running components and handling evidence",
+  "cards": [
+    {
+      "id": "proc-exe",
+      "front": "Which path lets you hash the executable a running process actually uses?",
+      "back": "`/proc/PID/exe`, for example `sha512sum /proc/$(pgrep -x kubelet)/exe`.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "deleted-marker",
+      "front": "What does ` (deleted)` after the target of /proc/PID/exe mean?",
+      "back": "The file the process loaded was unlinked after start; the process still runs the old inode, which you can still read through /proc/PID/exe.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "disk-vs-running",
+      "front": "Why hash both /usr/bin/kubelet and /proc/$(pgrep -x kubelet)/exe?",
+      "back": "They differ if the file was replaced or upgraded on disk without restarting the kubelet.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "kubelet-path",
+      "front": "How do you find the kubelet binary path from systemd?",
+      "back": "`systemctl cat kubelet` and read the `ExecStart=` line, or `readlink /proc/$(pgrep -x kubelet)/exe`.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "uname-mapping",
+      "front": "How do `uname -m` values map to Kubernetes architecture names?",
+      "back": "`x86_64` is `amd64`; `aarch64` is `arm64`.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "version-not-evidence",
+      "front": "Why is `kubelet --version` not integrity evidence?",
+      "back": "The version string is compiled into the binary; a modified build can print anything. Use it only to choose the reference digest.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "nodes-version",
+      "front": "Where does the VERSION column of `kubectl get nodes` come from?",
+      "back": "From each kubelet's own status report (`status.nodeInfo.kubeletVersion`), so it is self-reported.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "api-version",
+      "front": "Which command shows the API server's gitVersion, gitCommit and platform?",
+      "back": "`kubectl get --raw /version`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "apiserver-binary-hash",
+      "front": "How do you hash the kube-apiserver binary running in a static Pod from the node?",
+      "back": "`sha512sum /proc/$(pgrep -x kube-apiserver)/exe`; the link resolves inside the container's mount namespace.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "image-binary-match",
+      "front": "Does the kube-apiserver binary inside the v1.37.0 image match the dl.k8s.io kube-apiserver.sha512?",
+      "back": "Yes, for the same version and architecture; images are built from the published binaries.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "tarball-binary-match",
+      "front": "Does kube-apiserver extracted from the v1.37.0 server tarball match the standalone download?",
+      "back": "Yes. For linux/amd64 the SHA-512 digests are identical.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.37.md"
+      ]
+    },
+    {
+      "id": "no-shell-image",
+      "front": "Why can't you `kubectl exec` sha512sum inside the kube-apiserver container?",
+      "back": "The image is minimal (distroless-style) and contains no shell or coreutils; hash /proc/PID/exe from the node.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "dpkg-verify",
+      "front": "What does `dpkg --verify kubelet` check, and how strong is it?",
+      "back": "Installed files against digests recorded at install time; it prints only differences. The database is on the same host, so it is triage, not independent proof.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "tag-vs-digest",
+      "front": "Why identify running images by digest instead of tag?",
+      "back": "A digest is the SHA-256 content address of a manifest; a tag is a name that can be moved to other content.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "imageid-field",
+      "front": "Which Pod field shows the image digest a container actually runs?",
+      "back": "`status.containerStatuses[].imageID`",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "spec-image-field",
+      "front": "What does `spec.containers[].image` show compared with imageID?",
+      "back": "The requested reference, often a tag, not necessarily what was resolved and run.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/"
+      ]
+    },
+    {
+      "id": "three-digests",
+      "front": "Which three digests can describe one multi-architecture image?",
+      "back": "The index (manifest list) digest, the platform manifest digest and the config digest (image ID).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/containers/images/",
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "cosign-image-digest",
+      "front": "Which digest does `cosign verify registry.k8s.io/kube-apiserver:v1.37.0` report?",
+      "back": "`critical.image.docker-manifest-digest`, the index digest (`sha256:d1045e5c…` for v1.37.0).",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "verify-image-cmd",
+      "front": "Which command verifies the signature of the kube-apiserver v1.37.0 image?",
+      "back": "`cosign verify registry.k8s.io/kube-apiserver:v1.37.0 --certificate-identity krel-trust@k8s-releng-prod.iam.gserviceaccount.com --certificate-oidc-issuer https://accounts.google.com`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "arch-images-signed",
+      "front": "Are single-architecture Kubernetes images signed too?",
+      "back": "Yes. The release page states they are signed the same way as the multi-architecture manifest lists.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "arch-suffix",
+      "front": "How do you name a single-architecture Kubernetes image explicitly?",
+      "back": "Add the architecture suffix, for example `registry.k8s.io/kube-apiserver-arm64:v1.37.0`.",
+      "references": [
+        "https://kubernetes.io/releases/download/"
+      ]
+    },
+    {
+      "id": "crictl-digests",
+      "front": "Which crictl command lists images with their repository digests?",
+      "back": "`crictl images --digests`",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "crictl-image-id",
+      "front": "What does the IMAGE ID column in `crictl images` show?",
+      "back": "The shortened image config digest, which survives re-tagging and re-importing.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "kind-import",
+      "front": "Why does a kind node's kube-apiserver imageID start with docker.io/library/import-…?",
+      "back": "kind preloads images from archives, so containerd records a local import digest. Compare the config digest (image ID) instead.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "static-pod-pin",
+      "front": "How do you pin a static Pod image to a digest?",
+      "back": "Use `image: registry.k8s.io/kube-apiserver:v1.37.0@sha256:<digest>` in the manifest; the runtime pulls by digest.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "kubeadm-rewrites",
+      "front": "What happens to a hand-pinned digest in a static Pod manifest during `kubeadm upgrade apply`?",
+      "back": "kubeadm regenerates the manifest from its configuration, so the pin must be reapplied and reviewed.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "static-bypass",
+      "front": "Why can't an admission policy stop a static Pod from running?",
+      "back": "The kubelet starts static Pods from local manifests; the API server only sees mirror Pods afterwards.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+      ]
+    },
+    {
+      "id": "kubeadm-images-list",
+      "front": "Which command lists the images kubeadm uses for a given version?",
+      "back": "`kubeadm config images list --kubernetes-version v1.37.0`",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "mismatch-stop",
+      "front": "What must not happen after a digest mismatch?",
+      "back": "Do not execute the file, set its execute bit, move it into PATH or a system directory, or install it anyway.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "mismatch-causes",
+      "front": "Name non-malicious causes of a release digest mismatch.",
+      "back": "Wrong version, wrong architecture, truncated download, an error page saved as the binary, a stale proxy cache.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "mismatch-wording",
+      "front": "How should an incident record describe a failed checksum?",
+      "back": "As an observation: the file's digest did not match the published value for the stated version and platform, without claiming a cause.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "quarantine",
+      "front": "How do you keep a failed candidate for investigation?",
+      "back": "Record its digest, move it to a restricted directory with mode 0400 and keep it out of PATH.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "record-fields",
+      "front": "What belongs in a verification record?",
+      "back": "URL, version, OS/arch, reference source, expected and computed digests, tool versions, exit codes, time and change ID.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/",
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "record-location",
+      "front": "Where should verification evidence be stored?",
+      "back": "Off the node, for example in the change ticket or a write-once store, so root on the node cannot alter it.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "both-digests",
+      "front": "Why store both full digests even when they match?",
+      "back": "Two equal full values are evidence; \"checksum OK\" is only a claim.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "exit-code-contract",
+      "front": "Why do scripts branch on exit status rather than grep for OK?",
+      "back": "Exit codes are the stable contract; text can be fooled by file names and changes between versions.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "pipefail",
+      "front": "Which shell setting stops a bootstrap script when a download or check in a pipeline fails?",
+      "back": "`set -euo pipefail`, combined with `curl -f`.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "staging-dir",
+      "front": "Where should a candidate binary live before verification?",
+      "back": "In a staging directory outside PATH and system paths, with no execute bit.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "dont-run-candidate",
+      "front": "Why not run a candidate binary to check its version before verification?",
+      "back": "Running it executes untrusted code with your privileges, and the version string proves nothing.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/"
+      ]
+    },
+    {
+      "id": "manual-kubeadm",
+      "front": "How does the kubeadm guide's manual method download kubeadm and kubelet?",
+      "back": "`curl -L --remote-name-all https://dl.k8s.io/release/${RELEASE}/bin/linux/${ARCH}/{kubeadm,kubelet}`, then `chmod +x`. Add staging and verification before the chmod.",
+      "references": [
+        "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+      ]
+    },
+    {
+      "id": "exam-check-file",
+      "front": "In an exam task with several expected SHA-512 values, what is the fastest reliable method?",
+      "back": "Write `<digest>  <name>` lines to a file and run `sha512sum --check FILE`; act on each FAILED file.",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "exam-single-compare",
+      "front": "How do you compare one computed digest with a given value without reading by eye?",
+      "back": "`[ \"$(sha512sum kubelet | cut -d' ' -f1)\" = \"$EXPECTED\" ] && echo MATCH`",
+      "references": [
+        "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+      ]
+    },
+    {
+      "id": "mirror-ingest",
+      "front": "How do you keep verification meaningful with an internal mirror?",
+      "back": "Verify checksums and signatures when artifacts enter the mirror, and check nodes against digests pinned in reviewed configuration.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+      ]
+    },
+    {
+      "id": "periodic-reverify",
+      "front": "What does periodic hashing of /proc/PID/exe on nodes detect?",
+      "back": "Drift: a binary replaced or modified after it passed the installation gate.",
+      "references": [
+        "https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html"
+      ]
+    },
+    {
+      "id": "verify-cosign-itself",
+      "front": "Why verify the cosign binary itself?",
+      "back": "A compromised verifier can report success for anything; install it from a verified release and record its version.",
+      "references": [
+        "https://docs.sigstore.dev/cosign/verifying/verify/"
+      ]
+    }
+  ]
+}

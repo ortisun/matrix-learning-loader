@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-monitoring-broke",
+    "stem": "Depois que você removeu nodes/proxy de um agente de monitoramento e concedeu nodes/metrics e nodes/stats, o agente ainda não consegue obter alguns dados do kubelet. Qual é a causa mais provável?",
+    "options": [
+      {
+        "id": "node-authorizer",
+        "text": "O autorizador Node nega todos os sub-recursos do kubelet a chamadores que não são kubelets"
+      },
+      {
+        "id": "namespace",
+        "text": "A ClusterRole foi associada por uma RoleBinding em monitoring, que abrange sub-recursos de nós"
+      },
+      {
+        "id": "paths",
+        "text": "O agente ainda chama caminhos do kubelet pela URL de proxy do servidor de API, que corresponde a nodes/proxy"
+      },
+      {
+        "id": "cache",
+        "text": "O kubelet guarda respostas de autorização por toda a sua vida útil, então cada nó precisa ser reiniciado antes"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "paths",
+    "correct_feedback": "Requisições para /api/v1/nodes/NAME/proxy/... são autorizadas como nodes/proxy, qualquer que seja o caminho do kubelet que venha depois. Aponte o agente diretamente para os endpoints /metrics e /stats do kubelet, ou para os caminhos de API correspondentes, para que os sub-recursos granulares se apliquem.",
+    "incorrect_feedback": "O autorizador webhook do kubelet guarda decisões em cache só por pouco tempo. O autorizador Node limita identidades de kubelet, não outros chamadores. Uma RoleBinding não consegue conceder sub-recursos de nós, que têm escopo de cluster, o que faria todas as chamadas falharem, e não apenas algumas."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

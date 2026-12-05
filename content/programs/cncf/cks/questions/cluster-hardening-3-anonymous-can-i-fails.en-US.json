@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-anonymous-can-i-fails",
+    "stem": "You run `kubectl auth can-i list pods --as=system:anonymous` and get `selfsubjectaccessreviews.authorization.k8s.io is forbidden: User \"system:anonymous\" cannot create resource`. How do you get a real answer?",
+    "options": [
+      {
+        "id": "add-sudo",
+        "text": "Repeat the command with `--as-group=system:masters` to bypass the error"
+      },
+      {
+        "id": "create-sar",
+        "text": "Create a SubjectAccessReview as an administrator with `spec.user: system:anonymous`"
+      },
+      {
+        "id": "bind-basic-user",
+        "text": "Bind `system:basic-user` to `system:anonymous` so the review is allowed, then run the same check again"
+      },
+      {
+        "id": "result-no",
+        "text": "None needed: the error itself proves anonymous cannot list Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "create-sar",
+    "correct_feedback": "Impersonating the anonymous user makes kubectl send the self-review as that user, who may not create reviews. A SubjectAccessReview created by an administrator asks the authorizer about any user and groups and returns `allowed` and the deciding `reason`.",
+    "incorrect_feedback": "Adding `system:masters` changes the identity being tested, so the answer is about a superuser. Granting review rights to anonymous callers weakens the cluster to run a test. The error concerns the review API, not Pods."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/#checking-api-access",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

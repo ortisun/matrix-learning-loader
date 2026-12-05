@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-2-anonymous-probe-restarts",
+    "stem": "You add --anonymous-auth=false to a kubeadm API server. It starts and serves kubectl, but a few minutes later the kubelet restarts it, again and again. Why?",
+    "options": [
+      {
+        "id": "node-authz",
+        "text": "The kubelet loses access to its Node object and evicts the Pod"
+      },
+      {
+        "id": "probes",
+        "text": "The kubelet's unauthenticated probes to /livez now get 401 and fail"
+      },
+      {
+        "id": "bootstrap",
+        "text": "Bootstrap tokens stop working, so the scheduler cannot authenticate"
+      },
+      {
+        "id": "certs",
+        "text": "The API server's serving certificate is rotated on every restart"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "probes",
+    "correct_feedback": "kubeadm's startup and liveness probes are plain HTTPS GETs to /livez without credentials. Without anonymous access they receive 401, which counts as failure, so the kubelet kills the container after the failure threshold.",
+    "incorrect_feedback": "Components such as the kubelet and scheduler authenticate with client certificates, not anonymously, so they keep working; static Pods are not evicted through the API, and the serving certificate is a file that does not change on restart."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

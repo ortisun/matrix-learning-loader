@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-gateway-redirect-loop",
+    "stem": "Um Gateway tem os listeners `http` (80) e `https` (443). Uma HTTPRoute com um filtro `RequestRedirect` (`scheme: https`) tem uma entrada em `parentRefs` que nomeia o Gateway sem `sectionName`. Os usuários relatam redirecionamentos infinitos por HTTPS. Por quê?",
+    "options": [
+      {
+        "id": "status-code",
+        "text": "O código de status padrão 302 faz os navegadores repetirem a mesma URL"
+      },
+      {
+        "id": "missing-port",
+        "text": "Falta `port: 443` no filtro, então o redirecionamento aponta de volta para a porta 80"
+      },
+      {
+        "id": "both-listeners",
+        "text": "Sem `sectionName`, ela também se anexa ao listener HTTPS, que redireciona HTTPS para si mesmo"
+      },
+      {
+        "id": "no-backend",
+        "text": "A rota não tem `backendRefs`, então o gateway reavalia a regra sem parar em vez de devolver 404"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "both-listeners",
+    "correct_feedback": "Uma parentRef sem `sectionName` se anexa a todos os listeners que aceitam a rota. Anexe a rota de redirecionamento apenas com `sectionName: http`, e a rota da aplicação a `https`.",
+    "incorrect_feedback": "302 é um redirecionamento normal e não gera loop por si só. Com `scheme: https` e sem porta, o redirecionamento usa a porta padrão 443. Uma regra de redirecionamento não precisa de `backendRefs`."
+  },
+  "references": [
+    "https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/",
+    "https://gateway-api.sigs.k8s.io/reference/api-types/gateway/"
+  ]
+}

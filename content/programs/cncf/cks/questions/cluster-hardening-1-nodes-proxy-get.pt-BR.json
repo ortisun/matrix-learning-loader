@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-nodes-proxy-get",
+    "stem": "Uma ClusterRole de monitoramento concede get em nodes/proxy 'para que o agente leia métricas do kubelet'. Por que o guia de boas práticas de RBAC considera isso perigoso?",
+    "options": [
+      {
+        "id": "restart",
+        "text": "Ela permite ao agente reiniciar o kubelet pelo proxy, o que remove todos os Pods do nó"
+      },
+      {
+        "id": "secrets",
+        "text": "Ela concede get em todos os Secrets montados no nó, porque o kubelet faz proxy da API de Secrets para seus Pods"
+      },
+      {
+        "id": "metrics-only",
+        "text": "Ela expõe métricas do kubelet com nomes de Pods, o que vaza o inventário de cargas de trabalho do cluster"
+      },
+      {
+        "id": "exec",
+        "text": "Os endpoints de exec do kubelet aceitam GET via WebSocket, então get basta para executar comandos nos Pods"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "exec",
+    "correct_feedback": "nodes/proxy abrange todos os caminhos do kubelet não mapeados para um sub-recurso mais restrito, inclusive exec e attach. Esses endpoints aceitam upgrades de WebSocket enviados como HTTP GET, que o kubelet autoriza com o verbo get. As chamadas contornam a admissão e a auditoria da API.",
+    "incorrect_feedback": "A exposição de métricas é uma preocupação pequena perto da execução de comandos. O proxy do kubelet não reinicia o kubelet nem faz proxy da API de Secrets; a leitura de Secrets passaria pelo servidor de API."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

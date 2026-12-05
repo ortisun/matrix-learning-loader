@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-1-dns-symptom",
+    "stem": "Logo depois que uma política de negação padrão de saída é aplicada ao namespace shop, wget -T 2 http://api/hostname a partir de um Pod de shop falha com bad address 'api'. Os Pods api estão saudáveis. O que falhou primeiro?",
+    "options": [
+      {
+        "id": "api-ingress",
+        "text": "A entrada dos Pods api, que a linha de base de saída também isola"
+      },
+      {
+        "id": "dns",
+        "text": "A resolução do nome nos Pods de DNS, que a linha de base agora bloqueia"
+      },
+      {
+        "id": "svc",
+        "text": "O Service api, cujo ClusterIP é removido enquanto as políticas reconciliam"
+      },
+      {
+        "id": "kubelet",
+        "text": "A probe de readiness do kubelet, que marca api como não pronto pela linha de base"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dns",
+    "correct_feedback": "bad address é um erro de resolução de nome: a consulta ao CoreDNS é uma conexão de saída, e a negação padrão a descartou. Adicione saída para os Pods kube-dns em UDP e TCP 53.",
+    "incorrect_feedback": "Uma política só de saída não isola a entrada. Políticas nunca excluem Services nem ClusterIPs. As probes vêm do nó, que sempre tem permissão para entrar no Pod, e um Pod não pronto causaria timeout ou recusa, não um erro de resolução de nome."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+  ]
+}

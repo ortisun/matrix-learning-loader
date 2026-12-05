@@ -1,0 +1,389 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "deck": "setup-1-cilium-and-evidence",
+  "revision": 1,
+  "locale": "en-US",
+  "title": "Cilium policies, verification and evidence",
+  "cards": [
+    {
+      "id": "cnp-api",
+      "front": "Which apiVersion and kind does a namespaced Cilium policy use?",
+      "back": "apiVersion cilium.io/v2, kind CiliumNetworkPolicy (short name cnp).",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "ccnp",
+      "front": "Which Cilium resource applies a policy to every namespace?",
+      "back": "CiliumClusterwideNetworkPolicy (short name ccnp), cluster-scoped with the same spec.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/kubernetes/"
+      ]
+    },
+    {
+      "id": "cnp-endpointselector",
+      "front": "What replaces spec.podSelector in a CiliumNetworkPolicy?",
+      "back": "spec.endpointSelector, which selects endpoints in the policy's own namespace.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/kubernetes/"
+      ]
+    },
+    {
+      "id": "cnp-peers",
+      "front": "Which Cilium fields replace from/to podSelector peers?",
+      "back": "fromEndpoints and toEndpoints, both label selectors.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-ns-label",
+      "front": "How does a Cilium endpoint selector name another namespace?",
+      "back": "With the label k8s:io.kubernetes.pod.namespace: <name>. Without it, the policy's own namespace is assumed.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/kubernetes/"
+      ]
+    },
+    {
+      "id": "cnp-ns-labels-key",
+      "front": "How do Cilium selectors match namespace labels?",
+      "back": "With io.cilium.k8s.namespace.labels.<key> labels in the endpoint selector.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/kubernetes/"
+      ]
+    },
+    {
+      "id": "cnp-sa-label",
+      "front": "Which Cilium label selects endpoints by ServiceAccount?",
+      "back": "io.cilium.k8s.policy.serviceaccount.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/kubernetes/"
+      ]
+    },
+    {
+      "id": "cnp-default-deny",
+      "front": "When does a Cilium endpoint enter default deny for ingress?",
+      "back": "When any rule selects it and has an ingress section.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/intro/"
+      ]
+    },
+    {
+      "id": "cnp-empty-rule",
+      "front": "What does ingress: [{}] mean in a CiliumNetworkPolicy?",
+      "back": "Default deny with no peer allowed: deny all. In Kubernetes NetworkPolicy the same text allows all.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-enable-default-deny",
+      "front": "What does enableDefaultDeny do in a Cilium policy?",
+      "back": "With ingress or egress set to false, the policy adds its allows without putting its endpoints into default deny for that direction.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/intro/"
+      ]
+    },
+    {
+      "id": "cnp-port-string",
+      "front": "How are ports written in Cilium toPorts?",
+      "back": "As strings, for example port: \"8080\", with protocol TCP, UDP, SCTP or ANY.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer4/"
+      ]
+    },
+    {
+      "id": "cnp-entities",
+      "front": "Name four Cilium entities and what they mean.",
+      "back": "host (local node), remote-node (other nodes), kube-apiserver (the API server), world (outside the cluster); also cluster and all.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-world",
+      "front": "What does the world entity allow?",
+      "back": "All endpoints outside the cluster, comparable to 0.0.0.0/0 for external destinations.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-kube-apiserver",
+      "front": "Why use toEntities kube-apiserver instead of ipBlock for API access?",
+      "back": "Cilium tracks the API server's addresses, so control-plane changes need no policy edits. It is expected to work for egress everywhere.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-cidr",
+      "front": "Which Cilium fields allow a CIDR minus exceptions?",
+      "back": "toCIDRSet (or fromCIDRSet) with cidr and except; toCIDR takes plain CIDRs.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-allow-localhost",
+      "front": "Does Cilium allow the local host to reach its endpoints by default?",
+      "back": "Yes, matching Kubernetes. The agent option --allow-localhost=policy puts that path under policy.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-l7-http",
+      "front": "Where do HTTP rules go in a CiliumNetworkPolicy?",
+      "back": "Under toPorts[].rules.http, as entries with method, path, host or headers.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-l7-regex",
+      "front": "How are Cilium HTTP method and path matched?",
+      "back": "As extended POSIX regular expressions against the request's method and path.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-l7-403",
+      "front": "What does a client see when a Cilium HTTP rule refuses its request?",
+      "back": "HTTP 403 with Access denied from the proxy; the TCP connection itself was allowed.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-l7-proxy",
+      "front": "Which component enforces Cilium HTTP rules?",
+      "back": "An Envoy proxy managed by Cilium; L7 enforcement depends on that proxy being available.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-l7-mix",
+      "front": "Can one port carry HTTP and DNS L7 rules at once?",
+      "back": "No. Mixing L7 rule types on the same port is rejected.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-fqdn",
+      "front": "Which Cilium rule allows egress to a domain name?",
+      "back": "toFQDNs with matchName (exact) or matchPattern (wildcards).",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-fqdn-dns-rule",
+      "front": "What must accompany a toFQDNs rule?",
+      "back": "A DNS rule to the DNS Pods on port 53 with toPorts rules.dns, so the DNS proxy sees the answers.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-fqdn-learn",
+      "front": "How does toFQDNs learn which IPs to allow?",
+      "back": "From DNS answers seen by Cilium's DNS proxy, kept for the record's TTL.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-matchpattern-star",
+      "front": "What does * match in a Cilium matchPattern?",
+      "back": "Zero or more valid DNS characters except the dot. A lone * matches every name.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-matchpattern-apex",
+      "front": "Does matchPattern *.example.com match example.com?",
+      "back": "No. Add matchName example.com for the apex.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-dns-refused",
+      "front": "What does a Pod receive for a DNS query that Cilium's rules.dns does not allow?",
+      "back": "A REFUSED answer generated by the DNS proxy.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer7/"
+      ]
+    },
+    {
+      "id": "cnp-fqdn-hardcoded",
+      "front": "Does toFQDNs allow a connection to a hard-coded IP never resolved via DNS?",
+      "back": "No. Only addresses learned from DNS answers are allowed.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/layer3/"
+      ]
+    },
+    {
+      "id": "cnp-deny-fields",
+      "front": "Which Cilium fields express explicit deny?",
+      "back": "ingressDeny and egressDeny, using the same peer syntax as allow rules.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "cnp-deny-precedence",
+      "front": "How do Cilium deny rules interact with allow rules?",
+      "back": "Deny takes precedence over every allow, from Cilium or Kubernetes policies.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "cnp-deny-limits",
+      "front": "What can Cilium deny rules not express?",
+      "back": "Layer-7 rules and toFQDNs.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "cnp-deny-since",
+      "front": "Since which Cilium version are deny policies enabled by default?",
+      "back": "Cilium 1.9.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "cnp-and-knp",
+      "front": "How does Cilium combine Kubernetes NetworkPolicy with CiliumNetworkPolicy?",
+      "back": "It enforces both and merges their allow rules; deny rules override allows from either.",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/intro/",
+        "https://docs.cilium.io/en/stable/security/policy/deny/"
+      ]
+    },
+    {
+      "id": "hubble-dropped",
+      "front": "Which command lists dropped flows in namespace shop?",
+      "back": "hubble observe --namespace shop --verdict DROPPED",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+      ]
+    },
+    {
+      "id": "hubble-reason",
+      "front": "Which drop reason does Hubble show for a policy drop?",
+      "back": "Policy denied, with verdict DROPPED.",
+      "references": [
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+      ]
+    },
+    {
+      "id": "cilium-dbg-monitor",
+      "front": "Which in-agent command streams drop events on a Cilium node?",
+      "back": "kubectl -n kube-system exec ds/cilium -- cilium-dbg monitor --type drop",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/troubleshooting/"
+      ]
+    },
+    {
+      "id": "cilium-endpoint-list",
+      "front": "Which command shows whether policy enforcement is enabled per endpoint?",
+      "back": "kubectl -n kube-system exec ds/cilium -- cilium-dbg endpoint list",
+      "references": [
+        "https://docs.cilium.io/en/stable/security/policy/troubleshooting/"
+      ]
+    },
+    {
+      "id": "probe-labels",
+      "front": "Which kubectl run flag gives a throwaway test Pod the labels a policy selects?",
+      "back": "--labels, for example --labels=app=web. The Pod name does not matter; kubectl run otherwise labels it run=<name>.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "probe-throwaway",
+      "front": "Which kubectl run flags make a one-shot interactive test Pod that deletes itself?",
+      "back": "--rm -it --restart=Never",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/"
+      ]
+    },
+    {
+      "id": "probe-namespace",
+      "front": "In which namespace must a test client run?",
+      "back": "The real client's namespace, because peers match namespaces as well as labels.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "timeout-meaning",
+      "front": "What does a timeout from a probe tell you?",
+      "back": "The SYN got no answer: consistent with a policy drop, but also with a wrong address. It needs a positive control.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "refused-meaning",
+      "front": "What does Connection refused from a probe tell you?",
+      "back": "The packet reached the destination, which reset it because nothing listens on the port; no policy dropped it.",
+      "references": [
+        "https://www.rfc-editor.org/rfc/rfc9293"
+      ]
+    },
+    {
+      "id": "agnhost-connect",
+      "front": "What does agnhost connect print for a dropped and a refused connection?",
+      "back": "TIMEOUT for a drop and REFUSED for a reset; nothing on success.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/tree/master/test/images/agnhost"
+      ]
+    },
+    {
+      "id": "negative-needs-positive",
+      "front": "When is a blocked probe meaningful evidence?",
+      "back": "When the same tool succeeds on an allowed path and the destination would answer without the policy.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "evidence-layers",
+      "front": "Name three layers of NetworkPolicy evidence from weakest to strongest.",
+      "back": "Intent (manifests, describe), observed behaviour (a dated connectivity matrix) and data-plane records (flow logs such as Hubble).",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+        "https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/"
+      ]
+    },
+    {
+      "id": "dry-run-meaning",
+      "front": "What does kubectl apply --dry-run=server prove about a policy?",
+      "back": "That the API validates and would accept it; nothing about traffic.",
+      "references": [
+        "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_apply/"
+      ]
+    },
+    {
+      "id": "rollout-order",
+      "front": "In which order do you isolate a running application?",
+      "back": "Observe flows, write and test allow policies, then apply the default deny last.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    }
+  ]
+}

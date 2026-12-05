@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-in-pod-curl-tls",
+    "stem": "A colleague tests a Pod's API access with curl -k -H \"Authorization: Bearer $TOKEN\" https://kubernetes.default.svc/api. What should the test use instead of -k?",
+    "options": [
+      {
+        "id": "insecure-header",
+        "text": "-H 'X-Insecure: false' so that the API server enforces TLS itself"
+      },
+      {
+        "id": "http-port",
+        "text": "http://kubernetes.default.svc:8080 so that no certificate is involved"
+      },
+      {
+        "id": "cacert",
+        "text": "--cacert /var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+      },
+      {
+        "id": "cert-token",
+        "text": "--cert /var/run/secrets/kubernetes.io/serviceaccount/token as a client cert"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cacert",
+    "correct_feedback": "The mounted ca.crt comes from the kube-root-ca.crt ConfigMap and lets the client verify the API server's serving certificate. Skipping verification would send the bearer token to anyone who intercepts the connection.",
+    "incorrect_feedback": "No header turns TLS verification on at the server. kube-apiserver serves only HTTPS in a normal cluster, and the token is not a client certificate."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/"
+  ]
+}

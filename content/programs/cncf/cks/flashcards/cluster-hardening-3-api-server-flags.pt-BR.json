@@ -1,0 +1,378 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "deck": "cluster-hardening-3-api-server-flags",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Flags de acesso ao servidor de API: autenticação, autorização e admissão",
+  "cards": [
+    {
+      "id": "request-gates",
+      "front": "Em que ordem uma requisição passa pelos controles de acesso do servidor de API?",
+      "back": "Caminho de rede, TLS na porta segura, autenticação, autorização e, para escritas, admissão. Só então a alteração é persistida no etcd.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "status-401",
+      "front": "Qual controle produz `401 Unauthorized`?",
+      "back": "A autenticação: a requisição trouxe uma credencial que nenhum autenticador aceitou, ou não trouxe nenhuma e a autenticação anônima não era permitida para aquele caminho.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "status-403",
+      "front": "Uma requisição falha com 403. Quais dois controles podem produzir esse código?",
+      "back": "A autorização (`User \"...\" cannot <verb> resource ...`) ou a admissão (uma mensagem que nomeia o plugin ou a política, como `violates PodSecurity`). Leia a mensagem antes de alterar o RBAC.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "timeout-meaning",
+      "front": "O que um timeout no cliente, sem status HTTP, costuma indicar sobre uma requisição à API?",
+      "back": "Nenhuma conexão ou sessão TLS foi concluída, então o caminho de rede a interrompeu: um firewall, uma lista de CIDRs permitidos, um endpoint privado ou um problema de roteamento. Não é uma falha de RBAC nem de autenticação.",
+      "references": [
+        "https://kubernetes.io/docs/concepts/security/controlling-access/"
+      ]
+    },
+    {
+      "id": "secure-port",
+      "front": "Qual flag define a porta HTTPS do servidor de API e qual é o seu padrão?",
+      "back": "`--secure-port`, padrão 6443. Ela não pode ser desativada com 0.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "bind-address",
+      "front": "Qual é o padrão de `--bind-address` e o que isso significa?",
+      "back": "`0.0.0.0`: a porta segura escuta em todas as interfaces e famílias de endereços do nó do plano de controle.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "advertise-address",
+      "front": "`--advertise-address` é uma fronteira de segurança?",
+      "back": "Não. É o endereço publicado aos membros do cluster nos endpoints do Service `kubernetes`. Quem controla a escuta são `--bind-address` e os firewalls.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "anonymous-identity",
+      "front": "Qual usuário e qual grupo uma requisição anônima recebe?",
+      "back": "Usuário `system:anonymous`, grupo `system:unauthenticated`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "anonymous-default",
+      "front": "Qual é o padrão de `--anonymous-auth`?",
+      "back": "`true`. Requisições sem credenciais são autenticadas como `system:anonymous` e depois autorizadas normalmente.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "bad-token-no-fallback",
+      "front": "Uma requisição com um token inválido recai no acesso anônimo?",
+      "back": "Não. O acesso anônimo só se aplica quando nenhuma credencial é apresentada. Uma credencial rejeitada sempre termina em 401.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "authenticated-group",
+      "front": "Qual grupo é acrescentado a toda requisição autenticada com sucesso?",
+      "back": "`system:authenticated`. Ele inclui pessoas, nós e todas as ServiceAccounts, então concessões a ele alcançam qualquer Pod comprometido.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "public-info-viewer",
+      "front": "O que a ClusterRole `system:public-info-viewer` permite e a quem ela está associada?",
+      "back": "`get` em `/healthz`, `/livez`, `/readyz`, `/version` e `/version/`. Ela está associada tanto a `system:authenticated` quanto a `system:unauthenticated`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "cluster-info-binding",
+      "front": "Por que `system:anonymous` consegue ler o ConfigMap `cluster-info` em `kube-public` em um cluster kubeadm?",
+      "back": "O kubeadm concede esse acesso para que nós em processo de ingresso descubram o endpoint da API e a CA durante o `kubeadm join`. O ConfigMap não guarda segredos.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/"
+      ]
+    },
+    {
+      "id": "anonymous-false-probes",
+      "front": "Por que `--anonymous-auth=false` pode fazer um servidor de API do kubeadm reiniciar repetidamente?",
+      "back": "Suas probes de startup, liveness e readiness chamam `/livez` e `/readyz` por HTTPS sem credenciais. Com o acesso anônimo desligado, elas recebem 401, falham e o kubelet encerra o contêiner.",
+      "references": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "anonymous-conditions",
+      "front": "Como permitir requisições anônimas apenas nos endpoints de saúde?",
+      "back": "Com uma `AuthenticationConfiguration` (`apiserver.config.k8s.io/v1`) com `anonymous.enabled: true` e `conditions` listando `path: /livez`, `/readyz` e `/healthz`, passada com `--authentication-config`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "anonymous-conditions-ga",
+      "front": "Desde qual versão os endpoints anônimos configuráveis são GA?",
+      "back": "v1.34 (feature `AnonymousAuthConfigurableEndpoints`, alfa na v1.31, beta na v1.32).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "anonymous-flag-conflict",
+      "front": "`--anonymous-auth` pode ser definida quando o arquivo de configuração de autenticação tem um bloco `anonymous`?",
+      "back": "Não. Os dois são mutuamente exclusivos; o servidor de API se recusa a iniciar. Remova a flag.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "anonymous-paths-not-listed",
+      "front": "O acesso anônimo está limitado a `/livez`, `/readyz` e `/healthz`. O que um `GET /version` anônimo retorna?",
+      "back": "401. Caminhos fora das condições não são autenticados como anônimos, mesmo que o RBAC os permitisse.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+      ]
+    },
+    {
+      "id": "find-anon-bindings",
+      "front": "Como encontrar associações que concedem direitos a chamadores anônimos?",
+      "back": "Liste `clusterrolebindings,rolebindings -A -o json` e filtre sujeitos chamados `system:anonymous` ou `system:unauthenticated`, por exemplo com `jq`. Espere apenas os padrões do kubeadm.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+      ]
+    },
+    {
+      "id": "can-i-anonymous",
+      "front": "Por que `kubectl auth can-i ... --as=system:anonymous` falha com um erro Forbidden sobre selfsubjectaccessreviews?",
+      "back": "A personificação faz o kubectl enviar a revisão como o usuário anônimo, que não pode criar revisões. Em vez disso, crie uma SubjectAccessReview como administrador.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/#checking-api-access"
+      ]
+    },
+    {
+      "id": "sar-fields",
+      "front": "Quais campos de uma SubjectAccessReview descrevem quem e o que você está consultando?",
+      "back": "`spec.user` e `spec.groups` para a identidade, e `spec.resourceAttributes` (verbo, recurso, namespace, nome) ou `spec.nonResourceAttributes` para a requisição. A resposta fica em `status.allowed` e `status.reason`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/#checking-api-access"
+      ]
+    },
+    {
+      "id": "insecure-port-history",
+      "front": "O que fazia a antiga porta insegura (`--insecure-port`, padrão 8080 em 127.0.0.1)?",
+      "back": "Servia HTTP sem criptografia e pulava a autenticação e a autorização, então qualquer processo local tinha controle total.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.24.md"
+      ]
+    },
+    {
+      "id": "insecure-port-removal",
+      "front": "Quando a porta insegura deixou de existir?",
+      "back": "A v1.20 removeu a capacidade de servi-la (as flags só aceitavam 0); a v1.24 removeu `--insecure-port`, `--insecure-bind-address`, `--port` e `--address`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.24.md"
+      ]
+    },
+    {
+      "id": "insecure-port-v137",
+      "front": "O que acontece se `--insecure-port=0` for acrescentada a um servidor de API v1.37?",
+      "back": "O processo termina imediatamente com `Error: unknown flag: --insecure-port`, visível em `crictl logs`.",
+      "references": [
+        "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.24.md",
+        "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+      ]
+    },
+    {
+      "id": "authz-default",
+      "front": "O que autoriza as requisições se nem `--authorization-mode` nem `--authorization-config` estiverem definidas?",
+      "back": "`AlwaysAllow`: toda requisição autenticada ou anônima é permitida.",
+      "references": [
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "authz-kubeadm",
+      "front": "Qual modo de autorização o kubeadm configura?",
+      "back": "`--authorization-mode=Node,RBAC`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "authz-evaluation",
+      "front": "Como vários autorizadores são avaliados?",
+      "back": "Em ordem; o primeiro que permitir ou negar decide. Se nenhum tiver opinião, a requisição é negada com 403.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "rbac-no-deny",
+      "front": "O RBAC pode negar uma requisição?",
+      "back": "Não. O RBAC só tem regras de permissão; quando nada corresponde, ele não tem opinião e o próximo autorizador decide.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "alwaysallow-combined",
+      "front": "Qual é o efeito de `--authorization-mode=RBAC,AlwaysAllow`?",
+      "back": "O mesmo de `AlwaysAllow` sozinho: tudo o que o RBAC não permite segue adiante e é permitido.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "system-masters",
+      "front": "O que o grupo `system:masters` tem de especial?",
+      "back": "Seus membros contornam a autorização por completo; RBAC e webhooks não conseguem restringi-los, e remover associações não tem efeito.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+        "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+      ]
+    },
+    {
+      "id": "authz-config-flag",
+      "front": "Qual flag carrega uma configuração de autorização estruturada e com o que ela é exclusiva?",
+      "back": "`--authorization-config`; ela não pode ser combinada com `--authorization-mode` nem com as flags `--authorization-webhook-*`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "authz-config-ga",
+      "front": "Desde qual versão a configuração de autorização estruturada é GA?",
+      "back": "v1.32 (alfa na v1.29, beta na v1.30 e na v1.31).",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "authz-config-reload",
+      "front": "O que uma recarga do arquivo de configuração de autorização pode alterar?",
+      "back": "As entradas de webhook e a ordem dos autorizadores. Ela não pode acrescentar nem remover os autorizadores Node ou RBAC; isso exige reinício. As recargas ocorrem a cada alteração e a cada 60 segundos.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "authz-failure-policy",
+      "front": "Em uma entrada de webhook de uma `AuthorizationConfiguration`, o que `failurePolicy` controla?",
+      "back": "O que acontece quando a chamada ao webhook falha: `Deny` rejeita a requisição; `NoOpinion` ignora o webhook, e o próximo autorizador decide.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "id": "enable-plugins-additive",
+      "front": "`--enable-admission-plugins=NodeRestriction` desativa os plugins padrão?",
+      "back": "Não. A flag acrescenta plugins ao conjunto habilitado por padrão. Use `--disable-admission-plugins` para desligar um padrão. A ordem não importa.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "noderestriction-default",
+      "front": "`NodeRestriction` vem habilitado por padrão no kube-apiserver?",
+      "back": "Não. O kubeadm o habilita com `--enable-admission-plugins=NodeRestriction`; removê-lo dessa flag o desliga.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+        "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+      ]
+    },
+    {
+      "id": "list-default-plugins",
+      "front": "Como listar os plugins de admissão padrão exatamente do servidor de API que você executa?",
+      "back": "Execute a ajuda do próprio binário: `kubectl -n kube-system exec kube-apiserver-<node> -- kube-apiserver -h | grep enable-admission-plugins`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "noderestriction-scope",
+      "front": "O que o `NodeRestriction` permite que um kubelet modifique?",
+      "back": "Somente o próprio objeto Node e os Pods vinculados ao seu nó. Ele não pode excluir o próprio Node.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "noderestriction-labels",
+      "front": "Quais prefixos de rótulos de Node um kubelet não pode definir sob o `NodeRestriction`?",
+      "back": "`node-restriction.kubernetes.io/` (reservado para administradores isolarem cargas de trabalho) e `node-role.kubernetes.io/`.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "node-identity",
+      "front": "Qual identidade um kubelet precisa ter para o autorizador Node e o `NodeRestriction`?",
+      "back": "Usuário `system:node:<nodeName>` no grupo `system:nodes`, com o nome idêntico ao do Node registrado.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "node-authorizer-reads",
+      "front": "Quais Secrets o autorizador Node pode deixar um kubelet ler?",
+      "back": "Somente Secrets (e ConfigMaps, PVCs e PVs) referenciados por Pods vinculados ao nó desse kubelet.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/node/"
+      ]
+    },
+    {
+      "id": "certificate-subject-restriction",
+      "front": "O que o plugin de admissão `CertificateSubjectRestriction` bloqueia?",
+      "back": "CertificateSigningRequests para o signer `kubernetes.io/kube-apiserver-client` que solicitam o grupo `system:masters`. Ele vem habilitado por padrão.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "always-pull-images",
+      "front": "Que problema o `AlwaysPullImages` resolve?",
+      "back": "Ele força a política de pull `Always`, para que um Pod não reutilize uma imagem privada em cache em um nó sem credenciais válidas do registry.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "always-admit",
+      "front": "O que é `AlwaysAdmit`?",
+      "back": "Um plugin de admissão obsoleto que admite tudo, o mesmo que não ter controle de admissão. Nunca o habilite.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    },
+    {
+      "id": "admission-reads",
+      "front": "A admissão é executada para `get`, `list` e `watch`?",
+      "back": "Não. A admissão trata create, update, delete e connect; leituras são protegidas apenas pela autorização.",
+      "references": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+      ]
+    }
+  ]
+}

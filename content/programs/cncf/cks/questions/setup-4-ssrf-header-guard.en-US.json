@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-ssrf-header-guard",
+    "stem": "A link-preview service has an SSRF bug: an attacker controls the URL it fetches with GET, but not the method or headers. Which metadata service would still return data to this attacker?",
+    "options": [
+      {
+        "id": "aws-v2",
+        "text": "An AWS instance with HttpTokens set to required and the default PUT response hop limit"
+      },
+      {
+        "id": "aws-v1",
+        "text": "An AWS instance with HttpTokens set to optional, which still accepts IMDSv1 requests"
+      },
+      {
+        "id": "gcp",
+        "text": "A Compute Engine VM, whose metadata server requires the Metadata-Flavor: Google header"
+      },
+      {
+        "id": "azure",
+        "text": "An Azure VM, whose instance metadata service requires the Metadata: true header"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "aws-v1",
+    "correct_feedback": "IMDSv1 answers a plain GET, so a URL-only SSRF works whenever HttpTokens is optional. IMDSv2 needs a PUT with a TTL header first, and Google and Azure require a custom header that this SSRF cannot add.",
+    "incorrect_feedback": "The header and token requirements exist precisely to break URL-only SSRF. They do not help against an attacker with code execution, who can send any method and header."
+  },
+  "references": [
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+    "https://learn.microsoft.com/en-us/azure/virtual-machines/instance-metadata-service"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-revocable-external-token",
+    "stem": "Um scanner externo não consegue usar a TokenRequest por conta própria e precisa de um token por dias seguidos. Qual opção mantém o token revogável e com validade limitada?",
+    "options": [
+      {
+        "id": "manual-token-secret",
+        "text": "Criar um Secret do tipo kubernetes.io/service-account-token anotado com o nome do scanner"
+      },
+      {
+        "id": "unbound-long-token",
+        "text": "kubectl create token scanner --duration=8760h, revogado depois removendo sua RoleBinding"
+      },
+      {
+        "id": "copy-pod-token",
+        "text": "Copiar o token do volume kube-api-access de um Pod do scanner e renová-lo toda semana"
+      },
+      {
+        "id": "secret-bound-token",
+        "text": "kubectl create token scanner --bound-object-kind=Secret --bound-object-name=scanner-anchor --duration=72h"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "secret-bound-token",
+    "correct_feedback": "Um token vinculado a um Secret para de funcionar quando esse Secret é excluído, e --duration lhe dá uma expiração (sujeita ao máximo do servidor). Isso combina revogação com validade limitada.",
+    "incorrect_feedback": "Um Secret de token nunca expira. Um token sem vínculo não pode ser revogado a não ser excluindo a ServiceAccount; remover o RBAC reduz suas permissões, mas o token continua se autenticando. Copiar tokens de Pods espalha credenciais presas ao Pod de outra pessoa."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+  ]
+}

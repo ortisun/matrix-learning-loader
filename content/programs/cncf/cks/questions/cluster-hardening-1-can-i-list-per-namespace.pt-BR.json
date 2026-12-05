@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-can-i-list-per-namespace",
+    "stem": "kubectl auth can-i --list -n payments --as=system:serviceaccount:payments:ci-deployer mostra só direitos sobre Deployments. Mesmo assim, o mesmo token excluiu um ConfigMap no namespace billing. Qual é a lacuna mais provável na auditoria?",
+    "options": [
+      {
+        "id": "list-namespace",
+        "text": "--list cobre um só namespace, então uma RoleBinding em billing não aparece nesta saída"
+      },
+      {
+        "id": "list-cache",
+        "text": "--list lê uma revisão de regras em cache, atualizada só quando a ServiceAccount é recriada"
+      },
+      {
+        "id": "list-verbs",
+        "text": "--list imprime só verbos de leitura, então o verbo delete é omitido de todas as linhas"
+      },
+      {
+        "id": "list-cluster",
+        "text": "--list oculta ClusterRoleBindings, então uma concessão ao cluster todo nunca aparece"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "list-namespace",
+    "correct_feedback": "--list avalia as regras de um namespace: as RoleBindings dele mais as concessões para o cluster todo. Uma RoleBinding em billing que cita a ServiceAccount de payments só aparece com --list -n billing ou com um can-i direto em billing.",
+    "incorrect_feedback": "Concessões para o cluster todo aparecem na saída de --list de qualquer namespace. A revisão é calculada a cada pedido, sem cache por ServiceAccount, e todo verbo permitido é impresso."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+  ]
+}

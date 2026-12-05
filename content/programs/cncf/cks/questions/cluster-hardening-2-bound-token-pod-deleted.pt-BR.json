@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-2-bound-token-pod-deleted",
+    "stem": "Uma pessoa de resposta a incidentes exclui um Pod comprometido cujo token foi copiado por um atacante. Quando o kube-apiserver passa a rejeitar esse token vinculado ao Pod?",
+    "options": [
+      {
+        "id": "pod-gone-or-grace",
+        "text": "Quando o objeto Pod some, ou 60 s após seu deletionTimestamp"
+      },
+      {
+        "id": "at-token-expiry",
+        "text": "Só quando chega a claim exp do token, mesmo que o Pod já não exista"
+      },
+      {
+        "id": "after-kubelet-refresh",
+        "text": "Quando o kubelet o teria renovado, aos 80% da validade"
+      },
+      {
+        "id": "after-sa-deletion",
+        "text": "Só depois que a própria ServiceAccount é excluída e recriada"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "pod-gone-or-grace",
+    "correct_feedback": "Um token vinculado carrega o nome e o UID do Pod. O kube-apiserver o rejeita assim que o Pod deixa de existir ou passa a ter outro UID. Se um objeto Pod excluído permanece, por exemplo por causa de um finalizer, o token falha a partir de 60 segundos após seu deletionTimestamp (o momento da exclusão mais o período de tolerância).",
+    "incorrect_feedback": "É o vínculo que torna a revogação mais rápida que a expiração. A agenda de renovação do kubelet apenas substitui o arquivo; ela não revoga cópias. Excluir a ServiceAccount também revoga, mas não é necessário para um token vinculado a um Pod."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+  ]
+}

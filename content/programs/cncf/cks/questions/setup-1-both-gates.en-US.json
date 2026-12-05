@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-both-gates",
+    "stem": "Namespace shop has default deny for both directions. You add an ingress policy that admits app=web to app=api on TCP 8080. A probe labelled app=web in shop still times out to the api Pod IP on 8080. What is missing?",
+    "options": [
+      {
+        "id": "api-egress",
+        "text": "An egress rule on the api Pods that allows TCP 8080 back to the web Pods"
+      },
+      {
+        "id": "web-egress",
+        "text": "An egress rule on the web Pods allowing TCP 8080 to Pods labelled app=api"
+      },
+      {
+        "id": "svc-rule",
+        "text": "An ingress rule on the api Service object that admits the web Pods on 80"
+      },
+      {
+        "id": "dns-rule",
+        "text": "An egress rule to CoreDNS, because the probe used a Pod IP that needs DNS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "web-egress",
+    "correct_feedback": "A new connection must pass the source's egress check and the destination's ingress check. The default deny isolates web for egress, so the ingress rule on api is not enough without a matching egress rule on web.",
+    "incorrect_feedback": "Replies need no rule, so egress on api is not the gap. NetworkPolicy cannot select Services, only Pods. A probe to a Pod IP performs no name resolution, so DNS is not involved in this test."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-no-container-after-edit",
+    "stem": "Depois de editar o manifesto do servidor de API, `crictl ps -a --name kube-apiserver` mostra apenas o contêiner antigo, encerrado, e nenhum novo, mesmo após dois minutos. Onde você olha primeiro?",
+    "options": [
+      {
+        "id": "crictl-logs",
+        "text": "`crictl logs` no contêiner antigo encerrado, que registra a mensagem de erro da nova flag"
+      },
+      {
+        "id": "kubectl-events",
+        "text": "`kubectl get events -n kube-system`, para ver a decisão de alocação do scheduler"
+      },
+      {
+        "id": "etcd-logs",
+        "text": "Os logs do contêiner do etcd, para ver a escrita rejeitada da nova especificação do Pod"
+      },
+      {
+        "id": "kubelet-journal",
+        "text": "`journalctl -u kubelet`, para ver o erro que o kubelet encontrou ao ler o manifesto"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "kubelet-journal",
+    "correct_feedback": "Se nenhum contêiner é criado, o kubelet não conseguiu transformar o arquivo em um Pod, geralmente por um erro de YAML ou de campo. O journal do kubelet mostra a mensagem de interpretação ou de validação.",
+    "incorrect_feedback": "Os logs do contêiner antigo são anteriores à sua alteração. O `kubectl` não funciona sem um servidor de API, Pods estáticos não passam pelo scheduler e o kubelet não grava especificações de Pods estáticos no etcd."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

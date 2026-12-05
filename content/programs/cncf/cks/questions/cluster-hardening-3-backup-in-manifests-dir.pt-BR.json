@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-backup-in-manifests-dir",
+    "stem": "Antes de editar, um engenheiro executa `cp kube-apiserver.yaml kube-apiserver-backup.yaml` dentro de `/etc/kubernetes/manifests` e depois edita `kube-apiserver.yaml`. A mudança na flag nunca aparece no processo em execução. Por quê?",
+    "options": [
+      {
+        "id": "duplicate-pod",
+        "text": "Os dois arquivos definem o mesmo Pod; o kubelet mantém um deles, e aqui manteve o backup"
+      },
+      {
+        "id": "hidden-file",
+        "text": "O kubelet só lê arquivos cujo nome termina em `.yaml` e começa com `kube-`"
+      },
+      {
+        "id": "needs-reload",
+        "text": "O kubelet só relê manifestos depois de `systemctl restart kubelet`"
+      },
+      {
+        "id": "mirror-pod",
+        "text": "O mirror Pod na API ainda guarda a spec antiga e prevalece sobre o arquivo"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "duplicate-pod",
+    "correct_feedback": "O kubelet trata todo arquivo não oculto do diretório como manifesto. Dois Pods com o mesmo nome entram em conflito, um é rejeitado com um evento `FailedValidation`, e a ordem dos nomes de arquivo decide qual sobrevive. Mantenha os backups fora do diretório.",
+    "incorrect_feedback": "Os nomes de arquivo não são filtrados por prefixo nem por extensão; só nomes iniciados por ponto são ignorados. O kubelet observa o diretório sem precisar reiniciar, e um mirror Pod nunca prevalece sobre seu Pod estático."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

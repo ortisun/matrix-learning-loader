@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-1-system-masters-bypass",
+    "stem": "Um auditor exclui todas as RoleBindings e ClusterRoleBindings que citam o usuário ops-robot, mas o kubeconfig do robô ainda consegue excluir qualquer objeto. kubectl auth whoami com esse kubeconfig mostra os grupos system:masters e system:authenticated. Por quê?",
+    "options": [
+      {
+        "id": "node-authorizer",
+        "text": "O autorizador Node concede acesso total a qualquer identidade cujo certificado tenha sido assinado pela CA"
+      },
+      {
+        "id": "aggregation",
+        "text": "O controlador de agregação restaurou as associações porque ops-robot é uma identidade protegida do sistema"
+      },
+      {
+        "id": "masters",
+        "text": "Membros de system:masters são permitidos por uma verificação embutida, antes da consulta ao RBAC"
+      },
+      {
+        "id": "cache",
+        "text": "O servidor de API guarda as decisões de autorização de cada certificado de cliente até o fim da sessão TLS"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "masters",
+    "correct_feedback": "O kube-apiserver permite toda requisição de membros de system:masters antes de executar qualquer autorizador configurado, então nenhuma alteração de RBAC consegue restringi-los. Os únicos remédios são a expiração do certificado ou a substituição da CA que o assinou.",
+    "incorrect_feedback": "A agregação reescreve as regras de ClusterRoles agregadas, não associações. A autorização é avaliada a cada requisição, não por sessão TLS. O autorizador Node só trata identidades de kubelet do grupo system:nodes e as limita aos objetos do próprio nó."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

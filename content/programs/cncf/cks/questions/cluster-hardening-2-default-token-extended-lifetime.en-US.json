@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-default-token-extended-lifetime",
+    "stem": "The default kube-api-access volume requests expirationSeconds: 3607, and kube-apiserver runs with its default flags. An attacker copies the token and uses it from outside the cluster. For how long can it work?",
+    "options": [
+      {
+        "id": "one-hour",
+        "text": "About one hour, because the kubelet requested 3607 seconds for it"
+      },
+      {
+        "id": "one-day",
+        "text": "At most 24 hours, because the kubelet replaces every projected token daily"
+      },
+      {
+        "id": "up-to-a-year",
+        "text": "Up to a year, for as long as the Pod exists, because the expiry is extended"
+      },
+      {
+        "id": "until-node-change",
+        "text": "Until the attacker's source IP differs from the node in the token"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "up-to-a-year",
+    "correct_feedback": "With --service-account-extend-token-expiration true, the default, tokens requested with the 3607-second marker are issued with an expiry of up to one year and a warnafter time about an hour out. The Pod binding still revokes the token when the Pod is deleted.",
+    "incorrect_feedback": "The 3607 value is a marker, not the real lifetime under the default flag. Kubelet rotation creates new tokens but does not invalidate copies of old ones, and the node name in the token is informational: kube-apiserver does not verify where a request comes from."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/"
+  ]
+}

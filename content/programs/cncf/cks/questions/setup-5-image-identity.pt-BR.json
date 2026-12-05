@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-5",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-5-image-identity",
+    "stem": "`cosign verify registry.k8s.io/kube-apiserver:v1.37.0` falha com 'none of the expected identities matched'. O comando fixou krel-staging@k8s-releng-prod.iam.gserviceaccount.com. Qual é a correção provável?",
+    "options": [
+      {
+        "id": "regexp",
+        "text": "Usar --certificate-identity-regexp '.*' para aceitar qualquer identidade de lançamento"
+      },
+      {
+        "id": "issuer",
+        "text": "Trocar o emissor para https://token.actions.githubusercontent.com"
+      },
+      {
+        "id": "tlog",
+        "text": "Adicionar --insecure-ignore-tlog, porque assinaturas de imagens não ficam no Rekor"
+      },
+      {
+        "id": "trust-id",
+        "text": "Fixar krel-trust@k8s-releng-prod.iam.gserviceaccount.com, a identidade que assina as imagens"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "trust-id",
+    "correct_feedback": "O Kubernetes assina as imagens de lançamento com krel-trust@k8s-releng-prod.iam.gserviceaccount.com e os binários com krel-staging@. Ambas usam o emissor https://accounts.google.com.",
+    "incorrect_feedback": "Aceitar qualquer identidade elimina por completo a garantia de autenticidade. As identidades de lançamento do Kubernetes são service accounts do Google, não workflows do GitHub Actions. Pular a verificação do log de transparência enfraquece a verificação e não resolve uma divergência de identidade."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/"
+  ]
+}

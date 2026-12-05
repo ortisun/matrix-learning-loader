@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-gate-timeout-from-laptop",
+    "stem": "From a contractor laptop, `kubectl get nodes` against the cluster's API endpoint hangs for 30 seconds and ends with an i/o timeout. From a bastion host, the same kubeconfig works. Which gate most likely stopped the laptop's request?",
+    "options": [
+      {
+        "id": "authentication",
+        "text": "Authentication: the API server rejected the laptop's client certificate"
+      },
+      {
+        "id": "network-path",
+        "text": "The network path: a firewall or allowed-range rule drops its packets"
+      },
+      {
+        "id": "authorization",
+        "text": "Authorization: RBAC has no binding for the contractor's username"
+      },
+      {
+        "id": "admission",
+        "text": "Admission: a validating webhook timed out while checking the request"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "network-path",
+    "correct_feedback": "A timeout with no HTTP status means no TCP or TLS session completed, which points to the network gate. The same kubeconfig succeeds from the bastion, so the credential and its permissions are fine.",
+    "incorrect_feedback": "Authentication failures return 401 and authorization failures return 403, both as HTTP responses that arrive quickly. Admission never runs for a read such as listing nodes, and a webhook timeout would still produce an HTTP error rather than a client-side i/o timeout."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/controlling-access/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-reads-bypass-admission",
+    "stem": "A security team wants to stop a group from reading Secrets in namespace `payments` and proposes a ValidatingAdmissionPolicy that rejects `get` and `list` on Secrets. Why will this fail?",
+    "options": [
+      {
+        "id": "reads-skip",
+        "text": "Admission is not invoked for get, list or watch, so only authorization can block reads"
+      },
+      {
+        "id": "policy-too-late",
+        "text": "Admission runs before authentication, so the policy cannot see the group of the caller"
+      },
+      {
+        "id": "secrets-exempt",
+        "text": "Secrets are exempt from admission because they are encrypted at rest"
+      },
+      {
+        "id": "policy-needs-webhook",
+        "text": "ValidatingAdmissionPolicy can only reject requests that a webhook forwards to it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "reads-skip",
+    "correct_feedback": "Admission handles create, update, delete and connect operations. Reads never reach it, so confidentiality depends on RBAC or another authorizer refusing the get and list verbs.",
+    "incorrect_feedback": "Admission runs after authentication and authorization and does see the user and groups. Secrets are not exempt, and ValidatingAdmissionPolicy is evaluated in-process without a webhook; it simply never sees read requests."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

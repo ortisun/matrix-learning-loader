@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-jsonpath-escape",
+    "stem": "Você quer imprimir a data de expiração do certificado armazenado no Secret `portal-tls`. Qual comando funciona?",
+    "options": [
+      {
+        "id": "unescaped",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls.crt}' | base64 -d | openssl x509 -noout -enddate`"
+      },
+      {
+        "id": "no-decode",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls\\.crt}' | openssl x509 -noout -enddate`"
+      },
+      {
+        "id": "describe",
+        "text": "`kubectl describe secret portal-tls | openssl x509 -noout -enddate`"
+      },
+      {
+        "id": "escaped",
+        "text": "`kubectl get secret portal-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -enddate`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "escaped",
+    "correct_feedback": "O nome da chave contém um ponto, então o JSONPath precisa de `tls\\.crt`. O valor em `data` está em Base64, então precisa ser decodificado para PEM antes que `openssl x509` consiga interpretá-lo.",
+    "incorrect_feedback": "Sem o escape, o JSONPath procura um campo aninhado `crt` dentro de `tls` e não imprime nada. Sem `base64 -d`, o OpenSSL recebe o Base64 do PEM e não encontra certificado. `kubectl describe` mostra apenas o tamanho de cada chave, nunca os dados."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets",
+    "https://docs.openssl.org/3.0/man1/openssl-x509/"
+  ]
+}

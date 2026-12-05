@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-custom-audience-at-apiserver",
+    "stem": "A Pod projects a token with audience: vault. An attacker steals it and calls kube-apiserver with it. What response does the attacker get?",
+    "options": [
+      {
+        "id": "unauthorized",
+        "text": "401 Unauthorized, because vault is not one of the API server's audiences"
+      },
+      {
+        "id": "forbidden",
+        "text": "403 Forbidden, because RBAC denies requests carrying a non-API audience"
+      },
+      {
+        "id": "accepted",
+        "text": "A normal response, because the API server ignores the audience of its own tokens"
+      },
+      {
+        "id": "bad-request",
+        "text": "400 Bad Request, because projected tokens are only valid through TokenReview"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "unauthorized",
+    "correct_feedback": "kube-apiserver only authenticates ServiceAccount tokens whose aud contains one of its --api-audiences (by default the issuer URL). A vault-audience token fails authentication, which is a 401.",
+    "incorrect_feedback": "RBAC is never reached because authentication fails first, so it is not a 403. The API server does check audiences, and there is no 400 path for tokens."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/projected-volumes/",
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/"
+  ]
+}

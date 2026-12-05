@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-system-masters-bypass",
+    "stem": "Um auditor remove todas as ClusterRoleBindings que citam uma engenheira que saiu da empresa, mas o certificado antigo dela continua com acesso total. O subject do certificado é `CN=ana, O=system:masters`. Por quê?",
+    "options": [
+      {
+        "id": "cached-rbac",
+        "text": "As decisões do RBAC ficam em cache por 24 horas, então a mudança ainda não chegou ao servidor"
+      },
+      {
+        "id": "cn-admin",
+        "text": "Todo certificado assinado pela CA do cluster é administrador do cluster"
+      },
+      {
+        "id": "masters-bypass",
+        "text": "Ser membro de `system:masters` contorna a autorização, então as associações não importam"
+      },
+      {
+        "id": "binding-namespaced",
+        "text": "O acesso dela vem de RoleBindings, que a limpeza de ClusterRoleBindings não alcança"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "masters-bypass",
+    "correct_feedback": "O grupo `system:masters` é permitido antes de os autorizadores rodarem, então RBAC e webhooks não conseguem restringi-lo. Só a expiração ou a rotação da CA de clientes invalida um certificado assim.",
+    "incorrect_feedback": "Mudanças no RBAC valem imediatamente, sem cache de um dia. Uma assinatura da CA autentica um usuário, mas não concede direitos por si só, e RoleBindings de namespace não dariam acesso total ao cluster."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

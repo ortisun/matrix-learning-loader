@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-authenticated-group-scope",
+    "stem": "A team proposes binding a read-only ClusterRole to the group `system:authenticated` so that \"every developer\" can read Deployments. What is the security problem?",
+    "options": [
+      {
+        "id": "only-humans",
+        "text": "The group contains only users from the external identity provider, never certificate users"
+      },
+      {
+        "id": "anonymous-too",
+        "text": "The group also contains every anonymous caller that reaches the endpoint"
+      },
+      {
+        "id": "every-identity",
+        "text": "The group also contains every ServiceAccount, node and other authenticated identity"
+      },
+      {
+        "id": "not-bindable",
+        "text": "RBAC refuses bindings to built-in `system:` groups"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "every-identity",
+    "correct_feedback": "Every successfully authenticated request is placed in `system:authenticated`, whatever the authenticator: humans, kubelets and every ServiceAccount token in every namespace. A grant to that group reaches any compromised Pod.",
+    "incorrect_feedback": "Anonymous callers are in `system:unauthenticated`, not `system:authenticated`. The group is not limited to one authenticator, and RBAC accepts bindings to `system:` groups, which is exactly how the default public-info binding works."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}

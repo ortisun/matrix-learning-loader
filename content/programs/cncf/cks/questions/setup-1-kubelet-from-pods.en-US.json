@@ -1,0 +1,39 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-kubelet-from-pods",
+    "stem": "Namespace shop has default-deny egress with allows only for DNS and app-to-app traffic. Why is that baseline relevant to the kubelet on TCP 10250?",
+    "options": [
+      {
+        "id": "allowed",
+        "text": "Pods in shop can always reach every kubelet because node traffic is exempt from all policies"
+      },
+      {
+        "id": "blocked",
+        "text": "Pods in shop cannot open connections to node addresses on 10250 because no rule allows them"
+      },
+      {
+        "id": "ingress",
+        "text": "The kubelet is protected only by ingress policies in kube-system, not by shop's egress rules"
+      },
+      {
+        "id": "none",
+        "text": "The kubelet listens only on loopback in kubeadm clusters, so policy plays no part at all"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "blocked",
+    "correct_feedback": "With default-deny egress, any destination not in the allowlist is dropped, including node addresses on 10250. It is defence in depth on top of kubelet authentication and webhook authorization.",
+    "incorrect_feedback": "The documented exception covers connections from a Pod's node into the Pod, not Pod egress to every node. Pods on hostNetwork are not affected by ingress policies in kube-system, and the kubelet API listens on the node's addresses, not only loopback."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/",
+    "https://kubernetes.io/docs/reference/networking/ports-and-protocols/"
+  ]
+}

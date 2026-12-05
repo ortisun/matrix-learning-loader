@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-recognize-legacy-claims",
+    "stem": "A token found in a config repository decodes to iss: kubernetes/serviceaccount, has no exp claim, and names a Secret in its claims. What is it?",
+    "options": [
+      {
+        "id": "tokenrequest-unbound",
+        "text": "A TokenRequest token issued without a binding, so exp is implicit"
+      },
+      {
+        "id": "legacy-secret-token",
+        "text": "A legacy Secret-based token that works until its Secret is deleted"
+      },
+      {
+        "id": "oidc-id-token",
+        "text": "An OIDC ID token issued for a user by the cluster's identity provider"
+      },
+      {
+        "id": "bootstrap-token",
+        "text": "A kubeadm bootstrap token used by nodes to join the cluster"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "legacy-secret-token",
+    "correct_feedback": "Legacy tokens use the issuer kubernetes/serviceaccount and carry the Secret name and the ServiceAccount in private claims, with no expiry. Delete the Secret named in the claims to revoke it, and find out how it was leaked.",
+    "incorrect_feedback": "Every TokenRequest token has exp and uses the configured --service-account-issuer. OIDC ID tokens come from an external issuer with user claims. Bootstrap tokens are not JWTs; they have the form abcdef.0123456789abcdef."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://www.rfc-editor.org/rfc/rfc7519"
+  ]
+}

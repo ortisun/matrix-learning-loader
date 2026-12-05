@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-2-audit-mount-missing",
+    "stem": "After adding --audit-policy-file=/etc/kubernetes/audit/policy.yaml, the API server container exits immediately. The file exists on the host. What is the most likely cause?",
+    "options": [
+      {
+        "id": "rbac",
+        "text": "The API server's ServiceAccount cannot read files in /etc/kubernetes"
+      },
+      {
+        "id": "mount",
+        "text": "The manifest has no hostPath volume and volumeMount for that file"
+      },
+      {
+        "id": "mode",
+        "text": "The policy file must have mode 777 so the container user can open it"
+      },
+      {
+        "id": "restart",
+        "text": "The kubelet must be restarted before it will mount new files"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "mount",
+    "correct_feedback": "A static Pod sees only what its volumes mount. Adding the flag without a matching hostPath volume and volumeMount leaves the path missing inside the container, so the API server fails to load the policy.",
+    "incorrect_feedback": "Static Pods do not use a ServiceAccount to read host files, the API server runs as root so 600 or 644 is enough, and the kubelet picks up manifest changes, including new volumes, without a restart."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

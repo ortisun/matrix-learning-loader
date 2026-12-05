@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-always-allow-mode",
+    "stem": "During a CIS review you read kube-apiserver flags and find --authorization-mode=AlwaysAllow,Node,RBAC. Every Role in the cluster is carefully scoped. What is the effective authorization posture?",
+    "options": [
+      {
+        "id": "open",
+        "text": "Every authenticated request is allowed, because AlwaysAllow answers first and ends the evaluation"
+      },
+      {
+        "id": "deny-default",
+        "text": "All requests are denied, because AlwaysAllow conflicts with RBAC and the server fails closed"
+      },
+      {
+        "id": "rbac-wins",
+        "text": "RBAC still governs, because the most specific authorizer in the list is consulted before AlwaysAllow"
+      },
+      {
+        "id": "node-only",
+        "text": "Kubelets are restricted by Node, and only RBAC subjects are allowed, so the order has no effect"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "open",
+    "correct_feedback": "Authorizers are consulted in order and the first allow or deny ends the evaluation. AlwaysAllow allows everything, so the RBAC objects never matter. Remove AlwaysAllow from the mode list.",
+    "incorrect_feedback": "There is no specificity ordering; the list order is the evaluation order. Node and RBAC would only be reached if AlwaysAllow had no opinion, which it never does. The API server does not reject the combination or fail closed."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+  ]
+}

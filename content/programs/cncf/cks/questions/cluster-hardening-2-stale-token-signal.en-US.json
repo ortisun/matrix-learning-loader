@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-stale-token-signal",
+    "stem": "You want to know which workloads would break if you turned --service-account-extend-token-expiration off. Which signal shows them?",
+    "options": [
+      {
+        "id": "stale-token-annotation",
+        "text": "Audit events annotated authentication.k8s.io/stale-token"
+      },
+      {
+        "id": "legacy-token-label",
+        "text": "The kubernetes.io/legacy-token-last-used label on their Pods"
+      },
+      {
+        "id": "invalid-since-label",
+        "text": "The kubernetes.io/legacy-token-invalid-since label on each Pod"
+      },
+      {
+        "id": "tokenreview-warning",
+        "text": "TokenReview responses whose status.error says expiring"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stale-token-annotation",
+    "correct_feedback": "When an extended token is used after its warnafter time, kube-apiserver adds the audit annotation authentication.k8s.io/stale-token (subject and seconds past the threshold) and increments serviceaccount_stale_tokens_total. Those clients cache tokens and would fail with a one-hour expiry.",
+    "incorrect_feedback": "The legacy-token labels are set on token Secrets, not on Pods, and they track Secret-based tokens. TokenReview does not emit an expiring warning in its status."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-1-token-request",
+    "stem": "A Role in namespace ops grants create on serviceaccounts/token and nothing else. The namespace contains the ServiceAccount cluster-operator, which is bound to cluster-admin. What does a holder of the Role get?",
+    "options": [
+      {
+        "id": "read-only",
+        "text": "Read-only access, because tokens minted through the API carry the view role by default"
+      },
+      {
+        "id": "own-only",
+        "text": "Tokens for its own ServiceAccount only, since TokenRequest checks the caller's identity"
+      },
+      {
+        "id": "cluster-admin",
+        "text": "A valid token for cluster-operator and therefore cluster-admin, from outside any Pod"
+      },
+      {
+        "id": "nothing",
+        "text": "Nothing useful, because tokens from TokenRequest are bound to a Pod and expire at once"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cluster-admin",
+    "correct_feedback": "kubectl create token calls the TokenRequest API, authorized as create on serviceaccounts/token. Any ServiceAccount in scope can be named, and the token carries that account's full permissions.",
+    "incorrect_feedback": "TokenRequest does not limit callers to their own account. A token can be bound to an object but does not have to be, and its lifetime is requested by the caller within the server's limits. Tokens carry the account's permissions, not a default role."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/"
+  ]
+}

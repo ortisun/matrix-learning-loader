@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-insecure-port-risk",
+    "stem": "Um runbook antigo alerta sobre `curl http://127.0.0.1:8080/api` em nós do plano de controle. O que tornava a antiga porta insegura tão perigosa?",
+    "options": [
+      {
+        "id": "anonymous-only",
+        "text": "Ela só aceitava requisições anônimas, que o RBAC então avaliava normalmente"
+      },
+      {
+        "id": "public-bind",
+        "text": "Por padrão ela escutava em todas as interfaces, então ficava alcançável pela internet"
+      },
+      {
+        "id": "read-only",
+        "text": "Ela expunha uma cópia somente leitura do etcd que incluía todos os Secrets"
+      },
+      {
+        "id": "skipped-authn-authz",
+        "text": "Ela servia HTTP puro e ignorava por completo a autenticação e a autorização"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "skipped-authn-authz",
+    "correct_feedback": "Requisições à porta insegura contornavam tanto a autenticação quanto a autorização, então qualquer processo local no nó tinha controle total. Por padrão ela se vinculava a 127.0.0.1, o que a limitava ao host, mas não a usuários confiáveis.",
+    "incorrect_feedback": "As requisições dela não eram tratadas como anônimas nem avaliadas pelo RBAC; simplesmente não eram autorizadas. O endereço padrão era o loopback, e ela servia a API completa de leitura e escrita, não uma cópia do etcd."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.24.md",
+    "https://kubernetes.io/docs/concepts/security/controlling-access/"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-container-exits-crictl-logs",
+    "stem": "After a flag change, new kube-apiserver containers appear every few seconds and exit, and the `ATTEMPT` count keeps rising. Which command most directly shows why?",
+    "options": [
+      {
+        "id": "kubectl-logs",
+        "text": "`kubectl -n kube-system logs kube-apiserver-<node>`"
+      },
+      {
+        "id": "journal-etcd",
+        "text": "`journalctl -u etcd` on the control plane node"
+      },
+      {
+        "id": "crictl-logs",
+        "text": "`crictl logs <id>` on the newest exited container"
+      },
+      {
+        "id": "describe-node",
+        "text": "`kubectl describe node <control-plane>` for the node conditions"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "crictl-logs",
+    "correct_feedback": "The process starts and exits, so its own output names the reason, such as an unknown flag, a missing file or mutually exclusive options. `crictl logs` reads it straight from the runtime.",
+    "incorrect_feedback": "`kubectl` depends on the API server that is failing. On kubeadm clusters etcd runs as a static Pod, not a systemd unit, and node conditions do not include a container's error output."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

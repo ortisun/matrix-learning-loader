@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-4-readonly-port-risk",
+    "stem": "A scan finds TCP 10255 open on every worker. Why is it a priority finding, and what is the fix?",
+    "options": [
+      {
+        "id": "ro-auth",
+        "text": "It serves Pod specs and metrics over HTTP with no authentication; set readOnlyPort: 0"
+      },
+      {
+        "id": "ro-tls",
+        "text": "It serves the full kubelet API with weak TLS; set tlsMinVersion to VersionTLS13"
+      },
+      {
+        "id": "ro-etcd",
+        "text": "It is etcd's peer port exposed on workers; set --listen-peer-urls to 127.0.0.1"
+      },
+      {
+        "id": "ro-proxy",
+        "text": "It is kube-proxy's metrics port; set metricsBindAddress to 127.0.0.1:10255"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ro-auth",
+    "correct_feedback": "The kubelet read-only port has no authentication or authorization. It exposes /pods, including environment variables in Pod specs, and metrics. It is 0 (disabled) by default in KubeletConfiguration; the legacy --read-only-port flag defaults to 10255.",
+    "incorrect_feedback": "10255 is plain HTTP, not a weak TLS listener; etcd uses 2379 and 2380; kube-proxy metrics use 10249."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-rotate-in-place",
+    "stem": "Um certificado renovado precisa substituir o que está no Secret `portal-tls` sem excluir o Secret, para que o Ingress nunca aponte para um objeto inexistente. Qual comando faz isso?",
+    "options": [
+      {
+        "id": "create-overwrite",
+        "text": "`kubectl -n portal create secret tls portal-tls --cert=new.crt --key=new.key --overwrite=true`"
+      },
+      {
+        "id": "delete-create",
+        "text": "`kubectl -n portal delete secret portal-tls && kubectl -n portal create secret tls portal-tls --cert=new.crt --key=new.key`"
+      },
+      {
+        "id": "dry-run-apply",
+        "text": "`kubectl -n portal create secret tls portal-tls --cert=new.crt --key=new.key --dry-run=client -o yaml | kubectl apply -f -`"
+      },
+      {
+        "id": "annotate",
+        "text": "`kubectl -n portal annotate secret portal-tls tls.crt=\"$(cat new.crt)\" tls.key=\"$(cat new.key)\" --overwrite`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "dry-run-apply",
+    "correct_feedback": "Gerar o manifesto no lado do cliente (o que ainda valida o par) e encaminhá-lo por pipe para `kubectl apply` atualiza o objeto existente no lugar. Os controladores observam Secrets e recarregam o novo certificado.",
+    "incorrect_feedback": "`kubectl create` não tem a flag `--overwrite` e falha quando o objeto já existe. Excluir e depois criar deixa uma janela em que o controlador serve o certificado padrão. Anotações são metadados; elas não alteram as chaves de `data` que guardam o certificado."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_secret_tls/",
+    "https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets"
+  ]
+}

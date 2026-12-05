@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-controller-blast-radius",
+    "stem": "Why did the IngressNightmare vulnerabilities (CVE-2025-1974 and related) put whole clusters at risk, not just one application?",
+    "options": [
+      {
+        "id": "tls-weak",
+        "text": "They silently downgraded every TLS connection through the controller to TLS 1.0 or SSL 3.0"
+      },
+      {
+        "id": "kubelet",
+        "text": "The controller runs with the kubelet's node credentials on every node in the cluster"
+      },
+      {
+        "id": "etcd",
+        "text": "The controller holds client certificates that let it connect directly to etcd as root"
+      },
+      {
+        "id": "secrets",
+        "text": "It usually reads Secrets cluster-wide, so code execution there exposed every key"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "secrets",
+    "correct_feedback": "To terminate TLS and serve every namespace, the controller is commonly granted cluster-wide read on Secrets. Anyone who could inject configuration via its admission webhook could run code in it and read them all.",
+    "incorrect_feedback": "The issue was configuration injection, not a protocol downgrade. The controller uses its own ServiceAccount, not kubelet credentials, and talks to the API server, not etcd."
+  },
+  "references": [
+    "https://kubernetes.io/blog/2025/03/24/ingress-nginx-cve-2025-1974/"
+  ]
+}

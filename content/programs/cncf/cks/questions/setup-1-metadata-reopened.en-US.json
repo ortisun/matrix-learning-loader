@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-1-metadata-reopened",
+    "stem": "Policy A selects app=api and allows egress to 0.0.0.0/0 except 169.254.169.254/32 on TCP 80 and 443. Another team adds policy B that selects app=api and allows egress to 0.0.0.0/0 on TCP 80. Can api reach the metadata service on TCP 80?",
+    "options": [
+      {
+        "id": "no-except",
+        "text": "No, because an except in any policy removes the address from every other policy"
+      },
+      {
+        "id": "no-older",
+        "text": "No, because policy A was created first and its exceptions keep precedence"
+      },
+      {
+        "id": "yes-union",
+        "text": "Yes, because allows are a union and policy B's rule covers the metadata address on 80"
+      },
+      {
+        "id": "no-port",
+        "text": "No, because two policies naming the same port cancel each other's rules out"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "yes-union",
+    "correct_feedback": "Each policy's except applies only to its own peer. Allowed egress is the union of all selecting policies, and policy B allows the metadata address on TCP 80.",
+    "incorrect_feedback": "There is no cross-policy except, no precedence by age and no cancellation. To make metadata exclusion robust, guard it centrally, for example with a Cilium deny rule that overrides allows."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://docs.cilium.io/en/stable/security/policy/deny/"
+  ]
+}

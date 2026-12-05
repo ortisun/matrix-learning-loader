@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-hardening-3-gate-timeout-from-laptop",
+    "stem": "Do notebook de um prestador de serviço, `kubectl get nodes` contra o endpoint da API do cluster fica travado por 30 segundos e termina com um i/o timeout. A partir de um bastion host, o mesmo kubeconfig funciona. Qual barreira provavelmente parou a requisição do notebook?",
+    "options": [
+      {
+        "id": "authentication",
+        "text": "Autenticação: o servidor de API rejeitou o certificado de cliente do notebook"
+      },
+      {
+        "id": "network-path",
+        "text": "O caminho de rede: um firewall ou uma faixa permitida descarta os pacotes"
+      },
+      {
+        "id": "authorization",
+        "text": "Autorização: o RBAC não tem associação para o usuário do prestador"
+      },
+      {
+        "id": "admission",
+        "text": "Admissão: um webhook de validação esgotou o tempo ao verificar a requisição"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "network-path",
+    "correct_feedback": "Um timeout sem status HTTP significa que nenhuma sessão TCP ou TLS foi concluída, o que aponta para a barreira de rede. O mesmo kubeconfig funciona no bastion, então a credencial e as permissões dela estão corretas.",
+    "incorrect_feedback": "Falhas de autenticação retornam 401 e de autorização retornam 403, ambas como respostas HTTP que chegam rapidamente. A admissão nunca é executada para uma leitura como listar nós, e o timeout de um webhook ainda produziria um erro HTTP, não um i/o timeout no cliente."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/security/controlling-access/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

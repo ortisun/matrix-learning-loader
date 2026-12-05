@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-3-kubeadm-upgrade-drops-edits",
+    "stem": "Months after hand-editing `/etc/kubernetes/manifests/kube-apiserver.yaml` to add an `--authentication-config` flag and mount, a `kubeadm upgrade` silently removes them. How should the change have been made?",
+    "options": [
+      {
+        "id": "kubelet-config",
+        "text": "In the `KubeletConfiguration`, under `staticPodPath`, pointing at an override directory that upgrades skip"
+      },
+      {
+        "id": "configmap-patch",
+        "text": "In a ConfigMap in `kube-system` that kubeadm merges into every manifest"
+      },
+      {
+        "id": "immutable-file",
+        "text": "With `chattr +i` on the manifest so that kubeadm cannot overwrite it"
+      },
+      {
+        "id": "cluster-config",
+        "text": "In the kubeadm `ClusterConfiguration` under `apiServer.extraArgs` and `extraVolumes`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "cluster-config",
+    "correct_feedback": "`kubeadm upgrade` regenerates static Pod manifests from the `ClusterConfiguration`. Flags and volumes recorded there through `extraArgs` and `extraVolumes` survive upgrades; hand edits do not.",
+    "incorrect_feedback": "`staticPodPath` only sets the directory. kubeadm reads its configuration from the `kubeadm-config` ConfigMap but does not merge arbitrary ConfigMaps, and an immutable file breaks the upgrade instead of preserving the intent."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/"
+  ]
+}

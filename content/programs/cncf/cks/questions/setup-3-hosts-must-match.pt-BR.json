@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "setup-3-hosts-must-match",
+    "stem": "Um Ingress tem `spec.tls[0].hosts: [shop.example.test]` com um Secret válido, e sua única regra tem `host: www.shop.example.test`. Os usuários acessam `https://www.shop.example.test/`. O que acontece e qual é a correção?",
+    "options": [
+      {
+        "id": "default-cert",
+        "text": "Nenhuma entrada TLS corresponde ao SNI, então os usuários recebem o certificado padrão; adicione o host a `tls.hosts` e ao SAN"
+      },
+      {
+        "id": "works",
+        "text": "Funciona, porque o controlador copia automaticamente cada host de regra para a entrada TLS correspondente durante a reconciliação"
+      },
+      {
+        "id": "404",
+        "text": "O TLS funciona com o certificado da loja, mas a requisição recebe 404 porque o host da regra difere do host TLS"
+      },
+      {
+        "id": "rejected",
+        "text": "O servidor de API rejeita o Ingress na criação, porque os hosts TLS e os hosts das regras precisam ser idênticos"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "default-cert",
+    "correct_feedback": "O controlador seleciona o certificado pelo SNI entre os nomes de `tls.hosts`. `www.shop.example.test` não está na lista, então o handshake recorre ao certificado padrão. A documentação do Kubernetes diz que os hosts TLS precisam corresponder explicitamente aos hosts das regras, e o SAN do certificado também precisa cobrir o nome.",
+    "incorrect_feedback": "Os controladores não inventam entradas TLS a partir das regras. A própria regra corresponde a `www.shop.example.test`, então a falha não está no roteamento. O servidor de API não compara as duas listas, e é por isso que o erro chega à produção."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/#tls",
+    "https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/"
+  ]
+}

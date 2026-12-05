@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-hardening-2-patched-default-old-pods",
+    "stem": "You patch the default ServiceAccount in namespace web with automountServiceAccountToken: false. An hour later a scan still finds /var/run/secrets/kubernetes.io/serviceaccount/token in Pods of the existing Deployment frontend. What explains it?",
+    "options": [
+      {
+        "id": "kubelet-cache",
+        "text": "The kubelet caches ServiceAccount settings for 24 hours before it unmounts tokens"
+      },
+      {
+        "id": "admission-at-creation",
+        "text": "Admission decided the volume when those Pods were created; only new Pods see the change"
+      },
+      {
+        "id": "deployment-override",
+        "text": "Deployments always set automountServiceAccountToken: true in their Pod template"
+      },
+      {
+        "id": "needs-restart-apiserver",
+        "text": "The ServiceAccount admission plugin reloads its settings only after an API server restart"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "admission-at-creation",
+    "correct_feedback": "The ServiceAccount admission controller mutates a Pod once, when it is created. Existing Pods keep the volume they were admitted with; a rollout (for example kubectl rollout restart deployment frontend) creates replacement Pods without the token.",
+    "incorrect_feedback": "The kubelet does not remove volumes from running Pods based on ServiceAccount changes, Deployments do not inject the field, and admission reads the ServiceAccount on every Pod creation without needing an API server restart."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
+  ]
+}

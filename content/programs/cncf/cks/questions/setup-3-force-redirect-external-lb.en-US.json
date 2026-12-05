@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "setup-3-force-redirect-external-lb",
+    "stem": "TLS terminates at a cloud load balancer, which forwards plain HTTP to ingress-nginx. The Ingress has no `tls` entry. Users must still be redirected to HTTPS. Which setting is designed for this?",
+    "options": [
+      {
+        "id": "ssl-redirect",
+        "text": "`nginx.ingress.kubernetes.io/ssl-redirect: \"true\"`"
+      },
+      {
+        "id": "force",
+        "text": "`nginx.ingress.kubernetes.io/force-ssl-redirect: \"true\"`"
+      },
+      {
+        "id": "hsts",
+        "text": "`hsts: \"true\"` in the controller ConfigMap"
+      },
+      {
+        "id": "backend-https",
+        "text": "`nginx.ingress.kubernetes.io/backend-protocol: \"HTTPS\"`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "force",
+    "correct_feedback": "`ssl-redirect` acts only on hosts that have a TLS entry; `force-ssl-redirect` redirects even without one, which the annotations documentation describes for SSL offloading outside the cluster. Also consider `use-forwarded-headers` so the controller knows which requests already arrived over HTTPS.",
+    "incorrect_feedback": "With no TLS entry, `ssl-redirect` has nothing to act on. HSTS is a header sent over HTTPS and does not redirect a first HTTP request. `backend-protocol` concerns the controller-to-Pod leg."
+  },
+  "references": [
+    "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/",
+    "https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/"
+  ]
+}
