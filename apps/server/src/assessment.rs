@@ -1,7 +1,7 @@
 use super::{error_notebook, locale, notebook, render, session_token};
 use axum::{
     Form,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
 };
@@ -21,6 +21,9 @@ use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, StatusCode>;
+
+const PRACTICE_PAGE_SIZE: u32 = 50;
+const MAX_PRACTICE_PAGE: u32 = 10_000;
 
 fn db(_: sqlx::Error) -> StatusCode {
     StatusCode::SERVICE_UNAVAILABLE
@@ -42,6 +45,14 @@ fn start_scope(edition: &str, item: &str, revision: i32, request: &str) -> Strin
     format!("practice-start/{edition}/{item}/{revision}/{request}")
 }
 
+fn practice_page(page: Option<u32>) -> Result<(u32, i64)> {
+    let page = page.unwrap_or(1);
+    if !(1..=MAX_PRACTICE_PAGE).contains(&page) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok((page, i64::from((page - 1) * PRACTICE_PAGE_SIZE)))
+}
+
 fn parse_prompt(row: &PgRow) -> Result<SingleChoicePrompt> {
     Ok(SingleChoicePrompt {
         id: row.get("prompt_id"),
@@ -54,24 +65,30 @@ fn parse_prompt(row: &PgRow) -> Result<SingleChoicePrompt> {
 pub(super) async fn list(
     State(pool): State<PgPool>,
     Path((code, edition)): Path<(String, String)>,
+    Query(query): Query<ListQuery>,
     headers: HeaderMap,
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = require_session(&headers)?;
     let mut tx = notebook::scoped(&pool, token).await?;
     let title = notebook::context(&mut tx, &edition, lang).await?;
-    let rows = sqlx::query(
+    let (page, offset) = practice_page(query.page)?;
+    let mut rows = sqlx::query(
         "SELECT p.item_id,p.revision,p.stem,gen_random_uuid()::text AS request
            FROM assessment.approved_prompt p JOIN content.approved_edition e
                 USING(program_id,curriculum_version,objective_id,locale)
           WHERE e.edition_id=$1::uuid
-          ORDER BY p.item_id,p.revision DESC LIMIT 50",
+          ORDER BY p.item_id,p.revision DESC LIMIT $2 OFFSET $3",
     )
     .bind(&edition)
+    .bind(i64::from(PRACTICE_PAGE_SIZE + 1))
+    .bind(offset)
     .fetch_all(&mut *tx)
     .await
     .map_err(db)?;
     tx.commit().await.map_err(db)?;
+    let has_next = rows.len() > PRACTICE_PAGE_SIZE as usize;
+    rows.truncate(PRACTICE_PAGE_SIZE as usize);
     let options = rows
         .into_iter()
         .map(|row| {
@@ -93,9 +110,17 @@ pub(super) async fn list(
         Page::PracticeList(PracticeList {
             edition,
             title,
+            page,
+            has_next,
             options,
         }),
     )))
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ListQuery {
+    page: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -396,4 +421,21 @@ pub(super) async fn answer_in_lesson(
 
 fn attempt_redirect(code: &str, id: &str) -> Response {
     notebook::private(Redirect::to(&format!("/{code}/assessments/{id}")).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn practice_pages_default_and_advance_in_fifty_question_windows() {
+        assert_eq!(practice_page(None), Ok((1, 0)));
+        assert_eq!(practice_page(Some(2)), Ok((2, 50)));
+    }
+
+    #[test]
+    fn practice_pages_reject_invalid_numbers() {
+        assert_eq!(practice_page(Some(0)), Err(StatusCode::BAD_REQUEST));
+        assert_eq!(practice_page(Some(10_001)), Err(StatusCode::BAD_REQUEST));
+    }
 }

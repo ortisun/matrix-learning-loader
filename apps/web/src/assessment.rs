@@ -16,6 +16,8 @@ pub struct PracticeOption {
 pub struct PracticeList {
     pub edition: String,
     pub title: String,
+    pub page: u32,
+    pub has_next: bool,
     pub options: Vec<PracticeOption>,
 }
 
@@ -31,9 +33,41 @@ pub struct PracticeAttempt {
     pub mistake_csrf: Option<String>,
 }
 
+fn practice_page_path(locale: Locale, edition: &str, page: u32) -> String {
+    let base = format!("/{}/lessons/{edition}/assessments", locale.code());
+    if page <= 1 {
+        base
+    } else {
+        format!("{base}?page={page}")
+    }
+}
+
+fn practice_pages(locale: Locale, practice: &PracticeList) -> AnyView {
+    if practice.page <= 1 && !practice.has_next {
+        return ().into_any();
+    }
+    view! {
+        <nav class="question-queue-pages" aria-label=locale.text("Pages", "Páginas")>
+            {(practice.page > 1).then(|| view! {
+                <a rel="prev" href=practice_page_path(locale, &practice.edition, practice.page - 1)>
+                    {locale.text("Previous", "Anterior")}
+                </a>
+            })}
+            <span>{format!("{} {}", locale.text("Page", "Página"), practice.page)}</span>
+            {practice.has_next.then(|| view! {
+                <a rel="next" href=practice_page_path(locale, &practice.edition, practice.page + 1)>
+                    {locale.text("Next", "Próxima")}
+                </a>
+            })}
+        </nav>
+    }
+    .into_any()
+}
+
 #[component]
 pub fn List(locale: Locale, practice: PracticeList) -> impl IntoView {
     let lesson = format!("/{}/lessons/{}", locale.code(), practice.edition);
+    let pages = practice_pages(locale, &practice);
     view! {
         <article class="lab-sheet">
             <nav class="lab-path" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
@@ -51,7 +85,7 @@ pub fn List(locale: Locale, practice: PracticeList) -> impl IntoView {
                     } else {
                         view! { <>{practice.options.into_iter().map(|option| view! {
                             <section>
-                                <h2>{option.title}</h2>
+                                <h2>{crate::lesson_text::rich_text(&option.title)}</h2>
                                 <form method="post">
                                     <input type="hidden" name="item" value=option.id/>
                                     <input type="hidden" name="revision" value=option.revision/>
@@ -62,6 +96,7 @@ pub fn List(locale: Locale, practice: PracticeList) -> impl IntoView {
                             </section>
                         }).collect_view()}</> }.into_any()
                     }}
+                    {pages}
                 </div>
                 <aside class="lab-console">
                     <h2>{locale.text("How it works", "Como funciona")}</h2>
@@ -235,6 +270,7 @@ mod tests {
     fn list_posts_composite_item_identity_and_request() {
         let html = view! { <List locale=Locale::English practice=PracticeList {
             edition: "cks-v1".into(), title: "Binary integrity".into(),
+            page: 1, has_next: false,
             options: vec![PracticeOption { id: "digest-check".into(), revision: 3,
                 title: "Verify a digest".into(), request: "signed-request".into(), csrf: "csrf-token".into() }],
         }/> }.to_html();
@@ -246,6 +282,30 @@ mod tests {
         ] {
             assert!(html.contains(field), "missing {field} in {html}");
         }
+    }
+
+    #[test]
+    fn list_renders_clickable_markdown_titles_and_page_navigation() {
+        let html = view! { <List locale=Locale::English practice=PracticeList {
+            edition: "cks-v1".into(), title: "Binary integrity".into(),
+            page: 2, has_next: true,
+            options: vec![PracticeOption { id: "digest-check".into(), revision: 3,
+                title: "Verify **the digest** in the [official source](https://example.com/source.pdf)".into(),
+                request: "signed-request".into(), csrf: "csrf-token".into() }],
+        }/> }.to_html();
+
+        assert!(
+            html.contains("<strong>the digest"),
+            "missing markdown in {html}"
+        );
+        assert!(
+            html.contains("href=\"https://example.com/source.pdf\""),
+            "title link is not clickable in {html}"
+        );
+        assert_eq!(html.matches("Start question</button>").count(), 1);
+        assert!(html.contains("rel=\"prev\" href=\"/en-US/lessons/cks-v1/assessments\""));
+        assert!(html.contains("rel=\"next\" href=\"/en-US/lessons/cks-v1/assessments?page=3\""));
+        assert!(html.contains("Page 2"));
     }
 
     #[test]
