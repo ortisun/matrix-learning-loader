@@ -18,6 +18,8 @@ Draw.io opens with the shape libraries for the subjects taught here: general, ba
 
 The BPMN wrapper ([ADR 0031](../../docs/adr/0031-bpmn-modeler.md)) bundles the bpmn.io modeler and its BPMN properties panel, speaks the Excalidraw messages with BPMN 2.0 XML as the document and keeps the bpmn.io watermark visible as its license requires. The server accepts a document whose root is the BPMN 2.0 `definitions` element with a process or a collaboration, and downloads it as a `.bpmn` file.
 
+The drawing page is a workspace: a bar with the title, save, download and a full screen button above the editor, which fills the rest of the window. Full screen covers the screen with the bar and the editor through the Fullscreen API, or the window where the API is missing; Esc or the button leaves it. A save made while expanded reopens the page expanded once, filling the window, since a browser enters real full screen only on a click. The logic is in `integrations/bridge.js`.
+
 The current lesson workspace offers one drawing per editor, author, tenant and lesson edition. Each changed save appends a PostgreSQL revision. An identical retry reuses the existing revision. Concurrent writes to the same revision key are arbitrated by the database. A stale write returns 409 with the submitted drawing available for review. Download retrieves the exact saved UTF-8 document with an attachment disposition. Document size is capped at four MiB. Uncompressed and compressed Draw.io pages are parsed with node, page and inflated-size bounds. Database policies scope all revisions to the authenticated tenant and author.
 
 ## Reproduce the browser check

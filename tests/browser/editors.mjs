@@ -89,6 +89,25 @@ export async function verifyNotebookDrawing(page, reader) {
   const scene = JSON.parse(JSON.parse(await page.locator("textarea[name=document]").inputValue()));
   assert(scene.elements.some(element => element.type === "rectangle"));
 
+  // Full screen: the bar and the editor cover the screen, a save made while
+  // expanded reopens expanded once, and the button leaves.
+  const expand = page.locator("#drawing-expand");
+  await expand.click();
+  assert.equal(await page.locator("#drawing-workspace").getAttribute("data-expanded"), "true");
+  assert.equal(await expand.getAttribute("aria-pressed"), "true");
+  const viewport = page.viewportSize();
+  const editorBox = await page.locator("#diagram-editor").boundingBox();
+  assert(editorBox.width >= viewport.width - 1 && editorBox.y + editorBox.height >= viewport.height - 1,
+    "the expanded editor fills the screen below its bar");
+  await frame.locator(".excalidraw canvas").first().waitFor();
+  await page.locator("#serialize-diagram:not([disabled])").waitFor();
+  await Promise.all([page.waitForNavigation(), page.locator("#serialize-diagram").click()]);
+  // The bridge script restores the mode once it runs and shows the button.
+  await page.locator("#drawing-expand:not([hidden])").waitFor();
+  assert.equal(await page.locator("#drawing-workspace").getAttribute("data-expanded"), "true");
+  await page.locator("#drawing-expand").click();
+  assert.equal(await page.locator("#drawing-workspace").getAttribute("data-expanded"), "false");
+
   // Enter in the title saves through the editor, keeping the drawing.
   await frame.locator(".excalidraw canvas").first().waitFor();
   await page.locator("#serialize-diagram:not([disabled])").waitFor();
