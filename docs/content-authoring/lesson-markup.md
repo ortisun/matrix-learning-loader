@@ -7,7 +7,7 @@ Lesson bodies are plain text with a small markup. The renderer interprets only t
 | Blank line | Paragraph break |
 | `## Title` / `### Title` | Section / subsection heading. `##` headings are numbered and form the "On this page" contents |
 | `- item` / `1. item` | Unordered / ordered list item, one line each |
-| `**bold**`, `*italic*`, `` `code` `` | Inline emphasis and code |
+| `**bold**`, `*italic*`, `` `code` `` | Inline emphasis and code. Bold, italic and link labels may contain code (`` **`exec` first** ``); headings and callout titles accept the same inline markup |
 | `[label](https://…)` | External link, HTTPS only, opens in a new tab |
 | `> [!KIND] Optional title` followed by `> text` lines | Callout. `KIND` is `NOTE`, `TIP`, `WARNING`, `EXAM` (shown as "Exam tip"), `CAREER` or `DEEP-DIVE`; the body may contain paragraphs, lists and code |
 | `> [!OBJECTIVES]` followed by `> - outcome` lines | Learning outcomes, shown in the lesson header as "By the end you will be able to" |
@@ -115,6 +115,8 @@ Services and networking, 20
 ## Figures
 
 Store figures as SVG files in the package's `assets/` directory, next to `lessons/`. Names use lowercase letters, digits, `-`, `_` and `.`, end in `.svg` and have at most 96 characters.
+
+Draw on a transparent background and assume light paper: the lesson page shows figures through `<img>`, where `currentColor` resolves to black, inside a frame that stays light in every theme. Never fill the canvas with a dark background or use white or very light text. Check a new figure on the learner page before submitting it.
 
 `catalog-check --lesson` reads every figure referenced by the body and validates it before storing it with the edition. A figure must be UTF-8 SVG with a `viewBox`, at most 256 KiB, and must not contain scripts, `foreignObject`, embedded documents or images, event attributes, external `href` values, external `url(...)` references, entities or `@import`. Bytes are stored once per SHA-256 in `content.asset` and attached by name in `content.lesson_asset`. A replay with identical bytes is accepted; different bytes under the same name conflict. An approved edition cannot gain figures, so its material stays fixed.
 

@@ -1,5 +1,6 @@
 // Opt-in screenshots of the screens under visual review (TEST_SCREENS_DIR),
-// in the dark theme at the design's 1440 px width. It leaves no state behind.
+// at the design's 1440 px width (the light theme applies whatever the system
+// preference). It leaves no state behind.
 export async function captureScreens(author, dir) {
   const page = await author.context().newPage();
   try {

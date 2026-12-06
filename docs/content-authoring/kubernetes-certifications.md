@@ -99,7 +99,8 @@ Figures are hand-authored SVG files in `assets/`, referenced by `asset:` name.
 
 - `viewBox` required; width 640–960 units; readable at 360 px wide.
 - No `<script>`, `<foreignObject>`, event attributes, external `href`/`xlink:href`, external fonts or embedded raster images. Internal `#id` references are allowed.
-- Use `currentColor` and a restrained palette that works on light and dark backgrounds: `#2f6fde` (accent), `#0f8a6a` (positive), `#c2410c` (warning), `#6b7280` (muted). Text uses `font-family="system-ui, sans-serif"`, at least 13 units.
+- Use `currentColor` for main text and a restrained palette: `#2f6fde` (accent), `#0f8a6a` (positive), `#c2410c` (warning), `#6b7280` (muted). Text uses `font-family="system-ui, sans-serif"`, at least 13 units.
+- Draw on a transparent background and assume light paper: the lesson page shows figures through `<img>`, where `currentColor` resolves to black, inside a frame that stays light in every theme. Never fill the canvas with a dark background or use white or very light text.
 - Every figure must have a meaningful alt text and caption in the lesson. At most 256 KiB.
 
 ## Practice questions

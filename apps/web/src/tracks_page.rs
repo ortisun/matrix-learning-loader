@@ -197,6 +197,12 @@ fn track_card(locale: Locale, track: Track) -> AnyView {
             .map(|hours| format!(" · {hours} {}", locale.text("h a week", "h por semana")))
             .unwrap_or_default()
     );
+    // The title opens the lesson the learner is on: the first one not yet
+    // completed, or the program outline once every lesson is done.
+    let current = track.next.as_ref().map_or_else(
+        || format!("/{code}/programs/{}", track.program),
+        |next| format!("/{code}/lessons/{}", next.edition),
+    );
     let next = if concurso {
         Some((
             format!(
@@ -219,7 +225,7 @@ fn track_card(locale: Locale, track: Track) -> AnyView {
                 <p class="eyebrow track-kind">{kind}</p>
                 <span class="track-when">{when}</span>
             </div>
-            <h3 class="track-title">{track.title.clone()}<small>{format!(" {}", track.version)}</small></h3>
+            <h3 class="track-title"><a href=current>{track.title.clone()}</a><small>{format!(" {}", track.version)}</small></h3>
             {metric.map(|(label, value, tone)| view! {
                 <div class="track-metric">
                     <div class="meter-label"><span>{label}</span><strong>{format!("{value}%")}</strong></div>
@@ -370,6 +376,9 @@ mod tests {
         assert!(html.contains("Foco do plano de estudos"));
         assert!(!html.contains("Usar como foco do plano"));
         assert!(html.contains("href=\"/pt-BR/lessons/e2\"") && html.contains("Rolling updates"));
+        assert!(html.contains(
+            "<h3 class=\"track-title\"><a href=\"/pt-BR/lessons/e2\">Certified Kubernetes Administrator</a>"
+        ));
         assert!(html.contains("action=\"/pt-BR/tracks/t1/archive\""));
         assert!(html.contains("value=\"p1:1.37\""));
     }
@@ -407,6 +416,12 @@ mod tests {
             html.contains("Concurso · Cebraspe") && html.contains("Próximo: Caderno de questões")
         );
         assert!(html.contains("href=\"/pt-BR/questions?program=p1:1.37\""));
+        let mut finished = track(false);
+        finished.next = None;
+        let html = track_card(Locale::Portuguese, finished).to_html();
+        assert!(
+            html.contains("<a href=\"/pt-BR/programs/p1\">Certified Kubernetes Administrator</a>")
+        );
         let mut undated = track(false);
         undated.exam_date = None;
         undated.days_left = None;
