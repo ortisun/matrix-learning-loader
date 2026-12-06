@@ -300,13 +300,12 @@ async function verifyHome(context, base, locale) {
     await home.getByRole("heading", {level: 1, name: english ? "How much time do you have now?" : "Quanto tempo você tem agora?"}).waitFor();
     assert.equal(await home.locator('.today-length[aria-current="true"]').textContent(), english ? "25 mina pomodoro" : "25 minum pomodoro");
     const session = home.getByRole("region", {name: english ? /^Your session of/ : /^Sua sessão de/});
-    const lesson = session.getByRole("link", {name: /Synthetic reading fixture/});
-    await lesson.waitFor();
+    const title = `${english ? "Continue the lesson" : "Continuar a aula"} · Synthetic reading fixture`;
+    await session.getByRole("link", {name: title, exact: true}).waitFor();
     // Swapping the lesson leaves the session without it.
-    const swap = session.getByRole("link", {name: new RegExp(`^${english ? "Swap" : "Trocar"}: .*Synthetic reading fixture`)});
-    await swap.click();
+    await session.getByRole("link", {name: `${english ? "Swap" : "Trocar"}: ${title}`, exact: true}).click();
     await home.waitForURL(/skip=lesson%3A|skip=lesson:/);
-    assert.equal(await session.getByRole("link", {name: /Synthetic reading fixture/}).count(), 0);
+    assert.equal(await session.getByRole("link", {name: title, exact: true}).count(), 0);
     // Ten minutes are only the essentials.
     await home.getByRole("link", {name: english ? /^10 min/ : /^10 min/}).click();
     await home.waitForURL(/minutes=10/);
