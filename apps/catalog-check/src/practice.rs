@@ -302,7 +302,14 @@ mod tests {
                             )
                         })
                         .collect();
-                    if lengths.len() < 3 {
+                    // Guided questions display the alternatives in the source paper.
+                    // The answer letters alone have no meaningful length distribution.
+                    let answer_letters = draft
+                        .prompt
+                        .options
+                        .iter()
+                        .all(|option| matches!(option.text.as_bytes(), [b'A'..=b'F']));
+                    if lengths.len() < 3 || answer_letters {
                         continue;
                     }
                     let key = lengths.iter().find(|(_, correct)| *correct).unwrap().0;
