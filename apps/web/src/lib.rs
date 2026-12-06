@@ -965,22 +965,12 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
     };
     let class = match layout {
         shell::Layout::Full => "app",
-        shell::Layout::Compact => "app app-compact",
         shell::Layout::Focus => "app app-focus",
     };
     view! {
         <div class=class>
-            <header class="app-top">
-                {(layout == shell::Layout::Focus).then(|| view! {
-                    <span class="wordmark"><span class="matrix-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>"Matrix"</b><span class="product-name">"Learning Loader"</span></span>
-                })}
-                <nav class="app-language" aria-label=locale.text("Language", "Idioma")>
-                    <a lang="en-US" href=format!("/en-US{language_path}") aria-current=(locale == Locale::English).then_some("page")>"English"</a>
-                    <a lang="pt-BR" href=format!("/pt-BR{language_path}") aria-current=(locale == Locale::Portuguese).then_some("page")>"Português"</a>
-                </nav>
-            </header>
-            <main>{main}</main>
-            {(layout != shell::Layout::Focus).then(|| shell::navigation(locale, section))}
+            {shell::top_bar(locale, section, layout, &language_path)}
+            <main id="main" tabindex="-1">{main}</main>
         </div>
     }
 }

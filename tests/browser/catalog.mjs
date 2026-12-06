@@ -26,7 +26,12 @@ try {
     await page.waitForLoadState("networkidle");
     assert.equal(await page.locator("html").getAttribute("lang"), locale);
     const button = page.getByRole("button");
-    for (let index = 0; index < 3; index++) await page.keyboard.press("Tab");
+    // The skip link comes first and takes keyboard users past the top bar.
+    await page.keyboard.press("Tab");
+    assert(await page.locator(".skip-link").evaluate(element => element === document.activeElement));
+    assert(await page.locator(".skip-link").isVisible(), "the focused skip link is visible");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
     assert(await button.evaluate(element => element === document.activeElement));
     await page.keyboard.press("Enter");
     await page.getByText("Certified Kubernetes Security Specialist", { exact: true }).waitFor();
@@ -293,7 +298,7 @@ async function verifyHome(context, base, locale) {
     assert.match(await tracks.textContent(), /Certified Kubernetes Security Specialist/);
     const resume = home.getByRole("region", {name: english ? "Pick up where you left off" : "Continue de onde parou"});
     await resume.getByRole("link", {name: /Synthetic reading fixture/}).waitFor();
-    assert.equal(await home.locator("nav.app-nav a[aria-current=page]").getAttribute("data-nav"), "home");
+    assert.equal(await home.locator("nav.app-nav a[aria-current]").getAttribute("data-nav"), "home");
     assert.deepEqual(errors, []);
   } finally {
     await home.close();
@@ -336,7 +341,7 @@ async function verifyNotebook(context, base) {
   try {
     await page.goto(new URL("/pt-BR/notebook", base).href);
     await page.getByRole("heading", {name: "Caderno", level: 1}).waitFor();
-    assert.equal(await page.locator('nav.app-nav a[aria-current="page"]').getAttribute("data-nav"), "notebook");
+    assert.equal(await page.locator('nav.app-nav a[aria-current]').getAttribute("data-nav"), "notebook");
     assert(await page.locator('.notebook-item[data-kind="lesson-note"]').count() > 0, "lesson notes are listed");
     await page.getByRole("link", {name: "Nova nota"}).click();
     await page.waitForURL(/\/notebook\/new$/);
