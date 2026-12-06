@@ -224,7 +224,6 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::Highlights(_)
         | Page::Home(_)
         | Page::Notebook(_)
-        | Page::NoteEditor(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)
         | Page::AuthorCurriculum(_)

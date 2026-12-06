@@ -9,6 +9,7 @@ use learning_domain::examination::AccessProfile;
 use learning_web::{
     LabCriterionResult, Link, Locale, Page,
     lesson_page::{Completion, LessonContext, TopicLab},
+    notebook_page::{NoteEditor, NotebookIndex, NotebookItem},
     practical_exam_tasks::{AttemptScore, ExamCheck, ExamReview, ExamTask, LessonLink},
     practical_examination::{PracticalExam, PracticalResult},
 };
@@ -236,6 +237,97 @@ fn finished_lesson() -> Page {
     }
 }
 
+fn item(
+    kind: &str,
+    title: &str,
+    excerpt: &str,
+    tags: &[&str],
+    lesson: Option<&str>,
+    day: &str,
+) -> NotebookItem {
+    NotebookItem {
+        kind: kind.into(),
+        title: title.into(),
+        excerpt: excerpt.into(),
+        tags: tags.iter().map(|&tag| tag.into()).collect(),
+        href: "#".into(),
+        lesson: lesson.map(Into::into),
+        updated_on: day.into(),
+    }
+}
+
+/// The notebook library with every kind of document.
+fn notebook() -> Page {
+    Page::Notebook(Box::new(NotebookIndex {
+        items: vec![
+            item(
+                "excalidraw",
+                "Arquitetura do control plane",
+                "",
+                &[],
+                Some("Componentes do cluster"),
+                "2026-12-05",
+            ),
+            item(
+                "note",
+                "Checklist pós-apply de NetworkPolicy",
+                "Conferir o seletor do Pod, liberar o DNS na porta 53 e testar com um Pod temporário antes de seguir.",
+                &["cks", "rede"],
+                None,
+                "2026-12-04",
+            ),
+            item(
+                "lesson-note",
+                "etcd: backup e restore passo a passo",
+                "ETCDCTL_API=3 etcdctl snapshot save com --cacert, --cert e --key; o restore cria um novo data-dir.",
+                &["etcd"],
+                Some("Backup do etcd"),
+                "2026-12-02",
+            ),
+            item(
+                "drawio",
+                "Topologia do namespace loja",
+                "",
+                &[],
+                Some("Services e Ingress"),
+                "2026-11-28",
+            ),
+            item(
+                "note",
+                "Pesos do CKA",
+                "Onde estudar primeiro Os domínios com mais peso pedem mais horas. Domínio Peso Troubleshooting 30%",
+                &["cka", "exame"],
+                None,
+                "2026-11-27",
+            ),
+        ],
+        kind: None,
+        query: String::new(),
+        tag: None,
+        tags: vec![
+            ("cks".into(), 4),
+            ("etcd".into(), 3),
+            ("cka".into(), 2),
+            ("rede".into(), 2),
+            ("exame".into(), 1),
+        ],
+        import_csrf: "i".into(),
+    }))
+}
+
+/// A saved note with a table, a callout and a chart beside its preview.
+fn note() -> Page {
+    Page::NoteEditor(Box::new(NoteEditor {
+        id: "note-uuid".into(),
+        title: "Pesos do CKA".into(),
+        body: "## Onde estudar primeiro\n\nOs domínios com mais peso pedem mais horas.\n\n```chart\nbar\ntitle: Pesos do CKA\nunit: %\nTroubleshooting, 30\nArquitetura, 25\nRedes, 20\nWorkloads, 15\nArmazenamento, 10\n```\n\n> [!TIP] Dica\n> Troubleshooting cobra kubectl describe e logs.\n\n| Domínio | Peso |\n| --- | --- |\n| Troubleshooting | 30% |\n| Arquitetura | 25% |".into(),
+        tags: "cka exame".into(),
+        revision: 3,
+        csrf: "c".into(),
+        ..Default::default()
+    }))
+}
+
 fn write(dir: &std::path::Path, name: &str, locale: Locale, page: Page) {
     let body = learning_web::render(locale, page);
     let html = format!(
@@ -262,4 +354,6 @@ fn main() {
         Page::PracticalExam(Box::new(graded_exam())),
     );
     write(dir, "lesson-next", Locale::Portuguese, finished_lesson());
+    write(dir, "notebook", Locale::Portuguese, notebook());
+    write(dir, "note-editor", Locale::Portuguese, note());
 }
