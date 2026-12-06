@@ -5,6 +5,7 @@ pub mod chart;
 pub mod citation_diagram;
 pub mod citation_flashcard;
 pub mod coach;
+pub mod connections;
 pub mod conversation;
 pub mod deck;
 pub mod essay;

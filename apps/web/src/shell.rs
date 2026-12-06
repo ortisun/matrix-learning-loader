@@ -61,7 +61,7 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::McpConnections(_) => "connections",
         #[cfg(feature = "ssr")]
-        Page::PersonalGraph(_) => "graph",
+        Page::PersonalGraph(_) | Page::ConnectionsGraph(_) => "graph",
         #[cfg(feature = "ssr")]
         Page::ExamIndex(_) => "exams",
         #[cfg(feature = "ssr")]
@@ -184,7 +184,7 @@ const AREAS: [Area; 7] = [
             tab("notebook", "/notebook", "Notebook", "Caderno"),
             tab(
                 "graph",
-                "/knowledge-map",
+                "/notebook/graph",
                 "Connections graph",
                 "Grafo de conexões",
             ),
@@ -340,7 +340,7 @@ mod tests {
         assert!(
             html.contains("data-nav=\"highlights\" aria-current=\"page\">Destaques e notas</a>")
         );
-        assert!(html.contains("href=\"/pt-BR/knowledge-map\" data-nav=\"graph\""));
+        assert!(html.contains("href=\"/pt-BR/notebook/graph\" data-nav=\"graph\""));
         assert!(html.contains("Revisão espaçada"));
         assert_eq!(html.matches("aria-current=\"true\"").count(), 1);
         assert_eq!(

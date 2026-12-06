@@ -272,6 +272,7 @@ try {
   );
   await verifyHighlightCards(first, lessonByLocale.get("en-US"), base);
   await verifyNotebook(first, base);
+  await (await import("./connections.mjs")).verifyConnections(first, base);
   await verifyCuratedDeck(first, lessonByLocale.get("en-US"));
   await verifyLessonQuestions(first, lessonByLocale.get("en-US"));
   assert.deepEqual(errors, []);

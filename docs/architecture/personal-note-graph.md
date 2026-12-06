@@ -1,6 +1,6 @@
 # Personal knowledge map
 
-Open **Knowledge map** in the learner catalog or from a saved contextual note. Find a note by its approved lesson title. On a focused note, link another saved note as **Related to**, **Explains**, or **Contrasts with**. Follow an outgoing link from its authoring endpoint or follow the backlink from its destination. Either endpoint can remove an incident link. **Open note** opens the contextual editor in the edition's language.
+Open **Knowledge map** from a saved contextual note, or from a lesson note in the [connections graph](notebook.md#connections-graph). Find a note by its approved lesson title. On a focused note, link another saved note as **Related to**, **Explains**, or **Contrasts with**. Follow an outgoing link from its authoring endpoint or follow the backlink from its destination. Either endpoint can remove an incident link. **Open note** opens the contextual editor in the edition's language.
 
 The two views use native forms and links in English and Brazilian Portuguese. The directory and neighborhood each page by a stable UUID cursor. Screen and response data stay private to the active membership. Strict closed-book attempts restrict directory and focused access, creation, and removal. The map stores learner-authored assertions. A link does not change the official curriculum or an assessment result.
 

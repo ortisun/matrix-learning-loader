@@ -4,6 +4,7 @@ mod assessment;
 mod authoring;
 mod blueprint_studio;
 mod catalog_admin;
+mod connections;
 mod conversation;
 mod dev_login;
 mod diagrams;
@@ -208,6 +209,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::Agents(_)
         | Page::Readiness(_)
         | Page::PersonalGraph(_)
+        | Page::ConnectionsGraph(_)
         | Page::Library(_)
         | Page::LibraryGeneration(_)
         | Page::AgentMemory(_)
@@ -388,6 +390,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(lesson_completion::router())
         .merge(lesson_decks::router())
         .merge(documents::router())
+        .merge(connections::router())
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
         .merge(tracks::router())
