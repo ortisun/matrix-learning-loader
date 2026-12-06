@@ -240,6 +240,14 @@ mod tests {
                         "{}",
                         path.display()
                     );
+                    if draft.prompt.id.starts_with("caderno-publico-") {
+                        let paper_link = format!("]({})", draft.references[0]);
+                        assert!(
+                            draft.prompt.stem.contains(&paper_link),
+                            "guided question must link to its source paper before grading: {}",
+                            path.display()
+                        );
+                    }
                     if learning_domain::net_scoring::is_true_false(
                         draft.prompt.options.iter().map(|option| option.id.as_str()),
                     ) {
