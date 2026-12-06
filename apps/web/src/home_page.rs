@@ -300,13 +300,15 @@ fn header(locale: Locale, home: &HomeDashboard, today: Option<i64>) -> AnyView {
     let focus = home.tracks.iter().find(|track| track.focus);
     let headline = match (&home.readiness, focus) {
         (Some(ReadinessSummary { percent: Some(percent), .. }), Some(track)) => view! {
-            {format!("{} {} {} ", locale.text("Hello. Your", "Olá. Seu"), track.name, locale.text("is", "está"))}
+            {format!("{} ", locale.text("Hello. Your", "Olá. Seu"))}
+            <a class="home-track-link" href=track_href(locale, track)>{track.name.clone()}</a>
+            {format!(" {} ", locale.text("is", "está"))}
             <span class="home-accent">{format!("{percent}% {}", locale.text("ready", "pronto"))}</span>"."
         }
         .into_any(),
         (_, Some(track)) => view! {
             {format!("{} ", locale.text("Hello. Let's keep going with", "Olá. Vamos seguir com"))}
-            <span class="home-accent">{track.name.clone()}</span>"."
+            <a class="home-accent" href=track_href(locale, track)>{track.name.clone()}</a>"."
         }
         .into_any(),
         _ => locale.text("Hello. Pick a track to begin.", "Olá. Escolha uma trilha para começar.").into_any(),
@@ -489,16 +491,22 @@ fn indicators(locale: Locale, home: &HomeDashboard) -> AnyView {
     .into_any()
 }
 
+/// Where a track's name leads: the lesson the learner is on in that track, or
+/// the program outline before the first lesson.
+fn track_href(locale: Locale, track: &Track) -> String {
+    match &track.last {
+        Some(last) => format!("/{}/lessons/{}", locale.code(), last.edition),
+        None => format!("/{}/programs/{}", locale.code(), track.program),
+    }
+}
+
 fn tracks(locale: Locale, home: &HomeDashboard) -> AnyView {
     let cards = home
         .tracks
         .iter()
         .map(|track| {
             let percent = ratio(track.completed as f64, track.lessons as f64).unwrap_or(0);
-            let href = match &track.last {
-                Some(last) => format!("/{}/lessons/{}", locale.code(), last.edition),
-                None => format!("/{}/programs/{}", locale.code(), track.program),
-            };
+            let href = track_href(locale, track);
             view! {
                 <a class="home-track" class:focus=track.focus href=href>
                     <span class="home-track-kind">
@@ -1013,6 +1021,7 @@ mod tests {
         assert!(html.contains("75%"));
         assert!(html.contains("class=\"home-chart\""));
         assert!(html.contains("Revisão editorial"));
+        assert!(html.contains("<a href=\"/pt-BR/lessons/e-1\" class=\"home-accent\">CKS</a>"));
         assert!(!html.contains("Gerenciar programas"));
 
         let empty = view! { <HomeScreen locale=Locale::English home=HomeDashboard { today: "2026-12-02".into(), ..Default::default() }/> }.to_html();
