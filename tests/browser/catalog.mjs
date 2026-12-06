@@ -457,6 +457,13 @@ async function verifyLessonQuestions(context, lessonUrl) {
     const quiz = page.getByRole("region", {name: "Check what you learned"});
     // Earlier steps may publish a newer revision of the fixture item; the
     // lesson always shows the latest approved revision.
+    // With every question answered the check shows the score and a way back
+    // to the first question (the practice page may have answered it).
+    const back = quiz.getByRole("link", {name: "Review from question 1"});
+    if (await back.count()) {
+      assert.match(await quiz.textContent(), /You answered every question\./);
+      await back.click();
+    }
     const question = quiz.getByRole("group", {name: /^Question 1 of 1/});
     await question.getByLabel("Node").check();
     // The learner may have answered this item on the practice page already.
