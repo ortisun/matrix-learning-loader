@@ -18,10 +18,16 @@ use std::cell::Cell;
 #[derive(Debug, PartialEq)]
 pub(crate) enum Inline {
     Text(String),
-    Strong(String),
-    Emphasis(String),
+    /// Bold text; it may hold code, emphasis and links.
+    Strong(Vec<Inline>),
+    /// Italic text; it may hold code, bold and links.
+    Emphasis(Vec<Inline>),
     Code(String),
-    Link { label: String, href: String },
+    /// A link whose label may hold code and emphasis, but no other link.
+    Link {
+        label: Vec<Inline>,
+        href: String,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -187,7 +193,7 @@ pub(crate) fn parse(body: &str) -> Document {
     let toc = blocks
         .iter()
         .filter_map(|block| match block {
-            Block::Heading { level: 2, id, text } => Some((id.clone(), text.clone())),
+            Block::Heading { level: 2, id, text } => Some((id.clone(), plain_text(&inline(text)))),
             _ => None,
         })
         .collect();
@@ -196,6 +202,19 @@ pub(crate) fn parse(body: &str) -> Document {
         toc,
         words: body.split_whitespace().count(),
     }
+}
+
+/// The words of inline markup without the markup, for places that show
+/// plain text such as the table of contents.
+pub(crate) fn plain_text(parts: &[Inline]) -> String {
+    parts
+        .iter()
+        .map(|part| match part {
+            Inline::Text(text) | Inline::Code(text) => text.clone(),
+            Inline::Strong(parts) | Inline::Emphasis(parts) => plain_text(parts),
+            Inline::Link { label, .. } => plain_text(label),
+        })
+        .collect()
 }
 
 /// Reading time at 220 words per minute, at least one minute.
@@ -570,7 +589,12 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
 }
 
 /// One inline token at the start of `rest`, with the text that follows it.
-fn inline_token<'a>(rest: &'a str, character: char, after: &'a str) -> Option<(Inline, &'a str)> {
+fn inline_token<'a>(
+    rest: &'a str,
+    character: char,
+    after: &'a str,
+    links: bool,
+) -> Option<(Inline, &'a str)> {
     match character {
         '`' => {
             let (code, tail) = after.split_once('`').filter(|(code, _)| !code.is_empty())?;
@@ -580,13 +604,13 @@ fn inline_token<'a>(rest: &'a str, character: char, after: &'a str) -> Option<(I
             let (strong, tail) = rest[2..]
                 .split_once("**")
                 .filter(|(s, _)| !s.trim().is_empty())?;
-            Some((Inline::Strong(strong.to_owned()), tail))
+            Some((Inline::Strong(parse_inline(strong, links)), tail))
         }
         '*' if after.chars().next().is_some_and(|c| !c.is_whitespace()) => {
             let (emphasis, tail) = after.split_once('*').filter(|(e, _)| !e.ends_with(' '))?;
-            Some((Inline::Emphasis(emphasis.to_owned()), tail))
+            Some((Inline::Emphasis(parse_inline(emphasis, links)), tail))
         }
-        '[' => {
+        '[' if links => {
             let (label, tail) = after.split_once("](")?;
             let (href, tail) = tail.split_once(')')?;
             (!label.is_empty()
@@ -596,7 +620,7 @@ fn inline_token<'a>(rest: &'a str, character: char, after: &'a str) -> Option<(I
             .then(|| {
                 (
                     Inline::Link {
-                        label: label.to_owned(),
+                        label: parse_inline(label, false),
                         href: href.to_owned(),
                     },
                     tail,
@@ -608,6 +632,12 @@ fn inline_token<'a>(rest: &'a str, character: char, after: &'a str) -> Option<(I
 }
 
 pub(crate) fn inline(text: &str) -> Vec<Inline> {
+    parse_inline(text, true)
+}
+
+/// Inline markup; `links` is false inside a link label, where a nested link
+/// would be invalid HTML.
+fn parse_inline(text: &str, links: bool) -> Vec<Inline> {
     let mut output = Vec::new();
     let mut plain = String::new();
     let mut rest = text;
@@ -618,7 +648,7 @@ pub(crate) fn inline(text: &str) -> Vec<Inline> {
     };
     while let Some(character) = rest.chars().next() {
         let after = &rest[character.len_utf8()..];
-        if let Some((part, tail)) = inline_token(rest, character, after) {
+        if let Some((part, tail)) = inline_token(rest, character, after, links) {
             push_plain(&mut plain, &mut output);
             output.push(part);
             rest = tail;
@@ -636,11 +666,11 @@ pub(crate) fn render_inline(parts: Vec<Inline>) -> AnyView {
         .into_iter()
         .map(|part| match part {
             Inline::Text(text) => text.into_any(),
-            Inline::Strong(text) => view! { <strong>{text}</strong> }.into_any(),
-            Inline::Emphasis(text) => view! { <em>{text}</em> }.into_any(),
+            Inline::Strong(parts) => view! { <strong>{render_inline(parts)}</strong> }.into_any(),
+            Inline::Emphasis(parts) => view! { <em>{render_inline(parts)}</em> }.into_any(),
             Inline::Code(text) => view! { <code>{text}</code> }.into_any(),
             Inline::Link { label, href } => view! {
-                <a class="external" href=href target="_blank" rel="noopener noreferrer">{label}</a>
+                <a class="external" href=href target="_blank" rel="noopener noreferrer">{render_inline(label)}</a>
             }
             .into_any(),
         })
@@ -672,8 +702,12 @@ impl<'a> Render<'a> {
 fn render_block(block: Block, render: &Render) -> AnyView {
     let locale = render.locale;
     match block {
-        Block::Heading { level: 2, id, text } => view! { <h2 id=id>{text}</h2> }.into_any(),
-        Block::Heading { id, text, .. } => view! { <h3 id=id>{text}</h3> }.into_any(),
+        Block::Heading { level: 2, id, text } => {
+            view! { <h2 id=id>{render_inline(inline(&text))}</h2> }.into_any()
+        }
+        Block::Heading { id, text, .. } => {
+            view! { <h3 id=id>{render_inline(inline(&text))}</h3> }.into_any()
+        }
         Block::Paragraph(parts) => view! { <p>{render_inline(parts)}</p> }.into_any(),
         Block::List { ordered: true, items } => view! {
             <ol>{items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}</ol>
@@ -693,7 +727,7 @@ fn render_block(block: Block, render: &Render) -> AnyView {
             <aside class=format!("lesson-callout {}", kind.class())>
                 <p class="lesson-callout-label">
                     <span>{kind.label(locale)}</span>
-                    {title.map(|title| view! { <strong>{title}</strong> })}
+                    {title.map(|title| view! { <strong>{render_inline(inline(&title))}</strong> })}
                 </p>
                 {body.into_iter().map(|block| render_block(block, render)).collect_view()}
             </aside>
@@ -886,8 +920,8 @@ mod tests {
             ]
         );
         assert!(
-            matches!(&document.blocks[1], Block::Paragraph(parts) if parts.contains(&Inline::Strong("resolver".into()))
-            && parts.contains(&Inline::Link { label: "RFC 1034".into(), href: "https://www.rfc-editor.org/rfc/rfc1034".into() }))
+            matches!(&document.blocks[1], Block::Paragraph(parts) if parts.contains(&Inline::Strong(vec![Inline::Text("resolver".into())]))
+            && parts.contains(&Inline::Link { label: vec![Inline::Text("RFC 1034".into())], href: "https://www.rfc-editor.org/rfc/rfc1034".into() }))
         );
         assert!(
             matches!(&document.blocks[2], Block::List { ordered: false, items } if items.len() == 2)
@@ -957,7 +991,7 @@ mod tests {
             front.lead,
             Some(vec![
                 Inline::Text("Opening ".into()),
-                Inline::Emphasis("idea".into()),
+                Inline::Emphasis(vec![Inline::Text("idea".into())]),
                 Inline::Text(".".into())
             ])
         );
@@ -1027,6 +1061,49 @@ mod tests {
         assert!(html.contains("role=\"tablist\" aria-label=\"Arquivos\""));
         assert!(html.contains("id=\"code-1-tab-1\" aria-controls=\"code-1-1\""));
         assert!(html.contains("<strong>Figura 3.4.1</strong> — How it flows"));
+    }
+
+    #[test]
+    fn code_inside_bold_italic_and_link_labels_is_code() {
+        assert_eq!(
+            inline(
+                "End scripts with **`exec` first.** Then [`kubectl expose`](https://k8s.io/x) or *`hostPath`*."
+            ),
+            vec![
+                Inline::Text("End scripts with ".into()),
+                Inline::Strong(vec![
+                    Inline::Code("exec".into()),
+                    Inline::Text(" first.".into())
+                ]),
+                Inline::Text(" Then ".into()),
+                Inline::Link {
+                    label: vec![Inline::Code("kubectl expose".into())],
+                    href: "https://k8s.io/x".into()
+                },
+                Inline::Text(" or ".into()),
+                Inline::Emphasis(vec![Inline::Code("hostPath".into())]),
+                Inline::Text(".".into()),
+            ]
+        );
+        assert_eq!(
+            inline("**[a [b](https://x.y) c](https://k8s.io)**"),
+            vec![Inline::Strong(inline(
+                "[a [b](https://x.y) c](https://k8s.io)"
+            ))],
+            "the bold text parses like any other text"
+        );
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn headings_and_callout_titles_render_inline_code() {
+        let source = "Lead.\n\n## Use `exec` in scripts\n\n### User namespaces: `hostUsers: false`\n\n> [!WARNING] Decide before `kubeadm init`\n> Text.";
+        let document = parse(source);
+        assert_eq!(document.toc[0].1, "Use exec in scripts");
+        let html = render_lesson_text(source, crate::Locale::English, "e1").to_html();
+        assert!(html.contains(">Use <code>exec</code> in scripts<!></h2>"));
+        assert!(html.contains("User namespaces: <code>hostUsers: false</code><!></h3>"));
+        assert!(html.contains("<strong>Decide before <code>kubeadm init</code><!></strong>"));
     }
 
     #[cfg(feature = "ssr")]
@@ -1127,5 +1204,70 @@ mod tests {
         assert_eq!(lesson_code::code_text(&html).as_deref(), Some("plain"));
         assert_eq!(reading_minutes(0), 1);
         assert_eq!(reading_minutes(441), 3);
+    }
+}
+
+/// Every lesson in the content packages renders without leftover markup:
+/// backticks, bold markers or link syntax showing as text mean the renderer
+/// missed a form the authors used.
+#[cfg(all(test, feature = "ssr"))]
+mod package_lessons {
+    use leptos::prelude::RenderHtml;
+    use std::path::{Path, PathBuf};
+
+    fn lesson_files() -> Vec<PathBuf> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        let mut files = Vec::new();
+        for vendor in std::fs::read_dir(root).unwrap().flatten() {
+            for program in std::fs::read_dir(vendor.path()).unwrap().flatten() {
+                let lessons = program.path().join("lessons");
+                for entry in std::fs::read_dir(lessons).into_iter().flatten().flatten() {
+                    files.push(entry.path());
+                }
+            }
+        }
+        files
+    }
+
+    /// The text outside `<code>` and `<pre>` elements, with tags removed.
+    fn prose(html: &str) -> String {
+        let mut text = String::new();
+        let mut inside_code = 0;
+        let mut rest = html;
+        while let Some(start) = rest.find('<') {
+            if inside_code == 0 {
+                text.push_str(&rest[..start]);
+            }
+            let end = start + rest[start..].find('>').unwrap();
+            let tag = &rest[start..=end];
+            if tag.starts_with("<code") || tag.starts_with("<pre") {
+                inside_code += 1;
+            } else if tag.starts_with("</code") || tag.starts_with("</pre") {
+                inside_code -= 1;
+            }
+            text.push(' ');
+            rest = &rest[end + 1..];
+        }
+        text
+    }
+
+    #[test]
+    fn every_package_lesson_renders_without_leftover_markup() {
+        let files = lesson_files();
+        assert!(files.len() > 100, "the packages hold the published lessons");
+        let mut leftovers = Vec::new();
+        for path in files {
+            let json: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            let body = json["body"].as_str().unwrap_or_default();
+            let html = super::render_lesson_text(body, crate::Locale::English, "e").to_html();
+            let text = prose(&html);
+            for marker in ["`", "**", "](", "[!", "```"] {
+                if text.contains(marker) {
+                    leftovers.push(format!("{} shows {marker}", path.display()));
+                }
+            }
+        }
+        assert!(leftovers.is_empty(), "{leftovers:#?}");
     }
 }

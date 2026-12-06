@@ -7,7 +7,7 @@ Lesson bodies are plain text with a small markup. The renderer interprets only t
 | Blank line | Paragraph break |
 | `## Title` / `### Title` | Section / subsection heading. `##` headings are numbered and form the "On this page" contents |
 | `- item` / `1. item` | Unordered / ordered list item, one line each |
-| `**bold**`, `*italic*`, `` `code` `` | Inline emphasis and code |
+| `**bold**`, `*italic*`, `` `code` `` | Inline emphasis and code. Bold, italic and link labels may contain code (`` **`exec` first** ``); headings and callout titles accept the same inline markup |
 | `[label](https://…)` | External link, HTTPS only, opens in a new tab |
 | `> [!KIND] Optional title` followed by `> text` lines | Callout. `KIND` is `NOTE`, `TIP`, `WARNING`, `EXAM` (shown as "Exam tip"), `CAREER` or `DEEP-DIVE`; the body may contain paragraphs, lists and code |
 | `> [!OBJECTIVES]` followed by `> - outcome` lines | Learning outcomes, shown in the lesson header as "By the end you will be able to" |
