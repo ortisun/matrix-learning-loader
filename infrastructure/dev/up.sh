@@ -103,6 +103,17 @@ catalog() { DATABASE_URL="$app_url" target/debug/catalog-check "$@" >/dev/null; 
 review() { DATABASE_URL="$reviewer_url" target/debug/catalog-check "$@" >/dev/null; }
 rationale='Local development seed - not editorially reviewed'
 
+seed_blueprints() {
+    local package=$1 blueprint
+    for blueprint in "$package"/blueprints/*.json; do
+        [[ -e $blueprint ]] || continue
+        catalog --blueprint "$blueprint"
+        db -v blueprint="$(jq -er '.id' "$blueprint")" <<'SQL'
+UPDATE examination.blueprint SET available=true WHERE id=:'blueprint'::uuid AND NOT available;
+SQL
+    done
+}
+
 # Import a program package as drafts, then approve it with the separate
 # reviewer login and list the program. Seeds are marked as unreviewed.
 seed_program() {
@@ -116,9 +127,6 @@ SQL
     catalog --import "$package/coverage.json"
     for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
     if [[ -d $package/questions ]]; then catalog --practice-dir "$package/questions"; fi
-    if [[ -d $package/blueprints ]]; then
-        for blueprint in "$package"/blueprints/*.json; do catalog --blueprint "$blueprint"; done
-    fi
     while read -r edition; do
         review --approve "$edition" "$rationale"
     done < <(db -v program="$program" <<<"SELECT edition_id FROM content.lesson WHERE program_id=:'program' ORDER BY lesson_id,locale,revision;")
@@ -130,8 +138,8 @@ SQL
             review --approve-deck "$deck" "$rationale"
         done
     fi
+    seed_blueprints "$package"
     db -v program="$program" <<'SQL'
-UPDATE examination.blueprint SET available=true WHERE program_id=:'program';
 UPDATE catalog.program SET listed=true WHERE program_id=:'program';
 SQL
     mark "program:$program"
@@ -160,13 +168,7 @@ SQL
         catalog --practice-dir "$package/questions"
         review --approve-practice-dir "$package/questions" "$rationale"
     fi
-    for blueprint in "$package"/blueprints/*.json; do
-        [[ -e $blueprint ]] || continue
-        catalog --blueprint "$blueprint"
-        db -v blueprint="$(jq -er '.id' "$blueprint")" <<'SQL'
-UPDATE examination.blueprint SET available=true WHERE id=:'blueprint'::uuid AND NOT available;
-SQL
-    done
+    seed_blueprints "$package"
     for deck in "$package"/flashcards/*.json; do
         [[ -e $deck ]] || continue
         catalog --deck "$deck"

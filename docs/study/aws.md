@@ -47,11 +47,10 @@ Uma revisão entre colegas pode usar quatro perguntas. Cada uma exige uma evidê
 
 ### Questões de concursos para praticar os fundamentos
 
-As três seleções **Fundamentos em provas públicas da FGV** usam questões reais de concursos brasileiros. Cada item abre o caderno da banca e corrige a resposta com o gabarito definitivo. Em machine learning, por exemplo, a questão 42 da SEFAZ-AM trata da separação dos dados de treino e avaliação. Depois de responder, explique o que mudaria se as observações fossem retornos diários e a previsão tivesse de usar apenas o passado.
+As seleções de engenharia de dados e machine learning **Fundamentos em provas públicas da FGV** usam questões reais de concursos brasileiros. Cada item abre o caderno da banca e corrige a resposta com o gabarito definitivo. Em machine learning, por exemplo, a questão 42 da SEFAZ-AM trata da separação dos dados de treino e avaliação. Depois de responder, explique o que mudaria se as observações fossem retornos diários e a previsão tivesse de usar apenas o passado.
 
 | Programa no Matrix | Seleção histórica em português |
 | --- | --- |
-| AWS Certified Security – Specialty | [Identidade federada, evidência de detecção, autenticidade e recuperação](../../content/programs/aws/security-specialty/blueprints/provas-publicas-pt-BR.json) |
 | AWS Certified Data Engineer – Associate | [Fluxos de dados, consistência, modelagem e restrições de integridade](../../content/programs/aws/data-engineer-associate/blueprints/provas-publicas-pt-BR.json) |
 | AWS Certified Machine Learning Engineer – Associate | [Preparação dos dados, escolha do modelo e avaliação](../../content/programs/aws/machine-learning-engineer-associate/blueprints/provas-publicas-pt-BR.json) |
 

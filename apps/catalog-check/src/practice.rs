@@ -262,6 +262,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn aws_security_practice_can_be_answered_without_an_external_exam_paper() {
+        let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../content/programs/aws/security-specialty/questions");
+        for path in question_files(&directory).unwrap() {
+            let draft = load(&path).unwrap();
+            assert!(
+                draft.prompt.options.iter().all(|option| {
+                    option.text.len() > 1 || !option.text.eq_ignore_ascii_case(&option.id)
+                }),
+                "provide the answer choices in Matrix: {}",
+                path.display()
+            );
+        }
+    }
+
     /// A learner should not be able to find the key by its length: by picking
     /// the longest or the shortest option, or by ruling either one out. With
     /// four options chance gives about 25%, so each objective with enough
