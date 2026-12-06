@@ -685,7 +685,7 @@ fn render_block(block: Block, render: &Render) -> AnyView {
         .into_any(),
         Block::CodeNotes(items) => view! {
             <ol class="code-notes" aria-label=locale.text("Markers", "Marcadores")>
-                {items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}
+                {items.into_iter().map(|item| view! { <li><span>{render_inline(item)}</span></li> }).collect_view()}
             </ol>
         }
         .into_any(),
@@ -1027,6 +1027,22 @@ mod tests {
         assert!(html.contains("role=\"tablist\" aria-label=\"Arquivos\""));
         assert!(html.contains("id=\"code-1-tab-1\" aria-controls=\"code-1-1\""));
         assert!(html.contains("<strong>Figura 3.4.1</strong> — How it flows"));
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn a_marker_note_keeps_inline_code_in_one_line_of_text() {
+        // The note is a two-column grid (number, text): its text must be one
+        // grid item, or each code span lands in a cell of its own.
+        let html = render_lesson_text(
+            "```yaml crd.yaml\nscope: Namespaced # (1)\n```\n\n1. `Namespaced` or `Cluster`. A cluster-scoped type has one name space.",
+            crate::Locale::English,
+            "e1",
+        )
+        .to_html();
+        assert!(html.contains(
+            "<li><span><code>Namespaced</code> or <code>Cluster</code>. A cluster-scoped type"
+        ));
     }
 
     #[cfg(feature = "ssr")]
