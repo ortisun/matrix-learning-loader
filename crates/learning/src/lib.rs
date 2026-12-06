@@ -24,6 +24,7 @@ pub mod readiness;
 pub mod recall;
 pub mod recall_calibration;
 pub mod retrieval;
+pub mod session_plan;
 pub mod simulation;
 pub mod speech;
 pub mod statistics;

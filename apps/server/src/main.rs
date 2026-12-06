@@ -49,6 +49,7 @@ mod speaking;
 mod study_plan;
 mod study_time;
 mod terminal;
+mod today;
 mod tracks;
 mod visual_cards;
 mod visual_png;
@@ -76,6 +77,7 @@ fn links(rows: Vec<(String, String)>) -> Vec<Link> {
 async fn page(
     State(pool): State<PgPool>,
     Path(code): Path<String>,
+    Query(query): Query<today::Query>,
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let locale = locale(&code)?;
@@ -93,17 +95,15 @@ async fn page(
         None => (false, false),
     };
     let programs = links(programs);
-    // Signed-in learners get their home; visitors and sessions that cannot
-    // read it (for example during a strict exam) get the catalog.
+    // Signed-in learners get Today, their session for the time they have;
+    // visitors and sessions that cannot read it (for example during a strict
+    // exam) get the catalog.
     if let Some(token) = session_token(&headers)
-        && let Some(mut home) = home::load(&pool, token, locale).await
+        && let Some(today) = today::load(&pool, token, locale, query).await
     {
-        home.programs = programs;
-        home.can_manage = can_manage;
-        home.can_review = can_review;
         return Ok(notebook::private(render(
             locale,
-            Page::Home(Box::new(home)),
+            Page::Today(Box::new(today)),
         )));
     }
     Ok(render(
@@ -235,7 +235,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::ReviewQueue { .. }
         | Page::ReviewHistory(_)
         | Page::Highlights(_)
-        | Page::Home(_)
+        | Page::Today(_)
         | Page::Notebook(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)

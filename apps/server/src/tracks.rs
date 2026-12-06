@@ -10,7 +10,7 @@ use axum::{
     routing::{get, post},
 };
 use learning_web::{
-    Page,
+    Locale, Page,
     tracks_page::{ProgramChoice, Track, TracksPage},
 };
 use serde::Deserialize;
@@ -45,17 +45,17 @@ struct Listing {
     programs: Vec<ProgramChoice>,
 }
 
-async fn open(
-    State(pool): State<PgPool>,
-    Path(code): Path<String>,
-    headers: HeaderMap,
-) -> Result<Response> {
-    let lang = locale(&code)?;
-    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+/// The learner's active tracks with the readiness of each program, and the
+/// programs a track can follow. Today's plan reads the tracks too.
+pub(super) async fn listing(
+    pool: &PgPool,
+    token: &str,
+    lang: Locale,
+) -> Result<(Vec<Track>, Vec<ProgramChoice>)> {
     let raw: String = sqlx::query_scalar("SELECT workspace.learner_tracks($1,$2)::text")
         .bind(token)
         .bind(lang.code())
-        .fetch_one(&pool)
+        .fetch_one(pool)
         .await
         .map_err(catalog_admin::database_error)?;
     let listing: Listing =
@@ -67,17 +67,30 @@ async fn open(
     }
     let mut tracks = listing.tracks;
     for track in &mut tracks {
-        track.readiness = home::readiness_profile(&pool, token, &track.program, &track.version)
+        track.readiness = home::readiness_profile(pool, token, &track.program, &track.version)
             .await
             .and_then(|profile| profile.index_bps)
             .map(|bps| ((u32::from(bps) + 50) / 100) as u8);
+    }
+    Ok((tracks, listing.programs))
+}
+
+async fn open(
+    State(pool): State<PgPool>,
+    Path(code): Path<String>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let lang = locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let (mut tracks, programs) = listing(&pool, token, lang).await?;
+    for track in &mut tracks {
         track.archive_csrf = archive_csrf(token, &track.track);
     }
     Ok(render(
         lang,
         Page::Tracks(Box::new(TracksPage {
             tracks,
-            programs: listing.programs,
+            programs,
             request: Uuid::new_v4().to_string(),
             csrf: create_csrf(token),
         })),

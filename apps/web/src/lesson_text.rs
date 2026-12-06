@@ -218,7 +218,7 @@ pub(crate) fn plain_text(parts: &[Inline]) -> String {
 }
 
 /// Reading time at 220 words per minute, at least one minute.
-pub(crate) fn reading_minutes(words: usize) -> usize {
+pub fn reading_minutes(words: usize) -> usize {
     words.div_ceil(220).max(1)
 }
 
