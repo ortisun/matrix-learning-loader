@@ -1,52 +1,48 @@
 ---
 name: content-authoring
-description: Create or extend learning content for Matrix Learning Loader (lessons, foundation lessons, practice questions, flashcards, labs, exam material, figures) for any program — certifications, concursos, cloud, languages. Use whenever someone asks for new content, a new program or track, more questions or cards, a deeper lesson, or to fill a curriculum gap. The bar is specialist mastery, not exam passing: research the subject to its smallest detail and teach it with learning techniques, diagrams, flowcharts and architecture drawings.
+description: Specify, create, or deepen Matrix Learning Loader content in any discipline. Use for topic briefs, programs, lessons, questions, flashcards, figures, labs and exam material. Trace professional tasks to the foundations learners need, teach those foundations in context, and design practice that shows whether learners can use them.
 ---
 
-# Content authoring: teach to mastery
+# Author for professional mastery
 
-A learner who studies everything we publish on a subject must come out a **specialist** in it: able to design, build, operate, troubleshoot, secure, explain and teach it in a real job. Passing the exam is a side effect, never the target. Every lesson, question, card, figure and lab serves that goal.
+Start with something the learner should be able to do at work. Depending on the field, success might be restoring a service, explaining a decision to a client or revising an ambiguous report. Use that performance to choose the foundations, depth and practice. The requested deliverable determines the scope, from one card to a whole program.
 
-The formats are fixed by the guides; this skill says how to reach the depth and how to teach it. Read before writing:
+Use the [lesson markup guide](../../../docs/content-authoring/lesson-markup.md) for rendering and the [import guide](../../../docs/content-authoring/import.md) for identities, editions and review. The [Kubernetes certifications guide](../../../docs/content-authoring/kubernetes-certifications.md) defines the package requirements for CKA, CKAD and CKS. Use the applicable program's item format, language rules and practical environment. The CKA objective `workloads-1` is a reference for lesson depth.
 
-- [Lesson markup and figures](../../../docs/content-authoring/lesson-markup.md): what the renderer accepts (callouts, flows, charts, simulations, code tabs, figures).
-- [Kubernetes certifications guide](../../../docs/content-authoring/kubernetes-certifications.md): file layout, identifiers, volumes per objective, question and card rules, labs. Its rules apply to every program, adapted to the subject.
-- [Importing content](../../../docs/content-authoring/import.md): curricula, drafts, review and release.
-- The reference package, `workloads-1` in `content/programs/cncf/cka`, for tone and depth.
+## 1. Specify the topic and discover its foundations
 
-## 1. Research the subject to the smallest detail
+When asked for a theme, syllabus or specification, **show the learning design in the deliverable**. When asked for finished material, use the same design to write it. Keep working notes out of the lesson JSON. A short request can fit the decisions into a few lines.
 
-Do not write from memory. Before the first line of a lesson, build a **subject map** from primary sources and keep it in the working notes:
+| Part of the topic brief | What to establish |
+|---|---|
+| Audience and performance | State what the audience can already do, which role faces the problem, the situation and the observable result. Make an assumption explicit when the learner's entry level is unknown. |
+| Foundations and related subjects | For each important decision, work backwards. What would a novice have to explain, notice or distinguish to make it? Research that underlying idea in its own field as well as in the target topic. Record **foundation → why it changes this decision → where it is taught or revisited**. |
+| Teaching sequence | Identify the entry check, the first example that uses each essential foundation and the point where the learner tries it independently. Identify the existing lesson or the specific gap to fill. |
+| Practice and evidence | Name a representative work product or action, a change of circumstances, and what sound reasoning or an acceptable result looks like. Include feedback for a plausible wrong choice. |
+| Sources | Pin the curriculum or edital when applicable. Identify authoritative sources for both the topic and its underlying principles. Distinguish what the curriculum formally requires from useful professional extensions. |
 
-1. **Scope.** The official curriculum or edital (pinned version), then everything a professional in the role uses that the curriculum assumes or omits.
-2. **Primary sources.** Official documentation, specifications and standards (RFCs, ISO, NIST, OCI, W3C, laws and regulations for concursos), reference source code, release notes and changelogs, design documents and enhancement proposals, vendor-neutral books. Record each URL; check every command, field, default, limit and number against one of them.
-3. **Decompose.** For each objective list:
-   - concepts and vocabulary, with precise definitions;
-   - prerequisites and the computing or domain foundations underneath (networking, operating systems, cryptography, data structures, law, grammar — whatever the subject rests on);
-   - how it works internally: components, data flow, state, algorithms, protocols;
-   - every subskill, command, API field, option and default value;
-   - edge cases, limits, quotas and version differences;
-   - failure modes, their symptoms and how to diagnose them;
-   - security, performance, cost, reliability and observability concerns;
-   - design trade-offs and alternatives, and when each is the better choice;
-   - history and evolution where it explains the current design;
-   - real-world scenarios, incidents and what a senior professional checks;
-   - common misconceptions and the traps exams and interviews use.
-4. **Gap check.** Search `content/programs/` for what already exists (`rg -l "<term>" content/programs`). Extend or link to it; never duplicate a foundation that another lesson already owns.
+Look across disciplinary boundaries. Investigate mechanisms, rules, context, trade-offs, common mistakes and conditions that change the answer. For technical topics check data flow, components, fields, defaults, failure modes and operational limits against specifications, official guides, code or release notes. Where a choice depends on security, performance, reliability, cost or historical context, compare the alternatives under those conditions. For other fields consult the corresponding primary texts and evidence. Record the source and version for claims that depend on them.
 
-The map is complete when nothing a specialist would be asked about in a job interview, an incident or a design review is missing from it.
+**Decide how far to go.** Trace a missing idea back until it rests on knowledge this audience can demonstrate. An essential foundation explains a decision in the target task. A related subject merits a comparison or extension when it changes a diagnosis, choice, interpretation or consequence. If removing it changes none of these, leave it out of this unit. Repeat for the other decisions so depth in one branch does not hide a gap in another.
 
-## 2. Sequence the learning
+## 2. Put the foundations into the material
 
-Order lessons from prerequisites to expertise: foundations → core mechanism → everyday use → operations and troubleshooting → advanced design and edge cases. Each lesson states what it builds on and links to it. A foundation lives in the objective where it matters most; other lessons link back to it.
+Search `content/programs/` for the concept, synonyms and the outcome it supports. Read the actual lesson and compare its level, language, program and revision. A keyword match or file in Git is insufficient evidence that a learner can use it.
+
+- **Teach inline** when a short explanation and concrete example let the learner proceed. Introduce the principle immediately before the step that depends on it and show how it changes the result.
+- **Reuse** a suitable foundation by naming the relevant section, briefly recalling its key idea and putting it to work in a new case. Use a verified learner-accessible link when available. If the source belongs to another program or is unavailable in this language, give the necessary bridge locally.
+- **Sequence a foundation lesson** when understanding requires a worked example and practice of its own, or several topics depend on it. Give it an owning objective and a place before its first use. In a narrow assignment, identify that curriculum gap and provide the minimum usable bridge in the requested item. Formal planner prerequisites have a separate [reviewed curriculum contract](../../../docs/architecture/curriculum-prerequisites.md).
+- **Adapt to prior knowledge.** Ask for a prediction or decision that reveals whether the learner already has the foundation. Give a learner who misses it an explanation and a chance to retry. A learner who can justify the answer can proceed to the application. A successful entry check establishes readiness for that task.
+
+See [two worked topic briefs](references/foundations-in-practice.md) for the selection and depth decisions across disciplines.
 
 ## 3. Write lessons with learning techniques
 
-Use the techniques where they fit the material, and name the technique in your own review, not in the text:
+Choose techniques that help the learner perform the task. In review, point to the example, practice and feedback that support the outcome.
 
 | Technique | How it appears in a lesson |
 |---|---|
-| Advance organizer | The lead and `> [!OBJECTIVES]` say what the learner will be able to do; a figure of the whole system comes before its parts. |
+| Advance organizer | Use the lead and `> [!OBJECTIVES]` to introduce the task. Where relationships matter, show the whole before examining the parts. |
 | Elaboration | Explain *why* before *how*; ask "why does it work this way?" and answer it. |
 | Dual coding | Every central mechanism has a diagram next to the prose that explains the same thing. |
 | Concrete examples | A realistic scenario for every abstract rule, with real names, values and output. |
@@ -57,13 +53,13 @@ Use the techniques where they fit the material, and name the technique in your o
 | Contrast and comparison | Tables that set similar concepts side by side (when to use each, what differs). |
 | Chunking | Short sections of one idea each; `###` subsections inside long topics. |
 | Retrieval practice | `## Check your understanding` with open questions; practice questions right after the lesson. |
-| Spaced repetition | Atomic flashcards for every fact, command, field, default and cause-and-effect pair, so FSRS can schedule them. |
+| Spaced repetition | Select facts, distinctions and causal links the learner must recall to perform the task. Use atomic cards so FSRS can revisit them after a delay. |
 | Interleaving | Questions and labs that mix the objective with earlier ones, as real problems do. |
-| Transfer | A production scenario and a lab where the learner applies the idea in a new context. |
+| Transfer | A workplace case changes a condition that matters. The learner explains what carries over, what changes and how to verify the result. |
 | Metacognition | A closing recap of the mental model and a list of signs that the learner has (or has not) understood. |
 | Feynman check | Write each foundation so that a learner could teach it from the lesson alone. |
 
-Each core lesson keeps the structure in the certification guide (hook, objectives, foundations, mechanism, walkthrough, troubleshooting, in production, exam notes, check your understanding) and adds what the subject needs: internals, design trade-offs, security, performance, history. There is no length limit; a lesson is as long as mastery requires.
+For a core lesson, introduce the professional problem and observable objectives, teach the underlying principle, then demonstrate the decision in a worked case. Give the learner a similar case with fewer cues. Change a meaningful condition in the independent task and ask which reasoning still holds. Show what a colleague would accept as evidence and why a tempting alternative fails. Follow the full section sequence in the certification guide for its programs. These choices draw on the [IES practice guide on instruction and study](https://ies.ed.gov/ncee/wwc/PracticeGuide/1).
 
 ## 4. Draw the subject
 
@@ -91,7 +87,16 @@ Each core lesson has at least an architecture or mechanism figure and a flow or 
 
 ## 5. Practice that builds skill
 
-Follow the volumes and rules of the certification guide (at least 60 questions and 60 flashcards per objective, plausible distractors, key length balanced, feedback that explains every option, 1–3 references each). For mastery, spread questions across recall, understanding, application, analysis of a scenario, troubleshooting and design decisions, and include foundations and production items. Write a lab for every objective where hands-on work makes sense; it must pass its verification before review.
+Plan the objective's complete practice set to the existing volume targets (at least 60 questions and 60 flashcards per objective). Keep single-item requests scoped to the requested items. Preserve the program's question format, balanced answer lengths where applicable, feedback for each option and referenced answers. Carry a realistic case across the explanation, practice and professional handoff so the learner sees the consequences of each decision. Revisit the principle after an interval in a different case, with fewer cues. Give feedback on the reasoning and a chance to try again.
+
+| Artifact | How it contributes to the same performance |
+|---|---|
+| Question or exam item | Pose a decision that turns on the principle. Build a plausible distractor from a real misconception and explain the decisive clue in the feedback. |
+| Flashcard | Retrieve one durable distinction, prediction or cause. Give a checkable answer. The deck can revisit it later in a different context. |
+| Figure | Make a relationship visible. Make the caption tell the learner what to trace or compare and how that helps answer the lesson's question. |
+| Lab or applied exercise | Give a realistic constraint and a verifiable outcome. Ask the learner to justify a choice or diagnose a changed case. Verify the resulting state, work product or reasoning with criteria appropriate to the field. |
+
+Include a verified lab for each objective where hands-on work makes sense. Keep feedback or worked solutions accessible after the learner's attempt, in the location supported by the format.
 
 ## 6. Both languages
 
@@ -99,10 +104,13 @@ Write pt-BR and en-US versions with the same depth, structure, figures and examp
 
 ## 7. Verify before calling it done
 
+For a specification, review the sources, sequence and evidence of learning. For authored files, also run the checks for the affected artifact.
+
 1. Every fact, command and number traced to a cited source; version-dependent statements flagged.
 2. The package tests validate every lesson, deck, question and lab file: `cargo test -p learning-domain` and `cargo test -p learning-web --features ssr` pass. Import into the dev database with `catalog-check` (`--lesson`, `--deck`, …) as the import guide describes.
-3. Labs pass `kind-task-lab verify`.
+3. For changed questions run `cargo test -p catalog-check --locked`. Verify Kubernetes task labs with `kind-task-lab verify`. For other applied work, use the supported grader or provide explicit criteria for human review.
 4. The lesson renders on the learner page in the light theme: figures legible, code tabs, callouts and flows correct.
-5. Mastery check, answered honestly for each objective: could a learner who studied only this material design it, run it in production, diagnose its failures, choose between alternatives and explain it to a colleague? If not, go back to the subject map.
+5. Trace each essential foundation from the brief to the place the learner encounters it and the decision or practice where it is used. A heading, glossary entry or reading list alone leaves the gap open.
+6. Try the transfer task without the walkthrough. Compare the response to the stated success criteria. If copying the original steps still works without understanding the changed condition, revise the task. For a single item, check the part it contributes to the objective's practice set.
 
-Merged files are immutable: a change goes in a new `-r<n>` revision, as the guide describes. Original prose only; never copy exam questions, braindumps or documentation paragraphs.
+Publish changes to merged lessons, questions and decks as new `-r<n>` revisions following the package guide. Original prose only; never copy exam questions, braindumps or documentation paragraphs.
