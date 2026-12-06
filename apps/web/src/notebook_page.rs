@@ -472,6 +472,23 @@ pub fn NoteEditorScreen(locale: Locale, editor: NoteEditor) -> impl IntoView {
 mod tests {
     use super::*;
 
+    // The editor hydrates for its preview, toolbar and Ctrl+S, so the server
+    // must be able to hand the page to the browser as JSON.
+    #[test]
+    fn the_editor_page_travels_to_the_browser() {
+        let page = crate::Page::NoteEditor(Box::new(NoteEditor {
+            id: "n1".into(),
+            body: "</script><b>etcd</b>".into(),
+            revision: 2,
+            ..NoteEditor::default()
+        }));
+        let json = serde_json::to_string(&page).expect("the editor page is serializable");
+        let back: crate::Page = serde_json::from_str(&json).expect("the browser reads it back");
+        assert!(
+            matches!(back, crate::Page::NoteEditor(editor) if editor.body == "</script><b>etcd</b>" && editor.revision == 2)
+        );
+    }
+
     #[test]
     fn index_lists_documents_with_filters_and_tags() {
         let index = NotebookIndex {

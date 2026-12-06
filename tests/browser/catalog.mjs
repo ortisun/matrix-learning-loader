@@ -335,6 +335,8 @@ async function verifyNotebook(context, base) {
     assert.equal(await page.locator('nav.app-nav a[aria-current="page"]').getAttribute("data-nav"), "notebook");
     assert(await page.locator('.notebook-item[data-kind="lesson-note"]').count() > 0, "lesson notes are listed");
     await page.getByRole("link", {name: "Nova nota"}).click();
+    await page.waitForURL(/\/notebook\/new$/);
+    await page.waitForLoadState("networkidle");
     await page.getByLabel("Título").fill("Control plane");
     await page.getByLabel("Tags").fill("#etcd Control-Plane");
     // The preview follows the text, and the toolbar inserts markup as a block.
