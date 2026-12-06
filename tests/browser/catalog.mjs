@@ -25,6 +25,10 @@ try {
     await page.goto(base + "/" + locale);
     await page.waitForLoadState("networkidle");
     assert.equal(await page.locator("html").getAttribute("lang"), locale);
+    // Light is the default theme whatever the system preference.
+    await page.emulateMedia({colorScheme: "dark"});
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(251, 250, 247)");
+    await page.emulateMedia({colorScheme: null});
     const button = page.getByRole("button");
     // The skip link comes first and takes keyboard users past the top bar.
     await page.keyboard.press("Tab");

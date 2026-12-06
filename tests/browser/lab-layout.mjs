@@ -14,8 +14,6 @@ export async function verifyLabLayout(page) {
         const brief = await page.locator(".lab-brief").boundingBox();
         const consolePanel = await page.getByRole("complementary").boundingBox();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(251, 250, 247)",
-          "the light theme is the default whatever the system preference");
         assert(width === 320 ? consolePanel.y >= brief.y + brief.height : consolePanel.x >= brief.x + brief.width);
         await page.getByRole("link", {name: "Português"}).focus();
         await page.keyboard.press("Tab");
