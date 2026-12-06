@@ -190,11 +190,13 @@ fn sources(locale: Locale, data: &Value) -> Vec<Source> {
     for drawing in list("drawings") {
         let id = text(&drawing, "id");
         let title = text(&drawing, "title");
-        let untitled = match (text(&drawing, "provider") == "drawio", locale) {
-            (true, Locale::English) => "Untitled diagram",
-            (true, Locale::Portuguese) => "Diagrama sem título",
-            (false, Locale::English) => "Untitled sketch",
-            (false, Locale::Portuguese) => "Esboço sem título",
+        let untitled = match (text(&drawing, "provider").as_str(), locale) {
+            ("drawio", Locale::English) => "Untitled diagram",
+            ("drawio", Locale::Portuguese) => "Diagrama sem título",
+            ("bpmn", Locale::English) => "Untitled process",
+            ("bpmn", Locale::Portuguese) => "Processo sem título",
+            (_, Locale::English) => "Untitled sketch",
+            (_, Locale::Portuguese) => "Esboço sem título",
         };
         found.push(Source {
             item: Item {

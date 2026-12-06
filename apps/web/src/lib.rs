@@ -930,8 +930,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             };
             let heading = match (drawing.is_some(), provider.as_str()) {
                 (false, "drawio") => "Draw.io",
+                (false, "bpmn") => locale.text("BPMN process","Processo BPMN"),
                 (false, _) => "Excalidraw",
                 (true, "drawio") => locale.text("Diagram · Draw.io","Diagrama · Draw.io"),
+                (true, "bpmn") => locale.text("Process · BPMN","Processo · BPMN"),
                 (true, _) => locale.text("Sketch · Excalidraw","Esboço · Excalidraw"),
             };
             let named = drawing.is_some().then(|| view! {

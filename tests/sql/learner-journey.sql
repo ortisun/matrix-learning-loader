@@ -47,4 +47,4 @@ SELECT encode(digest(jsonb_build_array(
 WHERE (SELECT count(*) FROM evidence)=1 AND (SELECT count(*) FROM mistake)=1
   AND (SELECT count(*) FROM note)=1 AND (SELECT count(*) FROM recall)=2
   AND (SELECT count(*) FROM plan)=1 AND (SELECT count(*) FROM preference)=1
-  AND (SELECT array_agg(provider ORDER BY provider) FROM diagrams WHERE revision=1)=ARRAY['drawio','excalidraw'];
+  AND (SELECT array_agg(provider ORDER BY provider) FROM diagrams WHERE revision=1)=ARRAY['bpmn','drawio','excalidraw'];

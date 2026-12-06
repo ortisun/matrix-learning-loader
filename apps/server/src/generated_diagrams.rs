@@ -129,6 +129,9 @@ impl Source {
         let format = match provider {
             Provider::Excalidraw => Format::Excalidraw,
             Provider::DrawIo => Format::DrawIo,
+            // An evidence map is not a process: the database accepts only
+            // Excalidraw and Draw.io for generated maps (migration 0061).
+            Provider::Bpmn => return Err(StatusCode::NOT_FOUND),
         };
         render(
             &EvidenceMap {

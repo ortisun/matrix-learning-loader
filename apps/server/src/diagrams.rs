@@ -19,6 +19,8 @@ const MAX_BYTES: usize = 4 * 1024 * 1024;
 pub(super) enum Provider {
     Excalidraw,
     DrawIo,
+    /// BPMN 2.0 process models (ADR 0031), edited with bpmn-js.
+    Bpmn,
 }
 
 impl Provider {
@@ -26,6 +28,7 @@ impl Provider {
         match value {
             "excalidraw" => Ok(Self::Excalidraw),
             "drawio" => Ok(Self::DrawIo),
+            "bpmn" => Ok(Self::Bpmn),
             _ => Err(StatusCode::NOT_FOUND),
         }
     }
@@ -37,12 +40,14 @@ impl Provider {
             Self::DrawIo => {
                 r#"<mxfile><diagram name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>"#
             }
+            Self::Bpmn => EMPTY_BPMN,
         }
     }
     pub(super) fn editor(self, headers: &HeaderMap, lang: &str) -> Result<String> {
         let key = match self {
             Self::Excalidraw => "EXCALIDRAW_ORIGIN",
             Self::DrawIo => "DRAWIO_ORIGIN",
+            Self::Bpmn => "BPMN_ORIGIN",
         };
         let mut url = Url::parse(&std::env::var(key).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?)
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -78,7 +83,7 @@ impl Provider {
                     ("lang", if lang == "pt-BR" { "pt-br" } else { "en" }),
                 ]);
             }
-            Self::Excalidraw => {
+            Self::Excalidraw | Self::Bpmn => {
                 url.query_pairs_mut().append_pair("lang", lang);
             }
         }
@@ -97,6 +102,7 @@ impl Provider {
                     && (doc["files"].is_null() || doc["files"].is_object())
             }),
             Self::DrawIo => valid_xml(raw),
+            Self::Bpmn => valid_bpmn(raw),
         }
     }
 }
@@ -166,6 +172,41 @@ fn valid_xml(raw: &str) -> bool {
         }
     }
     pages > 0
+}
+
+const BPMN_MODEL: &str = "http://www.omg.org/spec/BPMN/20100524/MODEL";
+
+/// A new process: one start event in an executable-neutral process, with its
+/// diagram interchange so every BPMN 2.0 tool can draw it.
+const EMPTY_BPMN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_1" isExecutable="false">
+    <bpmn:startEvent id="StartEvent_1"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
+        <dc:Bounds x="180" y="160" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
+"#;
+
+/// A BPMN 2.0 document: well-formed XML without a DTD whose root is the
+/// `definitions` element of the BPMN 2.0 model namespace, holding at least a
+/// process or a collaboration.
+fn valid_bpmn(raw: &str) -> bool {
+    let Some(doc) = xml(raw) else {
+        return false;
+    };
+    let root = doc.root_element();
+    root.tag_name().namespace() == Some(BPMN_MODEL)
+        && root.tag_name().name() == "definitions"
+        && root.children().any(|child| {
+            child.tag_name().namespace() == Some(BPMN_MODEL)
+                && matches!(child.tag_name().name(), "process" | "collaboration")
+        })
 }
 
 /// Shape libraries shown in the Draw.io sidebar: the general shapes, flow,
@@ -287,6 +328,7 @@ fn native(provider: Provider, file: &str, document: String) -> Response {
     let extension = match provider {
         Provider::Excalidraw => "excalidraw",
         Provider::DrawIo => "drawio",
+        Provider::Bpmn => "bpmn",
     };
     notebook::private(
         (
@@ -607,9 +649,28 @@ mod tests {
     use super::*;
     #[test]
     fn providers_accept_their_own_native_document() {
-        for provider in [Provider::Excalidraw, Provider::DrawIo] {
+        for provider in [Provider::Excalidraw, Provider::DrawIo, Provider::Bpmn] {
             assert!(provider.validate(provider.empty()));
         }
+        assert!(!Provider::Bpmn.validate(Provider::DrawIo.empty()));
+        assert!(!Provider::DrawIo.validate(Provider::Bpmn.empty()));
+        assert!(
+            !Provider::Bpmn.validate(
+                r#"<definitions xmlns="http://example.com/other"><process id="p"/></definitions>"#
+            ),
+            "another namespace is not BPMN"
+        );
+        assert!(
+            !Provider::Bpmn
+                .validate(r#"<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>"#),
+            "definitions without a process or collaboration"
+        );
+        assert!(Provider::Bpmn.validate(
+            r#"<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><collaboration id="c"/></definitions>"#
+        ));
+        assert!(!Provider::Bpmn.validate(
+            r#"<!DOCTYPE d [<!ENTITY x 'y'>]><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="&x;"/></definitions>"#
+        ));
         assert!(!Provider::DrawIo.validate(Provider::Excalidraw.empty()));
         assert!(!Provider::DrawIo.validate(
             "<!DOCTYPE a [<!ENTITY s 'expanded'>]><mxfile><diagram>&s;</diagram></mxfile>"
