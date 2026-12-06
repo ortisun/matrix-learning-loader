@@ -13,7 +13,7 @@ These rules apply throughout the repository.
 
 ## Learning content
 
-- When creating or extending learning content (lessons, questions, flashcards, labs, figures), follow the [content authoring skill](.claude/skills/content-authoring/SKILL.md): research the subject to specialist depth, use learning techniques and diagrams, and keep figures in the light theme.
+- When specifying a topic or creating or extending learning content, follow the [content authoring skill](.claude/skills/content-authoring/SKILL.md). It sets the standard for connecting foundations to professional tasks, teaching and checking their application, and producing lessons, practice and light-theme figures.
 
 ## Testing and review
 
