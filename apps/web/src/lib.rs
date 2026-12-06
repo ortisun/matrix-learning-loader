@@ -9,6 +9,8 @@ pub mod authoring;
 pub mod blueprint_studio;
 #[cfg(feature = "ssr")]
 pub mod catalog_admin;
+#[cfg(feature = "ssr")]
+pub mod connections_page;
 pub mod conversation_page;
 #[cfg(feature = "ssr")]
 pub mod editorial;
@@ -305,6 +307,9 @@ pub enum Page {
     PersonalGraph(Box<personal_graph::PersonalGraph>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
+    ConnectionsGraph(Box<connections_page::ConnectionsGraph>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
     Library(Box<library::LibraryView>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
@@ -564,6 +569,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             |note| format!("/knowledge-map/{}", note.id),
         ),
         #[cfg(feature = "ssr")]
+        Page::ConnectionsGraph(_) => "/notebook/graph".to_owned(),
+        #[cfg(feature = "ssr")]
         Page::LibraryGeneration(_) => "/library".to_owned(),
         #[cfg(feature = "ssr")]
         Page::AgentMemory(page) => page.suffix(),
@@ -723,6 +730,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::PersonalGraph(graph) => view! {
             <personal_graph::GraphScreen locale graph=*graph/>
+        }.into_any(),
+        #[cfg(feature = "ssr")]
+        Page::ConnectionsGraph(graph) => view! {
+            <connections_page::ConnectionsScreen locale graph=*graph/>
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::Library(library) => view! {

@@ -328,6 +328,194 @@ fn note() -> Page {
     }))
 }
 
+/// The connections graph from a small but realistic set of items, laid out
+/// by the same rules as the server.
+fn connections_graph(focus: Option<&str>, view: &str) -> Page {
+    use learning_domain::connections::{Graph, Item, Kind, item_id};
+    use learning_web::connections_page::{Entry, Request, present};
+    let lesson = |program: &str, id: &str, title: &str, text: &str| Item {
+        id: item_id(Kind::Lesson, &format!("{program}/{id}")),
+        kind: Kind::Lesson,
+        title: title.into(),
+        track: Some(program.into()),
+        parent: None,
+        text: text.into(),
+    };
+    let own =
+        |kind: Kind, n: u32, title: &str, track: Option<&str>, parent: Option<&str>, text: &str| {
+            Item {
+                id: item_id(kind, &format!("00000000-0000-4000-8000-{n:012}")),
+                kind,
+                title: title.into(),
+                track: track.map(str::to_owned),
+                parent: parent.map(str::to_owned),
+                text: text.into(),
+            }
+        };
+    let net = "NetworkPolicy isola o tráfego de entrada e saída dos Pods selecionados; ingress e egress são negados até que uma política libere a origem por podSelector ou namespaceSelector.";
+    let items = vec![
+        lesson("cka", "networkpolicy", "NetworkPolicy", net),
+        lesson(
+            "cka",
+            "services",
+            "Services",
+            "Um Service dá aos Pods um IP virtual estável e um nome DNS; o kube-proxy encaminha o tráfego para os Pods selecionados.",
+        ),
+        lesson(
+            "cka",
+            "ingress",
+            "Ingress",
+            "O Ingress roteia tráfego HTTP externo para Services pelo host e pelo caminho, com terminação TLS no controlador.",
+        ),
+        lesson(
+            "cka",
+            "coredns",
+            "CoreDNS",
+            "O CoreDNS resolve nomes de Services e Pods no cluster; falhas de DNS aparecem como timeouts nos Pods.",
+        ),
+        lesson(
+            "cka",
+            "rbac",
+            "RBAC",
+            "Roles e ClusterRoles concedem verbos sobre recursos; RoleBindings ligam permissões a usuários e ServiceAccounts pelo privilégio mínimo.",
+        ),
+        lesson(
+            "cka",
+            "etcd-backup",
+            "Backup do etcd",
+            "O etcdctl snapshot save grava o estado do cluster; o restore cria um novo data-dir com certificados da CA.",
+        ),
+        lesson(
+            "aws",
+            "security-groups",
+            "Security Groups",
+            "Security groups isolam instâncias: tráfego de entrada e saída é negado até que uma regra libere a origem por grupo ou bloco CIDR.",
+        ),
+        lesson(
+            "aws",
+            "iam",
+            "IAM",
+            "Políticas do IAM concedem ações sobre recursos a usuários e funções pelo privilégio mínimo; nada é permitido sem uma política.",
+        ),
+        lesson(
+            "aws",
+            "vpc",
+            "VPC e sub-redes",
+            "Uma VPC isola a rede com sub-redes, tabelas de rotas e gateways; o tráfego entre sub-redes segue as rotas.",
+        ),
+        lesson(
+            "concurso",
+            "revogacao",
+            "Revogação ou anulação",
+            "A revogação retira um ato válido por conveniência; a anulação retira um ato ilegal, com efeitos retroativos.",
+        ),
+        own(
+            Kind::Note,
+            1,
+            "Selecionou, isolou",
+            Some("cka"),
+            Some("l:cka/networkpolicy"),
+            "Isolamento é por Pod, não por namespace. Selecionou, isolou.",
+        ),
+        own(
+            Kind::Note,
+            2,
+            "Checklist pós-apply",
+            None,
+            None,
+            "Depois de aplicar uma NetworkPolicy, testar o DNS dos Services com um Pod temporário.",
+        ),
+        own(
+            Kind::Note,
+            3,
+            "Defesa em camadas",
+            None,
+            None,
+            "Menor privilégio no RBAC e no IAM; NetworkPolicy e Security Groups filtram tráfego em camadas diferentes.",
+        ),
+        own(
+            Kind::Highlight,
+            4,
+            "“união de tudo que as políticas liberam”",
+            Some("cka"),
+            Some("l:cka/networkpolicy"),
+            "união de tudo que as políticas que o selecionam liberam",
+        ),
+        own(
+            Kind::Highlight,
+            5,
+            "“restore cria um novo data-dir”",
+            Some("cka"),
+            Some("l:cka/etcd-backup"),
+            "restore cria um novo data-dir",
+        ),
+        own(
+            Kind::Question,
+            6,
+            "Simulado A · tarefa 7",
+            Some("cka"),
+            Some("l:cka/networkpolicy"),
+            "Libere só checkout para pagamentos na porta 8443.",
+        ),
+        own(
+            Kind::Question,
+            7,
+            "Ato discricionário pode ser revogado?",
+            Some("concurso"),
+            Some("l:concurso/revogacao"),
+            "Revogação de ato discricionário por conveniência.",
+        ),
+        own(
+            Kind::Drawing,
+            8,
+            "Topologia do namespace loja",
+            None,
+            None,
+            "",
+        ),
+    ];
+    let background = [false; 18];
+    let entries: Vec<Entry> = items
+        .iter()
+        .zip(background)
+        .map(|(item, background)| Entry {
+            open: format!("/pt-BR/open/{}", item.id),
+            cards: (item.kind == Kind::Lesson).then(|| "/pt-BR/lessons/e1/cards/new".to_owned()),
+            note_links: None,
+            background,
+        })
+        .collect();
+    let links = vec![(
+        "l:cka/services".to_owned(),
+        "n:00000000-0000-4000-8000-000000000002".to_owned(),
+    )];
+    let graph = Graph::build(items, &links);
+    let programs = [
+        ("cka", "Kubernetes CKA"),
+        ("aws", "AWS SAA"),
+        ("concurso", "Concurso"),
+    ]
+    .into_iter()
+    .map(|(id, name)| (id.to_owned(), name.to_owned()))
+    .collect();
+    let request = Request {
+        focus: focus.map(str::to_owned),
+        view: Some(view.to_owned()),
+        query: String::new(),
+        kinds: None,
+        bridges: false,
+    };
+    Page::ConnectionsGraph(Box::new(present(
+        Locale::Portuguese,
+        &graph,
+        &entries,
+        &programs,
+        &links,
+        request,
+        "fixture".into(),
+    )))
+}
+
 fn write(dir: &std::path::Path, name: &str, locale: Locale, page: Page) {
     let body = learning_web::render(locale, page);
     let html = format!(
@@ -356,4 +544,22 @@ fn main() {
     write(dir, "lesson-next", Locale::Portuguese, finished_lesson());
     write(dir, "notebook", Locale::Portuguese, notebook());
     write(dir, "note-editor", Locale::Portuguese, note());
+    write(
+        dir,
+        "graph",
+        Locale::Portuguese,
+        connections_graph(Some("l:cka/networkpolicy"), "all"),
+    );
+    write(
+        dir,
+        "graph-neighbors",
+        Locale::Portuguese,
+        connections_graph(Some("l:cka/networkpolicy"), "neighbors"),
+    );
+    write(
+        dir,
+        "graph-empty",
+        Locale::Portuguese,
+        connections_graph(None, "all"),
+    );
 }

@@ -137,6 +137,8 @@ GRANT SELECT ON memory.schedule TO web_test;
 GRANT SELECT, INSERT ON workspace.diagram_revision TO web_test;
 GRANT SELECT, INSERT, UPDATE(title) ON workspace.drawing TO web_test;
 GRANT SELECT, INSERT ON workspace.drawing_revision TO web_test;
+GRANT SELECT, INSERT, DELETE ON workspace.connection TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.connection_sources(text,text) TO web_test;
 GRANT SELECT ON workspace.note, workspace.note_revision, catalog.public_program TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.list_personal_notes(text,text,uuid,uuid,integer),
     workspace.read_personal_note_graph(text,uuid,uuid,integer),
@@ -587,6 +589,7 @@ db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < test
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/study-time.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/highlights.sql
 db -f - < tests/sql/notebook.sql
+db -v owner_token="$token" -f - < tests/sql/connections.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/curated-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/card-decks.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/learner-tracks.sql
