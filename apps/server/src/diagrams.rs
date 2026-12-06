@@ -71,6 +71,7 @@ impl Provider {
                     ("proto", "json"),
                     ("spin", "1"),
                     ("libraries", "1"),
+                    ("libs", DRAWIO_LIBRARIES),
                     ("noExitBtn", "1"),
                     ("saveAndExit", "0"),
                     ("offline", "1"),
@@ -166,6 +167,14 @@ fn valid_xml(raw: &str) -> bool {
     }
     pages > 0
 }
+
+/// Shape libraries shown in the Draw.io sidebar: the general shapes, flow,
+/// UML (sequence and state), entity relationship, BPMN 2.0, C4, Kubernetes,
+/// AWS, Azure, Google Cloud, networking, data flow and threat modelling. Draw.io
+/// ignores unknown keys, so each one was checked against the pinned image
+/// (BPMN is `bpmn2`, the 2025 network shapes `network2`). The learner can add
+/// others from "More shapes".
+const DRAWIO_LIBRARIES: &str = "general;basic;arrows2;flowchart;uml;er;bpmn2;c4;kubernetes;aws4;azure;gcp2;network2;dfd;threatModeling";
 
 /// Whose drawing a revision belongs to: a lesson's, or a notebook drawing.
 #[derive(Clone, Copy)]
@@ -605,5 +614,41 @@ mod tests {
         assert!(!Provider::DrawIo.validate(
             "<!DOCTYPE a [<!ENTITY s 'expanded'>]><mxfile><diagram>&s;</diagram></mxfile>"
         ));
+    }
+
+    #[test]
+    fn the_drawio_editor_opens_on_its_own_host_with_bpmn_shapes() {
+        // The only test that reads DRAWIO_ORIGIN.
+        unsafe { std::env::set_var("DRAWIO_ORIGIN", "http://127.0.0.1:3341") };
+        let mut headers = HeaderMap::new();
+        headers.insert(header::HOST, "localhost:3330".parse().unwrap());
+        let url = Url::parse(&Provider::DrawIo.editor(&headers, "pt-BR").unwrap()).unwrap();
+        let libs = url
+            .query_pairs()
+            .find(|(key, _)| key == "libs")
+            .map(|(_, value)| value.into_owned())
+            .unwrap();
+        for library in [
+            "bpmn2",
+            "uml",
+            "er",
+            "c4",
+            "kubernetes",
+            "aws4",
+            "azure",
+            "gcp2",
+        ] {
+            assert!(libs.split(';').any(|key| key == library), "{library}");
+        }
+        assert!(
+            url.query_pairs()
+                .any(|(key, value)| key == "lang" && value == "pt-br")
+        );
+        headers.insert(header::HOST, "127.0.0.1:3330".parse().unwrap());
+        assert_eq!(
+            Provider::DrawIo.editor(&headers, "en-US"),
+            Err(StatusCode::SERVICE_UNAVAILABLE),
+            "the editor never shares the platform's host"
+        );
     }
 }
