@@ -22,6 +22,7 @@ cleanup() {
     done
     docker rm -fv "$name-excalidraw" >/dev/null 2>&1 || true
     docker rm -fv "$name-drawio" >/dev/null 2>&1 || true
+    docker rm -fv "$name-bpmn" >/dev/null 2>&1 || true
     docker rm -fv "$name" >/dev/null 2>&1 || true
     rm -rf "$tmp"
 }
@@ -665,6 +666,10 @@ if [[ ${VERIFY_EDITORS:-0} == 1 ]]; then
     docker run -d --name "$name-drawio" -p 127.0.0.1::8080 jgraph/drawio@sha256:9911eb718f41ad68bd5f348f1c8ae4c54e032580d12b1c0a6bb65982f4e04576 >/dev/null
     port=$(docker port "$name-drawio" 8080/tcp | cut -d: -f2)
     export DRAWIO_ORIGIN="http://localhost:$port"
+    docker build -q -t matrix-learning-bpmn:18.33.1 integrations/bpmn >/dev/null
+    docker run -d --name "$name-bpmn" -e 'PLATFORM_ORIGIN=http://127.0.0.1:*' -p 127.0.0.1::8080 matrix-learning-bpmn:18.33.1 >/dev/null
+    port=$(docker port "$name-bpmn" 8080/tcp | cut -d: -f2)
+    export BPMN_ORIGIN="http://localhost:$port"
     for ((i=0; i<90; i++)); do curl -fs "$DRAWIO_ORIGIN/" >/dev/null && break; sleep 1; done
 fi
 if [[ ${VERIFY_RETRIEVAL_GRAPH:-0} == 1 ]]; then
@@ -1527,7 +1532,7 @@ endpoint="$base/en-US/lessons/$draft_id"
 check_status 401
 check_status 401 --cookie "__Host-matrix=$token"
 if [[ ${VERIFY_EDITORS:-0} == 1 ]]; then
-    [[ $(db -c "SELECT count(DISTINCT provider) FROM workspace.diagram_revision WHERE revision=1") == 2 ]]
+    [[ $(db -c "SELECT count(DISTINCT provider) FROM workspace.diagram_revision WHERE revision=1") == 3 ]]
 fi
 wc -c target/site/pkg/learning_web_bg.wasm
 if [[ ${VERIFY_LIVE_SOURCES:-0} == 1 ]]; then

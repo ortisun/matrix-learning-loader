@@ -200,7 +200,7 @@ pub struct NoteSummary {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DrawingSummary {
-    /// `excalidraw` or `drawio`.
+    /// `excalidraw`, `drawio` or `bpmn`.
     pub provider: String,
     pub revision: i32,
     /// UTC date of the latest save, `YYYY-MM-DD`.
@@ -412,10 +412,10 @@ fn count_label(
 }
 
 fn provider_name(provider: &str) -> &'static str {
-    if provider == "drawio" {
-        "Draw.io"
-    } else {
-        "Excalidraw"
+    match provider {
+        "drawio" => "Draw.io",
+        "bpmn" => "BPMN",
+        _ => "Excalidraw",
     }
 }
 
@@ -597,7 +597,7 @@ fn notes_view(
             }).collect_view()}
         </ul>
         <p class="notes-new">
-            {["excalidraw", "drawio"].into_iter().filter(|provider| !saved.iter().any(|item| item == provider)).map(|provider| view! {
+            {["excalidraw", "drawio", "bpmn"].into_iter().filter(|provider| !saved.iter().any(|item| item == provider)).map(|provider| view! {
                 <a class="notes-action" href=format!("{base}/diagrams/{provider}")>
                     {format!("+ {}", provider_name(provider))}
                 </a>

@@ -87,6 +87,12 @@ BEGIN
  ASSERT NOT EXISTS(SELECT FROM workspace.drawing_revision WHERE drawing_id=fixture);
  INSERT INTO workspace.drawing(drawing_id,provider) VALUES(mine,'drawio');
  INSERT INTO workspace.drawing_revision(drawing_id,revision,document) VALUES(mine,1,'<mxGraphModel/>');
+ INSERT INTO workspace.drawing(drawing_id,provider) VALUES(gen_random_uuid(),'bpmn');
+ BEGIN
+  INSERT INTO workspace.drawing(drawing_id,provider) VALUES(gen_random_uuid(),'visio');
+  RAISE EXCEPTION 'an unknown provider was accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
  ASSERT (SELECT author_id FROM workspace.drawing WHERE drawing_id=mine)=current_setting('test.drawing_other')::uuid,
   'a drawing belongs to the learner who saved it';
  PERFORM set_config('learning.tenant',current_setting('test.drawing_owner_tenant'),true);

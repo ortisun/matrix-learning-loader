@@ -4,7 +4,7 @@ export async function verifyEditors(page, lesson, reader) {
   page.setDefaultTimeout(12000);
   page.setDefaultNavigationTimeout(15000);
   const documents = [];
-  for (const provider of ["excalidraw", "drawio"]) {
+  for (const provider of ["excalidraw", "drawio", "bpmn"]) {
     const url = lesson + "/diagrams/" + provider;
     await page.goto(url);
     await page.waitForLoadState("networkidle");
@@ -28,6 +28,17 @@ export async function verifyEditors(page, lesson, reader) {
       await page.reload();
       const scene = JSON.parse(JSON.parse(await data.inputValue()));
       assert(scene.elements.some(element => element.type === "rectangle"));
+    } else if (provider === "bpmn") {
+      // Append a task to the start event from its context pad (ADR 0031).
+      await frame.locator('[data-element-id="StartEvent_1"]').click();
+      await frame.locator('.djs-context-pad [data-action="append.append-task"]').click();
+      await frame.locator('[data-element-id^="Activity_"]').first().waitFor();
+      await Promise.all([page.waitForNavigation(),page.locator("#serialize-diagram").click()]);
+      await page.reload();
+      const xml = JSON.parse(await data.inputValue());
+      assert.match(xml, /<bpmn:task id="Activity_/);
+      assert.match(xml, /<bpmn:sequenceFlow id="Flow_[^"]*" sourceRef="StartEvent_1"/);
+      await frame.locator('[data-element-id^="Activity_"]').first().waitFor();
     } else {
       await frame.getByTitle("Inserir página", {exact:true}).click();
       await frame.locator(".gePageTab").nth(1).waitFor();

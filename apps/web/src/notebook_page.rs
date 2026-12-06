@@ -6,7 +6,7 @@ use crate::Locale;
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
 
-pub const KINDS: [&str; 4] = ["note", "lesson-note", "excalidraw", "drawio"];
+pub const KINDS: [&str; 5] = ["note", "lesson-note", "excalidraw", "drawio", "bpmn"];
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct NotebookItem {
@@ -56,6 +56,7 @@ pub fn kind_label(locale: Locale, kind: &str) -> &'static str {
         "lesson-note" => locale.text("Lesson note", "Nota de aula"),
         "excalidraw" => locale.text("Sketch · Excalidraw", "Esboço · Excalidraw"),
         "drawio" => locale.text("Diagram · Draw.io", "Diagrama · Draw.io"),
+        "bpmn" => locale.text("Process · BPMN", "Processo · BPMN"),
         _ => locale.text("Note", "Nota"),
     }
 }
@@ -66,6 +67,7 @@ fn kind_plural(locale: Locale, kind: &str) -> &'static str {
         "lesson-note" => locale.text("Lesson notes", "Notas de aula"),
         "excalidraw" => locale.text("Sketches", "Esboços"),
         "drawio" => locale.text("Diagrams", "Diagramas"),
+        "bpmn" => locale.text("Processes", "Processos"),
         _ => locale.text("Notes", "Notas"),
     }
 }
@@ -75,6 +77,7 @@ fn untitled(locale: Locale, kind: &str) -> &'static str {
     match kind {
         "drawio" => locale.text("Untitled diagram", "Diagrama sem título"),
         "excalidraw" => locale.text("Untitled sketch", "Esboço sem título"),
+        "bpmn" => locale.text("Untitled process", "Processo sem título"),
         _ => locale.text("Untitled note", "Nota sem título"),
     }
 }
@@ -85,6 +88,7 @@ fn kind_badge(kind: &str) -> &'static str {
         "lesson-note" => "AU",
         "excalidraw" => "EX",
         "drawio" => "DR",
+        "bpmn" => "BP",
         _ => "MD",
     }
 }
@@ -207,6 +211,10 @@ pub fn NotebookScreen(locale: Locale, index: NotebookIndex) -> impl IntoView {
                         aria-label=locale.text("New diagram", "Novo diagrama")>
                         <span class="notebook-badge" data-kind="drawio" aria-hidden="true">"DR"</span>
                         {locale.text("Diagram", "Diagrama")}</a>
+                    <a class="button" href=format!("/{}/notebook/drawings/new/bpmn", locale.code())
+                        aria-label=locale.text("New BPMN process", "Novo processo BPMN")>
+                        <span class="notebook-badge" data-kind="bpmn" aria-hidden="true">"BP"</span>
+                        {locale.text("BPMN process", "Processo BPMN")}</a>
                 </nav>
                 <form class="notebook-search" method="get" action=format!("/{}/notebook", locale.code())>
                     {kind.clone().map(|kind| view! { <input type="hidden" name="kind" value=kind/> })}
@@ -541,6 +549,8 @@ mod tests {
         assert!(html.contains("<h1>Caderno</h1>"));
         assert!(html.contains("href=\"/pt-BR/notebook/drawings/new/excalidraw\""));
         assert!(html.contains("href=\"/pt-BR/notebook/drawings/new/drawio\""));
+        assert!(html.contains("href=\"/pt-BR/notebook/drawings/new/bpmn\""));
+        assert!(html.contains("aria-label=\"Novo processo BPMN\""));
         assert!(html.contains(
             "href=\"/pt-BR/notebook?kind=note&amp;q=etcd\" aria-current=\"page\" data-kind=\"note\">Notas"
         ));
