@@ -938,23 +938,53 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             };
             let named = drawing.is_some().then(|| view! {
                 <input type="hidden" name="provider" value=provider.clone()/>
-                <label for="drawing-title">{locale.text("Title","Título")}</label>
+                <label class="visually-hidden" for="drawing-title">{locale.text("Title","Título")}</label>
                 <input type="text" id="drawing-title" name="title" maxlength="160" value=title.clone()
                     placeholder=locale.text("Untitled drawing","Desenho sem título")/>
             });
+            let extension = match provider.as_str() {
+                "drawio" => ".drawio",
+                "bpmn" => ".bpmn",
+                _ => ".excalidraw",
+            };
+            // The workspace: a bar with the title, save, download and full
+            // screen, and the editor filling the rest of the window. The bridge
+            // script enables saving and full screen once the editor loads.
             view! {
-                <a href=back>{back_label}</a>
-                <h1>{heading}</h1>
-                {conflict.then(||view! {<p role="alert">{locale.text("Another revision was saved. Your drawing is open. Save again to make it the next revision.","Outra revisão foi salva. Seu desenho está aberto. Salve novamente para torná-lo a próxima revisão.")}</p>})}
-                <form id="diagram-form" method="post" action=action.clone()>
-                    <input type="hidden" name="csrf" value=csrf/>
-                    <input type="hidden" name="revision" value=revision/>
-                    {named}
-                    <textarea hidden name="document">{textarea_text(&serde_json::to_string(&document).expect("serializable document text"))}</textarea>
-                </form>
-                <button id="serialize-diagram" type="button" disabled>{locale.text("Save drawing","Salvar desenho")}</button>
-                {(revision>0).then(||view! {<a download href=format!("{action}/native")>{locale.text("Download saved document","Baixar documento salvo")}</a>})}
-                <iframe id="diagram-editor" referrerpolicy="origin" title=locale.text("Diagram editor","Editor de diagramas") sandbox="allow-scripts allow-same-origin allow-downloads" data-provider=provider data-editor=editor></iframe>
+                <div class="drawing-page">
+                    <header class="drawing-head">
+                        <a class="drawing-back" href=back>{back_label}</a>
+                        <h1>{heading}</h1>
+                    </header>
+                    {conflict.then(||view! {<p class="drawing-conflict" role="alert">{locale.text("Another revision was saved. Your drawing is open. Save again to make it the next revision.","Outra revisão foi salva. Seu desenho está aberto. Salve novamente para torná-lo a próxima revisão.")}</p>})}
+                    <section id="drawing-workspace" class="drawing-workspace" data-expanded="false"
+                        aria-label=locale.text("Drawing workspace","Área de desenho")>
+                        <div class="drawing-bar">
+                            <span class="drawing-kind" aria-hidden="true">{heading}</span>
+                            <form id="diagram-form" class="drawing-form" method="post" action=action.clone()>
+                                <input type="hidden" name="csrf" value=csrf/>
+                                <input type="hidden" name="revision" value=revision/>
+                                {named}
+                                <textarea hidden name="document">{textarea_text(&serde_json::to_string(&document).expect("serializable document text"))}</textarea>
+                            </form>
+                            <div class="drawing-actions">
+                                <button id="serialize-diagram" class="button primary" type="button" disabled>{locale.text("Save drawing","Salvar desenho")}</button>
+                                {(revision>0).then(||view! {
+                                    <a class="button drawing-download" download href=format!("{action}/native")
+                                        title=locale.text("Download saved document","Baixar documento salvo")>
+                                        {locale.text("Download","Baixar")}<small>{extension}</small></a>
+                                })}
+                                <button id="drawing-expand" class="button drawing-expand" type="button" hidden aria-pressed="false"
+                                    data-enter=locale.text("Full screen","Tela cheia") data-exit=locale.text("Exit full screen","Sair da tela cheia")
+                                    title=locale.text("Full screen (Esc exits)","Tela cheia (Esc para sair)")>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-enter" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="icon-exit" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+                                    <span>{locale.text("Full screen","Tela cheia")}</span>
+                                </button>
+                            </div>
+                        </div>
+                        <iframe id="diagram-editor" referrerpolicy="origin" title=locale.text("Diagram editor","Editor de diagramas") sandbox="allow-scripts allow-same-origin allow-downloads" data-provider=provider data-editor=editor></iframe>
+                    </section>
+                </div>
             }.into_any()
         }
         Page::Note {edition,note_id,title,revision,body,csrf,draft_key,conflict,history} => view! {
@@ -1038,7 +1068,14 @@ mod tests {
         let html = render(Locale::English, page);
         assert!(html.contains("action=\"/en-US/lessons/lesson/diagrams/drawio\""));
         assert!(html.contains("href=\"/en-US/lessons/lesson/diagrams/drawio/native\""));
+        assert!(html.contains("Download<small>.drawio</small>"));
         assert!(!html.contains("name=\"title\""));
+        // The workspace: the editor and its bar expand together; the full
+        // screen button waits for the bridge script.
+        assert!(html.contains("id=\"drawing-workspace\""));
+        assert!(html.contains("data-expanded=\"false\""));
+        assert!(html.contains("id=\"drawing-expand\""));
+        assert!(html.contains("hidden aria-pressed=\"false\" data-enter=\"Full screen\" data-exit=\"Exit full screen\""));
         assert!(html.contains(concat!(
             "&lt;mxGraphModel&gt;&amp;lt;diagram&amp;gt;&lt;/mxGraphModel&gt;",
             "&lt;/textarea&gt;&lt;fixture&gt;"
