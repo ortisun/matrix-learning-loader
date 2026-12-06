@@ -14,6 +14,7 @@ use learning_web::{
     assessment::{PracticeAttempt, PracticeList, PracticeOption},
     lesson_page::LessonQuestion,
 };
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use sqlx::{PgPool, Row, postgres::PgRow};
 use subtle::ConstantTimeEq;
@@ -384,7 +385,12 @@ pub(super) async fn answer_in_lesson(
     record_choice(&mut tx, &attempt, &form.choice_id).await?;
     tx.commit().await.map_err(db)?;
     Ok(notebook::private(
-        Redirect::to(&format!("/{code}/lessons/{edition}#lesson-questions")).into_response(),
+        // The lesson shows the answered question with its feedback.
+        Redirect::to(&format!(
+            "/{code}/lessons/{edition}?question={}#lesson-questions",
+            utf8_percent_encode(&form.item, NON_ALPHANUMERIC)
+        ))
+        .into_response(),
     ))
 }
 

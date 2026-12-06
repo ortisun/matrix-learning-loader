@@ -231,6 +231,9 @@ fn finished_lesson() -> Page {
                 request: "request-uuid".into(),
                 csrf: "launch".into(),
                 title: "Deny egress by default but keep DNS".into(),
+                cluster: true,
+                nodes: Some(2),
+                minutes: Some(30),
             }],
             ..Default::default()
         }),
