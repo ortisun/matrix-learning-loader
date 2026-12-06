@@ -461,7 +461,8 @@ async function verifyLessonQuestions(context, lessonUrl) {
     await question.getByLabel("Node").check();
     // The learner may have answered this item on the practice page already.
     await quiz.getByRole("button", {name: /^Answer( again)?$/}).click();
-    await page.waitForURL(/#lesson-questions$/);
+    // The page reopens on the answered question, named in the address.
+    await page.waitForURL(/\?question=[^#]+#lesson-questions$/);
     const result = quiz.getByRole("status");
     await result.waitFor();
     assert.match(await result.textContent(), /^(Correct\.|Not yet\.) /);
@@ -487,7 +488,7 @@ async function verifyCompletion(page, lessonUrl, locale) {
   if (english) {
     await page.getByRole("button", {name: "Mark as completed"}).click();
     await page.getByRole("heading", {name: "Lesson completed"}).waitFor();
-    assert.match(new URL(page.url()).hash, /#lesson-next/, "a finished lesson leads to its practice");
+    assert.match(new URL(page.url()).hash, /#lesson-pager/, "a finished lesson leads to the next one");
     assert.match(await section.textContent(), /Marked as completed on \d{4}-\d{2}-\d{2}\./);
     assert.equal(await page.locator('nav.lesson-outline li[data-state="current"] a[aria-current="page"]').count(), 1);
   } else {

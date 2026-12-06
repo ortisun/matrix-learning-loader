@@ -238,6 +238,9 @@ pub struct LessonContext {
     /// The laboratories of this lesson's topic, ready to launch from the page.
     #[serde(default)]
     pub topic_labs: Vec<TopicLab>,
+    /// The question the page opens on: the one just answered.
+    #[serde(default)]
+    pub quiz_focus: Option<String>,
 }
 
 /// One laboratory of the lesson's objective with the key of its launch form,
@@ -248,6 +251,14 @@ pub struct TopicLab {
     pub request: String,
     pub csrf: String,
     pub title: String,
+    /// A Kubernetes task on a kind cluster; otherwise a container terminal.
+    #[serde(default)]
+    pub cluster: bool,
+    #[serde(default)]
+    pub nodes: Option<i32>,
+    /// The time the environment stays open.
+    #[serde(default)]
+    pub minutes: Option<i32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -305,15 +316,88 @@ pub struct LessonQuestion {
     pub result: Option<learning_domain::assessment::SingleChoiceResult>,
 }
 
-fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
+/// Which question the check shows: the one just answered, else the first one
+/// not answered yet, else none (every question has an answer).
+fn quiz_current(quiz: &[LessonQuestion], focus: Option<&str>) -> Option<usize> {
+    focus
+        .and_then(|item| quiz.iter().position(|question| question.item == item))
+        .or_else(|| quiz.iter().position(|question| question.result.is_none()))
+}
+
+/// The check after the lesson text, numbered as its next section: one
+/// question at a time, with a strip that shows every answer and opens any
+/// question, the feedback after an answer and a link to the next question.
+fn quiz_view(
+    locale: Locale,
+    base: &str,
+    quiz: Vec<LessonQuestion>,
+    focus: Option<String>,
+    number: usize,
+    all_questions: i64,
+) -> AnyView {
     use learning_domain::assessment::SingleChoiceOutcome;
     let total = quiz.len();
-    let questions = quiz
-        .into_iter()
+    let correct_of = |question: &LessonQuestion| {
+        question
+            .result
+            .as_ref()
+            .map(|result| result.feedback.outcome == SingleChoiceOutcome::Correct)
+    };
+    let current = quiz_current(&quiz, focus.as_deref());
+    let link = |item: &str| format!("{base}?question={item}#lesson-questions");
+    let strip = quiz
+        .iter()
         .enumerate()
         .map(|(index, question)| {
-            let number = index + 1;
-            let legend = format!("{} {number} {} {total}", locale.text("Question", "Questão"), locale.text("of", "de"));
+            let (state, said) = match correct_of(question) {
+                Some(true) => ("right", locale.text("correct", "correta")),
+                Some(false) => ("wrong", locale.text("not yet", "ainda não")),
+                None => ("open", locale.text("not answered", "não respondida")),
+            };
+            let label = format!(
+                "{} {} · {said}",
+                locale.text("Question", "Questão"),
+                index + 1
+            );
+            view! {
+                <li data-result=state>
+                    <a href=link(&question.item) aria-label=label
+                        aria-current=(current == Some(index)).then_some("step")>{index + 1}</a>
+                </li>
+            }
+        })
+        .collect_view();
+    let answered = quiz
+        .iter()
+        .filter(|question| question.result.is_some())
+        .count();
+    let right = quiz
+        .iter()
+        .filter(|question| correct_of(question) == Some(true))
+        .count();
+    let tally = format!(
+        "{answered} {} {total} · {right} {}",
+        locale.text("of", "de"),
+        if right == 1 {
+            locale.text("correct", "correta")
+        } else {
+            locale.text("correct", "corretas")
+        }
+    );
+    let body = match current {
+        Some(index) => {
+            // The question after this one that still waits for an answer.
+            let next = (1..total)
+                .map(|step| (index + step) % total)
+                .find(|&other| quiz[other].result.is_none());
+            let question = quiz[index].clone();
+            let answered_now = question.result.is_some();
+            let number_in_quiz = index + 1;
+            let legend = format!(
+                "{} {number_in_quiz} {} {total}",
+                locale.text("Question", "Questão"),
+                locale.text("of", "de")
+            );
             let outcome = question.result.as_ref().map(|result| {
                 let correct = result.feedback.outcome == SingleChoiceOutcome::Correct;
                 view! {
@@ -324,17 +408,16 @@ fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
                 }
             });
             let selected = question.result.as_ref().map(|result| result.selected_option_id.clone());
-            let right = question.result.as_ref().map(|result| result.correct_option_id.clone());
-            let answered = question.result.is_some();
+            let right_option = question.result.as_ref().map(|result| result.correct_option_id.clone());
             let options = question
                 .prompt
                 .options
                 .iter()
                 .enumerate()
                 .map(|(position, option)| {
-                    let id = format!("q{number}-{position}");
+                    let id = format!("q{number_in_quiz}-{position}");
                     let letter = char::from(b'A' + (position % 26) as u8).to_string();
-                    let state = if right.as_deref() == Some(option.id.as_str()) {
+                    let state = if right_option.as_deref() == Some(option.id.as_str()) {
                         "right"
                     } else if selected.as_deref() == Some(option.id.as_str()) {
                         "wrong"
@@ -349,6 +432,18 @@ fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
                     }
                 })
                 .collect_view();
+            let onward = answered_now.then(|| match next {
+                Some(next) => view! {
+                    <a class="lesson-question-next" href=link(&quiz[next].item)>
+                        {format!("{} {} →", locale.text("Next question", "Próxima questão"), next + 1)}</a>
+                }
+                .into_any(),
+                None => view! {
+                    <a class="lesson-question-next" href=format!("{base}#lesson-questions")>
+                        {locale.text("See the result →", "Ver o resultado →")}</a>
+                }
+                .into_any(),
+            });
             view! {
                 <form class="lesson-question" method="post" action=format!("{base}/questions")>
                     <fieldset>
@@ -360,16 +455,40 @@ fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
                     <input type="hidden" name="request" value=question.request/>
                     <input type="hidden" name="csrf" value=question.csrf/>
                     {outcome}
-                    <button type="submit">{if answered { locale.text("Answer again", "Responder de novo") } else { locale.text("Answer", "Responder") }}</button>
+                    <div class="lesson-question-actions">
+                        <button type="submit">{if answered_now { locale.text("Answer again", "Responder de novo") } else { locale.text("Answer", "Responder") }}</button>
+                        {onward}
+                    </div>
                 </form>
             }
             .into_any()
-        })
-        .collect_view();
+        }
+        None => view! {
+            <div class="lesson-question lesson-quiz-done">
+                <p><strong>{locale.text("You answered every question.", "Você respondeu todas as questões.")}</strong>
+                    " "{format!("{right} {} {total} {}.", locale.text("of", "de"),
+                        if total == 1 { locale.text("correct", "correta") } else { locale.text("correct", "corretas") })}</p>
+                <a class="lesson-question-next" href=link(&quiz[0].item)>{locale.text("Review from question 1", "Rever desde a questão 1")}</a>
+            </div>
+        }
+        .into_any(),
+    };
+    let more = (all_questions > total as i64).then(|| view! {
+        <a class="lesson-quiz-more" href=format!("{base}/assessments")>
+            {format!("{} {all_questions} {} →", locale.text("All", "Todas as"), locale.text("questions on this topic", "questões do tema"))}</a>
+    });
     view! {
         <section class="lesson-questions" id="lesson-questions" aria-labelledby="lesson-questions-title">
-            <h2 id="lesson-questions-title">{locale.text("Check what you learned", "Verifique o que aprendeu")}</h2>
-            {questions}
+            <h2 id="lesson-questions-title">
+                <span class="lesson-section-number" aria-hidden="true">{format!("{number:02}")}</span>
+                {locale.text("Check what you learned", "Verifique o que aprendeu")}
+            </h2>
+            <div class="lesson-quiz-head">
+                <ol class="lesson-quiz-strip" aria-label=locale.text("Questions", "Questões")>{strip}</ol>
+                <span class="lesson-quiz-tally">{tally}</span>
+            </div>
+            {body}
+            {more}
         </section>
     }
     .into_any()
@@ -421,7 +540,7 @@ fn provider_name(provider: &str) -> &'static str {
 
 const ICON_FOCUS: &str = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
 const ICON_CHECK: &str = "M5 12.5 10 17 19 7";
-const ICON_LAB: &str = "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3";
+const ICON_TERMINAL: &str = "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM7 9.5l3 2.5-3 2.5M12.5 15H17";
 
 fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) -> AnyView {
     let (started, total) = outline.started();
@@ -664,6 +783,7 @@ pub fn LessonScreen(
         decks,
         deck_key,
         topic_labs,
+        quiz_focus,
     } = context;
     let place = outline.as_ref().and_then(Outline::place);
     let module = outline
@@ -805,55 +925,56 @@ pub fn LessonScreen(
         }
         .into_any()
     });
-    // Right after the lesson: questions on its topic, then the laboratory of
-    // the same topic, opened with one click.
-    let next_step = (questions > 0 || labs > 0).then(|| {
-        let question_option = (questions > 0).then(|| view! {
-            <a class="lesson-next-option" href=format!("{base}/assessments")>
-                <span class="lesson-next-kind">{locale.text("Questions", "Questões")}</span>
-                <b>{count_label(locale, questions, ("question on this lesson", "questão desta aula"),
-                    ("questions on this lesson", "questões desta aula"))}</b>
-                <small>{locale.text("Answer now, with the key and the explanation after each one.",
-                    "Responda agora, com gabarito e explicação depois de cada uma.")}</small>
-                <span class="lesson-next-action">{locale.text("Answer the questions", "Responder as questões")}</span>
-            </a>
-        });
-        let lab_options = if topic_labs.is_empty() {
-            (labs > 0).then(|| view! {
-                <a class="lesson-next-option" data-kind="lab" href=format!("{base}/labs")>
-                    <span class="lesson-next-kind">{locale.text("Lab on this topic", "Lab deste tema")}</span>
-                    <b>{count_label(locale, labs, ("laboratory", "laboratório"), ("laboratories", "laboratórios"))}</b>
-                    <span class="lesson-next-action">{locale.text("Open the labs", "Abrir os labs")}</span>
-                </a>
-            }.into_any())
-        } else {
-            Some(topic_labs.into_iter().map(|lab| view! {
-                <form class="lesson-next-option" data-kind="lab" method="post" action=format!("{base}/labs")>
+    // After the check, the laboratory of the same topic as in the design: what
+    // it opens, its size and time, and one click to start it.
+    let lab_banners = if topic_labs.is_empty() {
+        (labs > 0).then(|| view! {
+            <section class="lesson-lab" aria-label=locale.text("Laboratory", "Laboratório")>
+                <div>
+                    <p class="lesson-lab-eyebrow">{locale.text("Labs · automatic grading", "Labs · correção automática")}</p>
+                    <h2>{count_label(locale, labs, ("laboratory on this topic", "laboratório deste tema"),
+                        ("laboratories on this topic", "laboratórios deste tema"))}</h2>
+                </div>
+                <a class="lesson-lab-start" href=format!("{base}/labs")>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_TERMINAL></path></svg>
+                    {locale.text("Open the labs", "Abrir os labs")}</a>
+            </section>
+        }.into_any())
+    } else {
+        Some(topic_labs.into_iter().map(|lab| {
+            let eyebrow = if lab.cluster {
+                locale.text("Lab on a Kubernetes cluster · automatic grading", "Lab em cluster Kubernetes · correção automática")
+            } else {
+                locale.text("Lab in a container · automatic grading", "Lab em contêiner · correção automática")
+            };
+            let mut facts = vec![if lab.cluster { "kind".to_owned() } else { locale.text("Linux terminal", "Terminal Linux").to_owned() }];
+            if let Some(nodes) = lab.nodes.filter(|_| lab.cluster) {
+                facts.push(format!("{nodes} {}", if nodes == 1 { locale.text("node", "nó") } else { locale.text("nodes", "nós") }));
+            }
+            if let Some(minutes) = lab.minutes {
+                facts.push(format!("{} {minutes} min", locale.text("up to", "até")));
+            }
+            let name = format!("{}: {}", locale.text("Laboratory", "Laboratório"), lab.title);
+            view! {
+                <form class="lesson-lab" method="post" action=format!("{base}/labs") aria-label=name>
                     <input type="hidden" name="scenario" value=lab.scenario/>
                     <input type="hidden" name="request" value=lab.request/>
                     <input type="hidden" name="csrf" value=lab.csrf/>
-                    <span class="lesson-next-kind">{locale.text("Lab on this topic · automatic grading", "Lab deste tema · correção automática")}</span>
-                    <b>{lab.title}</b>
-                    <small>{locale.text("Opens an environment with only this lesson's case.",
-                        "Abre um ambiente só com o caso desta aula.")}</small>
-                    <button type="submit" class="lesson-next-action">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_LAB></path></svg>
-                        {locale.text("Open the environment", "Abrir o ambiente")}</button>
+                    <div>
+                        <p class="lesson-lab-eyebrow">{eyebrow}</p>
+                        <h2>{lab.title}</h2>
+                        <p>{facts.join(" · ")}</p>
+                    </div>
+                    <button type="submit" class="lesson-lab-start">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d=ICON_TERMINAL></path></svg>
+                        {locale.text("Start lab", "Iniciar lab")}</button>
                 </form>
-            }).collect_view().into_any())
-        };
-        view! {
-            <section class="lesson-next" id="lesson-next" aria-labelledby="lesson-next-title">
-                <p class="lesson-next-eyebrow">{locale.text("Next step", "Próximo passo")}</p>
-                <h2 id="lesson-next-title">{locale.text("Practise what you just studied", "Pratique agora o que estudou")}</h2>
-                <div class="lesson-next-options">{question_option}{lab_options}</div>
-            </section>
-        }
-        .into_any()
-    });
+            }
+        }).collect_view().into_any())
+    };
     let practice = view! {
         <section class="lesson-practice" aria-labelledby="lesson-practice-title">
-            <h2 id="lesson-practice-title">{locale.text("Practice this lesson", "Pratique esta aula")}</h2>
+            <h2 id="lesson-practice-title">{locale.text("Lesson tools", "Ferramentas da aula")}</h2>
             <ul>{practice.into_iter().map(|(href, label, glyph)| view! {
                 <li><a href=href><span aria-hidden="true">{glyph}</span>{label}</a></li>
             }).collect_view()}</ul>
@@ -904,7 +1025,25 @@ pub fn LessonScreen(
         }
         .into_any()
     });
-    let quiz = (!quiz.is_empty()).then(|| quiz_view(locale, &base, quiz));
+    let number = toc.len() + 1;
+    let quiz = if !quiz.is_empty() {
+        Some(quiz_view(
+            locale, &base, quiz, quiz_focus, number, questions,
+        ))
+    } else {
+        // The questions could not be read here: link to the practice page.
+        (questions > 0).then(|| view! {
+            <section class="lesson-questions" id="lesson-questions" aria-labelledby="lesson-questions-title">
+                <h2 id="lesson-questions-title">
+                    <span class="lesson-section-number" aria-hidden="true">{format!("{number:02}")}</span>
+                    {locale.text("Check what you learned", "Verifique o que aprendeu")}
+                </h2>
+                <a class="lesson-quiz-more" href=format!("{base}/assessments")>
+                    {format!("{} →", count_label(locale, questions, ("question on this lesson", "questão desta aula"),
+                        ("questions on this lesson", "questões desta aula")))}</a>
+            </section>
+        }.into_any())
+    };
     let decks = (!decks.is_empty()).then(|| decks_view(locale, &base, decks, deck_key));
     let lesson_base = format!("/{}/lessons", locale.code());
     let neighbour = |item: Option<(String, OutlineLesson)>, rel: &'static str| {
@@ -921,15 +1060,18 @@ pub fn LessonScreen(
             }
         })
     };
-    let pager = (previous.is_some() || next.is_some()).then(|| {
+    // Completing the lesson lands here, so the anchor exists without a pager.
+    let pager = if previous.is_some() || next.is_some() {
         view! {
-            <nav class="lesson-pager" aria-label=locale.text("Lessons", "Aulas")>
+            <nav class="lesson-pager" id="lesson-pager" aria-label=locale.text("Lessons", "Aulas")>
                 {neighbour(previous, "prev")}
                 {neighbour(next, "next")}
             </nav>
         }
         .into_any()
-    });
+    } else {
+        view! { <div id="lesson-pager"></div> }.into_any()
+    };
     let figures = place.map_or_else(String::new, |place| {
         format!("{}.{}.", place.module, place.lesson)
     });
@@ -965,13 +1107,18 @@ pub fn LessonScreen(
                     {hero}
                     {contents}
                     <div class="lesson-copy">{copy}</div>
-                    {reading}
-                    {quiz}
-                    {decks}
-                    {completion}
-                    {next_step.unwrap_or_else(|| view! { <div id="lesson-next"></div> }.into_any())}
-                    {practice}
-                    {pager}
+                    // After the text, in the order a learner works: check,
+                    // laboratory, review, completion, next lesson, then the
+                    // lesson's tools and further reading.
+                    <div class="lesson-after" id="lesson-next">
+                        {quiz}
+                        {lab_banners}
+                        {decks}
+                        {completion}
+                        {pager}
+                        {practice}
+                        {reading}
+                    </div>
                 </article>
             </div>
             {notes}
@@ -1056,7 +1203,7 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_lesson_opens_the_lab_of_its_topic() {
+    fn the_lesson_ends_with_the_lab_of_its_topic() {
         let context = LessonContext {
             labs: 1,
             questions: 4,
@@ -1065,6 +1212,9 @@ mod tests {
                 request: "request-1".into(),
                 csrf: "launch-seal".into(),
                 title: "Deny egress by default but keep DNS".into(),
+                cluster: true,
+                nodes: Some(2),
+                minutes: Some(30),
             }],
             ..Default::default()
         };
@@ -1075,17 +1225,16 @@ mod tests {
                 body="Texto.".into() sources=vec![]/>
         }
         .to_html();
-        assert!(
-            html.contains("Pratique agora o que estudou") && html.contains("4 questões desta aula")
-        );
+        assert!(html.contains("id=\"lesson-next\" class=\"lesson-after\""));
+        assert!(html.contains("Lab em cluster Kubernetes · correção automática"));
+        assert!(html.contains("<p>kind · 2 nós · até 30 min</p>"));
         assert!(html.contains("action=\"/pt-BR/lessons/edition-uuid/labs\""));
         assert!(
             html.contains("name=\"scenario\" value=\"scenario-1\"")
                 && html.contains("name=\"csrf\" value=\"launch-seal\"")
         );
         assert!(
-            html.contains("Deny egress by default but keep DNS")
-                && html.contains("Abrir o ambiente")
+            html.contains("Deny egress by default but keep DNS") && html.contains("Iniciar lab")
         );
         assert!(
             !html.contains("Abrir os labs"),
@@ -1132,6 +1281,7 @@ mod tests {
             ],
             deck_key: "deck-seal".into(),
             topic_labs: vec![],
+            quiz_focus: None,
         };
         let html = view! {
             <LessonScreen locale=Locale::English edition="edition-uuid".into()
@@ -1174,9 +1324,14 @@ mod tests {
         assert!(html.contains("href=\"/en-US/lessons/edition-uuid/labs\""));
         assert!(html.contains("Open the labs"));
         assert!(
-            html.contains("Practise what you just studied")
-                && html.contains("6 questions on this lesson")
+            html.contains("Check what you learned")
+                && html.contains("6 questions on this lesson →")
         );
+        assert!(
+            html.contains("Labs · automatic grading")
+                && html.contains("2 laboratories on this topic")
+        );
+        assert!(html.contains("id=\"lesson-pager\""));
         assert!(html.contains("href=\"/en-US/lessons/edition-uuid/assessments\""));
         // Study timer.
         assert!(html.contains("id=\"study-timer\""));
@@ -1251,9 +1406,40 @@ mod tests {
                 result: None,
             },
         ];
-        let html = quiz_view(Locale::Portuguese, "/pt-BR/lessons/e", quiz).to_html();
+        // Without a focus the check opens on the first question not answered.
+        let open = quiz_view(
+            Locale::Portuguese,
+            "/pt-BR/lessons/e",
+            quiz.clone(),
+            None,
+            3,
+            2,
+        )
+        .to_html();
+        assert!(open.contains("Questão 2 de 2"));
+        assert!(!open.contains("Questão 1 de 2"), "one question at a time");
+        assert!(open.contains(">03</span>"), "numbered as the next section");
+        assert!(open.contains("1 de 2 · 0 corretas"));
+        assert!(open.contains("href=\"/pt-BR/lessons/e?question=qa-1#lesson-questions\""));
+        assert!(
+            !open.contains("Todas as"),
+            "no more questions than the check holds"
+        );
+        // After an answer the page opens on it, with the feedback and the next.
+        let html = quiz_view(
+            Locale::Portuguese,
+            "/pt-BR/lessons/e",
+            quiz,
+            Some("qa-1".into()),
+            3,
+            9,
+        )
+        .to_html();
         assert!(html.contains("Verifique o que aprendeu"));
         assert!(html.contains("Questão 1 de 2"));
+        assert!(html.contains("Próxima questão 2 →"));
+        assert!(html.contains("href=\"/pt-BR/lessons/e/assessments\""));
+        assert!(html.contains("Todas as 9 questões do tema"));
         assert!(html.contains("action=\"/pt-BR/lessons/e/questions\""));
         assert!(html.contains("name=\"request\" value=\"req-1\""));
         assert!(html.contains("name=\"csrf\" value=\"q-seal\""));
@@ -1262,7 +1448,11 @@ mod tests {
         assert!(html.contains("data-state=\"right\""));
         assert!(html.contains("data-state=\"wrong\""));
         assert!(html.contains("Responder de novo"));
-        assert_eq!(html.matches(">Responder<").count(), 1);
+        assert!(
+            !html.contains(">Responder<"),
+            "only the answered question shows"
+        );
+        assert!(open.contains(">Responder<"));
     }
 
     #[test]

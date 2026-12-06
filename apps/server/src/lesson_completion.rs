@@ -70,12 +70,13 @@ async fn change(
         serde_json::from_str(&raw).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     match outcome.status.as_str() {
         "ok" => Ok(notebook::private(
-            // A finished lesson leads to its practice: questions and the
-            // laboratory of the same topic.
+            // The completion closes the lesson's practice (questions, the lab
+            // of its topic and the review), so a finished lesson leads to the
+            // next one.
             Redirect::to(&format!(
                 "/{code}/lessons/{edition}#{}",
                 if completed {
-                    "lesson-next"
+                    "lesson-pager"
                 } else {
                     "lesson-completion"
                 }

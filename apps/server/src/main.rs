@@ -54,7 +54,7 @@ mod visual_cards;
 mod visual_png;
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
@@ -140,9 +140,17 @@ async fn program(
     ))
 }
 
+/// `?question=` names the lesson question to show, set after an answer so the
+/// page opens on its feedback.
+#[derive(serde::Deserialize)]
+struct LessonQuery {
+    question: Option<String>,
+}
+
 async fn lesson(
     State(pool): State<PgPool>,
     Path((code, id)): Path<(String, String)>,
+    Query(query): Query<LessonQuery>,
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let locale = locale(&code)?;
@@ -154,10 +162,13 @@ async fn lesson(
         None => None,
     };
     let highlights = session_token(&headers).map(highlights::key);
-    let context = match session_token(&headers) {
+    let mut context = match session_token(&headers) {
         Some(token) => lesson_context::load(&pool, token, &id).await,
         None => Default::default(),
     };
+    context.quiz_focus = query
+        .question
+        .filter(|item| context.quiz.iter().any(|question| &question.item == item));
     Ok(render(
         locale,
         Page::Lesson {

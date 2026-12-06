@@ -58,18 +58,23 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
     .ok()?;
     // The labs of this lesson's objective, launched with the lab list's form.
     let canonical = editorial::canonical_id(edition).unwrap_or_else(|_| edition.to_owned());
-    let topic_labs: Vec<(String, String)> = sqlx::query_as(
-        "SELECT id::text,title FROM simulation.lesson_lab WHERE edition_id=$1::uuid ORDER BY title,id LIMIT 3",
-    )
-    .bind(edition)
-    .fetch_all(&mut *tx)
-    .await
-    .ok()?;
+    let topic_labs: Vec<LabRow> =
+        sqlx::query_as(
+            "SELECT id::text,title,format,nodes,ttl_seconds FROM simulation.lesson_lab
+          WHERE edition_id=$1::uuid ORDER BY title,id LIMIT 3",
+        )
+        .bind(edition)
+        .fetch_all(&mut *tx)
+        .await
+        .ok()?;
     let topic_labs = topic_labs
         .into_iter()
-        .map(|(scenario, title)| {
+        .map(|(scenario, title, format, nodes, ttl)| {
             let request = uuid::Uuid::new_v4().to_string();
             TopicLab {
+                cluster: format.as_deref() == Some("kubernetes-task/v1"),
+                nodes,
+                minutes: ttl.map(|seconds| seconds / 60),
                 csrf: notebook::form_key(
                     token,
                     &format!("launch/{canonical}/{scenario}/{request}"),
@@ -106,8 +111,12 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
         decks: Vec::new(),
         deck_key: String::new(),
         topic_labs,
+        quiz_focus: None,
     })
 }
+
+/// A laboratory of the lesson's topic: id, title, format, nodes, seconds.
+type LabRow = (String, String, Option<String>, Option<i32>, Option<i32>);
 
 pub(super) async fn load(pool: &PgPool, token: &str, edition: &str) -> LessonContext {
     let (mut outline, workspace, completed, pending, decks) = tokio::join!(
