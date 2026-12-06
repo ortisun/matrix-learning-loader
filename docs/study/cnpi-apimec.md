@@ -57,3 +57,5 @@ Quem já possui o certificado pode escolher entre exame de reciclagem e comprova
 | CR-P | Analista pleno em renovação | [Aulas e casos](../../content/programs/apimec/cnpi-cr-p/lessons) · [Simulados](../../content/programs/apimec/cnpi-cr-p/blueprints) |
 
 Se optar pelo relatório individual de educação continuada (RiPEC), a orientação específica da APIMEC prevê 160 créditos nos cinco anos anteriores ao vencimento, com pelo menos 80 nos dois últimos. Consulte a categoria e o limite de cada atividade antes de contabilizar um curso. As aulas de reciclagem incluem casos sobre os comprovantes e os prazos. [Regulamento e orientações vigentes do PEC](https://www.apimecbrasil.com.br/certificacao/pec-cnpi/)
+
+Para aplicar conciliação de caixa, posições e exposição a um pipeline auditável de dados financeiros, use o caso de portfólio da trilha AWS. [Caso de conciliação](pratica/aws-dados-financeiros/README.md)

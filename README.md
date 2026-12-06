@@ -8,6 +8,7 @@ A universal learning platform for studying, practicing, assessing and retaining 
 
 ## Study guides
 
+- [AWS · segurança, dados e machine learning, com prática em Kubernetes e finanças](docs/study/aws.md)
 - [CNPI da APIMEC Brasil · análise de investimentos](docs/study/cnpi-apimec.md)
 - [Golden Kubestronaut · Kubernetes, cloud native e Linux](docs/study/golden-kubestronaut.md)
 

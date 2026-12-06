@@ -198,6 +198,9 @@ seed_program content/programs/cncf/cnpe 'Certified Cloud Native Platform Enginee
 seed_program content/programs/linux-foundation/lfcs 'Linux Foundation Certified System Administrator (LFCS)'
 seed_program content/programs/cncf/ckne 'Certified Kubernetes Network Engineer (CKNE)'
 seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
+seed_program content/programs/aws/security-specialty 'AWS Certified Security – Specialty'
+seed_program content/programs/aws/data-engineer-associate 'AWS Certified Data Engineer – Associate'
+seed_program content/programs/aws/machine-learning-engineer-associate 'AWS Certified Machine Learning Engineer – Associate (MLA-C02)'
 seed_program content/programs/concursos/analista-ti 'Analista de TI (modelo Cebraspe)'
 # Essay prompts (ADR 0025), also for a database seeded before they existed.
 if ! seeded essays:v2; then
