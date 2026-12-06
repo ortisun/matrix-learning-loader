@@ -98,6 +98,8 @@ Plan the objective's complete practice set to the existing volume targets (at le
 
 Include a verified lab for each objective where hands-on work makes sense. Keep feedback or worked solutions accessible after the learner's attempt, in the location supported by the format.
 
+For practice based on past examinations, record the administering body, edition, paper or booklet type, question number, and separately marked subitem when applicable. Verify the item against the published paper and its final key or suggested solution. Use the exam edition's assumptions and exclude annulled items. For a guided historical question, link to the original page or archive in the stem and let the learner submit the original answer in Matrix. For an original transfer exercise, explain the decision in the new case and identify the source question in the feedback. Count historical questions, separately graded assertions, transfer exercises and placements across courses explicitly. Map each placement to a concrete curriculum objective.
+
 ## 6. Both languages
 
 Write pt-BR and en-US versions with the same depth, structure, figures and examples. Translate meaning, not words; keep commands, field names and code identical. Concursos follow the edital's language and the legal terms in force.

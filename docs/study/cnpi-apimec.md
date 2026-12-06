@@ -10,6 +10,25 @@ O ponto de partida é escolher que análise você quer aprender a produzir. Para
 
 A APIMEC disponibiliza os conteúdos programáticos e as bibliografias indicativas. Os cursos preparatórios deste acervo são de autoria do Matrix. Cada programa indica suas fontes para que você possa conferir uma regra ou aprofundar um cálculo na leitura correspondente. [Bibliografias por exame no manual da FGV](https://certpessoas.fgv.br/apimec/Arquivos/RegulamentoAgendamento.htm)
 
+## Prática com provas anteriores de outras bancas
+
+No Matrix em português, abra **Banco de questões**, escolha o programa e monte um caderno de 10, 20 ou 30 questões. Filtre pelo objetivo para concentrar a sessão em uma competência. Na lista de exames, cada programa também tem uma seleção **Treino com provas públicas**. O tempo dessa seleção é uma sugestão de estudo do Matrix. O programa oficial da APIMEC orienta a preparação para a certificação. [Manual da APIMEC/FGV](https://certpessoas.fgv.br/apimec/Arquivos/RegulamentoAgendamento.htm)
+
+| Programa | Atividades em pt-BR | O que praticar |
+| --- | ---: | --- |
+| [CB](../../content/programs/apimec/cnpi-cb/blueprints/provas-publicas-pt-BR.json) | 2.217 | Contas nacionais, juros, câmbio e política fiscal, além de questões sobre instituições, instrumentos e conduta. |
+| [CG1](../../content/programs/apimec/cnpi-cg1/blueprints/provas-publicas-pt-BR.json) | 1.125 | Custos, elasticidade, concorrência, leitura de balanços e fluxos de caixa. |
+| [CT1](../../content/programs/apimec/cnpi-ct1/blueprints/provas-publicas-pt-BR.json) | 22 | Médias móveis, padrões gráficos, ondas de Elliott e limites da interpretação dos sinais. |
+| [CR](../../content/programs/apimec/cnpi-cr/blueprints/provas-publicas-pt-BR.json) | 148 | Governança, conduta, revisão de controles e interpretação das informações dos emissores. |
+| [CR-T](../../content/programs/apimec/cnpi-cr-t/blueprints/provas-publicas-pt-BR.json) | 10 | Efeito das premissas e qualidade das evidências em análises técnicas. |
+| [CR-P](../../content/programs/apimec/cnpi-cr-p/blueprints/provas-publicas-pt-BR.json) | 50 | Leitura crítica de informações financeiras, ofertas e decisões de conduta. |
+
+**Como resolver uma questão de caderno.** Abra o link no enunciado antes de responder. Nos cadernos em PDF, ele indica a página da questão. Para a ANPEC, baixe o ZIP uma vez por edição e abra o arquivo e a questão indicados. Leia as premissas comuns e julgue apenas a afirmativa numerada no Matrix. Depois da tentativa, confira o gabarito da mesma edição. Ao revisar um item antigo de regulação ou contabilidade, anote a regra usada na época e confira sua vigência antes de aplicá-la a um caso atual. [Exemplo de afirmativa no Matrix](../../content/programs/apimec/cnpi-cb/questions/caderno-publico-anpec-2025-macro-q01-i0.pt-BR.json) · [Acervo oficial da ANPEC](https://exame.anpec.org.br/site/provas-anteriores)
+
+**De onde vêm os números.** Há **2.841 afirmativas com correção individual** extraídas de 654 questões numeradas de Macroeconomia, Microeconomia e Economia Brasileira em 24 edições da ANPEC. São 2.037 em CB e 804 em CG1. O ano identifica a edição. Há também **699 atividades de consulta** a questões de CFC, Enade e concursos públicos ligados ao mercado financeiro. Uma questão pertinente a duas certificações pode aparecer nas duas trilhas. Cada atividade identifica a prova, o número e o gabarito. [Provas do CFC](https://cfc.org.br/registro/exame-de-suficiencia/) · [Provas e gabaritos do Enade](https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enade/provas-e-gabaritos)
+
+**Análise técnica.** Os 32 exercícios de CT1 e CR-T apresentam casos novos em português, derivados de quatro questões do exame *Advanced Financial Management* do ICAI. Por exemplo, a questão 2(a) de maio de 2024 fundamenta exercícios sobre média móvel exponencial. Resolva o novo caso no Matrix e compare seu raciocínio com a solução sugerida do exame em inglês. [Exemplo no Matrix](../../content/programs/apimec/cnpi-ct1/questions/prova-publica-icai-may2024-ema-01.pt-BR.json) · [Provas do ICAI](https://www.icai.org/post/question-papers-final-course) · [Soluções sugeridas](https://www.icai.org/post/suggested-answer-final-course)
+
 ## Uma sessão de estudo
 
 1. No catálogo em português, procure **CNPI APIMEC** e abra o programa do seu exame. Escolha um objetivo e tente resolver o caso antes de ler a explicação.

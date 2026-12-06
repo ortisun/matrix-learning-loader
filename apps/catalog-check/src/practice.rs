@@ -240,6 +240,14 @@ mod tests {
                         "{}",
                         path.display()
                     );
+                    if draft.prompt.id.starts_with("caderno-publico-") {
+                        let paper_link = format!("]({})", draft.references[0]);
+                        assert!(
+                            draft.prompt.stem.contains(&paper_link),
+                            "guided question must link to its source paper before grading: {}",
+                            path.display()
+                        );
+                    }
                     if learning_domain::net_scoring::is_true_false(
                         draft.prompt.options.iter().map(|option| option.id.as_str()),
                     ) {
@@ -302,7 +310,14 @@ mod tests {
                             )
                         })
                         .collect();
-                    if lengths.len() < 3 {
+                    // Guided questions display the alternatives in the source paper.
+                    // The answer letters alone have no meaningful length distribution.
+                    let answer_letters = draft
+                        .prompt
+                        .options
+                        .iter()
+                        .all(|option| matches!(option.text.as_bytes(), [b'A'..=b'F']));
+                    if lengths.len() < 3 || answer_letters {
                         continue;
                     }
                     let key = lengths.iter().find(|(_, correct)| *correct).unwrap().0;
