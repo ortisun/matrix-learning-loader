@@ -59,8 +59,8 @@ Each objective has one **core lesson** for the competency and, where useful, **f
 
 ### Lesson structure
 
-1. A short hook: the real problem this solves.
-2. A `> [!OBJECTIVES]` list of 3–5 observable outcomes (shown in the lesson header).
+1. Open with the real problem and define the topic in language a first-time learner can follow.
+2. A `> [!OBJECTIVES]` list of 3–5 observable outcomes (shown in the lesson header). Follow it with a short roadmap from the first foundation to the decision the learner will practice.
 3. Foundations sections that build the mental model.
 4. Kubernetes sections with annotated YAML and commands.
 5. `## Hands-on walkthrough` with commands and expected output.
@@ -68,6 +68,7 @@ Each objective has one **core lesson** for the competency and, where useful, **f
 7. `## In production` with operational and career guidance.
 8. `## Exam notes` with what the CKA/CKAD/CKS task usually expects and time-saving commands.
 9. `## Check your understanding` with 3–5 open questions (answers belong in the flashcards).
+10. `## Summary` connects the foundations to the Kubernetes mechanism, the decision in the opening problem and how to verify its outcome.
 
 Every lesson has at least one figure and at least two inline links to official documentation.
 
@@ -95,7 +96,7 @@ The body is plain text with this markup. Nothing else is interpreted; HTML is sh
 
 ### Figures
 
-Figures are hand-authored SVG files in `assets/`, referenced by `asset:` name.
+Store original diagrams and reusable official SVG figures in `assets/` and reference them by `asset:` name. Follow the [content-authoring skill](../../.claude/skills/content-authoring/SKILL.md#4-draw-the-subject) for official figure selection, attribution and alternatives.
 
 - `viewBox` required; width 640–960 units; readable at 360 px wide.
 - No `<script>`, `<foreignObject>`, event attributes, external `href`/`xlink:href`, external fonts or embedded raster images. Internal `#id` references are allowed.
