@@ -102,6 +102,8 @@ export async function verifyNotebookDrawing(page, reader) {
   await frame.locator(".excalidraw canvas").first().waitFor();
   await page.locator("#serialize-diagram:not([disabled])").waitFor();
   await Promise.all([page.waitForNavigation(), page.locator("#serialize-diagram").click()]);
+  // The bridge script restores the mode once it runs and shows the button.
+  await page.locator("#drawing-expand:not([hidden])").waitFor();
   assert.equal(await page.locator("#drawing-workspace").getAttribute("data-expanded"), "true");
   await page.locator("#drawing-expand").click();
   assert.equal(await page.locator("#drawing-workspace").getAttribute("data-expanded"), "false");
