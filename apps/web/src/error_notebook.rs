@@ -279,7 +279,7 @@ pub fn MistakeDetailScreen(locale: Locale, detail: MistakeDetail) -> AnyView {
             {(!detail.feedback.is_empty()).then(|| view! {
                 <section class="mistake-feedback">
                     <h3>{locale.text("Feedback", "Feedback")}</h3>
-                    <p>{detail.feedback}</p>
+                    <p>{crate::lesson_text::rich_text(&detail.feedback)}</p>
                 </section>
             })}
         </> }

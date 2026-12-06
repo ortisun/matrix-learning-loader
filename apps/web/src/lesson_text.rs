@@ -661,6 +661,12 @@ fn parse_inline(text: &str, links: bool) -> Vec<Inline> {
     output
 }
 
+/// Text written with inline markup (code, bold, italic, links), as question
+/// stems, options, feedback and flashcards are.
+pub(crate) fn rich_text(text: &str) -> AnyView {
+    render_inline(inline(text))
+}
+
 pub(crate) fn render_inline(parts: Vec<Inline>) -> AnyView {
     parts
         .into_iter()

@@ -3,6 +3,7 @@
 //! The page stays server-rendered without the shared runtime, like the study
 //! plan, because visual cards reveal their answer only on an explicit request.
 
+use crate::lesson_text::rich_text;
 use crate::{Locale, Recall, visual_recall};
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -146,9 +147,9 @@ fn question_view(question: String) -> AnyView {
         .into_iter();
     let first = parts.next().unwrap_or_default();
     let rest = parts
-        .map(|part| view! { <span class="cloze-blank" aria-label="lacuna">"[ … ]"</span>{part} })
+        .map(|part| view! { <span class="cloze-blank" aria-label="lacuna">"[ … ]"</span>{rich_text(&part)} })
         .collect_view();
-    view! { {first}{rest} }.into_any()
+    view! { {rich_text(&first)}{rest} }.into_any()
 }
 
 fn card_view(locale: Locale, card: Recall, deck: Option<String>, elaboration: bool) -> AnyView {
@@ -198,7 +199,7 @@ fn card_view(locale: Locale, card: Recall, deck: Option<String>, elaboration: bo
             {typed}
             <details class="review-answer" open=checked.is_some()>
                 <summary>{locale.text("Reveal answer", "Revelar resposta")}</summary>
-                <p>{card.answer}</p>
+                <p>{rich_text(&card.answer)}</p>
                 {elaboration.then(|| view! {
                     <p class="review-elaboration">{locale.text(
                         "Elaborate: why is this true, and how does it connect to something you already know?",
@@ -471,8 +472,8 @@ mod tests {
     fn session_shows_counts_kind_source_and_intervals() {
         let card = Recall {
             id: "c1".into(),
-            question: "A Pod becomes _____ when selected.".into(),
-            answer: "isolated".into(),
+            question: "A Pod becomes _____ when a `NetworkPolicy` selects it.".into(),
+            answer: "isolated, and only **allowed** traffic reaches it".into(),
             sequence: 2,
             csrf: "seal".into(),
             mistake_entry: None,
@@ -511,6 +512,9 @@ mod tests {
         assert!(html.contains("href=\"/pt-BR/lessons/e1\">NetworkPolicy"));
         assert!(html.contains("class=\"cloze-blank\""));
         assert!(!html.contains("_____"));
+        assert!(html.contains("when a <code>NetworkPolicy</code> selects it"));
+        assert!(html.contains("isolated, and only <strong>allowed"));
+        assert!(!html.contains('`'), "card markup renders, it does not show");
         assert!(html.contains("aria-describedby=\"interval-3\">Bom</button>"));
         assert!(html.contains("id=\"interval-3\" class=\"review-interval\">5 dias"));
         assert!(html.contains("id=\"interval-4\" class=\"review-interval\">3 meses"));

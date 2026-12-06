@@ -319,7 +319,7 @@ fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
                 view! {
                     <div class="lesson-question-result" class:correct=correct role="status">
                         <strong>{if correct { locale.text("Correct.", "Correto.") } else { locale.text("Not yet.", "Ainda não.") }}</strong>
-                        " "{result.feedback.message.clone()}
+                        " "{crate::lesson_text::rich_text(&result.feedback.message)}
                     </div>
                 }
             });
@@ -344,7 +344,7 @@ fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
                     view! {
                         <li data-state=state>
                             <input type="radio" id=id.clone() name="choice_id" value=option.id.clone() required/>
-                            <label for=id><span aria-hidden="true">{letter}</span>{option.text.clone()}</label>
+                            <label for=id><span aria-hidden="true">{letter}</span>{crate::lesson_text::rich_text(&option.text)}</label>
                         </li>
                     }
                 })
@@ -352,7 +352,7 @@ fn quiz_view(locale: Locale, base: &str, quiz: Vec<LessonQuestion>) -> AnyView {
             view! {
                 <form class="lesson-question" method="post" action=format!("{base}/questions")>
                     <fieldset>
-                        <legend><span>{legend}</span>{question.prompt.stem.clone()}</legend>
+                        <legend><span>{legend}</span>{crate::lesson_text::rich_text(&question.prompt.stem)}</legend>
                         <ul>{options}</ul>
                     </fieldset>
                     <input type="hidden" name="item" value=question.item/>

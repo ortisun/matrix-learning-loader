@@ -97,13 +97,13 @@ pub fn Attempt(locale: Locale, practice: PracticeAttempt) -> impl IntoView {
             <form id=form_id method="post">
                 <input type="hidden" name="csrf" value=practice.csrf/>
                 <fieldset>
-                    <legend>{stem}</legend>
+                    <legend>{crate::lesson_text::rich_text(&stem)}</legend>
                     {options.into_iter().map(|option| {
                         let input_id = format!("choice-{prompt_id}-{}", option.id);
                         view! { <div>
                             <input id=input_id.clone() type="radio" name="choice_id"
                                 value=option.id required/>
-                            <label for=input_id>{option.text}</label>
+                            <label for=input_id>{crate::lesson_text::rich_text(&option.text)}</label>
                         </div> }
                     }).collect_view()}
                 </fieldset>
@@ -133,10 +133,10 @@ pub fn Attempt(locale: Locale, practice: PracticeAttempt) -> impl IntoView {
                     </div>
                     <div class="result-meta">
                         <span class="lab-state" data-state=state>{outcome}</span>
-                        <p>{result.feedback.message}</p>
+                        <p>{crate::lesson_text::rich_text(&result.feedback.message)}</p>
                     </div>
                 </div>
-                <h2>{stem}</h2>
+                <h2>{crate::lesson_text::rich_text(&stem)}</h2>
                 <ul>{options.into_iter().map(|option| {
                     let is_selected = option.id == selected;
                     let is_correct = option.id == correct;
@@ -147,7 +147,7 @@ pub fn Attempt(locale: Locale, practice: PracticeAttempt) -> impl IntoView {
                         (false, false) => None,
                     };
                     view! { <li>
-                        <span>{option.text}</span>
+                        <span>{crate::lesson_text::rich_text(&option.text)}</span>
                         {label.map(|text| view! { <strong>" — "{text}</strong> })}
                     </li> }
                 }).collect_view()}</ul>
