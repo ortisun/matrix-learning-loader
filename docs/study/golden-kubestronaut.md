@@ -24,6 +24,34 @@ No catálogo em português, abra o curso correspondente ao exame. Cada pacote ab
 | Engenharia de plataforma | [CNPE](../../content/programs/cncf/cnpe) | Projetar e operar APIs de plataforma, reconciliar entregas e usar observabilidade e segurança para validar a recuperação. |
 | Redes avançadas · transição de 2027 | [CKNE](../../content/programs/cncf/ckne) | Isolar falhas de DNS, CNI, serviços, políticas e tráfego de entrada. Demonstrar o reparo a partir do cliente. |
 
+## Prática com provas anteriores de outras bancas
+
+No **Banco de questões**, selecione o curso e o objetivo. Para uma sessão dirigida, abra **Treino com provas públicas** na lista de exames do programa. Leia a questão no caderno oficial pelo link do enunciado, responda no Matrix e confira o gabarito e o comentário. Estes cadernos vêm de concursos brasileiros de TI. Em CKA, CKAD e CKS, use a questão para formular uma hipótese e depois teste-a no laboratório prático.
+
+São **52 questões históricas distintas** com **125 colocações** nos programas abaixo. A mesma questão pode ensinar um fundamento necessário em mais de um curso. Uma questão sobre roteamento IP, por exemplo, permite prever a escolha do próximo salto antes de diagnosticar a rede de um cluster. A coluna conta apenas as atividades desta coleção em português.
+
+| Programa | Atividades | Seleção para estudar |
+| --- | ---: | --- |
+| LFCS | 23 | [Abrir seleção](../../content/programs/linux-foundation/lfcs/blueprints/provas-publicas-pt-BR.json) |
+| KCNA | 8 | [Abrir seleção](../../content/programs/cncf/kcna/blueprints/provas-publicas-pt-BR.json) |
+| KCSA | 4 | [Abrir seleção](../../content/programs/cncf/kcsa/blueprints/provas-publicas-pt-BR.json) |
+| CKA | 2 | [Abrir seleção](../../content/programs/cncf/cka/blueprints/provas-publicas-pt-BR.json) |
+| CKAD | 3 | [Abrir seleção](../../content/programs/cncf/ckad/blueprints/provas-publicas-pt-BR.json) |
+| CKS | 1 | [Abrir seleção](../../content/programs/cncf/cks/blueprints/provas-publicas-pt-BR.json) |
+| PCA | 2 | [Abrir seleção](../../content/programs/cncf/pca/blueprints/provas-publicas-pt-BR.json) |
+| OTCA | 3 | [Abrir seleção](../../content/programs/cncf/otca/blueprints/provas-publicas-pt-BR.json) |
+| CCA | 1 | [Abrir seleção](../../content/programs/cncf/cca/blueprints/provas-publicas-pt-BR.json) |
+| ICA | 1 | [Abrir seleção](../../content/programs/cncf/ica/blueprints/provas-publicas-pt-BR.json) |
+| KCA | 1 | [Abrir seleção](../../content/programs/cncf/kca/blueprints/provas-publicas-pt-BR.json) |
+| CGOA | 5 | [Abrir seleção](../../content/programs/cncf/cgoa/blueprints/provas-publicas-pt-BR.json) |
+| CAPA | 7 | [Abrir seleção](../../content/programs/cncf/capa/blueprints/provas-publicas-pt-BR.json) |
+| CBA | 12 | [Abrir seleção](../../content/programs/cncf/cba/blueprints/provas-publicas-pt-BR.json) |
+| CNPA | 18 | [Abrir seleção](../../content/programs/cncf/cnpa/blueprints/provas-publicas-pt-BR.json) |
+| CNPE | 32 | [Abrir seleção](../../content/programs/cncf/cnpe/blueprints/provas-publicas-pt-BR.json) |
+| CKNE | 2 | [Abrir seleção](../../content/programs/cncf/ckne/blueprints/provas-publicas-pt-BR.json) |
+
+Os rótulos de curso indicam onde aplicar o fundamento. O caderno e o feedback identificam a banca e o cargo da questão. O material autoral e os laboratórios de cada curso continuam disponíveis para as habilidades específicas do produto. [Exemplo de caderno da FGV, infraestrutura de TIC](https://conhecimento.fgv.br/sites/default/files/concursos/analista-judiciario-tecnologia-da-informacao-analista-de-infraestrutura-de-tic-ns-a10-anainfratic-tipo-1.pdf)
+
 ## Cursos da Linux Foundation para CKA, CKAD e CKS
 
 Use a coluna de estudo individual para acompanhar o tema no seu ritmo. Os cursos com instrutor oferecem outra forma de praticar o mesmo percurso. As aulas, casos e simulados do Matrix estão nos pacotes da tabela anterior.
