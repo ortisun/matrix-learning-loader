@@ -136,12 +136,7 @@ UPDATE catalog.program SET listed=true WHERE program_id=:'program';
 SQL
     mark "program:$program"
 }
-seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
-seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
-seed_program content/programs/cncf/ckad 'Certified Kubernetes Application Developer'
-seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
-seed_program content/programs/concursos/analista-ti 'Analista de TI (modelo Cebraspe)'
-# Lessons, questions and decks added after a program was first seeded. The
+# Lessons, questions, exams and decks added after a program was first seeded. The
 # imports are replay-safe, so seeded programs pick up new content (such as a
 # new lesson revision) on every start; only editions not yet approved are
 # approved.
@@ -165,20 +160,53 @@ SQL
         catalog --practice-dir "$package/questions"
         review --approve-practice-dir "$package/questions" "$rationale"
     fi
+    for blueprint in "$package"/blueprints/*.json; do
+        [[ -e $blueprint ]] || continue
+        catalog --blueprint "$blueprint"
+        db -v blueprint="$(jq -er '.id' "$blueprint")" <<'SQL'
+UPDATE examination.blueprint SET available=true WHERE id=:'blueprint'::uuid AND NOT available;
+SQL
+    done
     for deck in "$package"/flashcards/*.json; do
         [[ -e $deck ]] || continue
         catalog --deck "$deck"
         review --approve-deck "$deck" "$rationale"
     done
 done
+# Seed new programs after refreshing existing ones so a first start imports each package once.
+seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
+seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
+seed_program content/programs/cncf/ckad 'Certified Kubernetes Application Developer'
+seed_program content/programs/apimec/cnpi-cb 'CNPI APIMEC — CB · Conteúdo Brasileiro'
+seed_program content/programs/apimec/cnpi-cg1 'CNPI APIMEC — CG1 · Conteúdo Global 1'
+seed_program content/programs/apimec/cnpi-ct1 'CNPI APIMEC — CT1 · Conteúdo Técnico 1'
+seed_program content/programs/apimec/cnpi-cr 'CNPI APIMEC — CR · Reciclagem Fundamentalista'
+seed_program content/programs/apimec/cnpi-cr-t 'CNPI APIMEC — CR-T · Reciclagem Técnica'
+seed_program content/programs/apimec/cnpi-cr-p 'CNPI APIMEC — CR-P · Reciclagem Plena'
+seed_program content/programs/cncf/kcna 'Kubernetes and Cloud Native Associate (KCNA)'
+seed_program content/programs/cncf/kcsa 'Kubernetes and Cloud Native Security Associate (KCSA)'
+seed_program content/programs/cncf/pca 'Prometheus Certified Associate (PCA)'
+seed_program content/programs/cncf/otca 'OpenTelemetry Certified Associate (OTCA)'
+seed_program content/programs/cncf/cca 'Cilium Certified Associate (CCA)'
+seed_program content/programs/cncf/ica 'Istio Certified Associate (ICA)'
+seed_program content/programs/cncf/kca 'Kyverno Certified Associate (KCA)'
+seed_program content/programs/cncf/capa 'Certified Argo Project Associate (CAPA)'
+seed_program content/programs/cncf/cgoa 'GitOps Certified Associate (CGOA)'
+seed_program content/programs/cncf/cba 'Certified Backstage Associate (CBA)'
+seed_program content/programs/cncf/cnpa 'Certified Cloud Native Platform Engineering Associate (CNPA)'
+seed_program content/programs/cncf/cnpe 'Certified Cloud Native Platform Engineer (CNPE)'
+seed_program content/programs/linux-foundation/lfcs 'Linux Foundation Certified System Administrator (LFCS)'
+seed_program content/programs/cncf/ckne 'Certified Kubernetes Network Engineer (CKNE)'
+seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
+seed_program content/programs/concursos/analista-ti 'Analista de TI (modelo Cebraspe)'
 # Essay prompts (ADR 0025), also for a database seeded before they existed.
-if ! seeded essays:v1; then
+if ! seeded essays:v2; then
     for essay in content/programs/*/*/essays/*.json; do
         [[ -e $essay ]] || continue
         catalog --essay "$essay"
         review --approve-essay "$essay" "$rationale"
     done
-    mark essays:v1
+    mark essays:v2
 fi
 
 # Container laboratories with terminal access, plus a timed practical exam.

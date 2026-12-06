@@ -6,6 +6,11 @@ A universal learning platform for studying, practicing, assessing and retaining 
 
 `infrastructure/dev/up.sh` builds and starts the platform with persistent data, then prints the sign-in URL (<http://localhost:3330/dev/login>). [Local environment](infrastructure/dev/README.md)
 
+## Study guides
+
+- [CNPI da APIMEC Brasil · análise de investimentos](docs/study/cnpi-apimec.md)
+- [Golden Kubestronaut · Kubernetes, cloud native e Linux](docs/study/golden-kubestronaut.md)
+
 ## Start here
 
 - [Product requirements and release acceptance criteria](docs/MASTER_PROMPT.md)
