@@ -469,7 +469,7 @@ fn answer_form(locale: Locale, code: &str, page: &NotebookPage, item: &NotebookI
         view! {
             <div class="qb-judgment">
                 {item.options.iter().map(|option| view! {
-                    <button type="submit" name="choice" value=option.id.clone() class="qb-choice">{option.text.clone()}</button>
+                    <button type="submit" name="choice" value=option.id.clone() class="qb-choice">{crate::lesson_text::rich_text(&option.text)}</button>
                 }).collect_view()}
                 <button type="submit" name="blank" value="1" formnovalidate class="qb-blank">
                     {locale.text("Leave blank", "Deixar em branco")}
@@ -489,7 +489,7 @@ fn answer_form(locale: Locale, code: &str, page: &NotebookPage, item: &NotebookI
                             <label>
                                 <input type="radio" name="choice" value=option.id.clone() required/>
                                 <span class="qb-letter">{letter.to_string()}</span>
-                                <span class="qb-option-text">{option.text.clone()}</span>
+                                <span class="qb-option-text">{crate::lesson_text::rich_text(&option.text)}</span>
                             </label>
                             // No name: striking out is a reading aid and is never submitted.
                             <label class="qb-strike">
@@ -571,7 +571,7 @@ fn feedback(locale: Locale, item: &NotebookItem) -> AnyView {
             <h2>{title}</h2>
             <p class="qb-key">{format!("{} {key}", locale.text("Answer key:", "Gabarito:"))}</p>
             {yours.map(|text| view! { <p>{text}</p> })}
-            {item.feedback.clone().map(|text| view! { <p class="qb-explanation">{text}</p> })}
+            {item.feedback.clone().map(|text| view! { <p class="qb-explanation">{crate::lesson_text::rich_text(&text)}</p> })}
             {(!item.references.is_empty()).then(|| view! {
                 <ul class="qb-references">
                     {item.references.iter().map(|reference| view! {
@@ -634,7 +634,7 @@ pub fn notebook_screen(locale: Locale, page: NotebookPage) -> AnyView {
                     {page.board.clone().map(|board| view! { <span class="qb-board-chip">{board}</span> })}
                     <span>{meta}</span>
                 </p>
-                <p class="qb-stem">{item.stem.clone()}</p>
+                <p class="qb-stem">{crate::lesson_text::rich_text(&item.stem)}</p>
                 {if item.outcome.is_some() {
                     view! { {feedback(locale, &item)}{save_mistake(locale, &page, &item)} }.into_any()
                 } else {
@@ -679,7 +679,7 @@ mod tests {
             ordinal,
             topic: "Atos administrativos".into(),
             discipline: "Direito Administrativo".into(),
-            stem: format!("Assertiva {ordinal}"),
+            stem: format!("Assertiva {ordinal} sobre a `Lei 14.133`"),
             options: options(&[("certo", "Certo"), ("errado", "Errado")]),
             outcome,
             selected: outcome
@@ -754,6 +754,7 @@ mod tests {
         assert!(html.contains("data-state=\"right\"") && html.contains("data-state=\"wrong\""));
         assert!(html.contains("<p class=\"qb-net-value\">0</p>"));
         assert!(html.contains("Cada item errado anula um certo"));
+        assert!(html.contains("Assertiva 3 sobre a <code>Lei 14.133</code>"));
     }
 
     #[test]

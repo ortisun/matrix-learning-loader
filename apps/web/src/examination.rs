@@ -316,13 +316,13 @@ fn question_view(
     let selected = question.selected.clone();
     let choices = view! {
         <fieldset class="exam-choices" disabled=!active>
-            <legend>{question.stem}</legend>
+            <legend>{crate::lesson_text::rich_text(&question.stem)}</legend>
             {question.options.into_iter().map(|option| {
                 let input_id = format!("exam-choice-{}-{}", question.ordinal, option.id);
                 let checked = selected.as_deref() == Some(option.id.as_str());
                 view! { <div>
                     <input id=input_id.clone() type="radio" name="choice" value=option.id checked=checked/>
-                    <label for=input_id>{option.text}</label>
+                    <label for=input_id>{crate::lesson_text::rich_text(&option.text)}</label>
                 </div> }
             }).collect_view()}
             <div class="exam-clear-choice">
@@ -449,12 +449,12 @@ fn result_view(
                         <h3>{format!("{} {}", locale.text("Question", "Questão"), item.ordinal)}</h3>
                         <strong>{outcome}</strong>
                     </div>
-                    <p class="exam-result-stem">{item.stem}</p>
+                    <p class="exam-result-stem">{crate::lesson_text::rich_text(&item.stem)}</p>
                     <dl>
                         <div><dt>{locale.text("Your answer", "Sua resposta")}</dt><dd>{item.selected.unwrap_or_else(|| locale.text("No answer", "Sem resposta").to_owned())}</dd></div>
                         <div><dt>{locale.text("Correct answer", "Resposta correta")}</dt><dd>{item.correct}</dd></div>
                     </dl>
-                    {item.feedback.map(|feedback| view! { <p class="exam-feedback">{feedback}</p> })}
+                    {item.feedback.map(|feedback| view! { <p class="exam-feedback">{crate::lesson_text::rich_text(&feedback)}</p> })}
                     {capture_csrf.map(|csrf| view! {
                         <form class="mistake-capture" method="post" action=capture_action>
                             <input type="hidden" name="csrf" value=csrf/>
