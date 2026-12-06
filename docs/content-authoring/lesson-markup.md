@@ -116,6 +116,8 @@ Services and networking, 20
 
 Store figures as SVG files in the package's `assets/` directory, next to `lessons/`. Names use lowercase letters, digits, `-`, `_` and `.`, end in `.svg` and have at most 96 characters.
 
+Draw on a transparent background and assume light paper: the lesson page shows figures through `<img>`, where `currentColor` resolves to black, inside a frame that stays light in every theme. Never fill the canvas with a dark background or use white or very light text. Check a new figure on the learner page before submitting it.
+
 `catalog-check --lesson` reads every figure referenced by the body and validates it before storing it with the edition. A figure must be UTF-8 SVG with a `viewBox`, at most 256 KiB, and must not contain scripts, `foreignObject`, embedded documents or images, event attributes, external `href` values, external `url(...)` references, entities or `@import`. Bytes are stored once per SHA-256 in `content.asset` and attached by name in `content.lesson_asset`. A replay with identical bytes is accepted; different bytes under the same name conflict. An approved edition cannot gain figures, so its material stays fixed.
 
 `GET /lesson-assets/{edition}/{name}` serves a figure through `content.read_lesson_asset`. Any signed-in session can read figures of approved editions in listed programs; catalog managers and content reviewers can also read draft figures for previews. Responses use `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff`, a private one-hour cache and the SHA-256 as `ETag`.
