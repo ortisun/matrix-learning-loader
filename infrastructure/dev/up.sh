@@ -17,6 +17,8 @@ db_port=${MATRIX_DEV_DB_PORT:-55432}
 public_port=${MATRIX_DEV_PORT:-3330}
 app_port=3001
 gateway_port=3002
+excalidraw_port=${MATRIX_DEV_EXCALIDRAW_PORT:-3340}
+drawio_port=${MATRIX_DEV_DRAWIO_PORT:-3341}
 mkdir -p "$logs"
 
 if [[ ${1:-} == --reset ]]; then
@@ -26,7 +28,7 @@ if [[ ${1:-} == --reset ]]; then
     echo "Local database removed."
 fi
 
-for port in "$public_port" "$app_port" "$gateway_port"; do
+for port in "$public_port" "$app_port" "$gateway_port" "$excalidraw_port" "$drawio_port"; do
     if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
         echo "Port $port is already in use. Set MATRIX_DEV_PORT or stop the other process." >&2
         exit 1
@@ -279,10 +281,25 @@ SQL
     mark openai:conversation
 fi
 
+# Drawing editors (ADR 0028) on their own origin: 127.0.0.1 while the platform
+# is opened on localhost, so the server accepts them as a separate host.
+editors=(matrix-dev-excalidraw matrix-dev-drawio)
+docker rm -f "${editors[@]}" >/dev/null 2>&1 || true
+if ! docker image inspect matrix-learning-excalidraw:0.18.1 >/dev/null 2>&1; then
+    echo "Building the Excalidraw editor..."
+    (cd integrations/excalidraw && npm ci --silent && npm run --silent build) >/dev/null
+    docker build -q -t matrix-learning-excalidraw:0.18.1 integrations/excalidraw >/dev/null
+fi
+docker run -d --name matrix-dev-excalidraw -e PLATFORM_ORIGIN="http://localhost:$public_port" \
+    -p "127.0.0.1:$excalidraw_port:8080" matrix-learning-excalidraw:0.18.1 >/dev/null
+docker run -d --name matrix-dev-drawio -p "127.0.0.1:$drawio_port:8080" \
+    jgraph/drawio@sha256:9911eb718f41ad68bd5f348f1c8ae4c54e032580d12b1c0a6bb65982f4e04576 >/dev/null
+
 pids=()
 stop() {
     trap - INT TERM EXIT
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+    docker rm -f "${editors[@]}" >/dev/null 2>&1 || true
     wait 2>/dev/null || true
     echo "Stopped. Data is kept in the $volume volume."
 }
@@ -307,7 +324,8 @@ start gateway env -u DATABASE_URL LAB_TERMINAL_BROKER_SOCKET="$broker_socket" \
     target/debug/terminal-gateway
 server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_ADDR="127.0.0.1:$app_port"
     MATRIX_DEV_LOGIN=1 LAB_TERMINAL_TICKETS_ENABLED=true LAB_TERMINAL_BROWSER_ENABLED=true
-    LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false)
+    LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false
+    EXCALIDRAW_ORIGIN="http://127.0.0.1:$excalidraw_port" DRAWIO_ORIGIN="http://127.0.0.1:$drawio_port")
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter ESSAY_GRADING_MODEL=essay-grader
         SPEECH_TRANSCRIPTION_ENABLED=true CONVERSATION_MODEL=conversation-partner)
