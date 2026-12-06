@@ -138,8 +138,18 @@ pub fn exported_note(title: Option<&str>, body: &str) -> String {
     }
 }
 
-/// A file name for an exported note: lowercase words joined by hyphens.
-pub fn export_file_name(title: &str) -> String {
+/// A document title as the learner typed it: trimmed, at most 160 characters
+/// and without NUL. A blank title leaves the document untitled (`Some(None)`);
+/// `None` means it cannot be saved.
+pub fn parse_title(input: &str) -> Option<Option<String>> {
+    let title = input.trim();
+    (title.chars().count() <= 160 && !title.contains('\0'))
+        .then(|| (!title.is_empty()).then(|| title.to_owned()))
+}
+
+/// The stem of a downloaded document's file name: the title's lowercase
+/// ASCII words joined by hyphens, at most 60 characters, or `fallback`.
+pub fn file_stem(title: &str, fallback: &str) -> String {
     let slug = title
         .chars()
         .map(|character| {
@@ -164,14 +174,17 @@ pub fn export_file_name(title: &str) -> String {
         .collect::<Vec<_>>()
         .join("-");
     let slug: String = slug.chars().take(60).collect();
-    format!(
-        "{}.md",
-        if slug.is_empty() {
-            "note"
-        } else {
-            slug.trim_end_matches('-')
-        }
-    )
+    let slug = slug.trim_end_matches('-');
+    if slug.is_empty() {
+        fallback.to_owned()
+    } else {
+        slug.to_owned()
+    }
+}
+
+/// A file name for an exported note: lowercase words joined by hyphens.
+pub fn export_file_name(title: &str) -> String {
+    format!("{}.md", file_stem(title, "note"))
 }
 
 #[cfg(test)]
@@ -288,5 +301,22 @@ mod tests {
             "revisao-acao-control-plane.md"
         );
         assert_eq!(export_file_name("!!!"), "note.md");
+        assert_eq!(
+            file_stem("Fluxo · checkout → pagamentos", "drawing"),
+            "fluxo-checkout-pagamentos"
+        );
+        assert_eq!(file_stem("", "drawing"), "drawing");
+    }
+
+    #[test]
+    fn titles_are_trimmed_bounded_and_optional() {
+        assert_eq!(
+            parse_title("  Control plane "),
+            Some(Some("Control plane".into()))
+        );
+        assert_eq!(parse_title("   "), Some(None));
+        assert_eq!(parse_title(&"x".repeat(160)), Some(Some("x".repeat(160))));
+        assert_eq!(parse_title(&"x".repeat(161)), None);
+        assert_eq!(parse_title("a\0b"), None);
     }
 }

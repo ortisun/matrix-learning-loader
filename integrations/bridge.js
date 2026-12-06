@@ -8,6 +8,14 @@ const command = value => frame.contentWindow.postMessage(JSON.stringify(value), 
 const button = document.querySelector("#serialize-diagram");
 let ready = false;
 let exportRequested = false;
+let serialized = false;
+// Only the editor's own document is saved: submitting any other way (Enter in
+// a notebook drawing's title) asks the editor for its document first.
+form.addEventListener("submit", event => {
+  if (serialized) return;
+  event.preventDefault();
+  if (!button.disabled) button.click();
+});
 window.addEventListener("message", event => {
   if (event.origin !== url.origin || event.source !== frame.contentWindow ||
       typeof event.data !== "string" || event.data.length > 12 * 1024 * 1024) return;
@@ -25,6 +33,7 @@ window.addEventListener("message", event => {
     if (typeof data !== "string" || !data.length) return;
     exportRequested = false;
     native.value = JSON.stringify(data);
+    serialized = true;
     form.requestSubmit();
   }
 });

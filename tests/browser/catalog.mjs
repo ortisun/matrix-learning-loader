@@ -208,7 +208,11 @@ try {
     first, reader.context(), page, base, lessonByLocale.get("pt-BR"),
   );
   await (await import("./study-calendar.mjs")).verifyStudyCalendar(first, reader.context(), page, base);
-  if (process.env.VERIFY_EDITORS === "1") await (await import("./editors.mjs")).verifyEditors(author,noteUrl.slice(0,-5),reader);
+  if (process.env.VERIFY_EDITORS === "1") {
+    const editors = await import("./editors.mjs");
+    await editors.verifyEditors(author,noteUrl.slice(0,-5),reader);
+    await editors.verifyNotebookDrawing(author,reader);
+  }
   await (await import("./retrieval-passages.mjs")).verifyRetrievalPassages(
     first, reader.context(), page, base, lessonByLocale.get("pt-BR"),
   );
