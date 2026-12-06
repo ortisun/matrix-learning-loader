@@ -58,15 +58,14 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
     .ok()?;
     // The labs of this lesson's objective, launched with the lab list's form.
     let canonical = editorial::canonical_id(edition).unwrap_or_else(|_| edition.to_owned());
-    let topic_labs: Vec<LabRow> =
-        sqlx::query_as(
-            "SELECT id::text,title,format,nodes,ttl_seconds FROM simulation.lesson_lab
+    let topic_labs: Vec<LabRow> = sqlx::query_as(
+        "SELECT id::text,title,format,nodes,ttl_seconds FROM simulation.lesson_lab
           WHERE edition_id=$1::uuid ORDER BY title,id LIMIT 3",
-        )
-        .bind(edition)
-        .fetch_all(&mut *tx)
-        .await
-        .ok()?;
+    )
+    .bind(edition)
+    .fetch_all(&mut *tx)
+    .await
+    .ok()?;
     let topic_labs = topic_labs
         .into_iter()
         .map(|(scenario, title, format, nodes, ttl)| {
