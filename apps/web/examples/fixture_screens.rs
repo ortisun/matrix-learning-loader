@@ -1,7 +1,7 @@
 //! Renders screens from fixture data to static HTML for visual review, for
 //! screens that need infrastructure to reach in a browser (a Kubernetes mock
 //! exam needs kind clusters). Serve the output folder over HTTP, with
-//! `/style.css` and `/ui-assets` copied in, and screenshot it.
+//! `/style.css` copied in, and screenshot it.
 //!
 //! cargo run -p learning-web --features ssr --example fixture_screens -- DIR
 

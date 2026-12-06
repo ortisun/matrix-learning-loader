@@ -621,7 +621,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
             }),
         )
-        .nest_service("/ui-assets", ServeDir::new("apps/web/assets"))
         .nest_service("/pkg", ServeDir::new("target/site/pkg"))
         .with_state(pool);
     let telemetry = http_telemetry::HttpTelemetry::from_environment()?;

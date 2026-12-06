@@ -279,4 +279,4 @@ The local `VERIFY_RETRIEVAL_GRAPH=1 infrastructure/web/verify.sh` drill loads th
 
 ## Fixture screens
 
-Some screens need infrastructure before a browser can reach them, such as a Kubernetes mock exam with its kind clusters. For visual review, `cargo run -p learning-web --features ssr --example fixture_screens -- DIR` renders them from fixture data to static HTML. Copy `apps/web/style.css` to `DIR/style.css` and `apps/web/assets` to `DIR/ui-assets`, serve `DIR` over loopback HTTP and open or screenshot the pages. The drills can also capture the screens they reach: set `TEST_SCREENS_DIR` when running `verify.sh`.
+Some screens need infrastructure before a browser can reach them, such as a Kubernetes mock exam with its kind clusters. For visual review, `cargo run -p learning-web --features ssr --example fixture_screens -- DIR` renders them from fixture data to static HTML. Copy `apps/web/style.css` to `DIR/style.css`, serve `DIR` over loopback HTTP and open or screenshot the pages. The drills can also capture the screens they reach: set `TEST_SCREENS_DIR` when running `verify.sh`.

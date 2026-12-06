@@ -1,9 +1,9 @@
-//! Application shell from the design canvas: a left navigation (expanded, or
-//! a compact icon rail on lesson pages) and a slim top bar with the language
-//! switch. Timed exams and lab attempts use a focus layout without navigation.
+//! Application shell from the design system: a top bar with the brand, the
+//! seven areas (Today, Map, Study, Practice, Notebook, Progress, Tutors), the
+//! language switch and "Start session", and under it the tabs of the current
+//! area. Timed exams and lab attempts use a focus layout without navigation.
 //!
-//! The navigation follows `<main>` in the document so keyboard users reach the
-//! page first; CSS grid places it on the left.
+//! A skip link precedes the bar so keyboard users reach the page first.
 
 use crate::{Locale, Page};
 use leptos::prelude::*;
@@ -11,13 +11,11 @@ use leptos::prelude::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Layout {
     Full,
-    Compact,
     Focus,
 }
 
 pub fn layout_of(page: &Page) -> Layout {
     match page {
-        Page::Lesson { .. } => Layout::Compact,
         Page::PracticalExam(_) | Page::LabAttempt(_) => Layout::Focus,
         #[cfg(feature = "ssr")]
         Page::ExamSession(_) | Page::ExamAccess { .. } => Layout::Focus,
@@ -25,25 +23,29 @@ pub fn layout_of(page: &Page) -> Layout {
     }
 }
 
-/// Navigation key of the page, used to mark the current item.
+/// Navigation key of the page: a tab of an area, or `home` and `lessons`,
+/// which select an area without a tab of their own.
 pub fn section_of(page: &Page) -> &'static str {
     match page {
-        Page::Catalog { .. } | Page::Program { .. } | Page::Lesson { .. } => "home",
+        Page::Catalog { .. } => "home",
+        Page::Program { .. } | Page::Lesson { .. } => "lessons",
         Page::LabList { .. }
         | Page::PracticeList(_)
         | Page::PracticeAttempt(_)
-        | Page::Note { .. } => "home",
-        Page::Diagram { .. } => "home",
+        | Page::Note { .. } => "lessons",
+        Page::Diagram { drawing, .. } if drawing.is_some() => "notebook",
+        Page::Diagram { .. } => "lessons",
         #[cfg(feature = "ssr")]
-        Page::CreateVisualCard { .. } => "home",
+        Page::CreateVisualCard { .. } => "lessons",
         #[cfg(feature = "ssr")]
         Page::ReviewQueue { .. } => "reviews",
         #[cfg(feature = "ssr")]
         Page::ReviewHistory(_) | Page::CreateCard { .. } => "reviews",
         #[cfg(feature = "ssr")]
         Page::Home(_) => "home",
+        Page::NoteEditor(_) => "notebook",
         #[cfg(feature = "ssr")]
-        Page::Notebook(_) | Page::NoteEditor(_) => "notebook",
+        Page::Notebook(_) => "notebook",
         #[cfg(feature = "ssr")]
         Page::Highlights(_) => "highlights",
         #[cfg(feature = "ssr")]
@@ -53,11 +55,13 @@ pub fn section_of(page: &Page) -> &'static str {
         | Page::LibraryGeneration(_)
         | Page::GeneratedDiagram(_)
         | Page::GeneratedFlashcard(_)
-        | Page::GeneratedLesson(_)
-        | Page::AgentMemory(_)
-        | Page::McpConnections(_) => "library",
+        | Page::GeneratedLesson(_) => "library",
         #[cfg(feature = "ssr")]
-        Page::PersonalGraph(_) => "map",
+        Page::AgentMemory(_) => "memory",
+        #[cfg(feature = "ssr")]
+        Page::McpConnections(_) => "connections",
+        #[cfg(feature = "ssr")]
+        Page::PersonalGraph(_) => "graph",
         #[cfg(feature = "ssr")]
         Page::ExamIndex(_) => "exams",
         #[cfg(feature = "ssr")]
@@ -82,173 +86,238 @@ pub fn section_of(page: &Page) -> &'static str {
     }
 }
 
-struct Item {
+struct Tab {
     key: &'static str,
     path: &'static str,
     english: &'static str,
     portuguese: &'static str,
-    /// Stroke icon paths in a 24×24 box.
-    icon: &'static str,
 }
 
-const STUDY: [Item; 11] = [
-    Item {
+const fn tab(
+    key: &'static str,
+    path: &'static str,
+    english: &'static str,
+    portuguese: &'static str,
+) -> Tab {
+    Tab {
+        key,
+        path,
+        english,
+        portuguese,
+    }
+}
+
+struct Area {
+    key: &'static str,
+    path: &'static str,
+    english: &'static str,
+    portuguese: &'static str,
+    tabs: &'static [Tab],
+    /// Sections that belong to the area without a tab of their own.
+    also: &'static [&'static str],
+}
+
+const AREAS: [Area; 7] = [
+    Area {
         key: "home",
         path: "",
-        english: "Home",
-        portuguese: "Painel",
-        icon: "M3 10.5 12 3l9 7.5M5 9.5V21h5v-6h4v6h5V9.5",
+        english: "Today",
+        portuguese: "Hoje",
+        tabs: &[],
+        also: &["home"],
     },
-    Item {
-        key: "tracks",
-        path: "/tracks",
-        english: "Tracks",
-        portuguese: "Trilhas",
-        icon: "M4 19c4 0 4-6 8-6s4 6 8 6M4 5h6M14 5h6M12 3v6",
-    },
-    Item {
-        key: "agents",
-        path: "/agents",
-        english: "AI agents",
-        portuguese: "Agentes de IA",
-        icon: "M8 8h8v8H8zM12 3v5M12 16v5M3 12h5M16 12h5",
-    },
-    Item {
-        key: "plan",
-        path: "/study-plan",
-        english: "Study plan",
-        portuguese: "Plano de estudos",
-        icon: "M4 5h16v15H4zM4 9h16M9 3v4M15 3v4M8 13h3M8 16h6",
-    },
-    Item {
-        key: "library",
-        path: "/library",
-        english: "Library",
-        portuguese: "Biblioteca",
-        icon: "M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 3 15.5-3.5 1z",
-    },
-    Item {
+    Area {
         key: "map",
-        path: "/knowledge-map",
-        english: "Knowledge map",
-        portuguese: "Mapa de conhecimento",
-        icon: "M6 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 6h8M7 8l4 8M17 8l-4 8",
+        path: "/tracks",
+        english: "Map",
+        portuguese: "Mapa",
+        tabs: &[tab("tracks", "/tracks", "My tracks", "Minhas trilhas")],
+        also: &[],
     },
-    Item {
-        key: "conversation",
-        path: "/conversation",
-        english: "Conversation partner",
-        portuguese: "Idiomas",
-        icon: "M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM19 9h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-3",
+    Area {
+        key: "study",
+        path: "/study-plan",
+        english: "Study",
+        portuguese: "Estudar",
+        tabs: &[
+            tab("plan", "/study-plan", "Study plan", "Plano de estudos"),
+            tab("library", "/library", "Library", "Biblioteca"),
+            tab("conversation", "/conversation", "Languages", "Idiomas"),
+            tab(
+                "speaking",
+                "/speaking",
+                "Speaking and diction",
+                "Oratória e dicção",
+            ),
+        ],
+        also: &["lessons"],
     },
-    Item {
-        key: "speaking",
-        path: "/speaking",
-        english: "Speaking and diction",
-        portuguese: "Oratória e dicção",
-        icon: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+    Area {
+        key: "practice",
+        path: "/exams",
+        english: "Practice",
+        portuguese: "Praticar",
+        tabs: &[
+            tab("exams", "/exams", "Mock exams", "Simulados"),
+            tab(
+                "questions",
+                "/questions",
+                "Question bank",
+                "Banco de questões",
+            ),
+            tab("essays", "/essays", "Essay questions", "Discursivas"),
+            tab(
+                "mistakes",
+                "/mistakes",
+                "Error notebook",
+                "Caderno de erros",
+            ),
+        ],
+        also: &[],
     },
-    Item {
+    Area {
         key: "notebook",
         path: "/notebook",
         english: "Notebook",
         portuguese: "Caderno",
-        icon: "M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M10 8h6M10 12h6",
+        tabs: &[
+            tab("notebook", "/notebook", "Notebook", "Caderno"),
+            tab(
+                "graph",
+                "/knowledge-map",
+                "Connections graph",
+                "Grafo de conexões",
+            ),
+            tab(
+                "highlights",
+                "/highlights",
+                "Highlights and notes",
+                "Destaques e notas",
+            ),
+            tab("reviews", "/reviews", "Spaced review", "Revisão espaçada"),
+        ],
+        also: &[],
     },
-    Item {
-        key: "highlights",
-        path: "/highlights",
-        english: "Highlights and notes",
-        portuguese: "Destaques e notas",
-        icon: "M9 11 4 16v4h4l5-5M14 6l4 4M12 8l6-6 4 4-6 6z",
-    },
-    Item {
-        key: "reviews",
-        path: "/reviews",
-        english: "Spaced review",
-        portuguese: "Revisão espaçada",
-        icon: "M4 4h12v14H4zM8 8h12v14H8z",
-    },
-];
-
-const ASSESSMENT: [Item; 6] = [
-    Item {
-        key: "questions",
-        path: "/questions",
-        english: "Question bank",
-        portuguese: "Questões",
-        icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h3",
-    },
-    Item {
-        key: "exams",
-        path: "/exams",
-        english: "Mock exams",
-        portuguese: "Simulados e exames",
-        icon: "M9 4h6v3H9zM6 6H5v15h14V6h-1M9 12l2 2 4-4",
-    },
-    Item {
-        key: "essays",
-        path: "/essays",
-        english: "Essay questions",
-        portuguese: "Discursivas",
-        icon: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4M4 4h7",
-    },
-    Item {
-        key: "mistakes",
-        path: "/mistakes",
-        english: "Error notebook",
-        portuguese: "Caderno de erros",
-        icon: "M5 4h11l3 3v13H5zM9 10l6 6M15 10l-6 6",
-    },
-    Item {
-        key: "readiness",
-        path: "/readiness",
-        english: "Readiness",
-        portuguese: "Prontidão",
-        icon: "M12 21a9 9 0 1 1 9-9M12 12l5-5M12 7v1M7 12h1",
-    },
-    Item {
-        key: "stats",
+    Area {
+        key: "progress",
         path: "/dashboard",
-        english: "Statistics",
-        portuguese: "Estatísticas",
-        icon: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+        english: "Progress",
+        portuguese: "Progresso",
+        tabs: &[
+            tab("stats", "/dashboard", "Statistics", "Estatísticas"),
+            tab("readiness", "/readiness", "Readiness", "Prontidão"),
+        ],
+        also: &[],
+    },
+    Area {
+        key: "tutors",
+        path: "/agents",
+        english: "Tutors",
+        portuguese: "Tutores",
+        tabs: &[
+            tab("agents", "/agents", "AI agents", "Agentes de IA"),
+            tab("memory", "/library/memory", "Agent memory", "Memória"),
+            tab(
+                "connections",
+                "/connections/mcp",
+                "MCP connections",
+                "Conexões MCP",
+            ),
+        ],
+        also: &[],
     },
 ];
 
-fn group(locale: Locale, active: &'static str, items: &'static [Item]) -> impl IntoView + use<> {
-    items
+fn area_of(section: &str) -> Option<&'static Area> {
+    AREAS
         .iter()
-        .map(|item| {
-            let label = locale.text(item.english, item.portuguese);
-            let current = (item.key == active).then_some("page");
-            view! {
-                <li><a href=format!("/{}{}", locale.code(), item.path) aria-current=current
-                    title=label data-nav=item.key>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d=item.icon></path></svg>
-                    <span>{label}</span>
-                </a></li>
-            }
-        })
-        .collect_view()
+        .find(|area| area.also.contains(&section) || area.tabs.iter().any(|tab| tab.key == section))
 }
 
-/// The left navigation, rendered after `<main>`.
-pub fn navigation(locale: Locale, active: &'static str) -> impl IntoView {
+/// The brand mark: a 3×3 grid with three cells off.
+fn brand(locale: Locale) -> impl IntoView {
     view! {
-        <nav class="app-nav" aria-label=locale.text("Main", "Principal")>
-            <a class="app-brand" href=format!("/{}", locale.code())>
-                <span class="matrix-grid" aria-hidden="true">
-                    <i></i><i></i><i></i><i></i><i></i><i class="off"></i><i></i><i class="off"></i><i class="off"></i>
-                </span>
-                <span class="app-brand-text"><b>"MATRIX"</b><small>"Learning Loader"</small></span>
-            </a>
-            <p class="app-nav-group">{locale.text("Study", "Estudo")}</p>
-            <ul>{group(locale, active, &STUDY)}</ul>
-            <p class="app-nav-group">{locale.text("Assessment", "Avaliação")}</p>
-            <ul>{group(locale, active, &ASSESSMENT)}</ul>
+        <a class="app-brand" href=format!("/{}", locale.code())
+            aria-label=locale.text("Matrix Learning Loader, home", "Matrix Learning Loader, início")>
+            <span class="matrix-grid" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i class="off"></i><i></i><i class="off"></i><i class="off"></i>
+            </span>
+            <span class="app-brand-text"><b>"Matrix"</b>" "<span>"Learning Loader"</span></span>
+        </a>
+    }
+}
+
+fn languages(locale: Locale, path: &str) -> impl IntoView + use<> {
+    view! {
+        <nav class="app-language" aria-label=locale.text("Language", "Idioma")>
+            <a lang="en-US" href=format!("/en-US{path}") aria-current=(locale == Locale::English).then_some("page")>"English"</a>
+            <a lang="pt-BR" href=format!("/pt-BR{path}") aria-current=(locale == Locale::Portuguese).then_some("page")>"Português"</a>
         </nav>
     }
+}
+
+/// The top bar: brand, areas, language and "Start session", then the tabs of
+/// the current area. A focus layout keeps only the brand and the language.
+pub fn top_bar(
+    locale: Locale,
+    section: &'static str,
+    layout: Layout,
+    path: &str,
+) -> impl IntoView + use<> {
+    let code = locale.code();
+    let current = area_of(section);
+    let skip = view! { <a class="skip-link" href="#main">{locale.text("Skip to content", "Pular para o conteúdo")}</a> };
+    if layout == Layout::Focus {
+        return view! {
+            {skip}
+            <header class="app-top">
+                <div class="app-bar">{brand(locale)}<div class="app-tools">{languages(locale, path)}</div></div>
+            </header>
+        }
+        .into_any();
+    }
+    let areas = AREAS
+        .iter()
+        .map(|area| {
+            let active = current.is_some_and(|c| c.key == area.key);
+            view! {
+                <a href=format!("/{code}{}", area.path) data-nav=area.key
+                    aria-current=active.then_some("true")>{locale.text(area.english, area.portuguese)}</a>
+            }
+        })
+        .collect_view();
+    let tabs = current.filter(|area| !area.tabs.is_empty()).map(|area| {
+        let label = locale.text(area.english, area.portuguese);
+        let links = area
+            .tabs
+            .iter()
+            .map(|tab| {
+                view! {
+                    <a href=format!("/{code}{}", tab.path) data-nav=tab.key
+                        aria-current=(tab.key == section).then_some("page")>{locale.text(tab.english, tab.portuguese)}</a>
+                }
+            })
+            .collect_view();
+        view! { <nav class="app-subnav" aria-label=label><div>{links}</div></nav> }
+    });
+    view! {
+        {skip}
+        <header class="app-top">
+            <div class="app-bar">
+                {brand(locale)}
+                <nav class="app-nav" aria-label=locale.text("Main", "Navegação principal")>{areas}</nav>
+                <div class="app-tools">
+                    {languages(locale, path)}
+                    <a class="button primary app-session" href=format!("/{code}/study-plan")>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"></path></svg>
+                        <span>{locale.text("Start session", "Começar sessão")}</span>
+                    </a>
+                </div>
+            </div>
+            {tabs}
+        </header>
+    }
+    .into_any()
 }
 
 #[cfg(all(test, feature = "ssr"))]
@@ -256,19 +325,39 @@ mod tests {
     use super::*;
 
     #[test]
-    fn navigation_marks_the_current_section_in_both_languages() {
-        let html = navigation(Locale::Portuguese, "highlights").to_html();
-        assert!(html.contains("href=\"/pt-BR/highlights\" aria-current=\"page\""));
+    fn the_bar_marks_the_area_and_its_tab_in_both_languages() {
+        let html = top_bar(
+            Locale::Portuguese,
+            "highlights",
+            Layout::Full,
+            "/highlights",
+        )
+        .to_html();
+        assert!(
+            html.contains("data-nav=\"notebook\" aria-current=\"true\">Caderno</a>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("data-nav=\"highlights\" aria-current=\"page\">Destaques e notas</a>")
+        );
+        assert!(html.contains("href=\"/pt-BR/knowledge-map\" data-nav=\"graph\""));
         assert!(html.contains("Revisão espaçada"));
-        assert!(html.contains("Simulados e exames"));
-        assert_eq!(html.matches("aria-current").count(), 1);
-        let english = navigation(Locale::English, "").to_html();
-        assert!(english.contains("href=\"/en-US/dashboard\""));
-        assert!(!english.contains("aria-current"));
+        assert_eq!(html.matches("aria-current=\"true\"").count(), 1);
+        assert_eq!(
+            html.matches("aria-current=\"page\"").count(),
+            2,
+            "the tab and the language"
+        );
+        assert!(html.contains("href=\"/en-US/highlights\""));
+        let english = top_bar(Locale::English, "", Layout::Full, "").to_html();
+        assert!(english.contains("href=\"/en-US/dashboard\" data-nav=\"progress\""));
+        assert!(english.contains("Start session"));
+        assert!(!english.contains("app-subnav"));
+        assert!(!english.contains("aria-current=\"true\""));
     }
 
     #[test]
-    fn lessons_use_the_rail_and_exams_the_focus_layout() {
+    fn lessons_belong_to_study_and_exams_hide_the_navigation() {
         let catalog = Page::Catalog {
             programs: vec![],
             can_manage: false,
@@ -276,5 +365,49 @@ mod tests {
         };
         assert_eq!(layout_of(&catalog), Layout::Full);
         assert_eq!(section_of(&catalog), "home");
+        let lesson = top_bar(Locale::Portuguese, "lessons", Layout::Full, "").to_html();
+        assert!(lesson.contains("data-nav=\"study\" aria-current=\"true\">Estudar</a>"));
+        assert!(lesson.contains("Plano de estudos"));
+        assert!(!lesson.contains("aria-current=\"page\">Plano"));
+        let focus = top_bar(Locale::Portuguese, "", Layout::Focus, "").to_html();
+        assert!(!focus.contains("app-nav"));
+        assert!(!focus.contains("Começar sessão"));
+        assert!(focus.contains("skip-link"));
+    }
+
+    #[test]
+    fn every_section_belongs_to_one_area() {
+        for section in [
+            "home",
+            "lessons",
+            "plan",
+            "library",
+            "conversation",
+            "speaking",
+            "tracks",
+            "exams",
+            "questions",
+            "essays",
+            "mistakes",
+            "notebook",
+            "graph",
+            "highlights",
+            "reviews",
+            "stats",
+            "readiness",
+            "agents",
+            "memory",
+            "connections",
+        ] {
+            assert_eq!(
+                AREAS
+                    .iter()
+                    .filter(|area| area.also.contains(&section)
+                        || area.tabs.iter().any(|tab| tab.key == section))
+                    .count(),
+                1,
+                "{section}"
+            );
+        }
     }
 }
