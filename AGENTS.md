@@ -11,6 +11,10 @@ These rules apply throughout the repository.
 - Apply SOLID principles when designing contracts. Give each component a clear responsibility, keep interfaces focused on what their callers need, and honor the same behavior and error guarantees across implementations. Use composition and dependency inversion where a domain boundary or a required variation calls for them.
 - Prefer the smallest cohesive change that satisfies the use case and preserves existing contracts. When proposing a new domain, service, or storage boundary, document the problem, alternatives, and maintenance cost in an architecture decision record (ADR).
 
+## Learning content
+
+- When creating or extending learning content (lessons, questions, flashcards, labs, figures), follow the [content authoring skill](.claude/skills/content-authoring/SKILL.md): research the subject to specialist depth, use learning techniques and diagrams, and keep figures in the light theme.
+
 ## Testing and review
 
 - Choose the test based on the behavior that could fail. Use unit tests for domain rules, integration tests for database or provider contracts, and end-to-end tests for critical user journeys that span components.
