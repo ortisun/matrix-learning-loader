@@ -1098,7 +1098,16 @@ mod tests {
             drawing: Some("d1".into()),
         };
         let html = render(Locale::Portuguese, page);
-        assert!(html.contains("<a href=\"/pt-BR/notebook\">Caderno</a>"));
+        let back_link = html
+            .split("<a ")
+            .filter_map(|tag| tag.split_once("</a>"))
+            .any(|(anchor, _)| {
+                anchor.contains("href=\"/pt-BR/notebook\"") && anchor.ends_with(">Caderno")
+            });
+        assert!(
+            back_link,
+            "expected a Caderno link to the notebook in {html}"
+        );
         assert!(html.contains("<h1>Esboço · Excalidraw</h1>"));
         assert!(html.contains("action=\"/pt-BR/notebook/drawings/d1\""));
         assert!(html.contains("name=\"provider\" value=\"excalidraw\""));

@@ -1,0 +1,56 @@
+# Golden Kubestronaut
+
+Em 6 de dezembro de 2026, o título Golden Kubestronaut exige as 15 certificações CNCF da tabela e a LFCS. A CKNE já tem prova e material de preparação e passa a ser obrigatória em **15 de fevereiro de 2027**. A sequência abaixo é uma sugestão de estudo do Matrix. [Programa Golden Kubestronaut](https://www.cncf.io/training/kubestronaut/) · [FAQ da CNCF](https://www.cncf.io/training/kubestronaut/kubestronaut-faq/)
+
+No catálogo em português, abra o curso correspondente ao exame. Cada pacote abaixo reúne o mapa curricular, aulas, questões comentadas e um diagnóstico cronometrado. Nos exames de desempenho, pratique também a execução e a verificação do resultado. Um diagnóstico de múltipla escolha mede decisões que você ainda precisa conseguir executar. [Currículos da CNCF](https://github.com/cncf/curriculum) · [Programa LFCS](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/)
+
+| Ordem de estudo | Curso | O que você precisa conseguir fazer |
+| --- | --- | --- |
+| Base de sistemas | [LFCS](../../content/programs/linux-foundation/lfcs) | Administrar usuários, serviços, armazenamento e rede Linux. Recuperar um serviço e demonstrar que a correção sobrevive à reinicialização. |
+| Fundamentos cloud native | [KCNA](../../content/programs/cncf/kcna) | Seguir uma aplicação da imagem até o Pod pronto. Explicar o papel da orquestração, da arquitetura distribuída e da entrega. |
+| Fundamentos de segurança | [KCSA](../../content/programs/cncf/kcsa) | Modelar ameaças e localizar controles no cluster, no workload e na cadeia de entrega. Relacionar requisito de conformidade com evidência. |
+| Operação de clusters | [CKA](../../content/programs/cncf/cka) | Operar o ciclo de vida do cluster, agendar workloads, configurar volumes e serviços e diagnosticar falhas em nós e no control plane. |
+| Desenvolvimento | [CKAD](../../content/programs/cncf/ckad) | Construir e publicar uma aplicação, configurar sua identidade e seus recursos, investigar probes e demonstrar que o Service alcança o processo. |
+| Segurança de clusters | [CKS](../../content/programs/cncf/cks) | Aplicar privilégio mínimo, endurecer nós e workloads, avaliar a integridade das imagens e correlacionar eventos de auditoria. |
+| Métricas e alertas | [PCA](../../content/programs/cncf/pca) | Escolher o tipo da métrica, escrever consultas PromQL e testar se um alerta representa o sintoma percebido pelo usuário. |
+| Telemetria distribuída | [OTCA](../../content/programs/cncf/otca) | Seguir o contexto entre serviços, verificar instrumentação e diagnosticar onde um sinal se perde no Collector. |
+| Caminho dos pacotes | [CCA](../../content/programs/cncf/cca) | Explicar onde o Cilium aplica políticas, distinguir falha de encaminhamento de rejeição e usar fluxos do Hubble como evidência. |
+| Malha de serviços | [ICA](../../content/programs/cncf/ica) | Explicar quem controla e quem encaminha o tráfego no Istio. Relacionar roteamento, identidade, autorização e telemetria. |
+| Políticas declarativas | [KCA](../../content/programs/cncf/kca) | Escrever políticas do Kyverno, decidir quando auditar ou bloquear e interpretar relatórios e exceções. |
+| Entrega por reconciliação | [CGOA](../../content/programs/cncf/cgoa) | Explicar estado desejado, histórico de versões, reconciliação e deriva. Mostrar como recuperar uma mudança defeituosa. |
+| Automação de entrega | [CAPA](../../content/programs/cncf/capa) | Escolher entre Argo CD, Workflows, Rollouts e Events. Demonstrar a promoção ou a reversão de uma entrega. |
+| Portal de desenvolvimento | [CBA](../../content/programs/cncf/cba) | Catalogar componentes, responsáveis e dependências no Backstage. Relacionar plugins, configuração e templates ao fluxo do desenvolvedor. |
+| Plataforma como produto | [CNPA](../../content/programs/cncf/cnpa) | Converter uma necessidade de um time em capacidade de autosserviço. Definir um indicador que revele se o time consegue usá-la. |
+| Engenharia de plataforma | [CNPE](../../content/programs/cncf/cnpe) | Projetar e operar APIs de plataforma, reconciliar entregas e usar observabilidade e segurança para validar a recuperação. |
+| Redes avançadas · transição de 2027 | [CKNE](../../content/programs/cncf/ckne) | Isolar falhas de DNS, CNI, serviços, políticas e tráfego de entrada. Demonstrar o reparo a partir do cliente. |
+
+## Cursos da Linux Foundation para CKA, CKAD e CKS
+
+Use a coluna de estudo individual para acompanhar o tema no seu ritmo. Os cursos com instrutor oferecem outra forma de praticar o mesmo percurso. As aulas, casos e simulados do Matrix estão nos pacotes da tabela anterior.
+
+| Exame | Estudo individual | Curso com instrutor |
+| --- | --- | --- |
+| CKA | [Kubernetes Fundamentals · LFS258](https://training.linuxfoundation.org/training/kubernetes-fundamentals/) | [Kubernetes Administration · LFS458](https://training.linuxfoundation.org/training/kubernetes-administration/) |
+| CKAD | [Kubernetes for Developers · LFD259](https://training.linuxfoundation.org/training/kubernetes-for-developers/) | [Kubernetes for App Developers · LFD459](https://training.linuxfoundation.org/training/kubernetes-for-app-developers/) |
+| CKS | [Kubernetes Security Essentials · LFS260](https://training.linuxfoundation.org/training/kubernetes-security-essentials-lfs260/) | [Kubernetes Security Fundamentals · LFS460](https://training.linuxfoundation.org/training/kubernetes-security-fundamentals-lfs460/) |
+
+## Da aula à execução
+
+Em NetworkPolicy, por exemplo, desenhe o caminho entre o cliente e o servidor. Identifique a resolução DNS, a decisão de roteamento IP, o protocolo e a porta, a seleção dos endpoints e a aplicação das regras de ingresso e saída. Antes de alterar a política, preveja o que deve acontecer com um cliente permitido e com outro fora do seletor. Depois teste ambos e registre em que camada a observação divergiu da previsão. [Caso CKA de alcance e permissão](../../content/programs/cncf/cka/lessons/caso-networking-2.pt-BR.json) · [Caso CKAD de dependências de rede](../../content/programs/cncf/ckad/lessons/caso-networking-1.pt-BR.json)
+
+### Um diagnóstico que atravessa três cursos
+
+Um cliente resolve o nome de uma aplicação e recebe um endereço IP. A conexão TCP à porta 443 expira. **O que isso já permite concluir?** A resposta DNS confirma a resolução usada pelo cliente. Ainda falta verificar o destino que respondeu ao DNS, o encaminhamento IP entre os nós, a porta de destino e a política nos dois extremos. Um timeout isolado não identifica qual dessas etapas falhou.
+
+| Observação em um ambiente de estudo | Fundamento a aplicar | Próxima evidência |
+| --- | --- | --- |
+| O Service tem IP, mas nenhum backend pronto | Um endereço virtual e a seleção de destinos são etapas distintas | Compare seletor, etiquetas, prontidão dos Pods e EndpointSlices. Esse é um problema que o CKAD deve conseguir demonstrar. |
+| O backend funciona a partir de um nó, mas o mesmo cliente falha quando é reagendado em outro | A comunicação entre nós acrescenta roteamento, encapsulamento ou outros elementos do CNI | Confira rotas, interfaces e observações de fluxo para o mesmo par de endpoints. Esse diagnóstico conecta LFCS, CKA e CCA. |
+| O mesmo cliente e servidor se alcançam em uma porta permitida e falham em outra | Uma NetworkPolicy pode decidir por endereço ou identidade do par, protocolo e porta. DNS bem-sucedido não concede essa permissão | Compare seletores, ingresso e saída. Repita um caso permitido e um caso bloqueado. Esse exercício conecta CKAD, CKS e CKNE. |
+| O TCP conecta, o TLS conclui e o proxy responde HTTP 404 | Já existe comunicação até um servidor HTTP. Ainda é preciso identificar se o proxy ou a aplicação produziu a resposta | Compare host, caminho, regra selecionada e logs dos dois componentes. Esse passo liga o diagnóstico de rede ao roteamento de aplicação. |
+
+Guarde um desenho anotado e a menor observação que descarta cada hipótese. Na próxima tentativa, mude apenas uma condição e peça a um colega para prever qual linha da tabela muda. [NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/) · [Diagnóstico de Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)
+
+Para a preparação prática, faça uma primeira tentativa sem solução aberta. Registre o estado inicial, o que você alterou e uma observação que comprove o resultado. Repita o cenário mudando uma condição, por exemplo o namespace do cliente. Um colega deve conseguir revisar sua evidência e explicar se a correção ainda funciona. [Provas práticas CKA](../../content/programs/cncf/cka/exams) · [CKAD](../../content/programs/cncf/ckad/exams) · [CKS](../../content/programs/cncf/cks/exams) · [Roteiro prático LFCS](../../content/programs/linux-foundation/lfcs/lessons/performance-practice.pt-BR.json) · [Roteiro prático CKNE](../../content/programs/cncf/ckne/lessons/performance-practice.pt-BR.json) · [Caso com rubrica CNPE](../../content/programs/cncf/cnpe/essays/platform-recovery.pt-BR.json)
+
+O administrador do catálogo pode oferecer as provas compostas pelo fluxo de qualificação de cenários. Os três pacotes de importação fixam os manifestos e seus tempos. Depois da qualificação e da aprovação editorial, o administrador cria a oferta de prova prática para os alunos. [Procedimento de publicação](../architecture/kubernetes-tasks.md#publish-and-take-an-exam) · [Pacote CKA](../../content/programs/cncf/cka/practical-exams-package.json) · [Pacote CKAD](../../content/programs/cncf/ckad/practical-exams-package.json) · [Pacote CKS](../../content/programs/cncf/cks/practical-exams-package.json)
