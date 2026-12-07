@@ -1,0 +1,19 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "lesson": "daemonsets-safe-node-agents",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "DaemonSets para agentes de nó e atualizações controladas",
+  "body": "Um agente de logs precisa rodar em cada nó elegível, inclusive novos, sem derrubar a frota na atualização. DaemonSet expressa essa obrigação por nó e mostra evidência do rollout.\n\n> [!OBJECTIVES]\n> - Explicar elegibilidade, Pods do controlador e tolerations.\n> - Limitar placement por labels, affinity e taints.\n> - Fazer e diagnosticar rollout limitado.\n> - Distinguir desired, current, ready, available e misscheduled.\n\n## Estado desejado por nó\n\nO controlador encontra nós elegíveis e cria um Pod por nó; o scheduler ainda avalia recursos e restrições. Tolerations internas ajudam daemons em condições de nó, mas não tornam hostPath ou privilégio seguros.\n\n```flow\nReconcilie o agente\nDescobrir | Controlador observa nós e template.\nSelecionar | selector, affinity, taints e recursos definem elegibilidade.\nCriar | Um Pod é ligado a cada nó elegível.\nAtualizar | RollingUpdate substitui dentro dos limites.\nVerificar | Contagens e sinal local provam cobertura.\n```\n\n## Caso resolvido\n\n```bash\nkubectl -n ops get ds node-logger -o wide\nkubectl -n ops rollout status ds/node-logger --timeout=3m\nkubectl -n ops get pods -l app=node-logger -o wide\nkubectl -n ops describe ds node-logger\n```\n\n```console\nDESIRED 5 CURRENT 5 READY 4 UP-TO-DATE 5 AVAILABLE 4\nWarning FailedScheduling  Insufficient cpu\n```\n\nO template novo chegou, mas um Pod não está Ready. Aumentar maxUnavailable não corrige CPU nem logs ausentes. Confira Pod, allocatable, requests, readiness e saída do agente.\n\n## Condição alterada\n\nExija label `telemetry=enabled` em apenas três nós: desired vira três e os outros Pods saem. Se um nó ganha taint NoSchedule, Pods existentes não são necessariamente expulsos; NoExecute controla eviction.\n\n## Produção e prova\n\nOnDelete exige aprovação por Pod; RollingUpdate automatiza com limite. PriorityClass precisa evitar starvation. Host namespaces, privileged e hostPath ampliam impacto; dê acesso mínimo. Na prova, edite template e confirme um Pod por nó elegível.\n\n## Trilha de leitura\n\nScheduling é escopo CNCF. Complementos: *Kubernetes: Up & Running, 3rd Edition*, capítulo 11; *Kubernetes in Action, Second Edition*, capítulo 17; *Kubernetes Best Practices, 2nd Edition*, capítulo 8.\n\n## Verifique seu entendimento\n\n1. O que torna nó elegível?\n2. Como up-to-date pode ser cinco e ready quatro?\n3. Como NoSchedule e NoExecute diferem?\n4. Que evidência vai além de readiness?\n\n## Resumo\n\nDaemonSet converte elegibilidade em um Pod gerenciado por nó. Diagnostique seleção, scheduling, readiness e função separadamente; limite disrupção e acesso ao host.",
+  "sources": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+    "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+    "https://www.oreilly.com/library/view/kubernetes-up-and/9781098110192/",
+    "https://www.oreilly.com/library/view/kubernetes-best-practices/9781098142155/",
+    "https://livebook.manning.com/book/kubernetes-in-action-second-edition/"
+  ]
+}

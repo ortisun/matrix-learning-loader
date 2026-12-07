@@ -1,0 +1,20 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-3",
+  "lesson": "events-conditions-and-metrics-timeline",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Linha do tempo com eventos, condições e métricas",
+  "body": "Um Deployment está indisponível, mas o YAML atual não mostra por que falhou dez minutos atrás. Condições resumem, Events registram transições por pouco tempo e métricas quantificam. Correlacione identidade e tempo.\n\n> [!OBJECTIVES]\n> - Separar intenção, status, condição, Event, log e métrica.\n> - Construir linha do tempo reproduzível.\n> - Detectar status atrasado pelas gerações.\n> - Testar hipótese prevendo evidência alterada.\n\n## Formatos de evidência\n\n`spec` é intenção e `status` observação. Condição traz tipo, status, razão, mensagem e hora. Events são pistas agregadas e descartadas, não auditoria. Ligue tudo por UID, namespace/nome, nó, restart e timestamps.\n\n```flow\nMonte a linha do tempo\nAncorar | Registre uid, generation, observedGeneration e condições.\nOrdenar | Ordene Events e guarde razão, componente e contagem.\nCorrelacionar | Una nó, UID, contêiner e janela nos logs.\nQuantificar | Compare recursos e latência.\nTestar | Mude uma condição segura e preveja sinais.\n```\n\n## Caso resolvido\n\n```bash\nkubectl -n shop get deploy checkout -o jsonpath='{.metadata.generation}{\" \"}{.status.observedGeneration}{\"\\n\"}'\nkubectl -n shop get rs -o wide\nkubectl -n shop get events --sort-by=.metadata.creationTimestamp\nkubectl top pod -n shop\n```\n\n```console\n12 11\nProgressing=False ProgressDeadlineExceeded\nWarning FailedCreate ... exceeded quota: team-quota\n```\n\n12 versus 11 avisa que o status descreve intenção anterior. Confirme Events do ReplicaSet e `kubectl describe resourcequota`.\n\n## Condição alterada\n\nApós aumentar quota, preveja: FailedCreate cessa, observedGeneration alcança 12 e réplicas disponíveis sobem. Identifique o evento FailedCreate do ReplicaSet pertencente ao checkout e confira se o objeto com aquele nome ainda tem o mesmo UID. A criação dos novos Pods comprova que a quota deixou de impedir sua admissão. Se os erros persistirem, investigue as condições dos Pods e as dependências da aplicação. Pare de editar a camada corrigida.\n\n## Produção e prova\n\nExporte cedo: Events expiram e agregam. Use UTC. `watch` só mostra o futuro. `kubectl top` exige Metrics Server e não é histórico. Na prova, comece por get, describe e Events; reduza e verifique.\n\n## Trilha de leitura\n\nObservação é escopo CNCF. Complementos: *Kubernetes Best Practices, 2nd Edition*, capítulo 3; *Kubernetes in Action, Second Edition*, capítulo 4, seções 4.2.3 e 4.3; *Kubernetes: Up & Running, 3rd Edition*, capítulo 4.\n\n## Verifique seu entendimento\n\n1. O que 12 versus 11 alerta?\n2. Por que Events não são auditoria?\n3. Que IDs ligam Pod recriado aos logs?\n4. O que prova o reparo da quota?\n\n## Resumo\n\nCondições resumem, Events explicam, logs narram e métricas quantificam. Ancore em identidade e tempo, considere status atrasado e declare o que refutaria a hipótese.",
+  "sources": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+    "https://kubernetes.io/docs/concepts/overview/working-with-objects/kubernetes-objects/",
+    "https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/event-v1/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+    "https://www.oreilly.com/library/view/kubernetes-up-and/9781098110192/",
+    "https://www.oreilly.com/library/view/kubernetes-best-practices/9781098142155/",
+    "https://livebook.manning.com/book/kubernetes-in-action-second-edition/"
+  ]
+}

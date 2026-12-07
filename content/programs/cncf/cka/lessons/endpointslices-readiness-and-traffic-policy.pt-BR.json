@@ -1,0 +1,20 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-3",
+  "lesson": "endpointslices-readiness-and-traffic-policy",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "EndpointSlices, readiness e política de tráfego do Service",
+  "body": "Um Service tem ClusterIP, mas requisições falham só em um nó. O IP virtual não é a lista de backends. Rastreie selector, EndpointSlices, readiness, localidade e data plane.\n\n> [!OBJECTIVES]\n> - Derivar backends de selectors e EndpointSlices.\n> - Interpretar ready, serving e terminating.\n> - Explicar políticas Local internas e externas.\n> - Diagnosticar buraco por nó sem alterar a camada errada.\n\n## Contrato dos backends\n\nO controlador agrupa endereços/portas dos Pods selecionados. O data plane consome os slices. Readiness normalmente decide elegibilidade; `publishNotReadyAddresses` muda isso para workloads de descoberta.\n\n```flow\nRastreie a requisição\nSelecionar | Selector combina labels de Pod.\nPublicar | Slice guarda endereço, porta, nó, zona e condições.\nProgramar | kube-proxy ou data plane cria encaminhamento.\nAplicar política | Cluster/Local e distribuição limitam destinos.\nEntregar | Pacote chega à aplicação pronta e ouvindo.\n```\n\n## Caso resolvido\n\n```bash\nkubectl -n shop get svc checkout -o yaml\nkubectl -n shop get endpointslice -l kubernetes.io/service-name=checkout -o wide\nkubectl -n shop get pods -l app=checkout -o wide\n```\n\nO Service usa `internalTrafficPolicy: Local`, mas worker-3 não tem endpoint local ready. Tráfego originado ali é descartado por desenho. Use Cluster se salto entre nós for aceitável ou execute backend pronto em cada nó. Não edite slices gerenciados; corrija labels, readiness ou policy.\n\n## Condição alterada\n\nEndpoint terminating com serving=true e ready=false pode drenar tráfego existente, mas não é destino pronto comum. Com `publishNotReadyAddresses: true`, a publicação inclui estado inicial e clientes precisam tolerá-lo.\n\n## Produção e prova\n\nProve seleção por labels. Confirme targetPort e porta real. Compare de cada nó. Política Local preserva localidade/origem, mas exige capacidade local. Na prova, leia Service e slices antes de reiniciar rede.\n\n## Trilha de leitura\n\nServices são escopo CNCF. Complementos: *Kubernetes: Up & Running, 3rd Edition*, capítulo 7; *Kubernetes in Action, Second Edition*, capítulo 11, seções 11.3–11.6; *Kubernetes Best Practices, 2nd Edition*, capítulo 9.\n\n## Verifique seu entendimento\n\n1. Como há ClusterIP sem backend utilizável?\n2. O que Local exige?\n3. Por que não editar slices gerenciados?\n4. Como readiness muda descoberta?\n\n## Resumo\n\nService é intenção estável; EndpointSlices são o mapa atual. Diagnostique seleção, condições, localidade, forwarding e aplicação nessa ordem.",
+  "sources": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+    "https://kubernetes.io/docs/concepts/services-networking/service-traffic-policy/",
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://www.oreilly.com/library/view/kubernetes-up-and/9781098110192/",
+    "https://www.oreilly.com/library/view/kubernetes-best-practices/9781098142155/",
+    "https://livebook.manning.com/book/kubernetes-in-action-second-edition/"
+  ]
+}

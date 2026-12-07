@@ -1,0 +1,19 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "lesson": "kubeadm-certificate-renewal-and-rotation",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Inventário, renovação e reinício controlado de certificados kubeadm",
+  "body": "Um certificado do control plane expira na próxima semana. Renovar não é substituir todos: identifique assinatura, consumidor do arquivo, recarga e retorno de cada membro HA.\n\n> [!OBJECTIVES]\n> - Ler expiração e signer pelo kubeadm.\n> - Distinguir renovação, rotação de CA e kubeconfig.\n> - Planejar reinício de um membro por vez.\n> - Evitar arquivo novo com processo usando credencial antiga.\n\n## Ciclo de certificado\n\nIdentidade TLS reúne chave, leaf, cadeia, nomes, usos e validade. kubeadm renova materiais que gerencia; CA externa muda o fluxo. Renovar grava leaf novo, mas componentes estáticos podem exigir reinício.\n\n```flow\nRenove um membro HA\nInventariar | check-expiration registra prazo e gestão externa.\nProteger | confirme backup, quorum, relógio e outro endpoint.\nRenovar | renove apenas certificados gerenciados.\nRecarregar | reinicie o componente de modo controlado.\nVerificar | confira datas, readyz, logs e kubectl remoto.\nRepetir | avance só depois da saúde restaurada.\n```\n\n## Caso resolvido\n\n```bash\nsudo kubeadm certs check-expiration\nsudo kubeadm certs renew apiserver\nsudo openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -dates -issuer -subject\n```\n\nO arquivo mudou, mas não prova recarga. Use o procedimento documentado de reinício do Pod estático e verifique `/readyz?verbose` e o certificado apresentado em 6443. Para kubeconfig, preserve contextos e permissões; não sobrescreva cegamente.\n\n## Condição alterada\n\nSe `check-expiration` informa CA externa, não presuma que kubeadm assina. Siga CSR/assinatura da organização e preserve subject, SANs e usos. Rotação de CA é migração de confiança com possível sobreposição, não renovação comum.\n\n## Produção e prova\n\nConfira relógio. Proteja backup de `/etc/kubernetes`, pois contém chaves. Não copie certificado do apiserver entre membros: SANs e chaves diferem. Em HA, um por vez. Verifique certificado apresentado, não só arquivo.\n\n## Trilha de leitura\n\nLifecycle é escopo CNCF. Complementos: *Kubernetes: Up & Running, 3rd Edition*, capítulo 3 e apêndice A; *Kubernetes Best Practices, 2nd Edition*, capítulo 19. A documentação kubeadm define comandos suportados.\n\n## Verifique seu entendimento\n\n1. Por que arquivo novo não prova recarga?\n2. Como CA externa muda o fluxo?\n3. Por que rotação de CA é maior?\n4. O que libera o próximo membro?\n\n## Resumo\n\nInventarie dono e prazo, renove o leaf certo, recarregue o consumidor e verifique o certificado servido. Trate CA e cópia entre membros como operações distintas e de maior risco.",
+  "sources": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-certs/",
+    "https://kubernetes.io/docs/setup/best-practices/certificates/",
+    "https://kubernetes.io/docs/reference/using-api/health-checks/",
+    "https://www.oreilly.com/library/view/kubernetes-up-and/9781098110192/",
+    "https://www.oreilly.com/library/view/kubernetes-best-practices/9781098142155/"
+  ]
+}

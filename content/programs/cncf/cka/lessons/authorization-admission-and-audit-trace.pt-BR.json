@@ -1,0 +1,20 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-1",
+  "lesson": "authorization-admission-and-audit-trace",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Autorização, admission e auditoria: rastreie uma requisição",
+  "body": "Uma pessoa lê Deployments, mas criação é negada. “Acesso negado” pode ser autenticação, autorização ou admission. Rastreie cada gate e preserve evidência para reparo de privilégio mínimo.\n\n> [!OBJECTIVES]\n> - Distinguir autenticação, autorização, mutação, validação e persistência.\n> - Testar RBAC com verbo, recurso, subrecurso, namespace e identidade exatos.\n> - Separar negação de admission de Forbidden por autorização.\n> - Usar estágios de auditoria sem registrar segredos.\n\n## Gates da requisição\n\nAutenticação estabelece identidade. Autorização decide o verbo. Admission mutante pode mudar o objeto; validante pode rejeitar. Depois a API persiste. Auditoria registra estágios conforme política.\n\n```flow\nRastreie create deployment\nAutenticar | Credencial vira usuário e grupos.\nAutorizar | Authorizer testa create em deployments de shop.\nMutar | Admission pode adicionar campos.\nValidar | Schema e admission aceitam ou negam.\nPersistir | API grava objeto aceito e responde.\nAuditar | Política registra metadados e estágios.\n```\n\n## Caso resolvido\n\n```bash\nkubectl auth can-i create deployments.apps -n shop --as=alice\nkubectl auth can-i get deployments.apps -n shop --as=alice\nkubectl -n shop create deployment probe --image=nginx:1.27 --dry-run=server -o yaml --as=alice\n```\n\n```console\nyes\nyes\nError from server (Forbidden): admission webhook \"image-policy.example\" denied the request: registry is not approved\n```\n\n`can-i` prova que autorização passou; a mensagem nomeia gate posterior. ClusterRole mais amplo não corrige e aumenta risco. Use imagem aprovada ou trate a política com seu dono.\n\nCondição alterada: se can-i diz no, leia bindings e grupo/recurso. Para logs, teste `get pods/log`. Se a resposta é Unauthorized, a credencial nem autenticou.\n\n## Auditoria defensiva\n\nMetadados podem registrar usuário, verbo, objeto, código, estágio e request ID. Evite RequestResponse para Secrets. Proteja retenção e acesso. Auditoria prova o que API observou, não intenção humana.\n\n## Produção e prova\n\nUse impersonation só quando autorizado. Prefira RoleBinding namespaced e regras focadas. Teste operação permitida e vizinha que deve continuar negada. Na prova, leia o erro antes de editar RBAC.\n\n## Trilha de leitura\n\nRBAC é escopo CNCF. Complementos: *Kubernetes: Up & Running, 3rd Edition*, capítulos 14 e 20; *Kubernetes Best Practices, 2nd Edition*, capítulos 17 e 19. Documentos oficiais regem acesso e auditoria.\n\n## Verifique seu entendimento\n\n1. Como can-i é yes e create falha?\n2. Qual tupla o teste reproduz?\n3. Por que pods/log é distinto?\n4. Que nível evita corpos de Secret?\n\n## Resumo\n\nClassifique o gate antes de reparar. Teste a tupla RBAC, leia admission como evidência de política e use auditoria de metadados sem capturar corpos sensíveis.",
+  "sources": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+    "https://kubernetes.io/docs/concepts/security/controlling-access/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/",
+    "https://www.oreilly.com/library/view/kubernetes-up-and/9781098110192/",
+    "https://www.oreilly.com/library/view/kubernetes-best-practices/9781098142155/"
+  ]
+}
