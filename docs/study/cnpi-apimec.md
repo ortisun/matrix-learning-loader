@@ -2,6 +2,21 @@
 
 O ponto de partida é escolher que análise você quer aprender a produzir. Para a **fundamentalista (CNPI)**, estude CB e CG1. Para a **técnica (CNPI-T)**, estude CB e CT1. Para a **plena (CNPI-P)**, complete os três. Começar por CB facilita o estudo dos instrumentos e das regras brasileiras. A APIMEC permite fazer as provas em qualquer ordem. [Certificação e exames da APIMEC](https://www.apimecbrasil.com.br/certificacao/sobre-o-cnpi/)
 
+## Primeira aula e roteiro de leitura
+
+Se você está começando, acompanhe uma padaria que precisa de R$ 20 mil para comprar um forno. Primeiro desenhe o empréstimo. Depois troque o banco por um novo sócio. Quando o sócio paga diretamente ao fundador, a empresa passa a ter recursos para o forno? A aula permite conferir a resposta antes de escolher entre os três percursos. No Matrix, abra **CNPI APIMEC — CB · Conteúdo Brasileiro** e selecione **Comece aqui**. [Aula em português](../../content/programs/apimec/cnpi-cb/lessons/comece-aqui.pt-BR.json) · [Lesson in English](../../content/programs/apimec/cnpi-cb/lessons/comece-aqui.en-US.json)
+
+| Percurso | Uma sequência para experimentar | O que muda na segunda tentativa |
+| --- | --- | --- |
+| CB | Identifique de quem é o dinheiro no [Sistema Financeiro Nacional](../../content/programs/apimec/cnpi-cb/lessons/sistema-financeiro-nacional-r2.pt-BR.json). Depois acompanhe os pagamentos de um [título de renda fixa](../../content/programs/apimec/cnpi-cb/lessons/renda-fixa-r2.pt-BR.json). | Mude a taxa exigida para comprar o mesmo fluxo futuro. Refaça o preço hoje. |
+| CG1 | Leia as [demonstrações financeiras](../../content/programs/apimec/cnpi-cg1/lessons/demonstracoes-e-estrutura-conceitual-r2.pt-BR.json), refaça os [fluxos de caixa](../../content/programs/apimec/cnpi-cg1/lessons/fluxos-de-caixa-r2.pt-BR.json) e só então estime o [valor da ação](../../content/programs/apimec/cnpi-cg1/lessons/valuation-de-acoes-r2.pt-BR.json). | Adie o recebimento de uma venda. Verifique quais linhas de lucro, contas a receber e caixa mudam no período. |
+| CT1 | Reconstrua uma série nos [fundamentos](../../content/programs/apimec/cnpi-ct1/lessons/fundamentos-r2.pt-BR.json), identifique o que um [candle](../../content/programs/apimec/cnpi-ct1/lessons/candlesticks-r2.pt-BR.json) mostra e teste o [risco de execução](../../content/programs/apimec/cnpi-ct1/lessons/gerenciamento-de-risco-r2.pt-BR.json). | Mantenha o sinal e altere o preço disponível para a saída. Recalcule a perda realizada. |
+| CR | Confira o [PEC e seus comprovantes](../../content/programs/apimec/cnpi-cr/lessons/pec-education-r2.pt-BR.json) e revise as [obrigações em uma oferta](../../content/programs/apimec/cnpi-cr/lessons/issuers-offers-r2.pt-BR.json). | Troque o tipo de operação e identifique que documento e responsável sustentam a nova conclusão. |
+| CR-T | Reveja os [fundamentos da série](../../content/programs/apimec/cnpi-cr-t/lessons/technical-foundations-r2.pt-BR.json) e confronte a hipótese com as regras do [sistema de negociação](../../content/programs/apimec/cnpi-cr-t/lessons/trading-systems-r2.pt-BR.json). | Reveja o teste com outra janela temporal, custos declarados e dados reservados antes da escolha dos parâmetros. |
+| CR-P | Reconcilie o [valor da operação e o da ação](../../content/programs/apimec/cnpi-cr-p/lessons/valuation-r2.pt-BR.json), revise o [gráfico ajustado](../../content/programs/apimec/cnpi-cr-p/lessons/technical-structure-r2.pt-BR.json) e decida [quando uma análise pode circular](../../content/programs/apimec/cnpi-cr-p/lessons/ethics-regulation-r2.pt-BR.json). | Mude a origem de um dado usado no relatório e registre o que podia ser concluído antes e depois da divulgação oficial. |
+
+## Conteúdo e materiais por exame
+
 | Exame | O que estudar | Evidência para guardar | Material |
 | --- | --- | --- | --- |
 | CB · Conteúdo Brasileiro | Sistema Financeiro Nacional, mercados de capitais, renda fixa e derivativos, economia, conduta, governança, relações com investidores e sustentabilidade | Nota que explique quem emite, negocia, liquida e fiscaliza uma operação e onde pode surgir um conflito de interesses | [Aulas](../../content/programs/apimec/cnpi-cb/lessons) · [Questões](../../content/programs/apimec/cnpi-cb/questions) · [Simulados](../../content/programs/apimec/cnpi-cb/blueprints) |
@@ -58,4 +73,4 @@ Quem já possui o certificado pode escolher entre exame de reciclagem e comprova
 
 Se optar pelo relatório individual de educação continuada (RiPEC), a orientação específica da APIMEC prevê 160 créditos nos cinco anos anteriores ao vencimento, com pelo menos 80 nos dois últimos. Consulte a categoria e o limite de cada atividade antes de contabilizar um curso. As aulas de reciclagem incluem casos sobre os comprovantes e os prazos. [Regulamento e orientações vigentes do PEC](https://www.apimecbrasil.com.br/certificacao/pec-cnpi/)
 
-Para aplicar conciliação de caixa, posições e exposição a um pipeline auditável de dados financeiros, use o caso de portfólio da trilha AWS. [Caso de conciliação](pratica/aws-dados-financeiros/README.md)
+Ao concluir um percurso, guarde uma versão datada do seu parecer. Indique o documento ou a série usada, as premissas, a conta que outra pessoa pode refazer e o fato que faria você mudar de conclusão. Repita o exercício sem consultar a primeira resposta e compare os dois pareceres.
