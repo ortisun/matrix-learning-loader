@@ -1,6 +1,6 @@
 ---
 name: content-authoring
-description: Specify, create, or deepen Matrix Learning Loader content in any discipline. Use for topic briefs, programs, lessons, questions, flashcards, figures, labs and exam material. Trace professional tasks to the foundations learners need, teach those foundations in context, and design practice that shows whether learners can use them.
+description: Specify, create, or deepen Matrix Learning Loader content in any discipline. Use for topic briefs, programs, lessons, questions, flashcards, figures, labs and exam material. Build beginner-accessible lessons from a roadmap through foundations, illustrated explanations, practice and a closing synthesis.
 ---
 
 # Author for professional mastery
@@ -15,9 +15,9 @@ When asked for a theme, syllabus or specification, **show the learning design in
 
 | Part of the topic brief | What to establish |
 |---|---|
-| Audience and performance | State what the audience can already do, which role faces the problem, the situation and the observable result. Make an assumption explicit when the learner's entry level is unknown. |
+| Audience and performance | Identify who faces the problem and what a successful result looks like. Unless the brief establishes prior knowledge, assume the reader is new to the topic and its foundations. |
 | Foundations and related subjects | For each important decision, work backwards. What would a novice have to explain, notice or distinguish to make it? Research that underlying idea in its own field as well as in the target topic. Record **foundation → why it changes this decision → where it is taught or revisited**. |
-| Teaching sequence | Identify the entry check, the first example that uses each essential foundation and the point where the learner tries it independently. Identify the existing lesson or the specific gap to fill. |
+| Teaching sequence | Outline the four stages below in the order the learner will read them. Identify the first example that uses each foundation, the visual that explains it and where independent practice begins. |
 | Practice and evidence | Name a representative work product or action, a change of circumstances, and what sound reasoning or an acceptable result looks like. Include feedback for a plausible wrong choice. |
 | Sources | Pin the curriculum or edital when applicable. Identify authoritative sources for both the topic and its underlying principles. Distinguish what the curriculum formally requires from useful professional extensions. |
 
@@ -36,9 +36,18 @@ Search `content/programs/` for the concept, synonyms and the outcome it supports
 
 See [two worked topic briefs](references/foundations-in-practice.md) for the selection and depth decisions across disciplines.
 
-## 3. Write lessons with learning techniques
+## 3. Write the lesson for someone encountering the subject for the first time
 
-Choose techniques that help the learner perform the task. In review, point to the example, practice and feedback that support the outcome.
+Give every lesson this visible reading order. Use headings in the learner’s language that name the actual subject. A topic brief outlines the same progression. A standalone question or card keeps its own format.
+
+1. **What the subject is and where the lesson goes.** Open with a familiar situation, a plain-language definition and the problem the idea solves. Set observable outcomes in `> [!OBJECTIVES]`. Give the reader a short roadmap in sequence. In pt-BR, “Primeiro vamos acompanhar um pedido. Depois veremos o que acontece quando a entrega falha” tells the reader more than a list of section names.
+2. **Foundations before first use.** Work from everyday experience toward the topic. For each essential prerequisite, explain the term, show it in a small example and connect it to the question it will help answer. If that explanation relies on another unfamiliar idea, introduce it first. A link supports deeper study; the reader must be able to follow the main case from this lesson alone.
+3. **The subject in detail.** Return to the opening situation. Walk through a whole case from initial conditions to outcome. At each consequential step, identify who does what, why it works and what the learner could observe. Place the diagram at the step it explains. Change one condition and have the learner predict and check the result. For the Kubernetes certifications, use the walkthrough, troubleshooting, production and exam sections from the package guide here.
+4. **A final summary that answers the opening problem.** After practice, close with `## Resumo` or `## Summary`. Connect each essential foundation to the mechanism, the decision it supports and a way to check it. Account for every learning objective. Use concrete conclusions a learner can reconstruct from memory. Keep new concepts in the body, where they can be taught.
+
+**Voice and depth.** Address one learner. Start with a concrete action or observation, then give it its technical name. Expand an acronym on first use and explain what its referent does in this case. Keep an exact field, command or formula alongside its plain-language meaning. Replace strings of nouns and unexplained imperatives (“correlacione a telemetria”) with reasoning the reader can follow (“compare o horário dos dois registros para saber se descrevem a mesma tentativa”). Explain what evidence would change the answer. Add detail where a step would otherwise require guessing.
+
+For a model of the language, diagram and recap, read the [worked lesson excerpt in Brazilian Portuguese](references/roteiro-de-aula.md). Select learning techniques according to the task.
 
 | Technique | How it appears in a lesson |
 |---|---|
@@ -59,11 +68,11 @@ Choose techniques that help the learner perform the task. In review, point to th
 | Metacognition | A closing recap of the mental model and a list of signs that the learner has (or has not) understood. |
 | Feynman check | Write each foundation so that a learner could teach it from the lesson alone. |
 
-For a core lesson, introduce the professional problem and observable objectives, teach the underlying principle, then demonstrate the decision in a worked case. Give the learner a similar case with fewer cues. Change a meaningful condition in the independent task and ask which reasoning still holds. Show what a colleague would accept as evidence and why a tempting alternative fails. Follow the full section sequence in the certification guide for its programs. These choices draw on the [IES practice guide on instruction and study](https://ies.ed.gov/ncee/wwc/PracticeGuide/1).
+For independent practice, reduce the cues and explain what a colleague would accept as evidence. Keep the package-specific practical sections inside the four-stage progression. These choices draw on the [IES practice guide on instruction and study](https://ies.ed.gov/ncee/wwc/PracticeGuide/1).
 
 ## 4. Draw the subject
 
-Diagrams are part of the explanation, not decoration. Choose the drawing by what the learner must understand:
+Choose the diagram according to the relationship the learner needs to understand.
 
 | To show | Draw |
 |---|---|
@@ -78,7 +87,11 @@ Diagrams are part of the explanation, not decoration. Choose the drawing by what
 | Behaviour the learner should explore | ` ```simulation ` block when an engine exists |
 | Options side by side | Table |
 
-Each core lesson has at least an architecture or mechanism figure and a flow or decision figure; complex objectives have more. Figures are SVG files in `assets/`, following the figure rules in the guides:
+Each core lesson shows both the mechanism and the flow or decision it enables. A labeled process, timeline or chart often explains a nontechnical topic better than system architecture. Before the figure, pose the question it answers. Walk through a specific arrow, value or boundary afterwards. State its meaning in prose so the learner can follow without seeing the image.
+
+**Use the official supporting material.** Inspect the actual manual, standard, report or supplied PDF for the relevant figure. Record its publisher, title, section or figure number, page and edition where applicable, and a verified source link. Explain what to look at. Embed the official figure when its reuse terms permit the intended use and its format meets the [Matrix figure contract](../../../docs/content-authoring/lesson-markup.md#figures). Credit it beside the figure and include the source in the lesson’s `sources`. Identify any permitted translation or adaptation. For a PDF illustration, raster screenshot or figure without clear reuse terms, link to the publisher’s figure or exact page and teach the relationship inline with an original labeled diagram. Describe it as a Matrix illustration. If the source has no suitable figure, use an original diagram grounded in the cited material.
+
+For example, a native `flow` block can show the sequence and a local SVG can show the components. Reference an embedded file on its own line as `![Alt text](asset:name.svg "Caption")`. Keep original SVGs in `assets/` and follow the figure rules:
 
 - Light theme only: transparent background, main text in `currentColor` (black through `<img>`), the palette `#2f6fde`, `#0f8a6a`, `#c2410c`, `#6b7280`. Never a dark canvas, never white or very light text.
 - `viewBox` 640–960 units wide, readable at 360 px, text at least 13 units in `system-ui, sans-serif`, `<title>` and `<desc>` that describe the content.
@@ -98,11 +111,11 @@ Plan the objective's complete practice set to the existing volume targets (at le
 
 Include a verified lab for each objective where hands-on work makes sense. Keep feedback or worked solutions accessible after the learner's attempt, in the location supported by the format.
 
-For practice based on past examinations, record the administering body, edition, paper or booklet type, question number, and separately marked subitem when applicable. Verify the item against the published paper and its final key or suggested solution. Use the exam edition's assumptions and exclude annulled items. For a guided historical question, link to the original page or archive in the stem and let the learner submit the original answer in Matrix. For an original transfer exercise, explain the decision in the new case and identify the source question in the feedback. Count historical questions, separately graded assertions, transfer exercises and placements across courses explicitly. Map each placement to a concrete curriculum objective.
+For practice based on past examinations, record the administering body, edition, paper or booklet type, question number, and separately marked subitem when applicable. Verify the item against the published paper and its final key or suggested solution. Use the exam edition's assumptions and exclude annulled items. For a guided historical question, link to the original page or archive in the stem and let the learner submit the original answer in Matrix. For an original transfer exercise, explain the decision in the new case and identify the source question in the feedback. Count historical questions, separately graded assertions, transfer exercises and placements across courses explicitly. Map each placement to a concrete curriculum objective. When another exam shares only a prerequisite, teach that concept in the lesson and assess it through a decision the target candidate actually makes. Label original certification practice as such and include the scenario and answer choices in Matrix.
 
 ## 6. Both languages
 
-Write pt-BR and en-US versions with the same depth, structure, figures and examples. Translate meaning, not words; keep commands, field names and code identical. Concursos follow the edital's language and the legal terms in force.
+For bilingual packages, write pt-BR and en-US editions with the same depth, structure, figures and examples. For a standalone lesson or sample requested in one language, use that language. Translate meaning, not words; keep commands, field names and code identical. Concursos follow the edital's language and the legal terms in force.
 
 ## 7. Verify before calling it done
 
@@ -112,7 +125,8 @@ For a specification, review the sources, sequence and evidence of learning. For 
 2. The package tests validate every lesson, deck, question and lab file: `cargo test -p learning-domain` and `cargo test -p learning-web --features ssr` pass. Import into the dev database with `catalog-check` (`--lesson`, `--deck`, …) as the import guide describes.
 3. For changed questions run `cargo test -p catalog-check --locked`. Verify Kubernetes task labs with `kind-task-lab verify`. For other applied work, use the supported grader or provide explicit criteria for human review.
 4. The lesson renders on the learner page in the light theme: figures legible, code tabs, callouts and flows correct.
-5. Trace each essential foundation from the brief to the place the learner encounters it and the decision or practice where it is used. A heading, glossary entry or reading list alone leaves the gap open.
-6. Try the transfer task without the walkthrough. Compare the response to the stated success criteria. If copying the original steps still works without understanding the changed condition, revise the task. For a single item, check the part it contributes to the objective's practice set.
+5. Read the learner-facing lesson in order as a first-time reader. Can you explain the topic after the lead, follow the roadmap, and use each term before the first decision that depends on it? Cover the figures and repeat the reasoning from the text. Check the official figure credit and destination, and whether the summary answers each objective using only material already taught.
+6. Trace each essential foundation from the brief to the place the learner encounters it and the decision or practice where it is used. A heading, glossary entry or reading list alone leaves the gap open.
+7. Try the transfer task without the walkthrough. Compare the response to the stated success criteria. If copying the original steps still works without understanding the changed condition, revise the task. For a single item, check the part it contributes to the objective's practice set.
 
 Publish changes to merged lessons, questions and decks as new `-r<n>` revisions following the package guide. Original prose only; never copy exam questions, braindumps or documentation paragraphs.

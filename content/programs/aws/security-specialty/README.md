@@ -52,4 +52,4 @@ They teach prevention, detection, containment, recovery, governance, and
 verification. They do not teach exploitation or evasion. No AWS exam question,
 answer, or braindump is reproduced.
 
-The Portuguese foundations assessment links 4 historical FGV questions to their original papers and final answer keys. [FGV practice](blueprints/provas-publicas-pt-BR.json) · [Roteiro de segurança](../../../../docs/study/aws-security-specialty.md)
+The supplementary Portuguese assessment has four original AWS cases covering detection, incident recovery, federated access and encryption in transit. Students can answer each case in Matrix. [AWS cases](blueprints/casos-aws-pt-BR.json) · [Roteiro de segurança](../../../../docs/study/aws-security-specialty.md)

@@ -104,6 +104,8 @@ Você está pronto para um simulado quando consegue, sem consultar a aula:
 
 Faça o [simulado autoral Matrix em pt-BR](../../content/programs/aws/security-specialty/blueprints/pt-BR.json) somente depois de percorrer as 16 aulas. Ele é uma amostra curta de 16 itens, um por task statement, e não prediz a nota AWS. Refaça os objetivos errados com uma condição alterada; não memorize a posição da alternativa.
 
+O treino complementar reúne quatro casos em português. Você investiga um alerta do GuardDuty, avalia a recuperação após um incidente, restringe a confiança de uma função IAM e protege leituras do S3 em trânsito. Cada caso inclui as alternativas, a explicação da resposta e a documentação da AWS para aprofundamento. [Praticar os quatro casos](../../content/programs/aws/security-specialty/blueprints/casos-aws-pt-BR.json)
+
 ## Limites deste material
 
 O pacote tem aulas e questões nativas em dois idiomas, mas não tem laboratório executável, flashcards ou revisão editorial independente. A cobertura é por task statement e por decisão representativa; a lista de serviços em escopo é não exaustiva e muda. Consulte a [lista oficial de serviços em escopo](https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/scs-02-in-scope-services.html) e crie nova revisão quando o guia mudar. As questões e casos do Matrix são originais, não reproduzem prova, pretest, practice set ou braindump da AWS.
