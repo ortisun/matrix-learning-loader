@@ -4,6 +4,12 @@ Em 6 de dezembro de 2026, o título Golden Kubestronaut exige as 15 certificaç�
 
 No catálogo em português, abra o curso correspondente ao exame. Cada pacote abaixo reúne o mapa curricular, aulas, questões comentadas e um diagnóstico cronometrado. Nos exames de desempenho, pratique também a execução e a verificação do resultado. Um diagnóstico de múltipla escolha mede decisões que você ainda precisa conseguir executar. [Currículos da CNCF](https://github.com/cncf/curriculum) · [Programa LFCS](https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/)
 
+## Leituras e oficinas de Kubernetes
+
+Em **CKA**, acompanhe a decisão do administrador, desde a configuração declarada até a evidência no cluster. Em **CKAD**, acompanhe uma aplicação da imagem ao tráfego recebido. Em **CKS**, verifique a identidade que fez uma solicitação, o controle que a avaliou e a evidência preservada. Cada roteiro cruza o currículo da CNCF com capítulos de leitura complementar e aulas de aplicação. [Roteiro CKA](../../content/programs/cncf/cka/ROTEIRO.md) · [Roteiro CKAD](../../content/programs/cncf/ckad/ROTEIRO.md) · [Roteiro CKS](../../content/programs/cncf/cks/ROTEIRO.md)
+
+## Sequência do Golden Kubestronaut
+
 | Ordem de estudo | Curso | O que você precisa conseguir fazer |
 | --- | --- | --- |
 | Base de sistemas | [LFCS](../../content/programs/linux-foundation/lfcs) | Administrar usuários, serviços, armazenamento e rede Linux. Recuperar um serviço e demonstrar que a correção sobrevive à reinicialização. |
@@ -23,6 +29,20 @@ No catálogo em português, abra o curso correspondente ao exame. Cada pacote ab
 | Plataforma como produto | [CNPA](../../content/programs/cncf/cnpa) | Converter uma necessidade de um time em capacidade de autosserviço. Definir um indicador que revele se o time consegue usá-la. |
 | Engenharia de plataforma | [CNPE](../../content/programs/cncf/cnpe) | Projetar e operar APIs de plataforma, reconciliar entregas e usar observabilidade e segurança para validar a recuperação. |
 | Redes avançadas · transição de 2027 | [CKNE](../../content/programs/cncf/ckne) | Isolar falhas de DNS, CNI, serviços, políticas e tráfego de entrada. Demonstrar o reparo a partir do cliente. |
+
+## Três diagramas oficiais para ler junto das aulas
+
+**CKA · Quem decide e quem executa?** No desenho da arquitetura, localize o API server e siga a comunicação com o kubelet no nó. Se a API aceita a definição de um Pod mas ele ainda não iniciou, indique qual evidência você buscaria primeiro no control plane e qual buscaria no nó. [Kubernetes, componentes do cluster](https://kubernetes.io/docs/concepts/overview/components/)
+
+![Arquitetura oficial do Kubernetes com o API server, os componentes do control plane e os agentes nos nós.](https://kubernetes.io/images/docs/components-of-kubernetes.svg)
+
+**CKAD · Como duas aplicações compartilham um endereço?** Siga as duas saídas do ponto de entrada. O host da requisição determina o Service escolhido neste exemplo. Uma resposta do backend inesperado pede que você confira a regra de host antes de mudar a aplicação. [Kubernetes, Ingress por nome de host](https://kubernetes.io/docs/concepts/services-networking/ingress/#name-based-virtual-hosting)
+
+![Diagrama oficial de Ingress com duas regras de host que levam a Services e Pods diferentes.](https://kubernetes.io/docs/images/ingressNameBased.svg)
+
+**CKS · Em qual etapa uma escrita foi recusada?** Acompanhe a solicitação do usuário ou ServiceAccount por autenticação, autorização e admissão. Para explicar uma recusa, identifique a etapa, o verbo, o recurso e a identidade correspondente. [Kubernetes, controle de acesso à API](https://kubernetes.io/docs/concepts/security/controlling-access/)
+
+![Etapas de autenticação, autorização e admissão entre o cliente e a persistência no Kubernetes.](https://kubernetes.io/images/docs/admin/access-control-overview.svg)
 
 ## Prática com provas anteriores de outras bancas
 
