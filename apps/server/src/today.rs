@@ -500,6 +500,9 @@ pub(super) async fn load(
             .collect(),
         tracks: progress,
         exams,
+        programs: Vec::new(),
+        can_manage: false,
+        can_review: false,
     })
 }
 

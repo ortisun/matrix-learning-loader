@@ -99,8 +99,11 @@ async fn page(
     // visitors and sessions that cannot read it (for example during a strict
     // exam) get the catalog.
     if let Some(token) = session_token(&headers)
-        && let Some(today) = today::load(&pool, token, locale, query).await
+        && let Some(mut today) = today::load(&pool, token, locale, query).await
     {
+        today.programs = programs;
+        today.can_manage = can_manage;
+        today.can_review = can_review;
         return Ok(notebook::private(render(
             locale,
             Page::Today(Box::new(today)),

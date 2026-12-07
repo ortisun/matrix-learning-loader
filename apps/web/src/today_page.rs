@@ -4,7 +4,7 @@
 //! from memory, the tracks and the next exams. Links only, no script: every
 //! choice is a query parameter of the home address.
 
-use crate::Locale;
+use crate::{Link, Locale};
 use leptos::prelude::*;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -51,7 +51,7 @@ pub struct UpcomingExam {
     pub href: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default)]
 pub struct TodayPage {
     /// Days since 1970-01-01, for the date line.
     pub today: Option<i64>,
@@ -66,6 +66,10 @@ pub struct TodayPage {
     pub fading: Vec<Fading>,
     pub tracks: Vec<TrackProgress>,
     pub exams: Vec<UpcomingExam>,
+    /// Every listed program, to start a new one.
+    pub programs: Vec<Link>,
+    pub can_manage: bool,
+    pub can_review: bool,
 }
 
 const LENGTHS: [(u16, &str, &str, &str); 4] = [
@@ -353,6 +357,20 @@ pub fn today_screen(locale: Locale, page: TodayPage) -> AnyView {
                 {tracks_card(locale, &page.tracks)}
                 {exams_card(locale, &page.exams)}
             </div>
+            <section class="today-programs" aria-labelledby="today-programs-title">
+                <div class="today-card-head">
+                    <h2 id="today-programs-title">{locale.text("Programs", "Programas")}</h2>
+                    {page.can_manage.then(|| view! {
+                        <a href=format!("/{}/admin/programs", locale.code())>{locale.text("Manage programs", "Gerenciar programas")}</a>
+                    })}
+                    {page.can_review.then(|| view! {
+                        <a href=format!("/{}/review", locale.code())>{locale.text("Editorial review", "Revisão editorial")}</a>
+                    })}
+                </div>
+                <ul>{page.programs.iter().map(|program| view! {
+                    <li><a href=format!("/{}/programs/{}", locale.code(), program.id)>{program.title.clone()}</a></li>
+                }).collect_view()}</ul>
+            </section>
         </div>
     }
     .into_any()
@@ -413,6 +431,12 @@ mod tests {
                 readiness: Some(78),
                 href: "/pt-BR/tracks".into(),
             }],
+            programs: vec![Link {
+                id: "p1".into(),
+                title: "CKS".into(),
+            }],
+            can_manage: false,
+            can_review: true,
         }
     }
 
@@ -443,6 +467,8 @@ mod tests {
         assert!(html.contains("esquecendo") && html.contains("CoreDNS"));
         assert!(html.contains(">40%<"));
         assert!(html.contains("<b>23</b>") && html.contains("Você está 78% pronto."));
+        assert!(html.contains("href=\"/pt-BR/programs/p1\""));
+        assert!(html.contains("Revisão editorial") && !html.contains("Gerenciar programas"));
     }
 
     #[test]
