@@ -42,7 +42,7 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::ReviewHistory(_) | Page::CreateCard { .. } => "reviews",
         #[cfg(feature = "ssr")]
-        Page::Home(_) => "home",
+        Page::Today(_) => "home",
         Page::NoteEditor(_) => "notebook",
         #[cfg(feature = "ssr")]
         Page::Notebook(_) => "notebook",
@@ -308,7 +308,7 @@ pub fn top_bar(
                 <nav class="app-nav" aria-label=locale.text("Main", "Navegação principal")>{areas}</nav>
                 <div class="app-tools">
                     {languages(locale, path)}
-                    <a class="button primary app-session" href=format!("/{code}/study-plan")>
+                    <a class="button primary app-session" href=format!("/{code}#today-session")>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"></path></svg>
                         <span>{locale.text("Start session", "Começar sessão")}</span>
                     </a>

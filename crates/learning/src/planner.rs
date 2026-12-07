@@ -1,4 +1,5 @@
-const REVIEW_MINUTES: i32 = 2;
+/// Minutes a review card takes, for every plan that budgets reviews.
+pub const REVIEW_MINUTES: i32 = 2;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct DailyAllocation {

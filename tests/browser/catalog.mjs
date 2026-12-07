@@ -285,8 +285,9 @@ try {
   await browser.close();
 }
 
-// A signed-in learner's home is the Painel: indicators, the program they just
-// studied as a track, and the resume link back to that lesson.
+// A signed-in learner's home is Today: the session for the time they have,
+// built from their own work (the lesson they just studied), with a swap for
+// each block, and their tracks. Every choice is a link.
 async function verifyHome(context, base, locale) {
   const english = locale === "en-US";
   const home = await context.newPage();
@@ -296,13 +297,21 @@ async function verifyHome(context, base, locale) {
     const response = await home.goto(base + "/" + locale);
     assert.equal(response.status(), 200);
     assert.match(response.headers()["cache-control"] ?? "", /no-store/);
-    await home.getByRole("heading", {level: 1, name: english ? /^Hello\./ : /^Olá\./}).waitFor();
-    const indicators = home.getByRole("region", {name: english ? "Key indicators" : "Indicadores principais"});
-    assert.equal(await indicators.locator(".home-kpi").count(), 4);
+    await home.getByRole("heading", {level: 1, name: english ? "How much time do you have now?" : "Quanto tempo você tem agora?"}).waitFor();
+    assert.equal(await home.locator('.today-length[aria-current="true"]').textContent(), english ? "25 mina pomodoro" : "25 minum pomodoro");
+    const session = home.getByRole("region", {name: english ? /^Your session of/ : /^Sua sessão de/});
+    const title = `${english ? "Continue the lesson" : "Continuar a aula"} · Synthetic reading fixture`;
+    await session.getByRole("link", {name: title, exact: true}).waitFor();
+    // Swapping the lesson leaves the session without it.
+    await session.getByRole("link", {name: `${english ? "Swap" : "Trocar"}: ${title}`, exact: true}).click();
+    await home.waitForURL(/skip=lesson%3A|skip=lesson:/);
+    assert.equal(await session.getByRole("link", {name: title, exact: true}).count(), 0);
+    // Ten minutes are only the essentials.
+    await home.getByRole("link", {name: english ? /^10 min/ : /^10 min/}).click();
+    await home.waitForURL(/minutes=10/);
+    assert(await session.locator(".today-block").count() <= 1);
     const tracks = home.getByRole("region", {name: english ? "Your tracks" : "Suas trilhas"});
     assert.match(await tracks.textContent(), /Certified Kubernetes Security Specialist/);
-    const resume = home.getByRole("region", {name: english ? "Pick up where you left off" : "Continue de onde parou"});
-    await resume.getByRole("link", {name: /Synthetic reading fixture/}).waitFor();
     assert.equal(await home.locator("nav.app-nav a[aria-current]").getAttribute("data-nav"), "home");
     assert.deepEqual(errors, []);
   } finally {
