@@ -25,6 +25,10 @@ Look across disciplinary boundaries. Investigate mechanisms, rules, context, tra
 
 **Decide how far to go.** Trace a missing idea back until it rests on knowledge this audience can demonstrate. An essential foundation explains a decision in the target task. A related subject merits a comparison or extension when it changes a diagnosis, choice, interpretation or consequence. If removing it changes none of these, leave it out of this unit. Repeat for the other decisions so depth in one branch does not hide a gap in another.
 
+**Turn extensive reading into a course.** For a book-led program, map each exam block to the distinct decisions a learner must practice. Give a decision its own lesson when it needs a separate model, worked example and transfer task. Keep the sequence visible in a course reading guide, including a task that draws on more than one reading. Count distinct lessons separately from translations and revisions.
+
+Identify who recommended each work. Cite the edition and the chapter, section or named topic you can verify against the exam manual, publisher or supplied copy. When the source names a whole book, give an index term instead of an inferred chapter number. Give the reader a question to take into the reading and an original case they can solve afterwards. When regulations or software have changed since publication, use the current primary source for the procedure and explain the book’s contribution.
+
 ## 2. Put the foundations into the material
 
 Search `content/programs/` for the concept, synonyms and the outcome it supports. Read the actual lesson and compare its level, language, program and revision. A keyword match or file in Git is insufficient evidence that a learner can use it.

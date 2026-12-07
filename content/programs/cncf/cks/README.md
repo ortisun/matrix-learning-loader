@@ -4,6 +4,8 @@ Discovery snapshot from 2026-11-29, with the curriculum and exam policy checked 
 
 ## Start the CKS learning path · Comece aqui
 
+For the book-guided sequence across the six domains, use the [bilingual CKS reading route](ROTEIRO.md). O roteiro associa leituras complementares a casos defensivos, comandos de verificação e critérios de revisão.
+
 A shop needs its storefront to reach an orders service. The opening lesson uses that request to introduce a container, Pod, node, API and network boundary. Work through the six domains in the course outline. Each stage ends with a decision you can verify on a workload or with a set of records. [Start here](lessons/cks-learning-path.en-US.json)
 
 Uma compra na loja é o ponto de partida para entender o que o Kubernetes precisa proteger. Na abertura, acompanhe uma conexão, identifique onde ela pode falhar e consulte o mapa dos seis domínios. Em cada aula, use o roteiro para rever os fundamentos, percorra o caso e tente explicar o resultado antes de ler o resumo. [Comece aqui](lessons/cks-learning-path.pt-BR.json)

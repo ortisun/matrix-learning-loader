@@ -1,0 +1,19 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "lesson": "static-pod-control-plane-triage",
+  "revision": 1,
+  "locale": "pt-BR",
+  "title": "Triagem do control plane em Pods estáticos, do kubelet à API",
+  "body": "`kubectl` expira. Num control plane kubeadm, trabalhe de fora para dentro: kubelet, manifesto estático, runtime, logs, certificados, etcd e só então API.\n\n> [!OBJECTIVES]\n> - Explicar como kubelet transforma arquivos em mirror Pods.\n> - Diagnosticar API sem depender dela.\n> - Separar falhas de manifesto, runtime, certificado, porta e etcd.\n> - Fazer um reparo reversível e verificar o caminho completo.\n\n## Dependência de bootstrap\n\nkubeadm grava em `/etc/kubernetes/manifests`. Kubelet observa a pasta e usa o runtime CRI. Quando a API funciona, publica mirror Pods somente para observação. Excluir o mirror não exclui o estático; alterar o arquivo muda a fonte de verdade.\n\n```flow\nRestaure a API\nKubelet | systemd mantém kubelet observando a pasta.\nManifesto | YAML válido declara o componente.\nRuntime | CRI cria sandbox e contêiner.\nDependência | API alcança certificados, porta e etcd.\nAPI | Saúde local responde; depois kubectl remoto retorna.\n```\n\n## Caso resolvido\n\n```bash\nsystemctl is-active kubelet\njournalctl -u kubelet --since '15 min ago'\nls -l /etc/kubernetes/manifests\ncrictl ps -a --name kube-apiserver\ncrictl logs CONTAINER_ID\n```\n\n```console\nF1206 run.go:74] \"command failed\" err=\"failed to load certificate: x509: certificate has expired\"\n```\n\nÉ mais forte que “connection refused”: a recusa localiza a fronteira; o log nomeia a causa. Use `kubeadm certs check-expiration` e o [guia kubeadm](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/). Não recrie a PKI inteira por um leaf expirado.\n\nSem contêiner, valide manifesto e kubelet. Se termina, leia o log anterior. Se continua, teste `curl -k https://127.0.0.1:6443/livez` e `/readyz?verbose`.\n\n## Reparo reversível e condição alterada\n\nCopie o manifesto para fora da pasta, registre checksum e mude um campo. Backup na pasta pode ser interpretado como manifesto.\n\nSe live passa e ready diz `[-]etcd failed`, reiniciar API não é primeira resposta: ela está viva e revela a dependência. Confira Pod do etcd, logs, certificados, filesystem e saúde local. Se local passa e remoto falha, avance para bind, firewall, load balancer e kubeconfig.\n\n## Produção e prova\n\nUse janela aprovada, preserve logs e em HA trabalhe um membro por vez. `crictl` e `journalctl` funcionam sem `kubectl`.\n\n## Trilha de leitura\n\nDiagnóstico e kubeadm são escopo CNCF. Complementos: *Kubernetes: Up & Running, 3rd Edition*, capítulo 3 e apêndice A; *Kubernetes Best Practices, 2nd Edition*, capítulo 19. Documentos kubeadm e static Pods são autoridade.\n\n## Verifique seu entendimento\n\n1. Por que excluir mirror não para o estático?\n2. O que observar sem API?\n3. O que live e unready indica?\n4. Por que backup fica fora da pasta?\n\n## Resumo\n\nKubelet e CRI iniciam Pods estáticos antes da API. Diagnostique nessa ordem, mude uma coisa de modo reversível e verifique saúde local, acesso remoto e mirror Pods.",
+  "sources": [
+    "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/",
+    "https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/",
+    "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+    "https://kubernetes.io/docs/reference/using-api/health-checks/",
+    "https://www.oreilly.com/library/view/kubernetes-up-and/9781098110192/",
+    "https://www.oreilly.com/library/view/kubernetes-best-practices/9781098142155/"
+  ]
+}

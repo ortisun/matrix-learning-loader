@@ -15,6 +15,10 @@ Se você está começando, acompanhe uma padaria que precisa de R$ 20 mil para c
 | CR-T | Reveja os [fundamentos da série](../../content/programs/apimec/cnpi-cr-t/lessons/technical-foundations-r2.pt-BR.json) e confronte a hipótese com as regras do [sistema de negociação](../../content/programs/apimec/cnpi-cr-t/lessons/trading-systems-r2.pt-BR.json). | Reveja o teste com outra janela temporal, custos declarados e dados reservados antes da escolha dos parâmetros. |
 | CR-P | Reconcilie o [valor da operação e o da ação](../../content/programs/apimec/cnpi-cr-p/lessons/valuation-r2.pt-BR.json), revise o [gráfico ajustado](../../content/programs/apimec/cnpi-cr-p/lessons/technical-structure-r2.pt-BR.json) e decida [quando uma análise pode circular](../../content/programs/apimec/cnpi-cr-p/lessons/ethics-regulation-r2.pt-BR.json). | Mude a origem de um dado usado no relatório e registre o que podia ser concluído antes e depois da divulgação oficial. |
 
+## Estudo pela bibliografia
+
+Escolha um bloco no caderno de leituras, anote a pergunta a investigar e abra a edição indicada. Depois faça a oficina sem consultar a solução. Cada bloco propõe um resultado que você pode conferir, como uma conciliação de caixa, um preço com data definida ou uma nota de revisão de gráfico. [Caderno de leituras por exame, livro e assunto](cnpi-bibliografia.md)
+
 ## Conteúdo e materiais por exame
 
 | Exame | O que estudar | Evidência para guardar | Material |
