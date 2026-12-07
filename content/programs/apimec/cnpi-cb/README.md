@@ -4,7 +4,7 @@ Pacote autoral bilíngue para o exame comum CB. O currículo foi conferido em 6 
 
 ## Cobertura de rascunho
 
-- 8 objetivos e 16 aulas: uma edição pt-BR e uma en-US por objetivo.
+- Cada idioma tem nove aulas para os oito objetivos de CB. A abertura usa o financiamento de um forno para introduzir o vocabulário dos exames. [Comece aqui](lessons/comece-aqui.pt-BR.json) · [Start here](lessons/comece-aqui.en-US.json)
 - As aulas marcam todos os subitens oficiais: SFN/SPB; mercado de capitais; renda fixa e estatística; derivativos; economia; conduta; governança/RI; integração ASG.
 - 60 questões originais em pt-BR, distribuídas entre os 8 objetivos, em dois blueprints de 30 questões e 55 minutos. Juntos, reproduzem apenas o **volume e o tempo** publicados para o exame, dentro do limite de 50 itens por blueprint da Matrix.
 - 16 questões en-US em um diagnóstico reduzido de 1.760 segundos, proporcional ao ritmo de 110 minutos para 60 itens.
