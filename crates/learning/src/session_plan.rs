@@ -218,6 +218,131 @@ pub fn plan(
         .collect()
 }
 
+/// One step of the guided session: each card and question on its own, the
+/// lesson, the laboratory and the error notebook as one step each.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// The `ordinal`th card of the review block (the next card due).
+    Review { ordinal: u32 },
+    /// The lesson of `edition`, as a concept card.
+    Lesson { edition: String },
+    /// The `ordinal`th question of the objective of `edition`.
+    Practice { edition: String, ordinal: u32 },
+    /// The laboratory `scenario` of the lesson `edition`.
+    Lab { scenario: String, edition: String },
+    /// The latest error notebook entries.
+    Mistakes,
+}
+
+/// The steps of a plan, in its order.
+pub fn steps(blocks: &[Block]) -> Vec<Step> {
+    let mut steps = Vec::new();
+    for block in blocks {
+        let (kind, key) = block.id.split_once(':').unwrap_or((block.id.as_str(), ""));
+        match (kind, block.kind) {
+            ("review", Kind::Review) => {
+                steps.extend((0..block.units.unwrap_or(0)).map(|ordinal| Step::Review { ordinal }));
+            }
+            ("lesson", Kind::Lesson) if !key.is_empty() => {
+                steps.push(Step::Lesson {
+                    edition: key.to_owned(),
+                });
+            }
+            ("practice", Kind::Practice) if !key.is_empty() => {
+                steps.extend((0..block.units.unwrap_or(0)).map(|ordinal| Step::Practice {
+                    edition: key.to_owned(),
+                    ordinal,
+                }));
+            }
+            ("lab", Kind::Lab) => {
+                if let Some((scenario, edition)) = key.split_once('@') {
+                    steps.push(Step::Lab {
+                        scenario: scenario.to_owned(),
+                        edition: edition.to_owned(),
+                    });
+                }
+            }
+            ("mistakes", Kind::Practice) => steps.push(Step::Mistakes),
+            _ => {}
+        }
+    }
+    steps
+}
+
+fn kind_code(kind: Kind) -> char {
+    match kind {
+        Kind::Review => 'r',
+        Kind::Lesson => 'l',
+        Kind::Lab => 'b',
+        Kind::Practice => 'p',
+    }
+}
+
+/// The plan written into the session's address, so its steps stay put while
+/// the learner works (each review changes what is due): `kind~id~minutes~units`
+/// per block, joined by `.`.
+pub fn encode(blocks: &[Block]) -> String {
+    blocks
+        .iter()
+        .map(|block| {
+            format!(
+                "{}~{}~{}~{}",
+                kind_code(block.kind),
+                block.id,
+                block.minutes,
+                block
+                    .units
+                    .map(|units| units.to_string())
+                    .unwrap_or_default()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+/// Reads [`encode`]'s text back; `None` when any part is malformed or the
+/// plan is implausible (more than 12 blocks or two hours).
+pub fn decode(text: &str) -> Option<Vec<Block>> {
+    if text.is_empty() || text.len() > 2000 {
+        return None;
+    }
+    let blocks = text
+        .split('.')
+        .map(|part| {
+            let mut fields = part.split('~');
+            let kind = match fields.next()? {
+                "r" => Kind::Review,
+                "l" => Kind::Lesson,
+                "b" => Kind::Lab,
+                "p" => Kind::Practice,
+                _ => return None,
+            };
+            let id = fields.next()?;
+            if id.is_empty()
+                || id.len() > 120
+                || !id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-:@_".contains(c))
+            {
+                return None;
+            }
+            let minutes = fields.next()?.parse::<u16>().ok()?;
+            let units = match fields.next()? {
+                "" => None,
+                value => Some(value.parse::<u32>().ok().filter(|units| *units <= 200)?),
+            };
+            fields.next().is_none().then(|| Block {
+                id: id.to_owned(),
+                kind,
+                minutes,
+                units,
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let total: u32 = blocks.iter().map(|block| u32::from(block.minutes)).sum();
+    (blocks.len() <= 12 && total <= 120).then_some(blocks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -378,6 +503,81 @@ mod tests {
         assert_eq!(blocks[1].units, Some(3));
         assert_eq!(total(&blocks), 9, "no padding beyond the work that exists");
         assert!(plan(25, Energy::Normal, None, &[], &[]).is_empty());
+    }
+
+    #[test]
+    fn a_plan_travels_in_the_address_and_becomes_steps() {
+        let blocks = vec![
+            Block {
+                id: "review".into(),
+                kind: Kind::Review,
+                minutes: 4,
+                units: Some(2),
+            },
+            Block {
+                id: "lesson:e1".into(),
+                kind: Kind::Lesson,
+                minutes: 12,
+                units: None,
+            },
+            Block {
+                id: "lab:s1@e1".into(),
+                kind: Kind::Lab,
+                minutes: 30,
+                units: None,
+            },
+            Block {
+                id: "practice:e1".into(),
+                kind: Kind::Practice,
+                minutes: 3,
+                units: Some(2),
+            },
+            Block {
+                id: "mistakes".into(),
+                kind: Kind::Practice,
+                minutes: 3,
+                units: Some(2),
+            },
+        ];
+        let text = encode(&blocks);
+        assert_eq!(
+            text,
+            "r~review~4~2.l~lesson:e1~12~.b~lab:s1@e1~30~.p~practice:e1~3~2.p~mistakes~3~2"
+        );
+        assert_eq!(decode(&text).as_deref(), Some(blocks.as_slice()));
+        assert_eq!(
+            steps(&blocks),
+            [
+                Step::Review { ordinal: 0 },
+                Step::Review { ordinal: 1 },
+                Step::Lesson {
+                    edition: "e1".into()
+                },
+                Step::Lab {
+                    scenario: "s1".into(),
+                    edition: "e1".into()
+                },
+                Step::Practice {
+                    edition: "e1".into(),
+                    ordinal: 0
+                },
+                Step::Practice {
+                    edition: "e1".into(),
+                    ordinal: 1
+                },
+                Step::Mistakes,
+            ]
+        );
+        for bad in [
+            "",
+            "x~review~4~2",
+            "r~rev iew~4~2",
+            "r~review~4",
+            "r~review~4~2~9",
+            "r~review~400~2",
+        ] {
+            assert_eq!(decode(bad), None, "{bad}");
+        }
     }
 
     #[test]

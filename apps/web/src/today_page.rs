@@ -63,6 +63,8 @@ pub struct TodayPage {
     pub blocks: Vec<Block>,
     /// Swapped-away candidates, kept in every link.
     pub skipped: Vec<String>,
+    /// The guided session of these blocks.
+    pub start: Option<String>,
     pub fading: Vec<Fading>,
     pub tracks: Vec<TrackProgress>,
     pub exams: Vec<UpcomingExam>,
@@ -164,7 +166,10 @@ fn session(locale: Locale, page: &TodayPage) -> AnyView {
             }
         })
         .collect_view();
-    let start = page.blocks[0].href.clone();
+    let start = page
+        .start
+        .clone()
+        .unwrap_or_else(|| page.blocks[0].href.clone());
     view! {
         <section class="today-session card" id="today-session" aria-labelledby="today-session-title">
             <h2 id="today-session-title">{format!("{} {}", locale.text("Your session of", "Sua sessão de"), duration(total))}</h2>
@@ -415,6 +420,7 @@ mod tests {
                 },
             ],
             skipped: vec![],
+            start: Some("/pt-BR/session?plan=r~review~10~5".into()),
             fading: vec![Fading {
                 title: "CoreDNS".into(),
                 href: "/pt-BR/lessons/e2".into(),
@@ -457,9 +463,9 @@ mod tests {
             )
         );
         assert!(html.contains("Sua sessão de 25 min"));
-        assert!(
-            html.contains("href=\"/pt-BR/reviews\" class=\"button primary large today-start\"")
-        );
+        assert!(html.contains(
+            "href=\"/pt-BR/session?plan=r~review~10~5\" class=\"button primary large today-start\""
+        ));
         assert!(html.contains("style=\"flex-grow:10;\""));
         assert!(html.contains("Continue 3.4 NetworkPolicy"));
         assert!(html.contains("skip=lesson:e1"));

@@ -45,6 +45,7 @@ mod retrieval_evidence;
 mod review_techniques;
 mod scenario_studio;
 mod search;
+mod session;
 mod speaking;
 mod study_plan;
 mod study_time;
@@ -203,6 +204,7 @@ fn render(locale: Locale, page: Page) -> Response {
             r#"<script type="module" src="/bootstrap.js"></script>"#.to_owned()
         }
         Page::Speaking(_) => r#"<script type="module" src="/speaking.js"></script>"#.to_owned(),
+        Page::Session(_) => r#"<script type="module" src="/session.js"></script>"#.to_owned(),
         Page::SpeakingRecording(_) => String::new(),
         Page::Conversation(_) => {
             r#"<script type="module" src="/conversation.js"></script>"#.to_owned()
@@ -408,6 +410,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(lesson_assets::router())
         .merge(generated_diagrams::router())
         .merge(tracks::router())
+        .merge(session::router())
         .merge(question_bank::router())
         .merge(agents::router())
         .merge(speaking::router())
@@ -608,6 +611,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 (
                     [(header::CONTENT_TYPE, "text/javascript")],
                     include_str!("../../web/conversation.js"),
+                )
+            }),
+        )
+        .route(
+            "/session.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../../web/session.js"),
                 )
             }),
         )

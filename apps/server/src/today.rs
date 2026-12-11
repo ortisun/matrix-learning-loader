@@ -328,7 +328,7 @@ pub(super) async fn load(
             .map(|seconds| u16::try_from(seconds / 60).unwrap_or(LAB_MINUTES))
             .unwrap_or(LAB_MINUTES)
             .min(LAB_MINUTES);
-        let id = format!("lab:{scenario}");
+        let id = format!("lab:{scenario}@{edition}");
         candidates.push(Candidate {
             id: id.clone(),
             kind: Kind::Lab,
@@ -380,7 +380,19 @@ pub(super) async fn load(
         );
     }
 
-    let blocks = session_plan::plan(minutes, energy, focus.as_deref(), &candidates, &skipped)
+    let planned = session_plan::plan(minutes, energy, focus.as_deref(), &candidates, &skipped);
+    // The guided session runs this plan, frozen in its address.
+    let start = (!planned.is_empty()).then(|| {
+        let mut url = url::form_urlencoded::Serializer::new(String::new());
+        url.append_pair("plan", &session_plan::encode(&planned));
+        url.append_pair("minutes", &minutes.to_string());
+        url.append_pair("energy", energy.as_str());
+        if let Some(focus) = &focus {
+            url.append_pair("focus", focus);
+        }
+        format!("/{code}/session?{}", url.finish())
+    });
+    let blocks = planned
         .into_iter()
         .filter_map(|block| {
             let (
@@ -490,6 +502,7 @@ pub(super) async fn load(
         focuses,
         blocks,
         skipped,
+        start,
         fading: fading
             .into_iter()
             .map(|(edition, title, forgetting)| Fading {

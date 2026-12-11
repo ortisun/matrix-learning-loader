@@ -1,4 +1,4 @@
-use super::{error_notebook, locale, notebook, render, session_token};
+use super::{error_notebook, locale, notebook, render, session, session_token};
 use axum::{
     Form,
     extract::{Path, Query, State},
@@ -367,6 +367,9 @@ pub(super) struct LessonAnswer {
     request: String,
     choice_id: String,
     csrf: String,
+    /// The guided session step to return to instead of the lesson.
+    #[serde(default)]
+    session: Option<String>,
 }
 
 /// Answer a question inside a lesson: start the attempt and record the
@@ -409,6 +412,9 @@ pub(super) async fn answer_in_lesson(
     .ok_or(StatusCode::NOT_FOUND)?;
     record_choice(&mut tx, &attempt, &form.choice_id).await?;
     tx.commit().await.map_err(db)?;
+    if let Some(back) = session::return_to(&code, form.session.as_deref()) {
+        return Ok(notebook::private(Redirect::to(back).into_response()));
+    }
     Ok(notebook::private(
         // The lesson shows the answered question with its feedback.
         Redirect::to(&format!(

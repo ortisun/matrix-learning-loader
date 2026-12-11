@@ -279,6 +279,8 @@ try {
   await (await import("./connections.mjs")).verifyConnections(first, base);
   await verifyCuratedDeck(first, lessonByLocale.get("en-US"));
   await verifyLessonQuestions(first, lessonByLocale.get("en-US"));
+  // After the lesson questions: the session records practice answers too.
+  await (await import("./session.mjs")).verifyStudySession(first, base, "pt-BR");
   assert.deepEqual(errors, []);
   console.log("SSR, hydration and keyboard interaction passed in both locales.");
 } finally {

@@ -18,7 +18,7 @@ pub fn layout_of(page: &Page) -> Layout {
     match page {
         Page::PracticalExam(_) | Page::LabAttempt(_) => Layout::Focus,
         #[cfg(feature = "ssr")]
-        Page::ExamSession(_) | Page::ExamAccess { .. } => Layout::Focus,
+        Page::ExamSession(_) | Page::ExamAccess { .. } | Page::Session(_) => Layout::Focus,
         _ => Layout::Full,
     }
 }
@@ -42,7 +42,7 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::ReviewHistory(_) | Page::CreateCard { .. } => "reviews",
         #[cfg(feature = "ssr")]
-        Page::Today(_) => "home",
+        Page::Today(_) | Page::Session(_) => "home",
         Page::NoteEditor(_) => "notebook",
         #[cfg(feature = "ssr")]
         Page::Notebook(_) => "notebook",

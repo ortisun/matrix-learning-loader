@@ -50,7 +50,7 @@ pub mod lesson_simulation;
 mod lesson_text;
 /// Reading time of a lesson body, 220 words a minute: the lesson header and
 /// the session plan share it.
-pub use lesson_text::reading_minutes;
+pub use lesson_text::{digest as lesson_digest, reading_minutes};
 #[cfg(feature = "ssr")]
 pub mod library;
 #[cfg(feature = "ssr")]
@@ -74,6 +74,8 @@ pub mod readiness;
 pub mod review_page;
 #[cfg(feature = "ssr")]
 pub mod scenario_studio;
+#[cfg(feature = "ssr")]
+pub mod session_page;
 pub mod shell;
 pub mod speaking_page;
 #[cfg(feature = "ssr")]
@@ -426,6 +428,9 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Today(Box<today_page::TodayPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Session(Box<session_page::SessionPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Notebook(Box<notebook_page::NotebookIndex>),
@@ -826,6 +831,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::Today(page) => today_page::today_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::Session(page) => session_page::session_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Notebook(index) => view! { <notebook_page::NotebookScreen locale index=*index/> }.into_any(),
         Page::NoteEditor(editor) => view! { <notebook_page::NoteEditorScreen locale editor=*editor/> }.into_any(),
