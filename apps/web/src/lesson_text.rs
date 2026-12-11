@@ -217,6 +217,23 @@ pub(crate) fn plain_text(parts: &[Inline]) -> String {
         .collect()
 }
 
+/// A lesson's lead and learning objectives as plain text, and its reading
+/// minutes: what the guided session shows as the lesson's concept card.
+pub fn digest(body: &str) -> (Option<String>, Vec<String>, usize) {
+    let mut document = parse(body);
+    let words = document.words;
+    let front = document.take_front();
+    (
+        front.lead.map(|lead| plain_text(&lead)),
+        front
+            .objectives
+            .iter()
+            .map(|item| plain_text(item))
+            .collect(),
+        reading_minutes(words),
+    )
+}
+
 /// Reading time at 220 words per minute, at least one minute.
 pub fn reading_minutes(words: usize) -> usize {
     words.div_ceil(220).max(1)

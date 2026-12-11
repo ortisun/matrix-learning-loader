@@ -236,17 +236,24 @@ impl RecallQuery {
     }
 }
 
-pub async fn queue(
-    State(pool): State<PgPool>,
-    Path(code): Path<String>,
-    Query(query): Query<RecallQuery>,
-    headers: HeaderMap,
-) -> Result<Response> {
-    let lang = locale(&code)?;
-    let token = token(&headers)?;
-    let (deck_list, deck, deck_cards) = decks(&pool, token, lang, query.deck.as_deref()).await?;
-    let mut tx = notebook::scoped(&pool, token).await?;
-    let mut techniques = review_techniques::load(&mut tx, token).await?;
+/// Due totals of the queue and its next card: the one the review page shows
+/// and the guided session reviews. `cards` limits the queue to a deck.
+pub(super) struct NextCard {
+    pub(super) due_count: i64,
+    pub(super) new_count: i64,
+    pub(super) review_count: i64,
+    pub(super) next_due: Option<String>,
+    pub(super) card: Option<Recall>,
+    /// A command card, checked against what the learner types.
+    pub(super) command: bool,
+}
+
+pub(super) async fn next_card(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    token: &str,
+    cards: Option<Vec<String>>,
+    interleave: bool,
+) -> Result<NextCard> {
     let row=sqlx::query("WITH cards AS MATERIALIZED (SELECT * FROM memory.schedule WHERE $1::text[] IS NULL OR id::text=ANY($1))
         SELECT totals.*,first_card.id::text,first_card.question,first_card.answer,first_card.reviews,
             coalesce((SELECT desired_retention::real/100 FROM memory.review_preference),first_card.target)::real AS target,
@@ -263,15 +270,16 @@ pub async fn queue(
                 FROM cards WHERE due_at<=now()) due
             ORDER BY CASE WHEN $2 THEN due_at ELSE block_due END,
                 CASE WHEN $2 THEN NULL ELSE edition_id END,due_at,id LIMIT 1) first_card ON true")
-        .bind(deck_cards)
-        .bind(techniques.interleave)
-        .fetch_one(&mut *tx).await.map_err(db)?;
-    let (card, reveal) = if let Some(id) = row.get::<Option<String>, _>("id") {
-        let visual = visual_cards::metadata(&mut tx, &id).await?;
+        .bind(cards)
+        .bind(interleave)
+        .fetch_one(&mut **tx).await.map_err(db)?;
+    let mut command = false;
+    let card = if let Some(id) = row.get::<Option<String>, _>("id") {
+        let visual = visual_cards::metadata(tx, &id).await?;
         let sequence = row.get::<i32, _>("reviews") + 1;
         let csrf = notebook::form_key(token, &format!("review/{id}/{sequence}"));
         let question: String = row.get("question");
-        let command = row.get::<Option<String>, _>("card_kind").as_deref() == Some("command");
+        command = row.get::<Option<String>, _>("card_kind").as_deref() == Some("command");
         let kind = if visual.is_some() {
             "visual"
         } else if command {
@@ -285,7 +293,7 @@ pub async fn queue(
             .get::<Option<String>, _>("edition")
             .zip(row.get::<Option<String>, _>("lesson_title"))
             .map(|(id, title)| learning_web::Link { id, title });
-        let mut card = Recall {
+        Some(Recall {
             id,
             question,
             answer: row.get("answer"),
@@ -298,7 +306,34 @@ pub async fn queue(
             source,
             typed: None,
             typed_matches: None,
-        };
+        })
+    } else {
+        None
+    };
+    Ok(NextCard {
+        due_count: row.get("due_count"),
+        new_count: row.get("new_count"),
+        review_count: row.get("review_count"),
+        next_due: row.get("next_due"),
+        card,
+        command,
+    })
+}
+
+pub async fn queue(
+    State(pool): State<PgPool>,
+    Path(code): Path<String>,
+    Query(query): Query<RecallQuery>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let lang = locale(&code)?;
+    let token = token(&headers)?;
+    let (deck_list, deck, deck_cards) = decks(&pool, token, lang, query.deck.as_deref()).await?;
+    let mut tx = notebook::scoped(&pool, token).await?;
+    let mut techniques = review_techniques::load(&mut tx, token).await?;
+    let next = next_card(&mut tx, token, deck_cards, techniques.interleave).await?;
+    let command = next.command;
+    let (card, reveal) = if let Some(mut card) = next.card {
         if command && let Some(typed) = query.typed.as_deref() {
             let typed: String = typed.chars().take(2000).collect();
             card.typed_matches = Some(learning_domain::recall::same_command(&typed, &card.answer));
@@ -317,10 +352,10 @@ pub async fn queue(
         lang,
         Page::ReviewQueue {
             card,
-            due_count: row.get("due_count"),
-            new_count: row.get("new_count"),
-            review_count: row.get("review_count"),
-            next_due: row.get("next_due"),
+            due_count: next.due_count,
+            new_count: next.new_count,
+            review_count: next.review_count,
+            next_due: next.next_due,
             reveal,
             decks: deck_list,
             deck,
@@ -337,6 +372,9 @@ pub struct Grade {
     /// The deck to return to after rating.
     #[serde(default)]
     pub(super) deck: Option<String>,
+    /// The guided session step to return to instead of the queue.
+    #[serde(default)]
+    pub(super) session: Option<String>,
 }
 
 pub async fn grade(
@@ -351,6 +389,9 @@ pub async fn grade(
     let mut tx = notebook::scoped(&pool, token).await?;
     grade_card(&mut tx, &id, form.sequence, form.rating).await?;
     tx.commit().await.map_err(db)?;
+    if let Some(back) = super::session::return_to(&code, form.session.as_deref()) {
+        return Ok(notebook::private(Redirect::to(back).into_response()));
+    }
     Ok(deck_redirect(&code, form.deck.as_deref()))
 }
 
