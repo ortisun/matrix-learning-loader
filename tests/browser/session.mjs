@@ -28,7 +28,7 @@ export async function verifyStudySession(context, base, locale) {
       }
       const question = page.locator("form.session-question");
       if (await question.count() && !(await question.locator("[role=status]").count())) {
-        await question.locator("label").first().click();
+        await question.locator("input[type=radio]").first().check();
         await Promise.all([page.waitForNavigation(), question.getByRole("button").click()]);
         await question.locator("[role=status]").waitFor();
         assert.match(page.url(), /answered=1/);
