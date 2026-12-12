@@ -43,6 +43,8 @@ pub fn section_of(page: &Page) -> &'static str {
         Page::ReviewHistory(_) | Page::CreateCard { .. } => "reviews",
         #[cfg(feature = "ssr")]
         Page::Today(_) | Page::Session(_) => "home",
+        #[cfg(feature = "ssr")]
+        Page::KnowledgeMap(_) => "map",
         Page::NoteEditor(_) => "notebook",
         #[cfg(feature = "ssr")]
         Page::Notebook(_) => "notebook",
@@ -128,10 +130,13 @@ const AREAS: [Area; 7] = [
     },
     Area {
         key: "map",
-        path: "/tracks",
+        path: "/map",
         english: "Map",
         portuguese: "Mapa",
-        tabs: &[tab("tracks", "/tracks", "My tracks", "Minhas trilhas")],
+        tabs: &[
+            tab("map", "/map", "Knowledge map", "Mapa do conhecimento"),
+            tab("tracks", "/tracks", "My tracks", "Minhas trilhas"),
+        ],
         also: &[],
     },
     Area {

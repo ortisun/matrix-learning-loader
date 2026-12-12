@@ -52,6 +52,8 @@ mod lesson_text;
 /// the session plan share it.
 pub use lesson_text::{digest as lesson_digest, reading_minutes};
 #[cfg(feature = "ssr")]
+pub mod knowledge_map_page;
+#[cfg(feature = "ssr")]
 pub mod library;
 #[cfg(feature = "ssr")]
 pub mod library_generation;
@@ -428,6 +430,9 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Today(Box<today_page::TodayPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    KnowledgeMap(Box<knowledge_map_page::KnowledgeMapPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Session(Box<session_page::SessionPage>),
@@ -831,6 +836,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::Today(page) => today_page::today_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::KnowledgeMap(page) => knowledge_map_page::knowledge_map_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Session(page) => session_page::session_screen(locale, *page),
         #[cfg(feature = "ssr")]

@@ -22,6 +22,7 @@ mod generation;
 mod highlights;
 mod home;
 mod http_telemetry;
+mod knowledge_map;
 mod labs;
 mod learner_dashboard;
 mod lesson_assets;
@@ -241,6 +242,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::ReviewHistory(_)
         | Page::Highlights(_)
         | Page::Today(_)
+        | Page::KnowledgeMap(_)
         | Page::Notebook(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)
@@ -411,6 +413,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(generated_diagrams::router())
         .merge(tracks::router())
         .merge(session::router())
+        .merge(knowledge_map::router())
         .merge(question_bank::router())
         .merge(agents::router())
         .merge(speaking::router())
