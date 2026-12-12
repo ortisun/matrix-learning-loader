@@ -41,9 +41,11 @@ The Map area opens on `/{locale}/map` (the design's "Mapa do conhecimento"), wit
   - **Review** opens the review queue of the topic's domain deck, with the cards due by that day.
   - **Practise** opens the lesson's laboratory when the topic has one, or else its questions.
 
+- **Explain another way.** When the server names an enabled explainer model (`EXPLAINER_MODEL`), the panel offers "With an analogy", "As a diagram" and "With a practical example" for the topic's next lesson ([ADR 0033](../adr/0033-topic-explainer.md)). Each one posts to `/{locale}/explanations`, and `workspace.request_explanation` queues it, at most once per lesson edition, style and language. The `topic-explainer-worker` sends the published lesson to the pinned model as JSON data. `learning_domain::explanation` validates the reply: one to six paragraphs, the steps (three to eight for a diagram, drawn as a flow) and a question to check understanding. `/{locale}/explanations/{id}` shows the explanation to its owner only, marked as generated from the lesson and not reviewed, and offers the other two styles.
+
 `workspace.knowledge_map_outline(session, program, version, locale)` returns the track's domains, objectives and approved prerequisite edges, and only for a program the learner follows as an active track. The server reads the lessons, questions, latest answers, cards and laboratories in the learner's scoped transaction.
 
-Deployment: apply migration 0122 and grant the web login `EXECUTE` on `workspace.knowledge_map_outline(text,uuid,text,text)`.
+Deployment: apply migration 0122 and grant the web login `EXECUTE` on `workspace.knowledge_map_outline(text,uuid,text,text)`. For the explainer, also apply migration 0127. Grant the web login `EXECUTE` on `workspace.request_explanation(text,uuid,text,text)` and `workspace.read_explanation(text,uuid)`, and the worker login `EXECUTE` on `workspace.claim_explanation()` and `workspace.finish_explanation(uuid,uuid,text,jsonb)`. Then enable a `workspace.explainer_model` row with a `topic-explainer/1` approval and set `EXPLAINER_MODEL`.
 
 ## Lesson page
 
