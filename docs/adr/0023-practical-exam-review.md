@@ -26,7 +26,7 @@ The exam document already holds every task's solution, and the grade says which 
 
 ## Alternatives
 
-- **Keeping the clusters for a review window after grading.** Deferred: it holds kind clusters for hours per learner and needs its own capacity rules.
+- **Keeping the clusters for a review window after grading.** Deferred: it holds kind clusters for hours per learner and needs its own capacity rules. [ADR 0032](0032-mock-exam-review-window.md) proposes them.
 - **Redoing only the incomplete tasks.** Deferred: a subset of an exam is a different scenario, which would need its own qualification. Each task's lesson already links to it.
 
 ## Consequences
