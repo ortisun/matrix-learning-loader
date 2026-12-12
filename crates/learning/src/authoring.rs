@@ -589,3 +589,212 @@ mod figure_tests {
         assert_eq!(referenced_figures(body), ["dns-path.svg", "tls-1.svg"]);
     }
 }
+
+/// The teaching arc of `docs/content-authoring/lesson-narrative.md`: what the
+/// subject is, real-life stories, then what the exam asks.
+#[cfg(test)]
+mod narrative {
+    use super::LessonDraft;
+    use std::{collections::BTreeMap, fs, path::Path};
+
+    /// Programs whose every lesson has been rewritten to the arc.
+    const PROGRAMS: &[&str] = &[];
+    /// Lessons rewritten ahead of the rest of their program.
+    const LESSONS: &[(&str, &str)] = &[("cka", "rolling-updates-and-rollbacks")];
+
+    struct Headings {
+        what: &'static [&'static str],
+        real_life: &'static str,
+        exam: &'static str,
+        fundamentals: &'static str,
+        check: &'static str,
+        summary: &'static str,
+    }
+
+    fn headings(locale: &str) -> Headings {
+        match locale {
+            "pt-BR" => Headings {
+                what: &["O que é ", "O que são "],
+                real_life: "Na vida real",
+                exam: "O que cai na prova",
+                fundamentals: "Fundamentos que você precisa dominar",
+                check: "Teste seu entendimento",
+                summary: "Resumo",
+            },
+            _ => Headings {
+                what: &["What "],
+                real_life: "In real life",
+                exam: "What the exam asks",
+                fundamentals: "Fundamentals you must master",
+                check: "Check your understanding",
+                summary: "Summary",
+            },
+        }
+    }
+
+    /// `(level, text)` of each `##` and `###` heading outside code fences.
+    fn outline(body: &str) -> Vec<(usize, &str)> {
+        let mut fenced = false;
+        let mut outline = Vec::new();
+        for line in body.lines() {
+            if line.trim_start().starts_with("```") {
+                fenced = !fenced;
+            } else if !fenced {
+                if let Some(text) = line.strip_prefix("### ") {
+                    outline.push((3, text.trim()));
+                } else if let Some(text) = line.strip_prefix("## ") {
+                    outline.push((2, text.trim()));
+                }
+            }
+        }
+        outline
+    }
+
+    pub(super) fn check(lesson: &LessonDraft) -> Result<(), String> {
+        let expected = headings(&lesson.locale);
+        let before_first_section = lesson.body.split("\n## ").next().unwrap_or_default();
+        let lead = before_first_section.trim_start();
+        if lead.starts_with('#') || lead.starts_with('>') || lead.is_empty() {
+            return Err("the body must open with a lead paragraph".into());
+        }
+        if !before_first_section.contains("> [!OBJECTIVES]") {
+            return Err("an objectives box must precede the first section".into());
+        }
+        let outline = outline(&lesson.body);
+        let sections: Vec<&str> = outline
+            .iter()
+            .filter(|(level, _)| *level == 2)
+            .map(|(_, text)| *text)
+            .collect();
+        let first = sections.first().ok_or("the lesson has no sections")?;
+        if !expected.what.iter().any(|prefix| first.starts_with(prefix)) {
+            return Err(format!(
+                "the first section must say what the subject is, found `{first}`"
+            ));
+        }
+        let position = |title: &str| {
+            sections
+                .iter()
+                .position(|section| *section == title)
+                .ok_or(format!("missing section `{title}`"))
+        };
+        let real_life = position(expected.real_life)?;
+        let exam = position(expected.exam)?;
+        let check = position(expected.check)?;
+        let summary = position(expected.summary)?;
+        if !(0 < real_life && real_life < exam && exam < check && check < summary) {
+            return Err("sections are out of order".into());
+        }
+        if summary + 1 != sections.len() {
+            return Err("the summary must be the last section".into());
+        }
+        let subsections = |section: &str| {
+            let start = outline
+                .iter()
+                .position(|(level, text)| *level == 2 && *text == section)
+                .unwrap();
+            outline[start + 1..]
+                .iter()
+                .take_while(|(level, _)| *level == 3)
+                .map(|(_, text)| *text)
+                .collect::<Vec<_>>()
+        };
+        if subsections(expected.real_life).len() < 2 {
+            return Err("real life needs at least two stories".into());
+        }
+        if !subsections(expected.exam).contains(&expected.fundamentals) {
+            return Err(format!(
+                "the exam section needs `### {}`",
+                expected.fundamentals
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rewritten_lessons_follow_the_arc_in_both_locales() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        // Newest revision per (program, lesson, locale).
+        let mut newest: BTreeMap<(String, String, String), LessonDraft> = BTreeMap::new();
+        for vendor in fs::read_dir(&root).unwrap() {
+            for program in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let Ok(entries) = fs::read_dir(program.unwrap().path().join("lessons")) else {
+                    continue;
+                };
+                for entry in entries {
+                    let path = entry.unwrap().path();
+                    let lesson: LessonDraft =
+                        serde_json::from_str(&fs::read_to_string(&path).unwrap())
+                            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+                    let rewritten = PROGRAMS.contains(&lesson.program.as_str())
+                        || LESSONS.contains(&(lesson.program.as_str(), lesson.lesson.as_str()));
+                    if !rewritten {
+                        continue;
+                    }
+                    let key = (
+                        lesson.program.clone(),
+                        lesson.lesson.clone(),
+                        lesson.locale.clone(),
+                    );
+                    if newest
+                        .get(&key)
+                        .is_none_or(|current| current.revision < lesson.revision)
+                    {
+                        newest.insert(key, lesson);
+                    }
+                }
+            }
+        }
+        let mut failures = Vec::new();
+        for ((program, lesson, locale), edition) in &newest {
+            if let Err(reason) = check(edition) {
+                failures.push(format!(
+                    "{program}/{lesson} r{} {locale}: {reason}",
+                    edition.revision
+                ));
+            }
+            let other = if locale == "en-US" { "pt-BR" } else { "en-US" };
+            let counterpart = newest.get(&(program.clone(), lesson.clone(), other.to_owned()));
+            if counterpart.is_none_or(|counterpart| counterpart.revision != edition.revision) {
+                failures.push(format!(
+                    "{program}/{lesson} r{} {locale}: no {other} edition at the same revision",
+                    edition.revision
+                ));
+            }
+        }
+        for (program, lesson) in LESSONS {
+            if !newest.keys().any(|(p, l, _)| p == program && l == lesson) {
+                failures.push(format!("{program}/{lesson}: listed but not found"));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
+    #[test]
+    fn the_arc_check_rejects_a_reference_style_lesson() {
+        let lesson = LessonDraft {
+            program: "cka".into(),
+            curriculum_version: "1.37".into(),
+            objective: "workloads-1".into(),
+            lesson: "x".into(),
+            revision: 1,
+            locale: "en-US".into(),
+            title: "X".into(),
+            body: "Lead.\n\n> [!OBJECTIVES]\n> - Do it.\n\n## Foundations\n\nText.\n\n## Exam notes\n\nText.".into(),
+            sources: vec![],
+        };
+        assert!(check(&lesson).unwrap_err().contains("what the subject is"));
+        let arc = "Lead.\n\n> [!OBJECTIVES]\n> - Do it.\n\n## What X is\n\nA.\n\n## In real life\n\n### One\n\nB.\n\n### Two\n\nC.\n\n## What the exam asks\n\n### Fundamentals you must master\n\nD.\n\n## Check your understanding\n\n1. Q?\n\n## Summary\n\nE.";
+        let lesson = LessonDraft {
+            body: arc.into(),
+            ..lesson
+        };
+        assert_eq!(check(&lesson), Ok(()));
+        let one_story = arc.replace("### Two\n\nC.\n\n", "");
+        let lesson = LessonDraft {
+            body: one_story,
+            ..lesson
+        };
+        assert!(check(&lesson).unwrap_err().contains("two stories"));
+    }
+}
