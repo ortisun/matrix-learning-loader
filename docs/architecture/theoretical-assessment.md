@@ -37,7 +37,7 @@ A question taken from a public exam paper carries the paper's whole text, so the
 
 A figure that the text cannot carry, such as a chart or a diagram, is an image in the package's `assets/` directory, referenced as `![Alt text](asset:name.png "Caption")`. Question figures are SVG (the lesson figure rules) or PNG of at most 512 KiB and 4000 × 4000 pixels, named like lesson figures; a name is unique across programs. `catalog-check --practice` validates them and attaches them to the question revision with `assessment.attach_item_figure`, which reports `created`, `replayed`, `conflict` (the name already holds other bytes), `approved` (the revision was approved without it) or `invalid`. `GET /question-assets/{name}` serves a figure through `assessment.read_item_figure`: any signed-in session can read the figures of approved questions in listed programs, and catalog managers and content reviewers can read draft figures. Responses carry the same security headers as lesson figures.
 
-Deployment: apply migration 0124. Grant the authoring login `EXECUTE` on `assessment.attach_item_figure(text,text,text,text,integer,text,text,text,bytea)` and the web login `EXECUTE` on `assessment.read_item_figure(text,text)`.
+Deployment: apply migration 0125. Grant the authoring login `EXECUTE` on `assessment.attach_item_figure(text,text,text,text,integer,text,text,text,bytea)` and the web login `EXECUTE` on `assessment.read_item_figure(text,text)`.
 
 ## Questions inside lessons
 

@@ -919,7 +919,6 @@ pub fn DashboardScreen(locale: Locale, dashboard: Dashboard) -> AnyView {
         recurring,
     } = data;
     let selected_scope = scope.clone();
-    let filter_action = format!("/{}/dashboard", locale.code());
     let period_label = match days {
         7 => locale.text("Last 7 days", "Últimos 7 dias"),
         90 => locale.text("Last 90 days", "Últimos 90 dias"),
@@ -950,45 +949,80 @@ pub fn DashboardScreen(locale: Locale, dashboard: Dashboard) -> AnyView {
     let recent = recent_view(locale, recent);
     let recurring = recurring_view(locale, recurring);
 
+    let code = locale.code();
+    let encode = |value: &str| {
+        let mut out = String::new();
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() || b"-_.".contains(&byte) {
+                out.push(byte as char);
+            } else {
+                out.push_str(&format!("%{byte:02X}"));
+            }
+        }
+        out
+    };
+    let address = |scope: Option<&str>, days: i32| match scope {
+        Some(scope) => format!("/{code}/dashboard?days={days}&scope={}", encode(scope)),
+        None => format!("/{code}/dashboard?days={days}&scope="),
+    };
+    let scope_title = scopes
+        .iter()
+        .find(|item| {
+            selected_scope.as_deref()
+                == Some(format!("{}:{}", item.program_id, item.version).as_str())
+        })
+        .map(|item| item.title.clone());
+    let subtitle = format!(
+        "{} · {}",
+        scope_title
+            .clone()
+            .unwrap_or_else(|| locale.text("All programs", "Todos os programas").to_owned()),
+        period_label.to_lowercase()
+    );
+    let program_chips = std::iter::once((None, locale.text("All", "Todos").to_owned()))
+        .chain(scopes.iter().map(|item| {
+            (
+                Some(format!("{}:{}", item.program_id, item.version)),
+                format!("{} {}", item.title, item.version),
+            )
+        }))
+        .map(|(value, label)| {
+            let current = value == selected_scope;
+            view! {
+                <a class="chip" href=address(value.as_deref(), days) aria-current=current.then_some("true")>{label}</a>
+            }
+        })
+        .collect_view();
+    let period_chips = [
+        (7, locale.text("7 days", "7 dias")),
+        (30, locale.text("30 days", "30 dias")),
+        (90, locale.text("90 days", "90 dias")),
+    ]
+    .into_iter()
+    .map(|(value, label)| {
+        view! {
+            <a class="chip" href=address(selected_scope.as_deref(), value) aria-current=(value == days).then_some("true")>{label}</a>
+        }
+    })
+    .collect_view();
+
     view! {
         <article class="dashboard-sheet page">
-            <nav class="lab-path" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
-                <a href=format!("/{}", locale.code())>{locale.text("Catalog", "Catálogo")}</a>
-                <span aria-hidden="true">"/"</span>
-                <span>{locale.text("Performance", "Desempenho")}</span>
-            </nav>
-            <header class="dashboard-heading">
-                <h1>{locale.text("Performance", "Desempenho")}</h1>
-                <p>{period_label}" · "<a href=format!("/{}/study-plan", locale.code())>
-                    {locale.text("Study plan", "Plano de estudos")}</a>" · "
-                    <a href=format!("/{}/readiness", locale.code())>
-                        {locale.text("Examination readiness", "Preparo para a prova")}
-                    </a>
-                </p>
+            <header class="dashboard-heading page-heading">
+                <div>
+                    <h1>{locale.text("Statistics", "Estatísticas")}</h1>
+                    <p>{subtitle}" · "<a href=format!("/{code}/study-plan")>
+                        {locale.text("Study plan", "Plano de estudos")}</a>" · "
+                        <a href=format!("/{code}/readiness")>
+                            {locale.text("Examination readiness", "Preparo para a prova")}
+                        </a>
+                    </p>
+                </div>
             </header>
-            <form class="dashboard-filters" method="get" action=filter_action>
-                <div>
-                    <label for="dashboard-scope">{locale.text("Program and curriculum", "Programa e currículo")}</label>
-                    <select id="dashboard-scope" name="scope">
-                        <option value="" selected=selected_scope.as_deref().unwrap_or("").is_empty()>{locale.text("All programs", "Todos os programas")}</option>
-                        {scopes.into_iter().map(|item| {
-                            let value = format!("{}:{}", item.program_id, item.version);
-                            let selected = selected_scope.as_deref() == Some(value.as_str());
-                            let label = format!("{} — {}", item.title, item.version);
-                            view! { <option value=value selected=selected>{label}</option> }
-                        }).collect_view()}
-                    </select>
-                </div>
-                <div>
-                    <label for="dashboard-days">{locale.text("Period", "Período")}</label>
-                    <select id="dashboard-days" name="days">
-                        <option value="7" selected=days == 7>{locale.text("7 days", "7 dias")}</option>
-                        <option value="30" selected=days == 30>{locale.text("30 days", "30 dias")}</option>
-                        <option value="90" selected=days == 90>{locale.text("90 days", "90 dias")}</option>
-                    </select>
-                </div>
-                <button type="submit" class="primary">{locale.text("Apply filters", "Aplicar filtros")}</button>
-            </form>
+            <div class="dashboard-filters">
+                <nav class="chips" aria-label=locale.text("Program and curriculum", "Programa e currículo")>{program_chips}</nav>
+                <nav class="chips" aria-label=locale.text("Period", "Período")>{period_chips}</nav>
+            </div>
             {statistics}
             <section class="dashboard-evidence" aria-labelledby="dashboard-evidence-title">
                 <div class="dashboard-section-heading">
@@ -1104,7 +1138,7 @@ mod tests {
     }
 
     #[test]
-    fn dashboard_posts_native_filters_and_links_to_owned_results() {
+    fn dashboard_links_filters_and_owned_results() {
         let scope = "90000000-0000-4000-8000-000000000001:2026:rev A";
         let html = view! { <DashboardScreen locale=Locale::Portuguese dashboard=Dashboard { statistics: None,
             scope: Some(scope.into()), days: 30,
@@ -1113,14 +1147,12 @@ mod tests {
         .to_html();
 
         for expected in [
-            "Desempenho",
-            "Programa e currículo",
-            "Período",
-            "Aplicar filtros",
-            "method=\"get\" action=\"/pt-BR/dashboard\"",
-            "name=\"scope\"",
-            "name=\"days\"",
-            "value=\"30\" selected",
+            "<h1>Estatísticas</h1>",
+            "CKS 2026 · últimos 30 dias",
+            "aria-label=\"Programa e currículo\"",
+            "aria-label=\"Período\"",
+            "href=\"/pt-BR/dashboard?days=30&amp;scope=\" class=\"chip\">Todos",
+            "href=\"/pt-BR/dashboard?days=7&amp;scope=90000000-0000-4000-8000-000000000001%3A2026%3Arev%20A\"",
             "Resultados recentes",
             "href=\"/pt-BR/assessments/attempt-uuid\"",
             "Erros recorrentes",
@@ -1142,9 +1174,9 @@ mod tests {
         ] {
             assert!(html.contains(expected), "missing {expected} in {html}");
         }
-        assert!(
-            html.contains("value=\"90000000-0000-4000-8000-000000000001:2026:rev A\" selected")
-        );
+        assert!(html.contains(
+            "scope=90000000-0000-4000-8000-000000000001%3A2026%3Arev%20A\" aria-current=\"true\" class=\"chip\">CKS 2026 2026:rev A"
+        ));
         assert!(!html.contains("href=\"checksum"));
     }
 

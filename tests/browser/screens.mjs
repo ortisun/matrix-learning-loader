@@ -30,7 +30,8 @@ export async function captureScreens(author, dir) {
     const essay = await page.locator(".essay-card a").first().getAttribute("href");
     if (essay) await shot("essay", essay);
     await shot("dashboard", "/pt-BR/dashboard");
-    const scope = await page.locator("#dashboard-scope option").nth(1).getAttribute("value");
+    const chip = await page.locator('nav[aria-label="Programa e currículo"] a').nth(1).getAttribute("href");
+    const scope = chip && new URL(chip, "http://local").searchParams.get("scope");
     if (scope) await shot("statistics", `/pt-BR/dashboard?scope=${encodeURIComponent(scope)}&days=30`);
     await shot("exams", "/pt-BR/exams");
     await shot("reviews", "/pt-BR/reviews");
