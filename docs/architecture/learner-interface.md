@@ -41,6 +41,10 @@ The Map area opens on `/{locale}/map` (the design's "Mapa do conhecimento"), wit
   - **Review** opens the review queue of the topic's domain deck, with the cards due by that day.
   - **Practise** opens the lesson's laboratory when the topic has one, or else its questions.
 
+`workspace.knowledge_map_outline(session, program, version, locale)` returns the track's domains, objectives and approved prerequisite edges, and only for a program the learner follows as an active track. The server reads the lessons, questions, latest answers, cards and laboratories in the learner's scoped transaction.
+
+Deployment: apply migration 0122 and grant the web login `EXECUTE` on `workspace.knowledge_map_outline(text,uuid,text,text)`.
+
 ## Lesson page
 
 A lesson page has three columns, in the document order reading column, notes, course outline; the grid places the outline on the left so keyboard users reach the lesson first.

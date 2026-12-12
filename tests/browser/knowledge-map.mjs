@@ -36,9 +36,15 @@ export async function verifyKnowledgeMap(author) {
   await author.locator('a.map-node[aria-current="true"]').waitFor();
   const panel = author.locator("aside.map-panel");
   assert.equal((await panel.getByRole("heading", {level: 2}).textContent()).trim(), label);
-  const primary = panel.locator('.map-action[data-primary="true"]');
-  assert.equal(await primary.count(), 1, "one action leads");
-  assert.match(await primary.getAttribute("href"), /^\/pt-BR\/(lessons|reviews)/);
+  // A topic without a lesson, card or question in the locale says so;
+  // otherwise exactly one action leads.
+  if (await panel.locator(".map-action").count()) {
+    const primary = panel.locator('.map-action[data-primary="true"]');
+    assert.equal(await primary.count(), 1, "one action leads");
+    assert.match(await primary.getAttribute("href"), /^\/pt-BR\/(lessons|reviews)/);
+  } else {
+    await panel.getByText("Este tópico ainda não tem aula, cartão nem questão neste idioma.").waitFor();
+  }
 
   await Promise.all([author.waitForNavigation(), horizons.getByRole("link", {name: "No dia da prova"}).click()]);
   assert.match(author.url(), /horizon=exam/);

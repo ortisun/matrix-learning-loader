@@ -602,7 +602,9 @@ pub fn knowledge_map_screen(locale: Locale, page: KnowledgeMapPage) -> AnyView {
                     </div>
                 }
             });
-            let actions = actions(locale, &page, topic)
+            let actions = actions(locale, &page, topic);
+            let empty = actions.is_empty();
+            let actions = actions
                 .into_iter()
                 .map(|action| {
                     view! {
@@ -629,7 +631,14 @@ pub fn knowledge_map_screen(locale: Locale, page: KnowledgeMapPage) -> AnyView {
                     {prerequisites}
                     <div class="map-panel-block">
                         <h3>{locale.text("What to do now", "O que fazer agora")}</h3>
-                        <ul class="map-actions">{actions}</ul>
+                        {if empty {
+                            view! { <p>{locale.text(
+                                "This topic has no lesson, card or question in this language yet.",
+                                "Este tópico ainda não tem aula, cartão nem questão neste idioma.",
+                            )}</p> }.into_any()
+                        } else {
+                            view! { <ul class="map-actions">{actions}</ul> }.into_any()
+                        }}
                     </div>
                 </aside>
             }

@@ -1,7 +1,8 @@
 //! The knowledge map (`/{locale}/map`): every objective of one of the
 //! learner's tracks with its mastery (latest answers to its questions), the
 //! predicted recall of its reviewed cards on the chosen day, its lessons,
-//! laboratory and prerequisites. `learning_domain::knowledge_map` classifies
+//! laboratory and prerequisites. `workspace.knowledge_map_outline` provides
+//! the curriculum outline; `learning_domain::knowledge_map` classifies
 //! the signals and picks the suggested path.
 
 use super::{lesson_completion, locale, notebook, render, session_token, tracks};
@@ -43,6 +44,38 @@ pub(super) fn router() -> Router<PgPool> {
         .layer(axum::middleware::map_response(|response: Response| async {
             notebook::private(response)
         }))
+}
+
+/// `workspace.knowledge_map_outline`: the track's domains, objectives and
+/// approved prerequisite edges.
+#[derive(Deserialize)]
+struct Outline {
+    status: String,
+    #[serde(default)]
+    program: String,
+    #[serde(default)]
+    domains: Vec<OutlineDomain>,
+    #[serde(default)]
+    edges: Vec<OutlineEdge>,
+}
+
+#[derive(Deserialize)]
+struct OutlineDomain {
+    id: String,
+    title: String,
+    objectives: Vec<OutlineObjective>,
+}
+
+#[derive(Deserialize)]
+struct OutlineObjective {
+    id: String,
+    competency: String,
+}
+
+#[derive(Deserialize)]
+struct OutlineEdge {
+    from: String,
+    to: String,
 }
 
 #[derive(Deserialize)]
@@ -92,35 +125,45 @@ async fn open(
     let days = horizon.days(track.days_left).unwrap_or(0);
     let completed = lesson_completion::completed(&pool, token).await;
 
-    let mut tx = notebook::scoped(&pool, token).await?;
-    let program: String =
-        sqlx::query_scalar("SELECT program_id FROM catalog.program WHERE public_id::text=$1")
+    let raw: String =
+        sqlx::query_scalar("SELECT workspace.knowledge_map_outline($1,$2::uuid,$3,$4)::text")
+            .bind(token)
             .bind(&track.program)
-            .fetch_optional(&mut *tx)
+            .bind(&track.version)
+            .bind(lang.code())
+            .fetch_one(&pool)
             .await
-            .map_err(db)?
-            .ok_or(StatusCode::NOT_FOUND)?;
+            .map_err(db)?;
+    let outline: Outline =
+        serde_json::from_str(&raw).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    match outline.status.as_str() {
+        "ok" => {}
+        "restricted" => return Err(StatusCode::FORBIDDEN),
+        "not_found" => return Err(StatusCode::NOT_FOUND),
+        _ => return Err(StatusCode::UNAUTHORIZED),
+    }
+    let program = outline.program;
     let version = &track.version;
-    let objectives: Vec<(String, String, String, String)> = sqlx::query_as(
-        "SELECT d.entry->>'id',
-                coalesce(CASE jsonb_typeof(d.entry->'title')
-                           WHEN 'object' THEN coalesce(nullif(btrim(d.entry->'title'->>$3),''),
-                                                       nullif(btrim(d.entry->'title'->>'en-US'),''))
-                           WHEN 'string' THEN nullif(btrim(d.entry->>'title'),'') END,
-                         d.entry->>'id'),
-                o.entry->>'id', coalesce(o.entry->>'competency',o.entry->>'id')
-           FROM curriculum.inventory i
-          CROSS JOIN LATERAL jsonb_array_elements(i.document->'domains') WITH ORDINALITY d(entry,dp)
-          CROSS JOIN LATERAL jsonb_array_elements(d.entry->'objectives') WITH ORDINALITY o(entry,op)
-          WHERE i.program_id=$1 AND i.version=$2 AND o.entry->>'id' IS NOT NULL
-          ORDER BY dp,op",
-    )
-    .bind(&program)
-    .bind(version)
-    .bind(lang.code())
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(db)?;
+    let objectives: Vec<(String, String, String, String)> = outline
+        .domains
+        .into_iter()
+        .flat_map(|domain| {
+            domain.objectives.into_iter().map(move |objective| {
+                (
+                    domain.id.clone(),
+                    domain.title.clone(),
+                    objective.id,
+                    objective.competency,
+                )
+            })
+        })
+        .collect();
+    let edges: Vec<(String, String)> = outline
+        .edges
+        .into_iter()
+        .map(|edge| (edge.from, edge.to))
+        .collect();
+    let mut tx = notebook::scoped(&pool, token).await?;
     let lessons: Vec<(String, String, String, String, i32)> = sqlx::query_as(
         "SELECT objective_id,edition_id::text,lesson_id,title,
                 coalesce(array_length(regexp_split_to_array(btrim(body),'\\s+'),1),0)
@@ -188,15 +231,6 @@ async fn open(
     .map_err(db)?
     .into_iter()
     .collect();
-    let edges: Vec<(String, String)> = sqlx::query_as(
-        "SELECT prerequisite_id,objective_id FROM curriculum.active_prerequisite_edges
-          WHERE program_id=$1 AND curriculum_version=$2 ORDER BY 1,2",
-    )
-    .bind(&program)
-    .bind(version)
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(db)?;
     tx.commit().await.map_err(db)?;
 
     let model = FSRS::default();
