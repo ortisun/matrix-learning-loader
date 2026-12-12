@@ -51,6 +51,17 @@ A Chromium drill starts a closed-book attempt for a dedicated learner with two m
 
 The current mode supports one task. Multi-task or mixed exams and Kubernetes or VM execution remain separate work.
 
+## Review window after grading
+
+A graded Kubernetes mock exam keeps its clusters for a review window ([ADR 0032](../adr/0032-mock-exam-review-window.md)). The window lasts `MATRIX_KIND_REVIEW_MINUTES`, 60 minutes by default (0 turns it off, 120 at most).
+
+- **Opening.** When the worker records the grade, it sets `review_until`. On its next pass it reopens the attempt: it adopts the clusters as they were sealed, issues fresh learner tokens, starts a kubectl terminal that ends with the window, and registers that terminal as a new runtime generation (`simulation.register_review_runtime`).
+- **Terminal access.** `simulation.terminal_deadline` lets the terminal ticket and lease functions serve a ready attempt until its deadline, and an open review until `review_until`. Capture and submission still require a ready attempt, so a review never changes the grade.
+- **Result page.** The page shows "Revisar no ambiente · N min restantes" with the terminal above the correction. "Encerrar revisão" calls `simulation.end_review`, which ends the window and revokes the terminal at once.
+- **Capacity.** Clusters under review count toward `MATRIX_KIND_CLUSTER_LIMIT`. When a new attempt needs clusters, the worker ends the oldest review first, so a review never blocks a start. When the window ends, the usual cleanup removes the terminal and the clusters.
+
+Deployment: apply migration 0126. Grant the web login `EXECUTE` on `simulation.my_review_window(text,uuid)` and `simulation.end_review(text,uuid)`. Grant the lab worker login `EXECUTE` on `simulation.register_review_runtime(uuid,uuid,text,bytea)` and `UPDATE` on the `review_until` column of `simulation.attempt`.
+
 ## Mock exam workspace
 
 An open Kubernetes mock exam follows the design's "Exame prático em VM". A thin bar holds the exit to the exam list, the title, one chip per task, the environment state, the server-deadline clock and "Finish and grade". Each chip links to `?task=N`, carries the task's title and weight in its accessible name, and shows a dot when the task is flagged. Below the bar, the open task sits on the left, with its cluster switch, instructions, flag and draft form, and the previous and next links. The terminal fills the right side. The forms, the countdown and the terminal keep their ids, so the page script and the server routes are unchanged.
