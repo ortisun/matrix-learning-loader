@@ -41,6 +41,9 @@ pub struct ProgramChoice {
     pub program: String,
     pub title: String,
     pub version: String,
+    /// `certification` or `concurso`: the kind of track it would start.
+    #[serde(default)]
+    pub kind: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -52,6 +55,51 @@ pub struct TracksPage {
     pub request: String,
     #[serde(default)]
     pub csrf: String,
+    /// The kind of goal the create form shows: `certification`, `concurso`,
+    /// `language` or `any`.
+    #[serde(default)]
+    pub kind: String,
+}
+
+/// The kinds of goal the create form offers, with what each one does.
+const KINDS: [(&str, &str, &str, &str, &str); 4] = [
+    (
+        "certification",
+        "Technical certification",
+        "Certificação técnica",
+        "Kubernetes, AWS, Linux. Mock exams and graded labs.",
+        "Kubernetes, AWS, Linux. Simulados e labs com correção.",
+    ),
+    (
+        "concurso",
+        "Public-service exam",
+        "Concurso público",
+        "From the published syllabus: subjects, board and schedule.",
+        "A partir do edital publicado: disciplinas, banca e cronograma.",
+    ),
+    (
+        "language",
+        "Language",
+        "Idioma",
+        "Conversation, speaking and vocabulary with an AI partner.",
+        "Conversação, fala e vocabulário com um parceiro de IA.",
+    ),
+    (
+        "any",
+        "Any subject",
+        "Qualquer assunto",
+        "Draft lessons and cards from the sources you saved.",
+        "Rascunhos de aulas e cartões a partir das fontes que você salvou.",
+    ),
+];
+
+/// The create form's kind, `certification` unless another known kind.
+pub fn form_kind(kind: Option<&str>) -> &'static str {
+    KINDS
+        .iter()
+        .map(|kind| kind.0)
+        .find(|known| Some(*known) == kind)
+        .unwrap_or("certification")
 }
 
 /// "Practical exam · 2 h · pass at 66%" from the exam facts.
@@ -258,22 +306,290 @@ fn track_card(locale: Locale, track: Track) -> AnyView {
     .into_any()
 }
 
-pub fn tracks_screen(locale: Locale, page: TracksPage) -> AnyView {
+fn kind_picker(locale: Locale, current: &str) -> AnyView {
     let code = locale.code();
+    KINDS
+        .iter()
+        .map(|&(key, english, portuguese, about_en, about_pt)| {
+            view! {
+                <li><a class="track-kind-choice" href=format!("/{code}/tracks?kind={key}#track-new")
+                    aria-current=(key == current).then_some("true")>
+                    <b>{locale.text(english, portuguese)}</b>
+                    <span>{locale.text(about_en, about_pt)}</span>
+                </a></li>
+            }
+        })
+        .collect_view()
+        .into_any()
+}
+
+/// The form of a kind that becomes a track: its programs, exam date and
+/// weekly hours.
+fn program_form(
+    locale: Locale,
+    kind: &str,
+    programs: Vec<ProgramChoice>,
+    request: String,
+    csrf: String,
+) -> AnyView {
+    let code = locale.code();
+    let concurso = kind == "concurso";
+    let choices: Vec<ProgramChoice> = programs
+        .into_iter()
+        .filter(|choice| (choice.kind == "concurso") == concurso)
+        .collect();
+    if choices.is_empty() {
+        return view! { <p class="muted">{locale.text(
+        "No program of this kind is in the catalog yet.",
+        "Ainda não há programa deste tipo no catálogo.")}</p> }
+        .into_any();
+    }
+    let (label, note, action) = if concurso {
+        (
+            locale.text("Public-service exam", "Concurso"),
+            locale.text(
+                "Questions follow the exam board of the published syllabus, with true-or-false items and their penalty when the notice sets one.",
+                "As questões seguem a banca do edital publicado, com itens certo ou errado e a penalidade quando o edital a prevê.",
+            ),
+            locale.text("Create public-service exam track", "Criar trilha de concurso"),
+        )
+    } else {
+        (
+            locale.text("Certification", "Certificação"),
+            locale.text(
+                "Lessons follow the domains and weights of the official exam guide. Practical exams get Kubernetes cluster labs graded automatically.",
+                "As aulas seguem os domínios e pesos do guia oficial do exame. Provas práticas ganham labs em cluster Kubernetes com correção automática.",
+            ),
+            locale.text("Create certification track", "Criar trilha de certificação"),
+        )
+    };
+    view! {
+        <form method="post" action=format!("/{code}/tracks")>
+            <input type="hidden" name="csrf" value=csrf/>
+            <input type="hidden" name="request" value=request/>
+            <div class="field track-program">
+                <label for="track-program">{label}</label>
+                <select id="track-program" name="program" required>
+                    {choices.into_iter().map(|choice| view! {
+                        <option value=format!("{}:{}", choice.program, choice.version)>
+                            {format!("{} — {}", choice.title, choice.version)}
+                        </option>
+                    }).collect_view()}
+                </select>
+            </div>
+            <div class="field">
+                <label for="track-date">{locale.text("Exam date", "Data da prova")}</label>
+                <input id="track-date" type="date" name="exam_date"/>
+            </div>
+            <div class="field">
+                <label for="track-hours">{locale.text("Hours per week", "Horas por semana")}</label>
+                <input id="track-hours" type="number" name="weekly_hours" min="1" max="80"/>
+            </div>
+            <button type="submit" class="primary">{action}</button>
+            <p class="track-note">{note}" "{locale.text(
+                "Saving the same goal again updates its track.",
+                "Salvar o mesmo objetivo de novo atualiza a trilha.")}</p>
+        </form>
+    }
+    .into_any()
+}
+
+/// Kinds that are not tracks yet say where that study happens today.
+fn elsewhere(locale: Locale, kind: &str) -> AnyView {
+    let code = locale.code();
+    let (text, links): (&str, Vec<(String, &str)>) = if kind == "language" {
+        (
+            locale.text(
+                "Language practice happens in its own area: role-play conversations answered by voice or typing, with corrections and useful words, and speaking exercises with diction feedback. Level-based language tracks are not available yet.",
+                "A prática de idiomas acontece na sua própria área: conversas de role-play respondidas por voz ou texto, com correções e palavras úteis, e exercícios de fala com retorno de dicção. Trilhas de idioma por nível ainda não estão disponíveis.",
+            ),
+            vec![
+                (format!("/{code}/conversation"), locale.text("Open Languages", "Abrir Idiomas")),
+                (format!("/{code}/speaking"), locale.text("Speaking and diction", "Oratória e dicção")),
+            ],
+        )
+    } else {
+        (
+            locale.text(
+                "Save lessons as sources in the library, then request grounded drafts of lessons, cards and diagrams that you review before studying. Tracks built from your own files are not available yet.",
+                "Salve aulas como fontes na biblioteca e peça rascunhos fundamentados de aulas, cartões e diagramas, que você revisa antes de estudar. Trilhas a partir dos seus próprios arquivos ainda não estão disponíveis.",
+            ),
+            vec![
+                (format!("/{code}/library"), locale.text("Open the library", "Abrir a biblioteca")),
+                (format!("/{code}/notebook"), locale.text("Open the notebook", "Abrir o caderno")),
+            ],
+        )
+    };
+    view! {
+        <div class="track-elsewhere">
+            <p>{text}</p>
+            <div class="track-elsewhere-links">
+                {links.into_iter().enumerate().map(|(index, (href, label))| view! {
+                    <a class=if index == 0 { "button primary" } else { "button" } href=href>{label}</a>
+                }).collect_view()}
+            </div>
+        </div>
+    }
+    .into_any()
+}
+
+/// How each kind of goal is taught, assessed and remembered here.
+fn methods(locale: Locale) -> AnyView {
+    // Each row: kind, content, assessment and memory, in English and Portuguese.
+    let rows: [[(&str, &str); 4]; 4] = [
+        [
+            ("Technical certification", "Certificação técnica"),
+            (
+                "Lessons by domain of the official guide, with interactive simulations and diagrams",
+                "Aulas por domínio do guia oficial, com simulações interativas e diagramas",
+            ),
+            (
+                "Timed mock exams, strict simulations and Kubernetes labs graded automatically",
+                "Simulados cronometrados, provas estritas e labs Kubernetes com correção automática",
+            ),
+            (
+                "Cards of commands, objects and limits, scheduled by FSRS",
+                "Cartões de comandos, objetos e limites, agendados pelo FSRS",
+            ),
+        ],
+        [
+            ("Public-service exam", "Concurso público"),
+            (
+                "Syllabus topics and lessons by subject",
+                "Tópicos do edital e aulas por disciplina",
+            ),
+            (
+                "Questions by board, body and year; true or false with penalty; graded essays",
+                "Questões por banca, órgão e ano; certo ou errado com penalidade; discursivas corrigidas",
+            ),
+            (
+                "Review of wrong items from the error notebook",
+                "Revisão dos itens errados do caderno de erros",
+            ),
+        ],
+        [
+            ("Language", "Idioma"),
+            (
+                "Role-play conversations by scenario",
+                "Conversas de role-play por cenário",
+            ),
+            (
+                "Corrections of each turn and speaking feedback",
+                "Correção de cada fala e retorno de oratória",
+            ),
+            (
+                "Useful words of each conversation",
+                "Palavras úteis de cada conversa",
+            ),
+        ],
+        [
+            ("Any subject", "Qualquer assunto"),
+            (
+                "Drafts grounded in the sources you saved",
+                "Rascunhos fundamentados nas fontes que você salvou",
+            ),
+            (
+                "Questions you write in the notebook",
+                "Questões que você escreve no caderno",
+            ),
+            (
+                "Cards from your highlights",
+                "Cartões gerados dos seus destaques",
+            ),
+        ],
+    ];
+    view! {
+        <section class="track-methods" aria-labelledby="track-methods-title">
+            <h2 id="track-methods-title">{locale.text("How each kind of track works", "Como cada tipo de trilha funciona")}</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr>
+                        <th scope="col">{locale.text("Kind", "Tipo")}</th>
+                        <th scope="col">{locale.text("Content", "Conteúdo")}</th>
+                        <th scope="col">{locale.text("Assessment", "Avaliação")}</th>
+                        <th scope="col">{locale.text("Memory", "Memória")}</th>
+                    </tr></thead>
+                    <tbody>
+                        {rows.into_iter().map(|[kind, content, test, memory]| view! {
+                            <tr>
+                                <th scope="row">{locale.text(kind.0, kind.1)}</th>
+                                <td>{locale.text(content.0, content.1)}</td>
+                                <td>{locale.text(test.0, test.1)}</td>
+                                <td>{locale.text(memory.0, memory.1)}</td>
+                            </tr>
+                        }).collect_view()}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+    .into_any()
+}
+
+/// Every listed program, certifications first, each opening its outline.
+fn catalog(locale: Locale, programs: &[ProgramChoice]) -> Option<AnyView> {
+    let code = locale.code();
+    let mut seen = std::collections::HashSet::new();
+    let unique: Vec<&ProgramChoice> = programs
+        .iter()
+        .filter(|choice| seen.insert(choice.program.clone()))
+        .collect();
+    if unique.is_empty() {
+        return None;
+    }
+    let group = |concurso: bool, title: &'static str| {
+        let links: Vec<_> = unique
+            .iter()
+            .filter(|choice| (choice.kind == "concurso") == concurso)
+            .map(|choice| {
+                view! { <li><a href=format!("/{code}/programs/{}", choice.program)>{choice.title.clone()}</a></li> }
+            })
+            .collect();
+        (!links.is_empty()).then(|| {
+            view! {
+                <div class="track-catalog-group">
+                    <h3>{title}</h3>
+                    <ul>{links}</ul>
+                </div>
+            }
+        })
+    };
+    Some(view! {
+        <section class="track-catalog" aria-labelledby="track-catalog-title">
+            <h2 id="track-catalog-title">{locale.text("Explore the catalog", "Explorar o catálogo")}</h2>
+            {group(false, locale.text("Certifications", "Certificações"))}
+            {group(true, locale.text("Public-service exams", "Concursos"))}
+        </section>
+    }
+    .into_any())
+}
+
+pub fn tracks_screen(locale: Locale, page: TracksPage) -> AnyView {
     let TracksPage {
         tracks,
         programs,
         request,
         csrf,
+        kind,
     } = page;
+    let kind = form_kind(Some(&kind));
     let empty = tracks.is_empty();
+    let explore = catalog(locale, &programs);
+    let form = if matches!(kind, "certification" | "concurso") {
+        program_form(locale, kind, programs, request, csrf)
+    } else {
+        elsewhere(locale, kind)
+    };
     view! {
         <article class="tracks page">
-            <header class="page-heading">
-                <h1>{locale.text("Tracks", "Trilhas")}</h1>
-                <p>{locale.text(
-                    "Each goal with its exam, readiness and next step.",
-                    "Cada objetivo com a sua prova, a prontidão e o próximo passo.")}</p>
+            <header class="page-heading tracks-heading">
+                <div>
+                    <h1>{locale.text("Tracks", "Trilhas")}</h1>
+                    <p>{locale.text(
+                        "Certification or public-service exam: each track follows the format of its exam, with readiness and the next step.",
+                        "Certificação ou concurso: cada trilha segue o formato da sua prova, com a prontidão e o próximo passo.")}</p>
+                </div>
+                <a class="button primary" href="#track-new">{locale.text("New track", "Nova trilha")}</a>
             </header>
             {if empty {
                 view! { <p class="tracks-empty muted">{locale.text(
@@ -287,35 +603,20 @@ pub fn tracks_screen(locale: Locale, page: TracksPage) -> AnyView {
                     </section>
                 }.into_any()
             }}
-            <section class="track-new card" aria-labelledby="track-new-title">
-                <h2 id="track-new-title">{locale.text("Add or update a track", "Criar ou atualizar uma trilha")}</h2>
-                <p class="muted">{locale.text(
-                    "Choose the goal and its exam date. Saving the same goal again updates it.",
-                    "Escolha o objetivo e a data da prova. Salvar o mesmo objetivo de novo atualiza a trilha.")}</p>
-                <form method="post" action=format!("/{code}/tracks")>
-                    <input type="hidden" name="csrf" value=csrf/>
-                    <input type="hidden" name="request" value=request/>
-                    <div class="field track-program">
-                        <label for="track-program">{locale.text("Certification", "Certificação")}</label>
-                        <select id="track-program" name="program" required>
-                            {programs.into_iter().map(|choice| view! {
-                                <option value=format!("{}:{}", choice.program, choice.version)>
-                                    {format!("{} — {}", choice.title, choice.version)}
-                                </option>
-                            }).collect_view()}
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="track-date">{locale.text("Exam date", "Data da prova")}</label>
-                        <input id="track-date" type="date" name="exam_date"/>
-                    </div>
-                    <div class="field">
-                        <label for="track-hours">{locale.text("Hours per week", "Horas por semana")}</label>
-                        <input id="track-hours" type="number" name="weekly_hours" min="1" max="80"/>
-                    </div>
-                    <button type="submit" class="primary">{locale.text("Save track", "Salvar trilha")}</button>
-                </form>
+            <section id="track-new" class="track-new card" aria-labelledby="track-new-title">
+                <div>
+                    <h2 id="track-new-title">{locale.text("Create a track", "Criar uma trilha")}</h2>
+                    <p class="muted">{locale.text(
+                        "Choose the kind of goal. The track brings the lessons, the kind of mock exam and the review decks of its program.",
+                        "Escolha o tipo de objetivo. A trilha traz as aulas, o tipo de simulado e os baralhos de revisão do seu programa.")}</p>
+                </div>
+                <nav aria-label=locale.text("Kind of track", "Tipo de trilha")>
+                    <ul class="track-kinds">{kind_picker(locale, kind)}</ul>
+                </nav>
+                {form}
             </section>
+            {methods(locale)}
+            {explore}
         </article>
     }
     .into_any()
@@ -359,13 +660,23 @@ mod tests {
             Locale::Portuguese,
             TracksPage {
                 tracks: vec![track(true)],
-                programs: vec![ProgramChoice {
-                    program: "p1".into(),
-                    title: "CKA".into(),
-                    version: "1.37".into(),
-                }],
+                programs: vec![
+                    ProgramChoice {
+                        program: "p1".into(),
+                        title: "CKA".into(),
+                        version: "1.37".into(),
+                        kind: "certification".into(),
+                    },
+                    ProgramChoice {
+                        program: "p2".into(),
+                        title: "Analista de TI".into(),
+                        version: "2026.1".into(),
+                        kind: "concurso".into(),
+                    },
+                ],
                 request: "r1".into(),
                 csrf: "c1".into(),
+                kind: String::new(),
             },
         )
         .to_html();
@@ -381,6 +692,43 @@ mod tests {
         ));
         assert!(html.contains("action=\"/pt-BR/tracks/t1/archive\""));
         assert!(html.contains("value=\"p1:1.37\""));
+        assert!(
+            !html.contains("value=\"p2:2026.1\""),
+            "certifications only by default"
+        );
+        assert!(html.contains("Criar trilha de certificação"));
+        assert!(html.contains("href=\"/pt-BR/tracks?kind=concurso#track-new\""));
+        assert!(html.contains("Como cada tipo de trilha funciona"));
+        assert!(
+            html.contains("href=\"/pt-BR/programs/p2\""),
+            "the catalog lists every program"
+        );
+    }
+
+    #[test]
+    fn each_kind_shows_its_own_form_or_where_it_happens() {
+        let page = |kind: &str| TracksPage {
+            programs: vec![ProgramChoice {
+                program: "p2".into(),
+                title: "Analista de TI".into(),
+                version: "2026.1".into(),
+                kind: "concurso".into(),
+            }],
+            kind: kind.into(),
+            ..TracksPage::default()
+        };
+        let html = tracks_screen(Locale::Portuguese, page("concurso")).to_html();
+        assert!(html.contains("value=\"p2:2026.1\"") && html.contains("Criar trilha de concurso"));
+        assert!(
+            html.contains("href=\"/pt-BR/tracks?kind=concurso#track-new\" aria-current=\"true\"")
+        );
+        let html = tracks_screen(Locale::Portuguese, page("certification")).to_html();
+        assert!(html.contains("Ainda não há programa deste tipo no catálogo."));
+        let html = tracks_screen(Locale::English, page("language")).to_html();
+        assert!(html.contains("href=\"/en-US/conversation\"") && !html.contains("<select"));
+        let html = tracks_screen(Locale::English, page("any")).to_html();
+        assert!(html.contains("href=\"/en-US/library\""));
+        assert_eq!(form_kind(Some("unknown")), "certification");
     }
 
     #[test]

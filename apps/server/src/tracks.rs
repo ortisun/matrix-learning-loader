@@ -4,7 +4,7 @@
 use super::{authoring, catalog_admin, editorial, home, locale, notebook, render, session_token};
 use axum::{
     Form, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -75,9 +75,15 @@ pub(super) async fn listing(
     Ok((tracks, listing.programs))
 }
 
+#[derive(Deserialize)]
+struct TracksQuery {
+    kind: Option<String>,
+}
+
 async fn open(
     State(pool): State<PgPool>,
     Path(code): Path<String>,
+    Query(query): Query<TracksQuery>,
     headers: HeaderMap,
 ) -> Result<Response> {
     let lang = locale(&code)?;
@@ -93,6 +99,7 @@ async fn open(
             programs,
             request: Uuid::new_v4().to_string(),
             csrf: create_csrf(token),
+            kind: learning_web::tracks_page::form_kind(query.kind.as_deref()).to_owned(),
         })),
     ))
 }
