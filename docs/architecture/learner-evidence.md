@@ -1,6 +1,6 @@
 # Learner evidence dashboard
 
-The dashboard reads committed grading and review records in PostgreSQL. Analytics owns the projection. Assessment, examination, simulation and memory own the source records. Learners can select an exact program and curriculum version and inspect the last 7, 30 or 90 days. Available curriculum filters come from their evidence and cards across all dates. Each recent result links to the original assessment attempt.
+The dashboard reads committed grading and review records in PostgreSQL. Analytics owns the projection. Assessment, examination, simulation and memory own the source records. Learners can select an exact program and curriculum version and inspect the last 7, 30 or 90 days. The page follows the design's "Estatísticas", where programs and periods are chip links (`?scope=<program>:<version>&days=7|30|90`), so filtering needs no form or script. Available curriculum filters come from their evidence and cards across all dates. Without a `scope` in the address, the page opens on the study plan's focus track, or else the first track, when that program has evidence. `?scope=` with no value shows every program. Each recent result links to the original assessment attempt.
 
 | Evidence | Observation |
 |---|---|
@@ -37,7 +37,7 @@ The projection summarizes persisted evidence within one database snapshot at rea
 
 ## Statistics of one program
 
-When the learner selects a program, the performance page also shows its statistics (`analytics.learner_statistics`, `apps/web/src/statistics_view.rs`): tasks solved and accuracy against the previous period, theoretical and practical exams, cards reviewed with retention, highlights and notes, weekly study time and results, the readiness forecast with its signals, the domain matrix, mistakes by category and the cards due over the next 14 days. `/{locale}/dashboard/export.csv` returns the same numbers as `section,item,metric,value` rows; fields that a spreadsheet would read as formulas are prefixed with an apostrophe.
+When a program is selected, the page also shows its indicators (`analytics.learner_statistics`, `apps/web/src/statistics_view.rs`): tasks solved and accuracy against the previous period, theoretical and practical exams, cards reviewed with retention, highlights and notes, weekly study time and results, the readiness forecast with its signals, the domain matrix, mistakes by category and the cards due over the next 14 days. `/{locale}/dashboard/export.csv` returns the same numbers as `section,item,metric,value` rows; fields that a spreadsheet would read as formulas are prefixed with an apostrophe.
 
 - A task is one objective result: a practice answer, an exam item or a laboratory. `analytics.graded_events` is the single source of these events for the evidence trends and the statistics.
 - Accuracy is the average of each task's score ratio, so a laboratory and a question weigh the same.
