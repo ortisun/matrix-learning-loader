@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" role="img" aria-labelledby="title desc">
+  <title id="title">Backup e restauração do etcd num nó de control plane kubeadm</title>
+  <desc id="desc">O etcdctl snapshot save se conecta por TLS a um membro do etcd em execução e grava o snapshot.db. O etcdutl snapshot status lê o arquivo. O etcdutl snapshot restore grava um diretório de dados novo. O hostPath etcd-data do manifesto do Pod estático do etcd passa a apontar para o diretório novo, e o kubelet recria o etcd sobre os dados restaurados, enquanto o caminho no contêiner continua /var/lib/etcd.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="30" font-weight="700">Backup: online, pela rede</text>
+    <rect x="20" y="46" width="230" height="96" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="135" y="72" text-anchor="middle" font-weight="700">membro do etcd (rodando)</text>
+    <text x="135" y="94" text-anchor="middle" font-size="13">https://127.0.0.1:2379</text>
+    <text x="135" y="116" text-anchor="middle" font-size="13" fill="#6b7280">cert. de cliente da CA do etcd</text>
+    <text x="135" y="134" text-anchor="middle" font-size="13" fill="#6b7280">dir. no host /var/lib/etcd</text>
+
+    <path d="M250 94 L346 94" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="298" y="84" text-anchor="middle" font-size="13">etcdctl</text>
+    <text x="298" y="114" text-anchor="middle" font-size="13">snapshot save</text>
+
+    <rect x="350" y="56" width="200" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="450" y="84" text-anchor="middle" font-weight="700">snapshot.db</text>
+    <text x="450" y="106" text-anchor="middle" font-size="13" fill="#6b7280">uma revisão, com hash</text>
+    <text x="450" y="124" text-anchor="middle" font-size="13" fill="#6b7280">copie para fora do nó</text>
+
+    <path d="M550 94 L666 94" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="608" y="84" text-anchor="middle" font-size="13">etcdutl</text>
+    <text x="608" y="114" text-anchor="middle" font-size="13">snapshot status</text>
+    <rect x="670" y="56" width="210" height="76" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="775" y="84" text-anchor="middle" font-weight="700">conferido</text>
+    <text x="775" y="106" text-anchor="middle" font-size="13" fill="#6b7280">hash, revisão, chaves,</text>
+    <text x="775" y="124" text-anchor="middle" font-size="13" fill="#6b7280">tamanho, versão</text>
+
+    <text x="20" y="190" font-weight="700">Restauração: offline, nos arquivos</text>
+    <path d="M450 132 L450 206" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="462" y="172" font-size="13">etcdutl snapshot restore --data-dir /var/lib/etcd-restore</text>
+    <rect x="330" y="210" width="240" height="76" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="450" y="238" text-anchor="middle" font-weight="700">/var/lib/etcd-restore</text>
+    <text x="450" y="260" text-anchor="middle" font-size="13" fill="#6b7280">IDs novos de membro e cluster</text>
+    <text x="450" y="278" text-anchor="middle" font-size="13" fill="#6b7280">não pode existir com dados</text>
+
+    <rect x="20" y="210" width="270" height="76" rx="10" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="155" y="238" text-anchor="middle" font-weight="700">kube-apiserver parado</text>
+    <text x="155" y="260" text-anchor="middle" font-size="13" fill="#6b7280">manifesto estacionado fora de</text>
+    <text x="155" y="278" text-anchor="middle" font-size="13" fill="#6b7280">/etc/kubernetes/manifests</text>
+
+    <rect x="20" y="320" width="560" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="36" y="346" font-weight="700">/etc/kubernetes/manifests/etcd.yaml</text>
+    <text x="36" y="370" font-size="13">--data-dir=/var/lib/etcd e mountPath /var/lib/etcd: sem mudança</text>
+    <text x="36" y="394" font-size="13" fill="#c2410c" font-weight="700">volume etcd-data, hostPath: /var/lib/etcd → /var/lib/etcd-restore</text>
+    <path d="M450 286 L450 316" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <path d="M580 368 L646 368" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="650" y="210" width="230" height="206" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="765" y="238" text-anchor="middle" font-weight="700">o kubelet recria o etcd</text>
+    <text x="666" y="266" font-size="13">1. etcd usa os dados restaurados</text>
+    <text x="666" y="290" font-size="13">2. devolva o manifesto</text>
+    <text x="666" y="310" font-size="13">   do API server</text>
+    <text x="666" y="334" font-size="13">3. reinicie CM, scheduler</text>
+    <text x="666" y="354" font-size="13">   e os kubelets</text>
+    <text x="666" y="378" font-size="13">4. ajuste etcd.local.dataDir</text>
+    <text x="666" y="398" font-size="13">   no kubeadm-config</text>
+  </g>
+</svg>
