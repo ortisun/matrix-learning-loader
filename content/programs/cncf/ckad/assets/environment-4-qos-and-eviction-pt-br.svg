@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Como a classe de QoS é calculada e como ela se relaciona com o despejo e a ordem do OOM</title>
+  <desc id="desc">À esquerda, uma decisão em duas perguntas. Se todo contêiner define requests de CPU e memória iguais a limits diferentes de zero, o Pod é Guaranteed. Senão, se algum contêiner ou o Pod define request ou limit de CPU ou memória, é Burstable; se nenhum define, é BestEffort. À direita, sob pressão de memória no nó o kubelet despeja primeiro os Pods cujo uso passa do request, por prioridade e pelo quanto passam, e por último os Pods dentro do request. Se o OOM killer do kernel agir antes, o oom_score_adj é 1000 para BestEffort, entre 2 e 999 para Burstable e -997 para Guaranteed.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="24" y="34" font-weight="700" font-size="16">Classe de QoS: calculada na criação</text>
+    <text x="24" y="54" font-size="13" fill="#6b7280">só cpu e memória contam; ela não muda depois</text>
+
+    <rect x="24" y="72" width="380" height="70" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="98" font-size="13">Todo contêiner tem requests de cpu E memória</text>
+    <text x="40" y="118" font-size="13">iguais aos limits, todos acima de zero?</text>
+    <text x="40" y="136" font-size="13" fill="#6b7280">(ou requests de cpu e memória do Pod = limits)</text>
+
+    <line x1="404" y1="107" x2="440" y2="107" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="414" y="98" font-size="13" fill="#0f8a6a">sim</text>
+    <rect x="444" y="86" width="140" height="42" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2.5"/>
+    <text x="514" y="112" text-anchor="middle" font-weight="700" fill="#0f8a6a">Guaranteed</text>
+
+    <line x1="214" y1="142" x2="214" y2="178" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="224" y="166" font-size="13" fill="#c2410c">não</text>
+
+    <rect x="24" y="182" width="380" height="58" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="40" y="206" font-size="13">Algum contêiner (ou o Pod) define request</text>
+    <text x="40" y="226" font-size="13">ou limit de cpu ou memória?</text>
+
+    <line x1="404" y1="211" x2="440" y2="211" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="414" y="202" font-size="13" fill="#0f8a6a">sim</text>
+    <rect x="444" y="190" width="140" height="42" rx="8" fill="none" stroke="#2f6fde" stroke-width="2.5"/>
+    <text x="514" y="216" text-anchor="middle" font-weight="700" fill="#2f6fde">Burstable</text>
+
+    <line x1="214" y1="240" x2="214" y2="276" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="224" y="264" font-size="13" fill="#c2410c">não</text>
+    <rect x="144" y="280" width="140" height="42" rx="8" fill="none" stroke="#c2410c" stroke-width="2.5"/>
+    <text x="214" y="306" text-anchor="middle" font-weight="700" fill="#c2410c">BestEffort</text>
+
+    <text x="24" y="358" font-size="13">Um limit sem request é copiado para o request,</text>
+    <text x="24" y="378" font-size="13">então só limits (cpu e memória) dão Guaranteed.</text>
+    <text x="24" y="406" font-size="13" fill="#6b7280">Leia: kubectl get pod NOME -o jsonpath=</text>
+    <text x="24" y="426" font-size="13" fill="#6b7280">'{.status.qosClass}'</text>
+
+    <line x1="612" y1="24" x2="612" y2="446" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 4"/>
+
+    <text x="632" y="34" font-weight="700" font-size="16">Nó com pouca memória</text>
+    <text x="632" y="54" font-size="13" fill="#6b7280">ordem de despejo do kubelet</text>
+
+    <rect x="632" y="72" width="248" height="84" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="648" y="96" font-weight="700" fill="#c2410c">1. Despejados primeiro</text>
+    <text x="648" y="116" font-size="13">uso acima do request</text>
+    <text x="648" y="134" font-size="13" fill="#6b7280">(BestEffort sempre entra aqui)</text>
+    <text x="648" y="150" font-size="13" fill="#6b7280">por prioridade, depois excesso</text>
+
+    <rect x="632" y="168" width="248" height="68" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="648" y="192" font-weight="700" fill="#0f8a6a">2. Despejados por último</text>
+    <text x="648" y="212" font-size="13">uso dentro do request</text>
+    <text x="648" y="228" font-size="13" fill="#6b7280">(Guaranteed, Burstable ajustado)</text>
+
+    <text x="632" y="276" font-weight="700" font-size="16">OOM killer do kernel</text>
+    <text x="632" y="296" font-size="13" fill="#6b7280">oom_score_adj definido pelo kubelet</text>
+    <text x="648" y="328" font-size="13">BestEffort</text>
+    <text x="864" y="328" text-anchor="end" font-size="13" fill="#c2410c">1000</text>
+    <text x="648" y="354" font-size="13">Burstable</text>
+    <text x="864" y="354" text-anchor="end" font-size="13" fill="#2f6fde">2 a 999</text>
+    <text x="648" y="380" font-size="13">Guaranteed</text>
+    <text x="864" y="380" text-anchor="end" font-size="13" fill="#0f8a6a">-997</text>
+    <line x1="640" y1="338" x2="872" y2="338" stroke="#6b7280" stroke-width="1"/>
+    <line x1="640" y1="364" x2="872" y2="364" stroke="#6b7280" stroke-width="1"/>
+    <text x="632" y="414" font-size="13">maior pontuação morre antes; request</text>
+    <text x="632" y="434" font-size="13">de memória maior dá pontuação menor</text>
+  </g>
+</svg>
