@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 600" role="img" aria-labelledby="title desc">
+  <title id="title">Portas de entrada de que um cluster kubeadm precisa, e quem se conecta a elas</title>
+  <desc id="desc">Clientes e workers chegam ao API server pela TCP 6443 através de um load balancer. Nos nós do control plane, o etcd escuta em 2379 e 2380, o kubelet em 10250, e o scheduler e o controller manager em 10259 e 10257 só para health checks locais. Nos workers, o kubelet escuta em 10250, a saúde do kube-proxy em 10256 e os Services NodePort de 30000 a 32767 em TCP e UDP. O add-on de rede precisa das próprias portas entre todos os nós.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" fill="currentColor">
+    <text x="460" y="30" text-anchor="middle" font-size="19" font-weight="700">Portas de entrada a abrir, por papel do nó</text>
+
+    <rect x="40" y="52" width="250" height="56" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="165" y="76" text-anchor="middle" font-size="15" font-weight="700">kubectl, CI, kubelets, Pods</text>
+    <text x="165" y="97" text-anchor="middle" font-size="13" fill="#6b7280">tudo o que chama a API</text>
+
+    <rect x="335" y="52" width="250" height="56" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="460" y="76" text-anchor="middle" font-size="15" font-weight="700">Load balancer da API</text>
+    <text x="460" y="97" text-anchor="middle" font-size="13" fill="#6b7280">controlPlaneEndpoint, TCP 6443</text>
+
+    <rect x="630" y="52" width="250" height="56" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="755" y="76" text-anchor="middle" font-size="15" font-weight="700">Usuários dos Services</text>
+    <text x="755" y="97" text-anchor="middle" font-size="13" fill="#6b7280">clientes externos, LBs de nuvem</text>
+
+    <path d="M290 80 L331 80" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M460 108 L300 160" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M755 108 L700 160" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="40" y="164" width="410" height="330" rx="12" fill="#2f6fde" fill-opacity="0.06" stroke="#2f6fde" stroke-width="2"/>
+    <text x="60" y="192" font-size="17" font-weight="700">Nó do control plane</text>
+    <g font-size="14">
+      <rect x="60" y="208" width="370" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="1.5"/>
+      <text x="74" y="236" font-weight="700">TCP 6443</text>
+      <text x="170" y="236">kube-apiserver · de todos</text>
+      <rect x="60" y="262" width="370" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="1.5"/>
+      <text x="74" y="290" font-weight="700">TCP 2379-2380</text>
+      <text x="200" y="290">etcd · API servers, pares etcd</text>
+      <rect x="60" y="316" width="370" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="1.5"/>
+      <text x="74" y="344" font-weight="700">TCP 10250</text>
+      <text x="170" y="344">API do kubelet · control plane</text>
+      <rect x="60" y="370" width="370" height="44" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="74" y="398" font-weight="700">TCP 10259</text>
+      <text x="170" y="398">kube-scheduler · só local</text>
+      <rect x="60" y="424" width="370" height="44" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="74" y="452" font-weight="700">TCP 10257</text>
+      <text x="170" y="452">controller-manager · só local</text>
+    </g>
+
+    <rect x="470" y="164" width="410" height="330" rx="12" fill="#0f8a6a" fill-opacity="0.06" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="490" y="192" font-size="17" font-weight="700">Nó worker</text>
+    <g font-size="14">
+      <rect x="490" y="208" width="370" height="44" rx="6" fill="none" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="504" y="236" font-weight="700">TCP 10250</text>
+      <text x="600" y="236">API do kubelet · control plane</text>
+      <rect x="490" y="262" width="370" height="44" rx="6" fill="none" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="504" y="290" font-weight="700">TCP 10256</text>
+      <text x="600" y="290">saúde do kube-proxy · LBs</text>
+      <rect x="490" y="316" width="370" height="44" rx="6" fill="none" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="504" y="344" font-weight="700">TCP+UDP 30000-32767</text>
+      <text x="690" y="344">faixa NodePort</text>
+      <text x="504" y="398" font-size="13" fill="#6b7280">Linhas tracejadas: o kubeadm prende o scheduler</text>
+      <text x="504" y="418" font-size="13" fill="#6b7280">e o controller manager a 127.0.0.1, então</text>
+      <text x="504" y="438" font-size="13" fill="#6b7280">essas portas dispensam regra de entrada.</text>
+    </g>
+
+    <path d="M430 330 C458 330 458 230 486 230" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="40" y="512" width="840" height="64" rx="10" fill="#c2410c" fill-opacity="0.08" stroke="#c2410c" stroke-width="2"/>
+    <text x="60" y="538" font-size="15" font-weight="700">Entre todo par de nós: as portas próprias do add-on de rede</text>
+    <text x="60" y="560" font-size="14">por exemplo UDP 8472 ou 4789 para VXLAN, TCP 179 para BGP, UDP 51820 para WireGuard; confira o seu plugin</text>
+  </g>
+</svg>
