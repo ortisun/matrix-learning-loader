@@ -446,8 +446,12 @@ fn quiz_view(
             });
             view! {
                 <form class="lesson-question" method="post" action=format!("{base}/questions")>
+                    {crate::lesson_text::stem_has_blocks(&question.prompt.stem).then(|| view! {
+                        <p class="lesson-question-label">{legend.clone()}</p>
+                        {crate::lesson_text::stem_blocks(&question.prompt.stem, locale)}
+                    })}
                     <fieldset>
-                        <legend><span>{legend}</span>{crate::lesson_text::rich_text(&question.prompt.stem)}</legend>
+                        <legend><span>{legend}</span>{crate::lesson_text::stem_legend(&question.prompt.stem, locale)}</legend>
                         <ul>{options}</ul>
                     </fieldset>
                     <input type="hidden" name="item" value=question.item/>

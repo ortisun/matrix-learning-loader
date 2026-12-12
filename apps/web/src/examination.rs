@@ -314,9 +314,11 @@ fn question_view(
     };
     let action = format!("/{}/exams/{id}/answer", locale.code());
     let selected = question.selected.clone();
+    let stem_before = crate::lesson_text::stem_before(&question.stem, locale);
     let choices = view! {
+        {stem_before}
         <fieldset class="exam-choices" disabled=!active>
-            <legend>{crate::lesson_text::rich_text(&question.stem)}</legend>
+            <legend>{crate::lesson_text::stem_legend(&question.stem, locale)}</legend>
             {question.options.into_iter().map(|option| {
                 let input_id = format!("exam-choice-{}-{}", question.ordinal, option.id);
                 let checked = selected.as_deref() == Some(option.id.as_str());
@@ -449,7 +451,11 @@ fn result_view(
                         <h3>{format!("{} {}", locale.text("Question", "Questão"), item.ordinal)}</h3>
                         <strong>{outcome}</strong>
                     </div>
-                    <p class="exam-result-stem">{crate::lesson_text::rich_text(&item.stem)}</p>
+                    {if crate::lesson_text::stem_has_blocks(&item.stem) {
+                        crate::lesson_text::stem_blocks(&item.stem, locale)
+                    } else {
+                        view! { <p class="exam-result-stem">{crate::lesson_text::rich_text(&item.stem)}</p> }.into_any()
+                    }}
                     <dl>
                         <div><dt>{locale.text("Your answer", "Sua resposta")}</dt><dd>{item.selected.unwrap_or_else(|| locale.text("No answer", "Sem resposta").to_owned())}</dd></div>
                         <div><dt>{locale.text("Correct answer", "Resposta correta")}</dt><dd>{item.correct}</dd></div>

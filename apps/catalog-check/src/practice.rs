@@ -1,7 +1,9 @@
 use learning_domain::assessment::{
     SINGLE_CHOICE_EXACT_POLICY, SingleChoiceEvaluator, SingleChoiceGrading, SingleChoicePrompt,
 };
-use learning_domain::authoring::is_https_reference;
+use learning_domain::authoring::{
+    is_https_reference, referenced_question_figures, validate_question_figure,
+};
 use serde::Deserialize;
 use sqlx::PgPool;
 use std::{env, error::Error, fs, path::Path};
@@ -79,8 +81,33 @@ pub async fn import_dir(directory: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The figures a stem references, read from the package's `assets/`
+/// directory next to `questions/` and checked before anything is stored.
+fn figures(path: &Path, stem: &str) -> Result<Vec<(String, &'static str, Vec<u8>)>> {
+    let names = referenced_question_figures(stem);
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let assets = path
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("question file must be inside a package questions/ directory")?
+        .join("assets");
+    names
+        .into_iter()
+        .map(|name| {
+            let bytes = fs::read(assets.join(&name))
+                .map_err(|_| format!("missing figure assets/{name}"))?;
+            let media = validate_question_figure(&name, &bytes)
+                .map_err(|reason| format!("figure {name}: {reason}"))?;
+            Ok((name, media, bytes))
+        })
+        .collect()
+}
+
 async fn import_with(pool: &PgPool, path: &Path) -> Result<()> {
     let draft = load(path)?;
+    let figures = figures(path, &draft.prompt.stem)?;
     let key = draft.grading.import_material();
     let material = serde_json::json!({
         "stem": draft.prompt.stem, "options": draft.prompt.options, "references": draft.references,
@@ -104,6 +131,31 @@ async fn import_with(pool: &PgPool, path: &Path) -> Result<()> {
         "conflict" => return Err("assessment revision already contains different material".into()),
         "invalid" => return Err("invalid assessment draft".into()),
         _ => return Err("unexpected assessment import status".into()),
+    }
+    for (name, media, bytes) in &figures {
+        let status: String =
+            sqlx::query_scalar("SELECT assessment.attach_item_figure($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+                .bind(&draft.program)
+                .bind(&draft.curriculum_version)
+                .bind(&draft.objective)
+                .bind(&draft.prompt.id)
+                .bind(draft.revision)
+                .bind(&draft.locale)
+                .bind(name)
+                .bind(media)
+                .bind(bytes)
+                .fetch_one(pool)
+                .await?;
+        match status.as_str() {
+            "created" | "replayed" => {}
+            "conflict" => return Err(format!("figure {name} already holds other bytes").into()),
+            "approved" => {
+                return Err(
+                    format!("figure {name} cannot be added to an approved question").into(),
+                );
+            }
+            _ => return Err(format!("figure {name} was rejected").into()),
+        }
     }
     println!(
         "Imported assessment draft {} revision {} ({})",

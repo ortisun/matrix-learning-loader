@@ -182,7 +182,7 @@ impl Document {
 
 pub(crate) fn parse(body: &str) -> Document {
     let mut slugs = Vec::new();
-    let mut blocks = blocks(&body.lines().collect::<Vec<_>>(), &mut slugs, true);
+    let mut blocks = blocks(&body.lines().collect::<Vec<_>>(), &mut slugs, true, figure);
     let mut figures = 0;
     for block in &mut blocks {
         if let Block::Figure { number, .. } = block {
@@ -410,6 +410,10 @@ fn separator(line: &str) -> bool {
 }
 
 fn figure(line: &str) -> Option<Block> {
+    figure_named(line, learning_domain::authoring::valid_figure_name)
+}
+
+fn figure_named(line: &str, valid_name: fn(&str) -> bool) -> Option<Block> {
     let rest = line.strip_prefix("![")?;
     let (alt, rest) = rest.split_once("](asset:")?;
     let inner = rest.strip_suffix(')')?;
@@ -417,17 +421,18 @@ fn figure(line: &str) -> Option<Block> {
         Some((asset, caption)) => (asset, Some(caption.strip_suffix('"')?.to_owned())),
         None => (inner, None),
     };
-    let valid = asset.len() <= 96
-        && asset.ends_with(".svg")
-        && asset
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_.".contains(&b));
+    let valid = valid_name(asset);
     (valid && !alt.trim().is_empty()).then(|| Block::Figure {
         alt: alt.trim().to_owned(),
         asset: asset.to_owned(),
         caption: caption.filter(|caption| !caption.trim().is_empty()),
         number: None,
     })
+}
+
+/// A figure line of a question stem: an SVG, or a PNG cut from an exam paper.
+fn question_figure(line: &str) -> Option<Block> {
+    figure_named(line, learning_domain::authoring::valid_question_figure_name)
 }
 
 fn flow(text: &str) -> Option<Block> {
@@ -460,7 +465,13 @@ fn legacy_heading(paragraph: &[&str]) -> bool {
         && !line.contains("  ")
 }
 
-fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block> {
+/// `figure_of` reads a figure line: lessons accept SVG, question stems PNG too.
+fn blocks(
+    lines: &[&str],
+    slugs: &mut Vec<String>,
+    top_level: bool,
+    figure_of: fn(&str) -> Option<Block>,
+) -> Vec<Block> {
     let mut output = Vec::new();
     let mut paragraph: Vec<&str> = Vec::new();
     let mut index = 0;
@@ -542,7 +553,7 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
                 index += 1;
                 continue;
             }
-            if let Some(block) = figure(trimmed) {
+            if let Some(block) = figure_of(trimmed) {
                 output.push(block);
                 index += 1;
                 continue;
@@ -564,7 +575,7 @@ fn blocks(lines: &[&str], slugs: &mut Vec<String>, top_level: bool) -> Vec<Block
                 output.push(Block::Callout {
                     kind,
                     title: (!title.is_empty()).then(|| title.to_owned()),
-                    body: blocks(&body, slugs, false),
+                    body: blocks(&body, slugs, false, figure_of),
                 });
                 continue;
             }
@@ -701,6 +712,44 @@ pub(crate) fn render_inline(parts: Vec<Inline>) -> AnyView {
         .into_any()
 }
 
+/// Whether a question stem is a short document rather than one line of
+/// inline text. Exam questions transcribed from public papers keep their
+/// paragraphs, numbered statements, tables and figures.
+pub(crate) fn stem_has_blocks(stem: &str) -> bool {
+    stem.contains('\n')
+}
+
+/// A question stem as blocks: paragraphs, lists, tables, code and figures
+/// served from `/question-assets`. A one-line stem renders as one paragraph.
+pub(crate) fn stem_blocks(stem: &str, locale: crate::Locale) -> AnyView {
+    let mut slugs = Vec::new();
+    let parsed = blocks(
+        &stem.lines().collect::<Vec<_>>(),
+        &mut slugs,
+        false,
+        question_figure,
+    );
+    let render = Render::new(locale, "/question-assets", "");
+    view! { <div class="question-stem">{render_blocks(parsed, &render)}</div> }.into_any()
+}
+
+/// The part of a stem shown before a single-choice `<fieldset>`: nothing for
+/// an inline stem, which is the legend itself, or the stem's blocks, since a
+/// legend holds only phrasing content.
+pub(crate) fn stem_before(stem: &str, locale: crate::Locale) -> Option<AnyView> {
+    stem_has_blocks(stem).then(|| stem_blocks(stem, locale))
+}
+
+/// The legend of a single-choice `<fieldset>`: the inline stem, or, when the
+/// stem is shown before the fieldset, a label for its answer options.
+pub(crate) fn stem_legend(stem: &str, locale: crate::Locale) -> AnyView {
+    if stem_has_blocks(stem) {
+        locale.text("Answer options", "Alternativas").into_any()
+    } else {
+        rich_text(stem)
+    }
+}
+
 /// What rendering needs besides the blocks.
 pub(crate) struct Render<'a> {
     pub locale: crate::Locale,
@@ -771,11 +820,12 @@ fn render_block(block: Block, render: &Render) -> AnyView {
             let label = number.map(|number| {
                 format!("{} {}{number}", locale.text("Figure", "Figura"), render.figures)
             });
+            let labelled = label.is_some();
             let caption = (label.is_some() || caption.is_some()).then(|| {
                 view! {
                     <figcaption>
                         {label.map(|label| view! { <strong>{label}</strong> })}
-                        {caption.map(|caption| format!(" — {caption}"))}
+                        {caption.map(|caption| if labelled { format!(" — {caption}") } else { caption })}
                     </figcaption>
                 }
             });
@@ -1213,6 +1263,36 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn multi_line_stems_render_tables_statements_and_question_figures() {
+        let stem = "Considere os saldos.\n\n| Conta | Saldo |\n|---|---|\n| Caixa | R$ 10,00 |\n\nI. O caixa é ativo.\n\n![Evolução do preço](asset:cfc-2025-1-q12.png \"Preço da ação\")\n\nEstá correto o que se afirma em";
+        assert!(stem_has_blocks(stem));
+        let html = stem_blocks(stem, crate::Locale::Portuguese).to_html();
+        assert!(html.starts_with("<div class=\"question-stem\">"), "{html}");
+        assert!(html.contains("<td>R$ 10,00"), "{html}");
+        assert!(
+            html.contains("<p>I. O caixa é ativo."),
+            "a statement is not a heading: {html}"
+        );
+        assert!(html.contains(">Preço da ação</figcaption>"), "{html}");
+        assert!(
+            html.contains("src=\"/question-assets/cfc-2025-1-q12.png\""),
+            "{html}"
+        );
+        assert_eq!(
+            stem_legend(stem, crate::Locale::Portuguese).to_html(),
+            "Alternativas"
+        );
+        let inline = "Which **one** is exact?";
+        assert!(!stem_has_blocks(inline));
+        assert!(stem_before(inline, crate::Locale::English).is_none());
+        assert!(
+            stem_legend(inline, crate::Locale::English)
+                .to_html()
+                .contains("<strong>one")
+        );
     }
 
     #[test]
