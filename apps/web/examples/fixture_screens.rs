@@ -123,6 +123,7 @@ fn open_exam() -> PracticalExam {
         tasks: tasks(),
         current: 2,
         review: None,
+        review_window: None,
     }
 }
 

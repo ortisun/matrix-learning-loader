@@ -318,7 +318,8 @@ GRANT EXECUTE ON FUNCTION examination.list_blueprints_with_profile(text,text),ex
     examination.save_answer(text,uuid,integer,integer,text,boolean),
     examination.autosave_answer(text,uuid,integer,integer,text,boolean),
     examination.begin_web_request(text,text,uuid),examination.finish_web_request(text,uuid),
-    examination.my_exam_overview(text,text) TO web_test;
+    examination.my_exam_overview(text,text),
+    simulation.my_review_window(text,uuid), simulation.end_review(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION examination.author_blueprints(text,uuid),
     examination.author_blueprint(text,uuid,uuid),examination.author_blueprint_items(text,uuid,uuid),
     examination.author_blueprint_candidates(text,uuid,text,text),
@@ -900,6 +901,7 @@ INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,speci
 VALUES ('cks','1.37','cluster-hardening-1',:'spec'::jsonb,120,true);
 SQL
     db -v owner_token="$token" -v foreign_token="$other_token" < tests/sql/terminal-authority.sql
+    db -v owner_token="$token" -v foreign_token="$other_token" < tests/sql/review-window.sql
     if [[ ${VERIFY_TERMINAL_TICKETS:-0} == 1 ]]; then
         db <<'SQL'
 INSERT INTO simulation.terminal_profile(scenario_fingerprint)
