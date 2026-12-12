@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Conjuntos de capabilities de um processo de contêiner e o que o execve faz com eles</title>
+  <desc id="desc">Cinco conjuntos de capabilities de um processo: bounding, o teto do que qualquer exec pode acrescentar; permitted, o que a thread pode tornar efetivo; effective, o que o kernel confere agora; inheritable; e ambient, o único conjunto mantido no exec de um programa comum depois da troca para um UID sem root. Abaixo, três caminhos pelo execve. Um processo que roda como UID 0 recebe o conjunto bounding como permitted e effective. Um processo que o runtime trocou para um UID sem root perde permitted e effective e mantém só o ambient, que o Kubernetes não define, então capabilities acrescentadas no manifesto ficam só no bounding. Executar um arquivo setuid root ou com capabilities de arquivo eleva o privilégio até o bounding, a não ser que no_new_privs esteja definido por allowPrivilegeEscalation false, caso em que o bit setuid e as capabilities de arquivo não concedem nada. Um rodapé lembra que drop ALL esvazia todo conjunto, inclusive o bounding.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="28" font-weight="700" font-size="16">Conjuntos de capabilities em /proc/PID/status</text>
+    <rect x="20" y="42" width="164" height="92" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="32" y="66" font-weight="700">CapBnd</text>
+    <text x="32" y="86" font-size="13" fill="#6b7280">bounding</text>
+    <text x="32" y="106" font-size="13">teto: o que um exec</text>
+    <text x="32" y="124" font-size="13">pode acrescentar</text>
+    <rect x="194" y="42" width="164" height="92" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="206" y="66" font-weight="700">CapPrm</text>
+    <text x="206" y="86" font-size="13" fill="#6b7280">permitted</text>
+    <text x="206" y="106" font-size="13">o que a thread pode</text>
+    <text x="206" y="124" font-size="13">ligar</text>
+    <rect x="368" y="42" width="164" height="92" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="380" y="66" font-weight="700">CapEff</text>
+    <text x="380" y="86" font-size="13" fill="#6b7280">effective</text>
+    <text x="380" y="106" font-size="13">o que o kernel confere</text>
+    <text x="380" y="124" font-size="13">agora</text>
+    <rect x="542" y="42" width="164" height="92" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="554" y="66" font-weight="700">CapInh</text>
+    <text x="554" y="86" font-size="13" fill="#6b7280">inheritable</text>
+    <text x="554" y="106" font-size="13">mantido no exec só com</text>
+    <text x="554" y="124" font-size="13">bits de arquivo</text>
+    <rect x="716" y="42" width="164" height="92" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="728" y="66" font-weight="700">CapAmb</text>
+    <text x="728" y="86" font-size="13" fill="#6b7280">ambient</text>
+    <text x="728" y="106" font-size="13">mantido no exec de</text>
+    <text x="728" y="124" font-size="13">programas comuns</text>
+    <rect x="250" y="160" width="400" height="44" rx="22" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="450" y="187" text-anchor="middle" font-weight="700">execve do entrypoint ou de um binário auxiliar</text>
+    <path d="M450 206 L154 246" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <rect x="20" y="250" width="268" height="120" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="34" y="278" font-weight="700" font-size="13">Processo roda como UID 0</text>
+    <text x="34" y="304" font-size="13">permitted e effective = bounding</text>
+    <text x="34" y="352" font-size="13">add: ["NET_BIND_SERVICE"] funciona</text>
+    <path d="M450 206 L450 246" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <rect x="316" y="250" width="268" height="120" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="330" y="278" font-weight="700" font-size="13">Runtime trocou para o UID 10001</text>
+    <text x="330" y="304" font-size="13">kernel limpa permitted e effective</text>
+    <text x="330" y="324" font-size="13">só o ambient sobrevive,</text>
+    <text x="330" y="352" font-size="13">e o Kubernetes não o define</text>
+    <path d="M450 206 L746 246" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <rect x="612" y="250" width="268" height="120" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="626" y="278" font-weight="700" font-size="13">Arquivo setuid root ou com file caps</text>
+    <text x="626" y="304" font-size="13">sem no_new_privs: ganha</text>
+    <text x="626" y="324" font-size="13">até o conjunto bounding</text>
+    <text x="626" y="352" font-size="13" fill="#0f8a6a">com no_new_privs: não concede nada</text>
+    <rect x="20" y="400" width="860" height="52" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="36" y="431" font-size="13">capabilities.drop: ["ALL"] esvazia todo conjunto, inclusive o bounding, e nenhum exec ganha capability depois.</text>
+  </g>
+</svg>
