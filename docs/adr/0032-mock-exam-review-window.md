@@ -1,6 +1,6 @@
 # 0032 Keep a graded Kubernetes mock exam's clusters for a review window
 
-Status: proposed
+Status: accepted (2026-12-12)
 
 ## Context
 
