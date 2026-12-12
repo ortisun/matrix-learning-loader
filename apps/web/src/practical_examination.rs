@@ -19,7 +19,36 @@ pub struct PracticalBlueprint {
     #[serde(default)]
     pub passing: Option<u8>,
     #[serde(default)]
-    pub outcome: Option<crate::examination::ExamOutcome>,
+    pub outcome: Option<ExamOutcome>,
+}
+
+/// The learner's attempt at one exam (there is at most one per exam).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ExamOutcome {
+    /// `active` or `submitted` for theory; a laboratory state, `completed`
+    /// when graded, for practical exams.
+    pub state: String,
+    pub score: Option<f64>,
+    pub maximum: Option<f64>,
+    /// The day it was finished, `YYYY-MM-DD`.
+    pub finished: Option<String>,
+    /// Minutes from start to finish.
+    pub minutes: Option<i64>,
+}
+
+impl ExamOutcome {
+    pub fn done(&self) -> bool {
+        matches!(self.state.as_str(), "submitted" | "completed")
+    }
+
+    pub fn percent(&self) -> Option<u8> {
+        match (self.score, self.maximum) {
+            (Some(score), Some(maximum)) if maximum > 0.0 => {
+                Some((score / maximum * 100.0).round().clamp(0.0, 100.0) as u8)
+            }
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
