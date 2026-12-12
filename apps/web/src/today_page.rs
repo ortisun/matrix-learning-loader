@@ -340,10 +340,11 @@ pub fn today_screen(locale: Locale, page: TodayPage) -> AnyView {
     view! {
         <div class="page today">
             <header class="today-head">
+                <h1>{locale.text("Today", "Hoje")}</h1>
                 {date.map(|date| view! { <p class="today-date">{date}</p> })}
-                <h1>{locale.text("How much time do you have now?", "Quanto tempo você tem agora?")}</h1>
             </header>
-            <nav aria-label=locale.text("Session length", "Duração da sessão")>
+            <nav aria-labelledby="today-lengths-label">
+                <p id="today-lengths-label" class="today-label">{locale.text("Time available", "Tempo disponível")}</p>
                 <ul class="today-lengths">{lengths}</ul>
             </nav>
             <div class="today-filters">
@@ -450,7 +451,8 @@ mod tests {
     fn today_offers_lengths_energy_focus_and_a_session_with_swaps() {
         let html = today_screen(Locale::Portuguese, page()).to_html();
         assert!(!html.contains("<script"));
-        assert!(html.contains("Quanto tempo você tem agora?"));
+        assert!(html.contains("<h1>Hoje</h1>"));
+        assert!(html.contains("Tempo disponível"));
         assert!(html.contains("href=\"/pt-BR?minutes=45&amp;energy=normal#today-session\""));
         assert!(
             html.contains("aria-current=\"true\" class=\"today-length\"")

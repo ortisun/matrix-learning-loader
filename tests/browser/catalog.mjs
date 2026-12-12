@@ -300,7 +300,7 @@ async function verifyHome(context, base, locale) {
     const response = await home.goto(base + "/" + locale);
     assert.equal(response.status(), 200);
     assert.match(response.headers()["cache-control"] ?? "", /no-store/);
-    await home.getByRole("heading", {level: 1, name: english ? "How much time do you have now?" : "Quanto tempo você tem agora?"}).waitFor();
+    await home.getByRole("heading", {level: 1, name: english ? "Today" : "Hoje", exact: true}).waitFor();
     assert.equal(await home.locator('.today-length[aria-current="true"]').textContent(), english ? "25 mina pomodoro" : "25 minum pomodoro");
     const session = home.getByRole("region", {name: english ? /^Your session of/ : /^Sua sessão de/});
     const title = `${english ? "Continue the lesson" : "Continuar a aula"} · Synthetic reading fixture`;
