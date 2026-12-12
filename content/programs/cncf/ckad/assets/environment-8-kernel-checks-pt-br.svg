@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">As verificações do kernel por que passa um processo de contêiner e o campo do securityContext por trás de cada uma</title>
+  <desc id="desc">Uma chamada de sistema do processo do contêiner é filtrada primeiro pelo seccomp, depois conferida contra as permissões de arquivo com o usuário e os grupos do processo, onde capabilities podem contornar algumas verificações, e então por um módulo de segurança do Linux como AppArmor ou SELinux. Cada camada corresponde a um campo do securityContext e a um erro típico.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="20" y="20" width="170" height="70" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="105" y="50" text-anchor="middle" font-weight="700">Processo</text>
+    <text x="105" y="72" text-anchor="middle" font-size="13" fill="#6b7280">open, bind, mount…</text>
+
+    <path d="M190 55 L226 55" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="230" y="20" width="150" height="70" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="305" y="50" text-anchor="middle" font-weight="700">1 seccomp</text>
+    <text x="305" y="72" text-anchor="middle" font-size="13" fill="#6b7280">syscall permitida?</text>
+
+    <path d="M380 55 L416 55" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="420" y="20" width="150" height="70" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="495" y="50" text-anchor="middle" font-weight="700">2 DAC</text>
+    <text x="495" y="72" text-anchor="middle" font-size="13" fill="#6b7280">UID, GIDs, modo</text>
+
+    <path d="M570 55 L606 55" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="610" y="20" width="130" height="70" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="675" y="50" text-anchor="middle" font-weight="700">3 LSM</text>
+    <text x="675" y="72" text-anchor="middle" font-size="13" fill="#6b7280">AppArmor, SELinux</text>
+
+    <path d="M740 55 L776 55" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="780" y="20" width="100" height="70" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="830" y="60" text-anchor="middle" font-weight="700">Permitido</text>
+
+    <rect x="420" y="110" width="150" height="56" rx="10" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="495" y="134" text-anchor="middle" font-size="13" font-weight="700">capabilities</text>
+    <text x="495" y="154" text-anchor="middle" font-size="13" fill="#6b7280">podem contornar</text>
+    <line x1="495" y1="90" x2="495" y2="110" stroke="#c2410c" stroke-width="2"/>
+
+    <text x="20" y="208" font-weight="700">Camada</text>
+    <text x="200" y="208" font-weight="700">campos do securityContext</text>
+    <text x="560" y="208" font-weight="700">Falha típica</text>
+    <line x1="20" y1="218" x2="880" y2="218" stroke="#6b7280" stroke-width="1.5"/>
+
+    <text x="20" y="246">seccomp</text>
+    <text x="200" y="246" font-size="13">seccompProfile: RuntimeDefault, Localhost</text>
+    <text x="560" y="246" font-size="13">EPERM "Operation not permitted"</text>
+
+    <text x="20" y="282">DAC</text>
+    <text x="200" y="282" font-size="13">runAsUser, runAsGroup, fsGroup, supplementalGroups</text>
+    <text x="560" y="282" font-size="13">EACCES "Permission denied"</text>
+
+    <text x="20" y="318">Capabilities</text>
+    <text x="200" y="318" font-size="13">capabilities.drop / add, privileged</text>
+    <text x="560" y="318" font-size="13">EPERM, ou bind: permission denied</text>
+
+    <text x="20" y="354">LSM</text>
+    <text x="200" y="354" font-size="13">appArmorProfile, seLinuxOptions</text>
+    <text x="560" y="354" font-size="13">EACCES e um registro de auditoria</text>
+
+    <text x="20" y="390">Sistema de arquivos</text>
+    <text x="200" y="390" font-size="13">readOnlyRootFilesystem</text>
+    <text x="560" y="390" font-size="13">EROFS "Read-only file system"</text>
+
+    <text x="20" y="426">execve</text>
+    <text x="200" y="426" font-size="13">allowPrivilegeEscalation: false (no_new_privs)</text>
+    <text x="560" y="426" font-size="13">binário setuid roda sem novos privilégios</text>
+    <line x1="20" y1="446" x2="880" y2="446" stroke="#6b7280" stroke-width="1.5"/>
+  </g>
+</svg>
