@@ -143,11 +143,24 @@ pub(super) async fn decorate(
         .iter()
         .filter(|check| loaded.lessons.contains_key(&check.objective))
         .count();
+    // The program's pass mark, through the same overview as the exam list.
+    let passing: Option<i32> = sqlx::query_scalar(
+        "SELECT passing_percent FROM examination.my_exam_overview($1,$2) WHERE attempt_id::text=$3",
+    )
+    .bind(token)
+    .bind(lang.code())
+    .bind(&page.id)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
+    .flatten();
     page.review = Some(ExamReview {
         attempts: loaded.attempts,
         missed: u32::try_from(missed).unwrap_or(u32::MAX),
         cards: loaded.cards,
         csrf: cards_csrf(token, &page.id),
+        passing: passing.and_then(|passing| u8::try_from(passing).ok()),
     });
     Ok(())
 }
