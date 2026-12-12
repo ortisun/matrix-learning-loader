@@ -44,7 +44,7 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::Today(_) | Page::Session(_) => "home",
         #[cfg(feature = "ssr")]
-        Page::KnowledgeMap(_) => "map",
+        Page::KnowledgeMap(_) | Page::Explanation(_) => "map",
         Page::NoteEditor(_) => "notebook",
         #[cfg(feature = "ssr")]
         Page::Notebook(_) => "notebook",

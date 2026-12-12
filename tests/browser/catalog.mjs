@@ -186,6 +186,7 @@ try {
   await (await import("./memory.mjs")).verifyMemory(author,reader,noteUrl.slice(0,-5));
   await (await import("./tracks.mjs")).verifyTracks(author, reader);
   await (await import("./knowledge-map.mjs")).verifyKnowledgeMap(author);
+  await (await import("./explanation.mjs")).verifyExplanation(author, reader);
   await (await import("./questions.mjs")).verifyQuestions(author, reader);
   await (await import("./essays.mjs")).verifyEssays(author, reader);
   await (await import("./speaking.mjs")).verifySpeaking(author, reader);
