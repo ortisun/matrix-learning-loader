@@ -338,6 +338,25 @@ SQL
     mark openai:conversation
 fi
 
+# Optional: "explain another way" through OpenAI (ADR 0033).
+explainer_snapshot=${EXPLAINER_OPENAI_SNAPSHOT:-$openai_snapshot}
+if [[ -n ${MATRIX_AI_API_KEY:-} ]] && ! seeded openai:explainer; then
+    db -v model="$explainer_snapshot" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES (gen_random_uuid(),:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    'topic-explainer/1',repeat('0',64),repeat('0',64),repeat('0',64),repeat('0',64),
+    'Local development - not evaluated');
+INSERT INTO workspace.explainer_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+SELECT 'topic-explainer','openai',:'model',encode(digest('openai-model:'||:'model','sha256'),'hex'),
+    approval.approval_id,true
+FROM retrieval.generation_model_approval AS approval
+WHERE approval.provider_model=:'model' AND approval.prompt_policy='topic-explainer/1'
+ORDER BY approval.approved_at DESC LIMIT 1;
+SQL
+    mark openai:explainer
+fi
+
 # Drawing editors (ADR 0028) on their own origin: 127.0.0.1 while the platform
 # is opened on localhost, so the server accepts them as a separate host.
 editors=(matrix-dev-excalidraw matrix-dev-drawio matrix-dev-bpmn)
@@ -393,7 +412,7 @@ server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_
     BPMN_ORIGIN="http://127.0.0.1:$bpmn_port")
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     server_env+=(LABORATORY_GENERATION_MODEL=laboratory-drafter ESSAY_GRADING_MODEL=essay-grader
-        SPEECH_TRANSCRIPTION_ENABLED=true CONVERSATION_MODEL=conversation-partner)
+        SPEECH_TRANSCRIPTION_ENABLED=true CONVERSATION_MODEL=conversation-partner EXPLAINER_MODEL=topic-explainer)
 fi
 start server env "${server_env[@]}" target/debug/learning-server
 start lab-worker env DATABASE_URL="$app_url" LAB_TERMINAL_REGISTRATION_ENABLED=true LAB_HOST_ID="$host_id" \
@@ -413,6 +432,7 @@ if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
     start essay-grading env DATABASE_URL="$app_url" target/debug/essay-grading-worker
     start speech-transcription env DATABASE_URL="$app_url" target/debug/speech-transcription-worker
     start conversation-partner env DATABASE_URL="$app_url" target/debug/conversation-partner-worker
+    start topic-explainer env DATABASE_URL="$app_url" target/debug/topic-explainer-worker
 fi
 start proxy node infrastructure/dev/proxy.mjs "$public_port" "$app_port" "$gateway_port"
 

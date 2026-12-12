@@ -1,5 +1,6 @@
 pub mod conversation;
 pub mod essay;
+pub mod explanation;
 pub mod laboratory;
 mod ollama;
 pub mod openai;

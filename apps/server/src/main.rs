@@ -14,6 +14,7 @@ mod error_notebook;
 mod essays;
 mod exam_access;
 mod examination;
+mod explanation;
 mod generated_diagrams;
 mod generated_flashcards;
 mod generated_laboratory;
@@ -244,6 +245,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::Highlights(_)
         | Page::Today(_)
         | Page::KnowledgeMap(_)
+        | Page::Explanation(_)
         | Page::Notebook(_)
         | Page::CatalogAdmin(_)
         | Page::ContentStudio(_)
@@ -416,6 +418,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(tracks::router())
         .merge(session::router())
         .merge(knowledge_map::router())
+        .merge(explanation::router())
         .merge(question_bank::router())
         .merge(agents::router())
         .merge(speaking::router())

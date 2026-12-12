@@ -10,6 +10,7 @@ pub mod conversation;
 pub mod deck;
 pub mod essay;
 pub mod examination;
+pub mod explanation;
 pub mod generation;
 pub mod generation_eval;
 pub mod highlight_cards;
