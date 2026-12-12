@@ -95,43 +95,42 @@ export async function verifyLearnerDashboard(owner, other, anonymousPage, base, 
 
     const initial = await page.goto(url);
     privateResponse(initial);
-    await page.getByRole("heading", {name: "Desempenho", exact: true, level: 1}).waitFor();
+    await page.getByRole("heading", {name: "Estatísticas", exact: true, level: 1}).waitFor();
     await page.getByRole("heading", {name: "Erros recorrentes", exact: true}).waitFor();
     await page.getByRole("heading", {name: "Resultados recentes", exact: true}).waitFor();
     const initialHtml = await initial.text();
     for (const secret of ["correct_option_id", "incorrect-feedback-sentinel", "timed-exam-private-correct-1"]) {
       assert(!initialHtml.includes(secret), "aggregate evidence must not include grading keys or feedback");
     }
-    const form = page.locator("form.dashboard-filters");
-    assert.equal((await form.getAttribute("method")).toLowerCase(), "get");
-    const scope = form.getByLabel("Programa e currículo", {exact: true});
-    const days = form.getByLabel("Período", {exact: true});
-    assert.equal(await days.inputValue(), "30");
-    const options = await scope.locator("option").evaluateAll(options => options.map(option => ({
-      value: option.value, title: option.textContent,
+    // Programs and periods are links: the learner's evidence lists the exact
+    // curriculum, and choosing it keeps the period, and the other way round.
+    const programs = page.getByRole("navigation", {name: "Programa e currículo", exact: true});
+    const periods = page.getByRole("navigation", {name: "Período", exact: true});
+    assert.equal(await periods.locator('[aria-current="true"]').textContent(), "30 dias");
+    const options = await programs.locator("a").evaluateAll(links => links.map(link => ({
+      value: new URL(link.href).searchParams.get("scope"), title: link.textContent,
     })));
     const selected = options.filter(option => option.value.endsWith(":1.37")
       && option.title.includes("Certified Kubernetes Security Specialist"));
     assert.equal(selected.length, 1, "the exact CKS curriculum must come from the learner's evidence");
     assert.match(selected[0].value, /^[a-f0-9-]{36}:1\.37$/);
     assert(selected[0].title.includes("1.37"), "curriculum versions must be distinguishable in the filter");
-    await scope.selectOption(selected[0].value);
-    await days.selectOption("7");
+    await Promise.all([page.waitForNavigation(), programs.getByRole("link", {name: selected[0].title, exact: true}).click()]);
     const [filtered] = await Promise.all([
       page.waitForResponse(response => response.request().method() === "GET"
         && new URL(response.url()).pathname === "/pt-BR/dashboard"
         && new URL(response.url()).searchParams.get("scope") === selected[0].value
         && new URL(response.url()).searchParams.get("days") === "7"),
-      form.getByRole("button", {name: "Aplicar filtros", exact: true}).click(),
+      periods.getByRole("link", {name: "7 dias", exact: true}).click(),
     ]);
     privateResponse(filtered);
     await page.waitForLoadState("domcontentloaded");
-    assert.equal(await scope.inputValue(), selected[0].value);
-    assert.equal(await days.inputValue(), "7");
+    assert.equal(await programs.locator('[aria-current="true"]').textContent(), selected[0].title);
+    assert.equal(await periods.locator('[aria-current="true"]').textContent(), "7 dias");
     await page.getByRole("heading", {name: "Atividade diária observada", exact: true}).waitFor();
     await page.getByRole("heading", {name: "Resultados observados por objetivo", exact: true}).waitFor();
     // One program selected: its statistics, the domain matrix and a CSV export.
-    const statistics = page.getByRole("region", {name: "Estatísticas", exact: true});
+    const statistics = page.getByRole("region", {name: "Indicadores do programa", exact: true});
     await statistics.waitFor();
     assert.match(await statistics.locator(".stat-tile").first().textContent(), /Tarefas resolvidas\s*\d+/);
     await statistics.getByRole("table").filter({has: page.getByRole("columnheader", {name: "Situação"})}).waitFor();
@@ -188,8 +187,10 @@ export async function verifyLearnerDashboard(owner, other, anonymousPage, base, 
     await english.click();
     assert.equal(await page.locator("html").getAttribute("lang"), "en-US");
     assert.deepEqual(parameters(page.url()), selectedParameters);
-    assert.equal(await page.locator('select[name="scope"]').inputValue(), selected[0].value);
-    assert.equal(await page.locator('select[name="days"]').inputValue(), "7");
+    assert.equal(await page.getByRole("navigation", {name: "Program and curriculum", exact: true})
+      .locator('[aria-current="true"]').textContent(), selected[0].title);
+    assert.equal(await page.getByRole("navigation", {name: "Period", exact: true})
+      .locator('[aria-current="true"]').textContent(), "7 days");
     await page.getByRole("heading", {name: "Daily observed activity", exact: true}).waitFor();
     await page.getByRole("heading", {name: "Observed objective results", exact: true}).waitFor();
     assert.deepEqual(await dailyTimeline(page, 7), series);
@@ -268,8 +269,8 @@ export async function verifyLearnerDashboard(owner, other, anonymousPage, base, 
     await page.setViewportSize({width: 390, height: 844});
     privateResponse(await page.reload());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.equal(await scope.inputValue(), selected[0].value);
-    assert.equal(await days.inputValue(), "7");
+    assert.equal(await programs.locator('[aria-current="true"]').textContent(), selected[0].title);
+    assert.equal(await periods.locator('[aria-current="true"]').textContent(), "7 dias");
     if (process.env.TEST_CATALOG_SCREENSHOT_DIR) {
       await page.screenshot({path: `${process.env.TEST_CATALOG_SCREENSHOT_DIR}/dashboard-mobile.png`, fullPage: true});
     }
@@ -314,8 +315,8 @@ export async function verifyRecallCalibration(browser, base, ownerToken, otherTo
     const page = await owner.newPage();
     const address = new URL("/pt-BR/dashboard?days=7", base);
     privateResponse(await page.goto(address.href));
-    const scopes = await page.locator('#dashboard-scope option').evaluateAll(options =>
-      options.map(option => option.value).filter(value => value.endsWith(":calibration-v1")));
+    const scopes = await page.locator('nav[aria-label="Programa e currículo"] a').evaluateAll(links =>
+      links.map(link => new URL(link.href).searchParams.get("scope")).filter(value => value.endsWith(":calibration-v1")));
     assert.equal(scopes.length, 1);
     address.searchParams.set("scope", scopes[0]);
     const response = await page.goto(address.href);

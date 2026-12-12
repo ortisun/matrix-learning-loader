@@ -84,20 +84,23 @@ fn points(weighted: u32) -> String {
     format!("{}.{}", weighted / 100, (weighted % 100) / 10)
 }
 
-pub fn navigator(locale: Locale, route: &str, tasks: &[ExamTask], current: u32) -> AnyView {
+/// The task strip of the exam bar: one chip per task, the open one marked
+/// and flagged ones dotted; the title and weight are in the accessible name.
+pub fn task_chips(locale: Locale, route: &str, tasks: &[ExamTask], current: u32) -> AnyView {
     view! {
-        <nav class="exam-task-nav" aria-label=locale.text("Exam tasks", "Tarefas da prova")>
+        <nav class="exam-chips" aria-label=locale.text("Exam tasks", "Tarefas da prova")>
             <ol>{tasks.iter().map(|task| {
                 let open = task.ordinal == current;
+                let mut name = format!("{} {}: {} · {} {}%", locale.text("Task", "Tarefa"), task.ordinal,
+                    task.title, locale.text("weight", "peso"), task.weight);
+                if task.flagged {
+                    name.push_str(&format!(" · {}", locale.text("flagged", "sinalizada")));
+                }
                 view! {
                     <li data-flagged=task.flagged.to_string()>
-                        <a href=format!("{route}?task={}", task.ordinal) aria-current=open.then_some("step")>
-                            <span class="exam-task-number">{format!("T{}", task.ordinal)}</span>
-                            <span class="exam-task-name">{task.title.clone()}</span>
-                            <small>{format!("{}% · {}", task.weight, task.context)}</small>
-                            {task.flagged.then(|| view! {
-                                <span class="exam-task-flag">{locale.text("flagged", "sinalizada")}</span>
-                            })}
+                        <a href=format!("{route}?task={}", task.ordinal) aria-current=open.then_some("step")
+                            aria-label=name.clone() title=name>
+                            {format!("T{}", task.ordinal)}
                         </a>
                     </li>
                 }
@@ -564,12 +567,10 @@ mod tests {
     fn the_open_task_shows_its_cluster_flag_and_draft() {
         let tasks = tasks(false);
         let route = "/pt-BR/exams/practical/a1";
-        let nav = navigator(Locale::Portuguese, route, &tasks, 2).to_html();
-        assert!(
-            nav.contains("href=\"/pt-BR/exams/practical/a1?task=2\"")
-                && nav.contains("aria-current=\"step\"")
-        );
-        assert!(nav.contains(">sinalizada<"));
+        let chips = task_chips(Locale::Portuguese, route, &tasks, 2).to_html();
+        assert!(chips.contains("href=\"/pt-BR/exams/practical/a1?task=2\" aria-current=\"step\""));
+        assert!(chips.contains("aria-label=\"Tarefa 2: Task two · peso 40% · sinalizada\""));
+        assert!(chips.contains(">T1<") && chips.contains("data-flagged=\"true\""));
         let panel = task_panel(Locale::Portuguese, route, &tasks, 2).to_html();
         assert!(panel.contains("Tarefa 2 de 2 · peso 40% · workloads"));
         assert!(panel.contains("kubectl config use-context k8s-c2"));

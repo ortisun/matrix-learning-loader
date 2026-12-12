@@ -212,14 +212,6 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
     let exam_results = result.as_ref().filter(|_| !tasks.is_empty()).map(|result| {
         crate::practical_exam_tasks::results(locale, &route, &tasks, &result.criteria, review)
     });
-    let exam_tasks = (!tasks.is_empty() && result.is_none()).then(|| {
-        view! {
-            <div class="exam-task-layout">
-                {crate::practical_exam_tasks::navigator(locale, &route, &tasks, current)}
-                {crate::practical_exam_tasks::task_panel(locale, &route, &tasks, current)}
-            </div>
-        }
-    });
     let state_label = match state.as_str() {
         "queued" => locale.text("Queued", "Na fila"),
         "provisioning" => locale.text("Preparing environment", "Preparando ambiente"),
@@ -231,6 +223,88 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
         _ => locale.text("Unavailable", "Indisponível"),
     };
     let show_countdown = matches!(state.as_str(), "queued" | "provisioning" | "ready");
+
+    // An open mock exam is a workspace (the design's "Exame prático em VM"):
+    // a thin bar with the task chips, the clock and the submission, the task
+    // on the left and the terminal on the right, filling the screen.
+    if workspace.is_some() {
+        let status = if preparing {
+            Some(locale.text(
+                "The environment is being prepared. The exam clock is already running; refresh for the latest state.",
+                "O ambiente está sendo preparado. O tempo da prova já está correndo; atualize para ver o estado.",
+            ))
+        } else if capturing {
+            Some(locale.text(
+                "The server is sealing the submission. It is not recorded yet.",
+                "O servidor está lacrando a entrega. Ela ainda não foi registrada.",
+            ))
+        } else if assessing {
+            Some(locale.text(
+                "Submission captured. A score appears once it is assessed.",
+                "Entrega capturada. A nota aparece depois da avaliação.",
+            ))
+        } else if state == "expired" {
+            Some(locale.text(
+                "The deadline has passed. No score was recorded.",
+                "O prazo terminou. Nenhuma nota foi registrada.",
+            ))
+        } else if !ready {
+            Some(locale.text(
+                "Refresh to confirm the latest server state.",
+                "Atualize para confirmar o estado mais recente no servidor.",
+            ))
+        } else {
+            None
+        };
+        let refresh = (preparing
+            || capturing
+            || assessing
+            || (ready && (terminal.is_none() || submit_csrf.is_none())))
+        .then(|| {
+            view! { <form class="practical-refresh" method="get" action=route.clone()>
+                <button type="submit">{locale.text("Refresh status", "Atualizar estado")}</button>
+            </form> }
+        });
+        let submit = ready.then_some(submit_csrf).flatten().map(|csrf| view! {
+            <form id="practical-exam-submit" method="post" action=route.clone()>
+                <input type="hidden" name="csrf" value=csrf/>
+                <button class="exam-primary" type="submit">{locale.text("Finish and grade", "Encerrar e corrigir")}</button>
+            </form>
+        });
+        let chips = crate::practical_exam_tasks::task_chips(locale, &route, &tasks, current);
+        let panel = crate::practical_exam_tasks::task_panel(locale, &route, &tasks, current);
+        return view! {
+            <article id="practical-exam" class="exam-sheet practical-exam exam-workspace"
+                data-practical-state=state.clone() data-workspace="tasks">
+                <header class="exam-bar">
+                    <a class="exam-bar-exit" href=format!("/{}/exams", locale.code())
+                        aria-label=locale.text("Leave to mock exams", "Sair para Simulados e exames")>
+                        <span aria-hidden="true">"←"</span>
+                        <span class="exam-bar-title"><strong>{title}</strong>
+                            <small>{if strict {
+                                locale.text("Strict practical exam", "Prova prática em modo estrito")
+                            } else {
+                                locale.text("Timed practical exam", "Prova prática cronometrada")
+                            }}</small></span>
+                    </a>
+                    {chips}
+                    <span class="lab-state" data-state=state.clone() role="status" aria-live="polite">{state_label}</span>
+                    {show_countdown.then(|| view! { <Countdown locale seconds=remaining_seconds/> })}
+                    {submit}
+                </header>
+                {(strict && show_countdown).then(|| view! { <ClosedBookPolicy locale/> })}
+                <div class="exam-desk">
+                    <div class="exam-statement">{panel}</div>
+                    <div class="exam-console">
+                        {status.map(|status| view! { <p class="practical-readiness" role="status">{status}</p> })}
+                        {refresh}
+                        {terminal}
+                    </div>
+                </div>
+            </article>
+        }
+        .into_any();
+    }
 
     view! {
         <article id="practical-exam" class="exam-sheet practical-exam"
@@ -284,7 +358,6 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
                     <section class="practical-brief" aria-labelledby="practical-task-title">
                         <h2 id="practical-task-title">{locale.text("Task instructions", "Instruções da tarefa")}</h2>
                         <p>{instructions}</p>
-                        {exam_tasks}
                     </section>
                     <aside class="practical-control">
                         {if preparing {
@@ -401,6 +474,45 @@ mod tests {
         .to_html();
         assert!(!html.contains("id=\"lab-terminal\""));
         assert!(!html.contains("id=\"practical-exam-submit\""));
+    }
+
+    #[test]
+    fn an_open_mock_exam_is_a_workspace_with_chips_task_and_terminal() {
+        let mut ready = exam("ready");
+        ready.submit_csrf = Some("submit-csrf".into());
+        ready.terminal_csrf = Some("terminal-csrf".into());
+        ready.current = 1;
+        ready.tasks = vec![crate::practical_exam_tasks::ExamTask {
+            ordinal: 1,
+            id: "scale".into(),
+            title: "Scale web".into(),
+            instructions: "Scale web to 5 replicas.".into(),
+            context: "k8s-c1".into(),
+            weight: 10,
+            domain: "Workloads".into(),
+            csrf: Some("draft".into()),
+            ..Default::default()
+        }];
+        let html = view! { <PracticalExamScreen locale=Locale::Portuguese exam=ready/> }.to_html();
+        assert!(html.contains("class=\"exam-bar\""));
+        assert!(html.contains("aria-label=\"Sair para Simulados e exames\""));
+        assert!(html.contains("class=\"exam-chips\"") && html.contains(">T1<"));
+        assert!(html.contains("id=\"exam-countdown\""));
+        assert!(
+            html.contains("id=\"practical-exam-submit\"") && html.contains("Encerrar e corrigir")
+        );
+        assert!(html.contains("kubectl config use-context k8s-c1"));
+        let statement = html.find("class=\"exam-statement\"").unwrap();
+        let console = html.find("class=\"exam-console\"").unwrap();
+        let terminal = html.find("id=\"lab-terminal\"").unwrap();
+        assert!(
+            statement < console && console < terminal,
+            "the terminal sits beside the task"
+        );
+        assert!(
+            !html.contains("lab-path"),
+            "the workspace has no breadcrumb"
+        );
     }
 
     #[test]
