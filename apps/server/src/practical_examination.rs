@@ -100,6 +100,9 @@ pub(super) async fn blueprints(
                     duration_seconds: row.get("duration_seconds"),
                     access_profile,
                     attempt_id,
+                    program_key: String::new(),
+                    passing: None,
+                    outcome: None,
                 }),
             )
         })
