@@ -53,18 +53,51 @@ pub(super) async fn open(
     if !matches!(days, 7 | 30 | 90) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let selected = curriculum_scope(filters.scope.as_deref())?;
-    let payload: Option<String> =
-        sqlx::query_scalar("SELECT analytics.learner_evidence($1,$2::uuid,$3,$4)::text")
-            .bind(token)
-            .bind(selected.map(|(program, _)| program.to_string()))
-            .bind(selected.map(|(_, version)| version))
-            .bind(days)
-            .fetch_one(&pool)
-            .await
-            .map_err(catalog_admin::database_error)?;
-    let data = decode_evidence(&payload.ok_or(StatusCode::NOT_FOUND)?)?;
-    let statistics = match selected {
+    let evidence = |selected: Option<(uuid::Uuid, String)>| {
+        let pool = pool.clone();
+        async move {
+            let payload: Option<String> =
+                sqlx::query_scalar("SELECT analytics.learner_evidence($1,$2::uuid,$3,$4)::text")
+                    .bind(token)
+                    .bind(selected.as_ref().map(|(program, _)| program.to_string()))
+                    .bind(selected.as_ref().map(|(_, version)| version.clone()))
+                    .bind(days)
+                    .fetch_one(&pool)
+                    .await
+                    .map_err(catalog_admin::database_error)?;
+            decode_evidence(&payload.ok_or(StatusCode::NOT_FOUND)?)
+        }
+    };
+    let mut selected = curriculum_scope(filters.scope.as_deref())?
+        .map(|(program, version)| (program, version.to_owned()));
+    let mut data = evidence(selected.clone()).await?;
+    // Without a scope in the address, open on the learner's focus track (or
+    // first track) when it has evidence; `?scope=` keeps every program.
+    if filters.scope.is_none()
+        && let Ok((tracks, _)) = super::tracks::listing(&pool, token, lang).await
+    {
+        let mut ordered: Vec<_> = tracks.iter().collect();
+        ordered.sort_by_key(|track| !track.focus);
+        let chosen = ordered.into_iter().find_map(|track| {
+            data.scopes
+                .iter()
+                .find(|scope| scope.program_id == track.program && scope.version == track.version)
+                .and_then(|scope| {
+                    uuid::Uuid::parse_str(&scope.program_id)
+                        .ok()
+                        .map(|program| (program, scope.version.clone()))
+                })
+        });
+        if let Some(chosen) = chosen {
+            let scopes = data.scopes.clone();
+            data = evidence(Some(chosen.clone())).await?;
+            if data.scopes.is_empty() {
+                data.scopes = scopes;
+            }
+            selected = Some(chosen);
+        }
+    }
+    let statistics = match &selected {
         Some((program, version)) => {
             Some(statistics(&pool, token, lang, &program.to_string(), version, days).await?)
         }
