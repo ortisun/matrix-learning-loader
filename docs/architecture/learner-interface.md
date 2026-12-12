@@ -28,6 +28,23 @@ Deployment: apply migration 0096 and grant the web login `EXECUTE` on `workspace
 - **The end.** The summary counts the plan's questions answered correctly (their latest results), the cards the review block held and the lesson studied, with "Back to Today" and "10 more minutes".
 - **Keys.** `session.js`: Space reveals a card and then continues, 1–4 answer or rate (an answer is sent at once), E opens the step's lesson ("I did not get it, see it in the lesson"), Esc leaves; the clock counts down. Every key has a button or link, so the session works without the script.
 
+## Knowledge map
+
+The Map area opens on `/{locale}/map` (the design's "Mapa do conhecimento"), with "My tracks" as its second tab. A learner without a track is sent to create one. The page shows one track at a time. Its tabs list the learner's tracks, and the default is the study plan's focus track or else the first one. Every choice is a link (`?track=<program>&horizon=today|week|exam&topic=<objective>`), so the page needs no script.
+
+- **Topics.** Each objective of the track's curriculum inventory is a topic, grouped into zones by exam domain in inventory order. The domain's localized title names its zone. A topic is labelled with the title of its first lesson in the locale, or with the objective's competency when it has no lesson. `knowledge_map_page::layout` places three zones to a row and three topics to a row inside each zone.
+- **Mastery.** The ring shows the share of the objective's approved questions in the locale whose latest answer was correct (`knowledge_map::mastery`). An unanswered question counts against it. A topic with no completed lesson, answer or reviewed card shows "new".
+- **Memory.** The halo shows the mean predicted recall of the topic's reviewed cards on the chosen day. The FSRS forgetting curve (`FSRS::current_retrievability`) is applied to the days since each card's last review plus 0, 7 or the days to the exam. Recall at or above 90%, the default desired retention, is firm; at or above 80% it is cooling; below that it is fading. "On exam day" is offered only when the track has a future exam date.
+- **Suggested path.** `knowledge_map::suggested_path` picks up to three topics. Fading memories come first, then cooling ones, then started topics below 70% mastery (weakest first). New topics follow in curriculum order, but only once their prerequisites are mastered. Prerequisite edges come from the approved graph in `curriculum.active_prerequisite_edges`. When a track has no approved graph, the panel leaves out "Depends on" and the map draws only the path.
+- **Panel.** The selected topic (the first step of the path by default) shows its mastery, its memory on the chosen day, a forecast, the lessons completed and what to do now:
+  - **Learn** or **Reinforce the lesson** opens the next lesson not yet completed, shown while mastery is below 70%.
+  - **Review** opens the review queue of the topic's domain deck, with the cards due by that day.
+  - **Practise** opens the lesson's laboratory when the topic has one, or else its questions.
+
+`workspace.knowledge_map_outline(session, program, version, locale)` returns the track's domains, objectives and approved prerequisite edges, and only for a program the learner follows as an active track. The server reads the lessons, questions, latest answers, cards and laboratories in the learner's scoped transaction.
+
+Deployment: apply migration 0122 and grant the web login `EXECUTE` on `workspace.knowledge_map_outline(text,uuid,text,text)`.
+
 ## Lesson page
 
 A lesson page has three columns, in the document order reading column, notes, course outline; the grid places the outline on the left so keyboard users reach the lesson first.

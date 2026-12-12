@@ -185,6 +185,7 @@ try {
   if (semanticEnabled) await (await import("./search-semantic.mjs")).verifySemantic(author, reader, page, base);
   await (await import("./memory.mjs")).verifyMemory(author,reader,noteUrl.slice(0,-5));
   await (await import("./tracks.mjs")).verifyTracks(author, reader);
+  await (await import("./knowledge-map.mjs")).verifyKnowledgeMap(author);
   await (await import("./questions.mjs")).verifyQuestions(author, reader);
   await (await import("./essays.mjs")).verifyEssays(author, reader);
   await (await import("./speaking.mjs")).verifySpeaking(author, reader);

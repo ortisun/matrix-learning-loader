@@ -349,7 +349,8 @@ GRANT EXECUTE ON FUNCTION workspace.home_dashboard(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION memory.card_decks(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.save_track(text,uuid,uuid,text,date,integer),
     workspace.archive_track(text,uuid),
-    workspace.learner_tracks(text,text) TO web_test;
+    workspace.learner_tracks(text,text),
+    workspace.knowledge_map_outline(text,uuid,text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION
     assessment.create_question_notebook(text,uuid,uuid,text,text,text,text,boolean,integer),
     assessment.read_question_notebook(text,uuid), assessment.lock_notebook_item(text,uuid,integer),
