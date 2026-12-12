@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" role="img" aria-labelledby="title desc">
+  <title id="title">Como o IP virtual de um Service é traduzido no nó do cliente</title>
+  <desc id="desc">Um processo cliente abre uma conexão TCP para o cluster IP 10.96.45.10 na porta 80. Regras no próprio nó do cliente reescrevem o destino para um Pod pronto, 10.244.2.7 na porta 8080, e registram a tradução no connection tracking. A resposta é reescrita de volta, e o cliente a vê chegando do cluster IP.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="13" fill="currentColor">
+    <rect x="16" y="20" width="560" height="300" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="32" y="44" font-size="14" font-weight="700">Nó 1 (o nó do cliente)</text>
+
+    <rect x="36" y="64" width="200" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="52" y="90" font-size="14" font-weight="700">Pod cliente</text>
+    <text x="52" y="112">IP 10.244.1.4</text>
+    <text x="52" y="134">connect(10.96.45.10, 80)</text>
+
+    <rect x="336" y="64" width="220" height="96" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="352" y="90" font-size="14" font-weight="700">Regras de pacote do nó</text>
+    <text x="352" y="112">casa 10.96.45.10:80/TCP</text>
+    <text x="352" y="134">escolhe um endpoint pronto</text>
+
+    <path d="M236 112 L332 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <text x="36" y="196" font-weight="700">Pacote saindo do Pod</text>
+    <text x="36" y="218">src 10.244.1.4:51234</text>
+    <text x="36" y="238">dst <tspan fill="#2f6fde" font-weight="700">10.96.45.10:80</tspan> (cluster IP)</text>
+
+    <text x="336" y="196" font-weight="700">Depois do NAT de destino</text>
+    <text x="336" y="218">src 10.244.1.4:51234</text>
+    <text x="336" y="238">dst <tspan fill="#0f8a6a" font-weight="700">10.244.2.7:8080</tspan> (Pod)</text>
+
+    <text x="36" y="278" fill="#6b7280">o conntrack lembra a reescrita, então todo pacote</text>
+    <text x="36" y="298" fill="#6b7280">desta conexão vai para o mesmo Pod.</text>
+
+    <rect x="620" y="64" width="244" height="160" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="636" y="90" font-size="14" font-weight="700">Nó 2: Pod de backend</text>
+    <text x="636" y="112">IP 10.244.2.7</text>
+    <text x="636" y="134">escuta em 0.0.0.0:8080</text>
+    <text x="636" y="164" fill="#6b7280">nunca vê o cluster IP</text>
+    <text x="636" y="184" fill="#6b7280">como destino</text>
+
+    <path d="M556 112 L616 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <text x="16" y="356" font-weight="700">Resposta</text>
+    <text x="16" y="378">src 10.244.2.7:8080 é reescrito para src <tspan fill="#2f6fde" font-weight="700">10.96.45.10:80</tspan> no nó 1,</text>
+    <text x="16" y="400">e o socket do cliente a aceita como resposta à conexão que abriu.</text>
+  </g>
+</svg>
