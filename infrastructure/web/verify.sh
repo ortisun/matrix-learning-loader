@@ -369,6 +369,8 @@ GRANT EXECUTE ON FUNCTION workspace.start_conversation(text,uuid,text,text,text,
     workspace.submit_conversation_turn(text,uuid,uuid,text,text,bytea,boolean),
     workspace.end_conversation(text,uuid), workspace.delete_conversation(text,uuid),
     memory.create_conversation_card(text,uuid,uuid,text,text,smallint) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.request_explanation(text,uuid,text,text),
+    workspace.read_explanation(text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.agents_overview(text,text),
     workspace.decide_coach_insight(text,text,text), workspace.set_coach_fact_hidden(text,text,boolean),
     workspace.set_coach_enabled(text,boolean) TO web_test;
@@ -551,6 +553,23 @@ cargo build --locked -p generation-worker --bin conversation-partner-worker
 export TEST_CONVERSATION_WORKER_BIN="$PWD/target/debug/conversation-partner-worker"
 export TEST_CONVERSATION_WORKER_DATABASE_URL="postgres://conversation_worker_test:$password@127.0.0.1:$dbport/postgres"
 export CONVERSATION_MODEL=conversation-partner
+# ADR 0033: the topic explainer answers through the same loopback model.
+db -v pw="$password" -v model="$essay_model" -v digest="$essay_digest" <<'SQL'
+INSERT INTO retrieval.generation_model_approval(approval_id,provider_model,provider_digest,
+    prompt_policy,prompt_sha256,dataset_sha256,capture_sha256,report_sha256,reviewer)
+VALUES ('33330000-0000-4000-8000-000000000001',:'model',:'digest','topic-explainer/1',
+    repeat('1',64),repeat('2',64),repeat('3',64),repeat('4',64),'Synthetic explainer reviewer');
+INSERT INTO workspace.explainer_model(model_id,provider,provider_model,provider_digest,approval_id,enabled)
+VALUES ('topic-explainer','ollama',:'model',:'digest','33330000-0000-4000-8000-000000000001',true);
+CREATE ROLE explainer_worker_test LOGIN PASSWORD :'pw';
+GRANT USAGE ON SCHEMA workspace TO explainer_worker_test;
+GRANT EXECUTE ON FUNCTION workspace.claim_explanation(),
+    workspace.finish_explanation(uuid,uuid,text,jsonb) TO explainer_worker_test;
+SQL
+cargo build --locked -p generation-worker --bin topic-explainer-worker
+export TEST_EXPLAINER_WORKER_BIN="$PWD/target/debug/topic-explainer-worker"
+export TEST_EXPLAINER_WORKER_DATABASE_URL="postgres://explainer_worker_test:$password@127.0.0.1:$dbport/postgres"
+export EXPLAINER_MODEL=topic-explainer
 db < infrastructure/web/examination-fixture.sql
 db -v manager_token="$catalog_token" -v learner_token="$other_token" -f - < tests/sql/blueprint-studio.sql
 if [[ ${VERIFY_SCENARIO_STUDIO:-0} == 1 ]]; then
@@ -609,6 +628,7 @@ db -v owner_token="$token" -v other_token="$other_token" -v concurso_items="$con
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/essay-grading.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/speech-recordings.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/conversation.sql
+db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/topic-explainer.sql
 db -v owner_token="$token" -v other_token="$other_token" -v licitacoes_items="$licitacoes_items" \
     -f - < tests/sql/agents-coach.sql
 db -v owner_token="$token" -v other_token="$other_token" -f - < tests/sql/review-preferences.sql
