@@ -131,8 +131,9 @@ pub fn Attempt(locale: Locale, practice: PracticeAttempt) -> impl IntoView {
         None => view! {
             <form id=form_id method="post">
                 <input type="hidden" name="csrf" value=practice.csrf/>
+                {crate::lesson_text::stem_before(&stem, locale)}
                 <fieldset>
-                    <legend>{crate::lesson_text::rich_text(&stem)}</legend>
+                    <legend>{crate::lesson_text::stem_legend(&stem, locale)}</legend>
                     {options.into_iter().map(|option| {
                         let input_id = format!("choice-{prompt_id}-{}", option.id);
                         view! { <div>
@@ -171,7 +172,11 @@ pub fn Attempt(locale: Locale, practice: PracticeAttempt) -> impl IntoView {
                         <p>{crate::lesson_text::rich_text(&result.feedback.message)}</p>
                     </div>
                 </div>
-                <h2>{crate::lesson_text::rich_text(&stem)}</h2>
+                {if crate::lesson_text::stem_has_blocks(&stem) {
+                    crate::lesson_text::stem_blocks(&stem, locale)
+                } else {
+                    view! { <h2>{crate::lesson_text::rich_text(&stem)}</h2> }.into_any()
+                }}
                 <ul>{options.into_iter().map(|option| {
                     let is_selected = option.id == selected;
                     let is_correct = option.id == correct;

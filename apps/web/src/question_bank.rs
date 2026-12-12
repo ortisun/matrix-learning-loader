@@ -634,7 +634,11 @@ pub fn notebook_screen(locale: Locale, page: NotebookPage) -> AnyView {
                     {page.board.clone().map(|board| view! { <span class="qb-board-chip">{board}</span> })}
                     <span>{meta}</span>
                 </p>
-                <p class="qb-stem">{crate::lesson_text::rich_text(&item.stem)}</p>
+                {if crate::lesson_text::stem_has_blocks(&item.stem) {
+                    crate::lesson_text::stem_blocks(&item.stem, locale)
+                } else {
+                    view! { <p class="qb-stem">{crate::lesson_text::rich_text(&item.stem)}</p> }.into_any()
+                }}
                 {if item.outcome.is_some() {
                     view! { {feedback(locale, &item)}{save_mistake(locale, &page, &item)} }.into_any()
                 } else {
