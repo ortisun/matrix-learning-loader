@@ -40,6 +40,9 @@ pub(crate) enum Block {
     Paragraph(Vec<Inline>),
     List {
         ordered: bool,
+        /// The number of an ordered list's first item, so numbered statements
+        /// split by paragraphs ("1.", then "2.") keep their numbers.
+        start: usize,
         items: Vec<Vec<Inline>>,
     },
     Callout {
@@ -354,6 +357,7 @@ fn arrange(blocks: Vec<Block>) -> Vec<Block> {
                 Block::List {
                     ordered: true,
                     items,
+                    ..
                 },
             ) if marked(last) => Block::CodeNotes(items),
             (_, block) => block,
@@ -595,6 +599,11 @@ fn blocks(
                 continue;
             }
             if let Some((ordered, _)) = list_item(trimmed) {
+                let start = trimmed
+                    .split_once(". ")
+                    .and_then(|(number, _)| number.parse().ok())
+                    .filter(|_| ordered)
+                    .unwrap_or(1);
                 let mut items = Vec::new();
                 while let Some((kind, text)) =
                     lines.get(index).and_then(|line| list_item(line.trim_end()))
@@ -605,7 +614,11 @@ fn blocks(
                     items.push(inline(text));
                     index += 1;
                 }
-                output.push(Block::List { ordered, items });
+                output.push(Block::List {
+                    ordered,
+                    start,
+                    items,
+                });
                 continue;
             }
         }
@@ -781,8 +794,12 @@ fn render_block(block: Block, render: &Render) -> AnyView {
             view! { <h3 id=id>{render_inline(inline(&text))}</h3> }.into_any()
         }
         Block::Paragraph(parts) => view! { <p>{render_inline(parts)}</p> }.into_any(),
-        Block::List { ordered: true, items } => view! {
-            <ol>{items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}</ol>
+        Block::List {
+            ordered: true,
+            start,
+            items,
+        } => view! {
+            <ol start=(start != 1).then(|| start.to_string())>{items.into_iter().map(|item| view! { <li>{render_inline(item)}</li> }).collect_view()}</ol>
         }
         .into_any(),
         Block::List { items, .. } => view! {
@@ -997,10 +1014,10 @@ mod tests {
             && parts.contains(&Inline::Link { label: vec![Inline::Text("RFC 1034".into())], href: "https://www.rfc-editor.org/rfc/rfc1034".into() }))
         );
         assert!(
-            matches!(&document.blocks[2], Block::List { ordered: false, items } if items.len() == 2)
+            matches!(&document.blocks[2], Block::List { ordered: false, items, .. } if items.len() == 2)
         );
         assert!(
-            matches!(&document.blocks[3], Block::List { ordered: true, items } if items.len() == 2)
+            matches!(&document.blocks[3], Block::List { ordered: true, items, .. } if items.len() == 2)
         );
         assert!(
             matches!(&document.blocks[4], Block::Callout { kind: CalloutKind::Tip, title: Some(title), .. } if title == "Shortcut")
@@ -1263,6 +1280,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn numbered_statements_split_by_paragraphs_keep_their_numbers() {
+        let html = stem_blocks(
+            "Analise:\n\n1. Primeira situação.\n\n2. Segunda situação.",
+            crate::Locale::Portuguese,
+        )
+        .to_html();
+        assert!(html.contains("<ol><li>Primeira"), "{html}");
+        assert!(html.contains("<ol start=\"2\"><li>Segunda"), "{html}");
     }
 
     #[test]
