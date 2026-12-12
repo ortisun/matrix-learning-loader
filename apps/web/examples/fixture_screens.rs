@@ -200,6 +200,7 @@ fn graded_exam() -> PracticalExam {
             missed: 5,
             cards: 0,
             csrf: "cards-csrf".into(),
+            passing: Some(66),
         }),
         ..open_exam()
     }
