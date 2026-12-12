@@ -597,10 +597,15 @@ mod narrative {
     use super::LessonDraft;
     use std::{collections::BTreeMap, fs, path::Path};
 
-    /// Programs whose every lesson has been rewritten to the arc.
-    const PROGRAMS: &[&str] = &[];
-    /// Lessons rewritten ahead of the rest of their program.
-    const LESSONS: &[(&str, &str)] = &[("cka", "rolling-updates-and-rollbacks")];
+    /// A package's `narrative.json` lists the lessons rewritten to the arc,
+    /// `{"lessons": ["id", ...]}`, or `{"all": true}` once every lesson is.
+    #[derive(serde::Deserialize)]
+    struct Rewritten {
+        #[serde(default)]
+        all: bool,
+        #[serde(default)]
+        lessons: Vec<String>,
+    }
 
     struct Headings {
         what: &'static [&'static str],
@@ -716,19 +721,21 @@ mod narrative {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
         // Newest revision per (program, lesson, locale).
         let mut newest: BTreeMap<(String, String, String), LessonDraft> = BTreeMap::new();
+        let mut listed = Vec::new();
         for vendor in fs::read_dir(&root).unwrap() {
             for program in fs::read_dir(vendor.unwrap().path()).unwrap() {
-                let Ok(entries) = fs::read_dir(program.unwrap().path().join("lessons")) else {
+                let program = program.unwrap().path();
+                let Ok(document) = fs::read_to_string(program.join("narrative.json")) else {
                     continue;
                 };
-                for entry in entries {
+                let rewritten: Rewritten = serde_json::from_str(&document)
+                    .unwrap_or_else(|error| panic!("{}: {error}", program.display()));
+                for entry in fs::read_dir(program.join("lessons")).unwrap() {
                     let path = entry.unwrap().path();
                     let lesson: LessonDraft =
                         serde_json::from_str(&fs::read_to_string(&path).unwrap())
                             .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-                    let rewritten = PROGRAMS.contains(&lesson.program.as_str())
-                        || LESSONS.contains(&(lesson.program.as_str(), lesson.lesson.as_str()));
-                    if !rewritten {
+                    if !rewritten.all && !rewritten.lessons.contains(&lesson.lesson) {
                         continue;
                     }
                     let key = (
@@ -743,6 +750,12 @@ mod narrative {
                         newest.insert(key, lesson);
                     }
                 }
+                listed.extend(
+                    rewritten
+                        .lessons
+                        .into_iter()
+                        .map(|lesson| (program.clone(), lesson)),
+                );
             }
         }
         let mut failures = Vec::new();
@@ -762,9 +775,12 @@ mod narrative {
                 ));
             }
         }
-        for (program, lesson) in LESSONS {
-            if !newest.keys().any(|(p, l, _)| p == program && l == lesson) {
-                failures.push(format!("{program}/{lesson}: listed but not found"));
+        for (program, lesson) in listed {
+            if !newest.keys().any(|(_, l, _)| *l == lesson) {
+                failures.push(format!(
+                    "{}: lists unknown lesson {lesson}",
+                    program.display()
+                ));
             }
         }
         assert!(failures.is_empty(), "{failures:#?}");
