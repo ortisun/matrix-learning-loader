@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Como a saída do contêiner vira a saída do kubectl logs</title>
+  <desc id="desc">Dentro de um nó, o processo da aplicação escreve nos pipes de stdout e stderr. O runtime de contêineres lê os dois pipes e acrescenta linhas no formato CRI a um arquivo de log em /var/log/pods. O kubelet rotaciona esse arquivo e o serve. O kubectl logs pede ao API server o subrecurso pods/log, e o API server repassa a requisição ao kubelet na porta 10250. Um agente de logs do nó acompanha os mesmos arquivos e os envia a um backend de logs que os guarda depois que o Pod some.</desc>
+  <defs>
+    <marker id="lp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="16" y="16" width="868" height="292" rx="12" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <text x="32" y="40" font-weight="700" fill="#6b7280">Nó</text>
+
+    <rect x="36" y="60" width="210" height="104" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="141" y="84" text-anchor="middle" font-weight="700">Contêiner app</text>
+    <text x="141" y="104" text-anchor="middle" font-size="13" fill="#6b7280">seu processo, PID 1</text>
+    <text x="141" y="130" text-anchor="middle" font-size="13">fd 1 stdout → pipe</text>
+    <text x="141" y="150" text-anchor="middle" font-size="13">fd 2 stderr → pipe</text>
+
+    <path d="M246 112 L300 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+
+    <rect x="304" y="60" width="220" height="104" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="414" y="84" text-anchor="middle" font-weight="700">Runtime de contêineres</text>
+    <text x="414" y="104" text-anchor="middle" font-size="13" fill="#6b7280">containerd ou CRI-O</text>
+    <text x="414" y="130" text-anchor="middle" font-size="13">lê os dois pipes, acrescenta</text>
+    <text x="414" y="150" text-anchor="middle" font-size="13">hora, stream e tag</text>
+
+    <path d="M524 112 L578 112" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+
+    <rect x="582" y="60" width="282" height="104" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="723" y="84" text-anchor="middle" font-weight="700">Arquivo de log no nó</text>
+    <text x="723" y="104" text-anchor="middle" font-size="13" fill="#6b7280">/var/log/pods/NS_POD_UID/app/0.log</text>
+    <text x="598" y="130" font-size="13">…Z stdout F listening :8080</text>
+    <text x="598" y="150" font-size="13">…Z stderr F panic: nil map</text>
+
+    <rect x="582" y="196" width="282" height="92" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="723" y="220" text-anchor="middle" font-weight="700">kubelet</text>
+    <text x="723" y="242" text-anchor="middle" font-size="13">rotaciona em 10Mi, mantém 5</text>
+    <text x="723" y="262" text-anchor="middle" font-size="13">serve o arquivo atual</text>
+    <text x="723" y="280" text-anchor="middle" font-size="13" fill="#6b7280">porta 10250</text>
+    <path d="M723 164 L723 192" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+
+    <rect x="304" y="196" width="220" height="92" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="414" y="220" text-anchor="middle" font-weight="700">Agente de logs do nó</text>
+    <text x="414" y="242" text-anchor="middle" font-size="13">DaemonSet lê cada arquivo</text>
+    <text x="414" y="262" text-anchor="middle" font-size="13">acrescenta Pod e labels</text>
+    <path d="M640 164 L500 194" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#lp-arrow)"/>
+
+    <rect x="36" y="196" width="210" height="92" rx="10" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+    <text x="141" y="220" text-anchor="middle" font-weight="700" fill="#6b7280">Arquivos no contêiner</text>
+    <text x="141" y="242" text-anchor="middle" font-size="13" fill="#6b7280">/var/log/app/app.log</text>
+    <text x="141" y="262" text-anchor="middle" font-size="13" fill="#c2410c">nunca chegam a esse caminho</text>
+
+    <rect x="36" y="350" width="210" height="84" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="141" y="378" text-anchor="middle" font-weight="700">Backend de logs</text>
+    <text x="141" y="400" text-anchor="middle" font-size="13">Loki, OpenSearch, uma nuvem</text>
+    <text x="141" y="420" text-anchor="middle" font-size="13" fill="#6b7280">sobrevive ao Pod</text>
+
+    <rect x="304" y="350" width="220" height="84" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="414" y="378" text-anchor="middle" font-weight="700">kubectl logs</text>
+    <text x="414" y="400" text-anchor="middle" font-size="13">-c, -p, -f, --tail, --since</text>
+    <text x="414" y="420" text-anchor="middle" font-size="13" fill="#6b7280">imprime só o conteúdo</text>
+
+    <rect x="582" y="350" width="282" height="84" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="723" y="378" text-anchor="middle" font-weight="700">API server</text>
+    <text x="723" y="400" text-anchor="middle" font-size="13">confere get em pods/log</text>
+    <text x="723" y="420" text-anchor="middle" font-size="13">repassa ao kubelet</text>
+
+    <path d="M524 392 L578 392" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+    <text x="551" y="380" text-anchor="middle" font-size="13" fill="#6b7280">GET</text>
+    <path d="M723 350 L723 292" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#lp-arrow)"/>
+    <path d="M330 288 L220 346" stroke="#c2410c" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#lp-arrow)"/>
+    <text x="458" y="460" text-anchor="middle" font-size="13" fill="#6b7280">Setas cheias: o caminho do kubectl logs. Setas tracejadas: o caminho do envio.</text>
+  </g>
+</svg>
