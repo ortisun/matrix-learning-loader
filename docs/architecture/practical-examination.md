@@ -54,6 +54,20 @@ The current mode supports one task. Multi-task or mixed exams and Kubernetes or 
 ## Review after grading
 
 A graded Kubernetes mock exam shows each task's solution and lesson, the learner's attempts at the same exam, and a button that turns missed checks into `command` review cards ([ADR 0023](../adr/0023-practical-exam-review.md)).
+
+The report follows the design's "Resultado do simulado". It takes the full width of the page, and the exam's general instructions fold into a disclosure.
+
+- **Score.** A ring shows the score, with the verdict against the program's pass mark (from `examination.my_exam_overview`) and the change from the previous attempt.
+- **Counts.** Complete, partial and no-points tasks, and the time spent on tasks.
+- **Correction per task.** Each task opens to show its checks, its lesson and its solution.
+- **Side panel.** It shows three things:
+  - the points per domain, with a bar;
+  - "What to do now";
+  - the attempts.
+- **What to do now.** `learning_domain::kubernetes_exam::advice` builds this list:
+  - Tasks that earned nothing and were never opened count as lost time, with the points they were worth.
+  - The domain with the lowest share of its points is the one to train, with the lesson of one of its missed tasks.
+  - The flashcards action follows.
 - The rules for the solution script and for missed checks live in `learning_domain::kubernetes_task::solution_script` and `kubernetes_exam::failed_checks`.
 - The data comes from `examination.practical_exam_review` and `examination.create_practical_review_cards`.
 - `POST /{locale}/exams/practical/{attempt}/cards` creates the cards.

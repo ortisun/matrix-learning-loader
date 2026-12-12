@@ -305,6 +305,47 @@ pub fn domain_totals<'a>(
     rows
 }
 
+/// What a graded mock exam suggests doing next.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Advice {
+    /// Tasks never opened and worth no points: time ran out before them.
+    pub blank: Vec<String>,
+    /// Weighted points those tasks were worth.
+    pub blank_points: u32,
+    /// The domain with the lowest share of its points, unless every domain
+    /// earned all of them: name, earned and possible weighted points.
+    pub weakest: Option<(String, u32, u32)>,
+}
+
+/// One task as the advice reads it: id, domain and seconds spent on it.
+pub struct TaskTime<'a> {
+    pub task: &'a str,
+    pub domain: &'a str,
+    pub seconds: u32,
+}
+
+/// Blank tasks point to time management; the weakest domain points to the
+/// topic to train. A blank task is one that earned nothing and was never
+/// opened, so a hard task the learner tried is not counted as blank.
+pub fn advice(tasks: &[TaskTime<'_>], criteria: &[WeightedCriterion]) -> Advice {
+    let mut out = Advice::default();
+    for task in tasks {
+        let (earned, possible) = task_totals(task.task, criteria);
+        if earned == 0 && task.seconds == 0 && possible > 0 {
+            out.blank.push(task.task.to_owned());
+            out.blank_points += possible;
+        }
+    }
+    out.weakest = domain_totals(tasks.iter().map(|task| (task.task, task.domain)), criteria)
+        .into_iter()
+        .filter(|(_, earned, possible)| *possible > 0 && earned < possible)
+        .min_by(|a, b| {
+            // a.1 / a.2 < b.1 / b.2 without floating point.
+            (u64::from(a.1) * u64::from(b.2)).cmp(&(u64::from(b.1) * u64::from(a.2)))
+        });
+    out
+}
+
 /// A check the learner did not pass, with what a review card needs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FailedCheck {
@@ -494,5 +535,63 @@ mod tests {
         assert_eq!(task_outcome(1_800, 3_000), TaskOutcome::Partial);
         assert_eq!(task_outcome(3_000, 3_000), TaskOutcome::Complete);
         assert_eq!(task_outcome(0, 4_000), TaskOutcome::NoPoints);
+    }
+
+    #[test]
+    fn advice_separates_blank_tasks_from_the_weakest_domain() {
+        let criteria = vec![
+            WeightedCriterion {
+                path: "a/x".into(),
+                earned: 600,
+                possible: 600,
+            },
+            WeightedCriterion {
+                path: "b/x".into(),
+                earned: 100,
+                possible: 900,
+            },
+            WeightedCriterion {
+                path: "c/x".into(),
+                earned: 0,
+                possible: 800,
+            },
+            WeightedCriterion {
+                path: "d/x".into(),
+                earned: 0,
+                possible: 500,
+            },
+        ];
+        let tasks = [
+            TaskTime {
+                task: "a",
+                domain: "workloads",
+                seconds: 120,
+            },
+            TaskTime {
+                task: "b",
+                domain: "troubleshooting",
+                seconds: 600,
+            },
+            TaskTime {
+                task: "c",
+                domain: "networking",
+                seconds: 0,
+            },
+            TaskTime {
+                task: "d",
+                domain: "troubleshooting",
+                seconds: 30,
+            },
+        ];
+        let advice = advice(&tasks, &criteria);
+        assert_eq!(advice.blank, ["c"], "d was opened, so it is not blank");
+        assert_eq!(advice.blank_points, 800);
+        assert_eq!(advice.weakest, Some(("networking".into(), 0, 800)));
+        let perfect = [TaskTime {
+            task: "a",
+            domain: "workloads",
+            seconds: 1,
+        }];
+        assert_eq!(super::advice(&perfect, &criteria).weakest, None);
     }
 }
