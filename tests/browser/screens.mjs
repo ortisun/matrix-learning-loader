@@ -12,13 +12,13 @@ export async function captureScreens(author, dir) {
       await page.screenshot({path: `${dir}/${name}.png`, fullPage: true});
     };
     await page.goto(new URL("/pt-BR/tracks", base).href);
-    const form = page.getByRole("region", {name: "Criar ou atualizar uma trilha"});
+    const form = page.getByRole("region", {name: "Criar uma trilha"});
     const choices = form.getByLabel("Certificação").locator("option");
     for (let index = 0; index < Math.min(await choices.count(), 2); index += 1) {
       await form.getByLabel("Certificação").selectOption(await choices.nth(index).getAttribute("value"));
       await form.getByLabel("Data da prova").fill(new Date(Date.now() + (23 + index * 40) * 86400000).toISOString().slice(0, 10));
       await form.getByLabel("Horas por semana").fill(String(8 + index * 4));
-      await form.getByRole("button", {name: "Salvar trilha"}).click();
+      await form.getByRole("button", {name: "Criar trilha de certificação"}).click();
       await page.locator(".track-card").nth(index).waitFor();
     }
     await page.screenshot({path: `${dir}/tracks.png`, fullPage: true});

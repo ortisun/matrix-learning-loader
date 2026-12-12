@@ -9,12 +9,12 @@ export async function verifyKnowledgeMap(author) {
   await author.goto(new URL("/pt-BR/map", base).href);
   await author.waitForURL(/\/pt-BR\/tracks$/);
 
-  const form = author.getByRole("region", {name: "Criar ou atualizar uma trilha"});
+  const form = author.getByRole("region", {name: "Criar uma trilha"});
   const certification = form.getByLabel("Certificação").locator("option", {hasNotText: "Cebraspe"}).first();
   await form.getByLabel("Certificação").selectOption(await certification.getAttribute("value"));
   const exam = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   await form.getByLabel("Data da prova").fill(exam);
-  await form.getByRole("button", {name: "Salvar trilha"}).click();
+  await form.getByRole("button", {name: "Criar trilha de certificação"}).click();
   await author.locator(".track-card").first().waitFor();
 
   await author.goto(new URL("/pt-BR/map", base).href);
