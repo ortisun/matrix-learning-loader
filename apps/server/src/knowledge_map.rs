@@ -376,6 +376,7 @@ async fn open(
         domains,
         path,
         selected,
+        explain: super::explanation::model().map(|_| super::explanation::csrf(token)),
     };
     Ok(render(lang, Page::KnowledgeMap(Box::new(page))))
 }

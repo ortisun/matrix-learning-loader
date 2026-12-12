@@ -72,6 +72,9 @@ pub struct KnowledgeMapPage {
     pub graph: bool,
     pub path: Vec<String>,
     pub selected: Option<String>,
+    /// The key of the "explain another way" forms, when the explainer is
+    /// configured (ADR 0033).
+    pub explain: Option<String>,
 }
 
 /// The map address for a track, a day and a selected topic. Track keys are
@@ -629,6 +632,12 @@ pub fn knowledge_map_screen(locale: Locale, page: KnowledgeMapPage) -> AnyView {
                     <p class="map-forecast">{forecast(locale, &page, topic, ready)}</p>
                     {lessons.map(|lessons| view! { <p class="map-lessons">{lessons}</p> })}
                     {prerequisites}
+                    {page.explain.as_ref().zip(topic.lesson.as_ref()).map(|(csrf, (edition, ..))| view! {
+                        <div class="map-panel-block">
+                            <h3>{locale.text("Explain another way", "Explicar de outro jeito")}</h3>
+                            <div class="map-explain">{crate::explanation_page::style_forms(locale, edition, csrf, None)}</div>
+                        </div>
+                    })}
                     <div class="map-panel-block">
                         <h3>{locale.text("What to do now", "O que fazer agora")}</h3>
                         {if empty {
@@ -766,6 +775,7 @@ mod tests {
             graph: false,
             path: vec!["netpol".into()],
             selected: Some("netpol".into()),
+            explain: Some("explain-key".into()),
         }
     }
 
@@ -819,6 +829,13 @@ mod tests {
         assert!(
             !html.contains("Depende de"),
             "no prerequisite graph, no section"
+        );
+        assert!(
+            html.contains("Explicar de outro jeito")
+                && html.contains("action=\"/pt-BR/explanations\"")
+        );
+        assert!(
+            html.contains("name=\"edition\" value=\"e1\"") && html.contains("Com exemplo prático")
         );
     }
 

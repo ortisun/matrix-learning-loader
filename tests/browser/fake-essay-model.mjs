@@ -1,6 +1,6 @@
 // Deterministic loopback stand-in for pinned local Ollama models. It serves
 // the manifest pin, grades every essay criterion the schema names with half
-// of its points, answers conversation partner turns, and records each
+// of its points, answers conversation partner turns and topic explanations, and records each
 // request so the drill can check that the answer arrived as data in the user
 // message.
 import http from "node:http";
@@ -26,6 +26,20 @@ const server = http.createServer((request, response) => {
       const parsed = JSON.parse(body);
       const user = JSON.parse(parsed.messages[1].content);
       appendFileSync(logPath, JSON.stringify({system: parsed.messages[0].content, user}) + "\n");
+      if (typeof user.lesson === "string" && typeof user.style === "string") {
+        // ADR 0033: explain the lesson as a four-step flow.
+        const explanation = {
+          title: `Outro jeito: ${user.lesson_title}`,
+          paragraphs: ["Pense no tópico como uma sequência de decisões.", "Cada passo depende do anterior."],
+          steps: [1, 2, 3, 4].map(n => ({label: `Passo ${n}`, detail: `O que acontece no passo ${n}.`})),
+          check: "Qual passo vem antes do último?",
+        };
+        response.end(JSON.stringify({
+          model, created_at: new Date().toISOString(),
+          message: {role: "assistant", content: JSON.stringify(explanation)}, done: true, done_reason: "stop",
+        }));
+        return;
+      }
       if (typeof user.learner_last_message === "string") {
         // ADR 0027: answer as the conversation partner, correcting "I has".
         const wrong = user.learner_last_message.includes("I has");
