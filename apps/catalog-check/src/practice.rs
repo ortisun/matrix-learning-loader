@@ -385,7 +385,13 @@ mod tests {
                         .options
                         .iter()
                         .all(|option| matches!(option.text.as_bytes(), [b'A'..=b'F']));
-                    if lengths.len() < 3 || answer_letters {
+                    // A question transcribed from a public exam keeps the board's
+                    // alternatives; their lengths are not ours to balance.
+                    let transcribed =
+                        draft.prompt.stem.lines().next().is_some_and(|line| {
+                            line.starts_with("**") && line.contains(" · questão ")
+                        });
+                    if lengths.len() < 3 || answer_letters || transcribed {
                         continue;
                     }
                     let key = lengths.iter().find(|(_, correct)| *correct).unwrap().0;
