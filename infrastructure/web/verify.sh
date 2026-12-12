@@ -315,7 +315,8 @@ GRANT EXECUTE ON FUNCTION examination.list_blueprints_with_profile(text,text),ex
     examination.read_attempt_with_profile(text,uuid),examination.read_attempt_with_completion(text,uuid),
     examination.save_answer(text,uuid,integer,integer,text,boolean),
     examination.autosave_answer(text,uuid,integer,integer,text,boolean),
-    examination.begin_web_request(text,text,uuid),examination.finish_web_request(text,uuid) TO web_test;
+    examination.begin_web_request(text,text,uuid),examination.finish_web_request(text,uuid),
+    examination.my_exam_overview(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION examination.author_blueprints(text,uuid),
     examination.author_blueprint(text,uuid,uuid),examination.author_blueprint_items(text,uuid,uuid),
     examination.author_blueprint_candidates(text,uuid,text,text),
