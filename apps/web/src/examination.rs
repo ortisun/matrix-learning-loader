@@ -194,7 +194,7 @@ fn exam_card(locale: Locale, card: Card) -> AnyView {
     } else if done {
         locale.text("Finished", "Concluído")
     } else if card.strict {
-        locale.text("Strict mode", "Modo estrito")
+        locale.text("Closed book", "Sem consulta")
     } else {
         locale.text("Not started", "Não iniciado")
     };
@@ -1052,8 +1052,8 @@ mod tests {
         assert!(html.contains("href=\"/pt-BR/exams/attempt-uuid?question=1\""));
         assert!(html.contains("Iniciar simulado"));
         assert!(html.contains("Retomar simulado"));
-        // Each strict card carries the tag and the policy.
-        assert_eq!(html.matches("Modo estrito").count(), 4);
+        assert_eq!(html.matches("Modo estrito").count(), 2);
+        assert_eq!(html.matches("Sem consulta").count(), 2);
         assert!(html.contains("Somente esta prova e o terminal dela ficam disponíveis"));
         assert!(html.contains("id=\"practical-blueprints\""));
         assert!(html.contains("action=\"/pt-BR/exams/practical/start\""));
