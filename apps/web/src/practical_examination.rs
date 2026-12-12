@@ -72,6 +72,18 @@ pub struct PracticalExam {
     /// Review cards and attempt history of a graded mock exam.
     #[serde(default)]
     pub review: Option<crate::practical_exam_tasks::ExamReview>,
+    /// The graded mock exam's review window in its own clusters (ADR 0032).
+    #[serde(default)]
+    pub review_window: Option<ReviewWindow>,
+}
+
+/// The time left to review a graded mock exam in its environment, whether
+/// its terminal is open yet, and the key of the form that ends it early.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReviewWindow {
+    pub seconds_left: i64,
+    pub opened: bool,
+    pub end_csrf: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -194,6 +206,7 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
         tasks,
         current,
         review,
+        review_window,
     } = exam;
     let strict = access_profile == AccessProfile::StrictClosedBook;
     // An open mock exam works side by side: the task on the left, the
@@ -204,6 +217,12 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
     let preparing = matches!(state.as_str(), "queued" | "provisioning");
     let capturing = state == "capturing";
     let assessing = state == "assessing";
+    // A ready attempt's terminal, or the review terminal of a graded mock exam.
+    let review_terminal = (state == "completed")
+        .then(|| terminal_csrf.clone())
+        .flatten()
+        .map(|csrf| view! { <Terminal locale attempt_id=id.clone() csrf/> }.into_any())
+        .unwrap_or_else(|| ().into_any());
     let terminal = ready
         .then_some(terminal_csrf)
         .flatten()
@@ -337,7 +356,45 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
                 if mock {
                     // A graded mock exam is its report, full width; the
                     // general instructions stay one click away.
+                    let review_panel = review_window.map(|window| {
+                        let minutes = (window.seconds_left.max(0) + 59) / 60;
+                        let left = match locale {
+                            Locale::English => format!("{minutes} min left"),
+                            Locale::Portuguese => format!("{minutes} min restantes"),
+                        };
+                        view! {
+                            <section class="exam-review-window" aria-labelledby="exam-review-window-title">
+                                <div class="exam-review-window-head">
+                                    <div>
+                                        <h2 id="exam-review-window-title">{locale.text("Review in the environment", "Revisar no ambiente")}" · "{left}</h2>
+                                        <p>{locale.text(
+                                            "Your clusters stay as you left them. Try the solution where the check failed; the grade does not change.",
+                                            "Seus clusters continuam como você os deixou. Tente a solução onde o critério falhou; a nota não muda.",
+                                        )}</p>
+                                    </div>
+                                    <form method="post" action=format!("{route}/review/end")>
+                                        <input type="hidden" name="csrf" value=window.end_csrf/>
+                                        <button type="submit">{locale.text("End review", "Encerrar revisão")}</button>
+                                    </form>
+                                </div>
+                                {if window.opened {
+                                    review_terminal
+                                } else {
+                                    view! {
+                                        <form class="practical-refresh" method="get" action=route.clone()>
+                                            <p role="status">{locale.text(
+                                                "Opening your clusters for review…",
+                                                "Abrindo seus clusters para revisão…",
+                                            )}</p>
+                                            <button type="submit">{locale.text("Refresh status", "Atualizar estado")}</button>
+                                        </form>
+                                    }.into_any()
+                                }}
+                            </section>
+                        }
+                    });
                     view! { <div class="practical-report">
+                        {review_panel}
                         {exam_results}
                         <details class="practical-instructions">
                             <summary>{locale.text("Exam instructions", "Instruções da prova")}</summary>
@@ -450,6 +507,7 @@ mod tests {
             tasks: Vec::new(),
             current: 0,
             review: None,
+            review_window: None,
         }
     }
 
@@ -513,6 +571,57 @@ mod tests {
             !html.contains("lab-path"),
             "the workspace has no breadcrumb"
         );
+    }
+
+    #[test]
+    fn a_graded_mock_exam_offers_its_review_window_with_the_terminal() {
+        let mut graded = exam("completed");
+        graded.result = Some(PracticalResult {
+            score: 7_000,
+            maximum: 10_000,
+            criteria: Vec::new(),
+        });
+        graded.tasks = vec![crate::practical_exam_tasks::ExamTask {
+            ordinal: 1,
+            id: "scale".into(),
+            title: "Scale web".into(),
+            ..Default::default()
+        }];
+        graded.terminal_csrf = Some("terminal-csrf".into());
+        graded.review_window = Some(ReviewWindow {
+            seconds_left: 45 * 60,
+            opened: true,
+            end_csrf: "end-csrf".into(),
+        });
+        let html = view! { <PracticalExamScreen locale=Locale::Portuguese exam=graded.clone()/> }
+            .to_html();
+        assert!(
+            html.contains("Revisar no ambiente<!> · <!>45 min restantes")
+                || html.contains("Revisar no ambiente · 45 min restantes"),
+            "{html}"
+        );
+        assert!(html.contains("id=\"lab-terminal\""));
+        assert!(html.contains("action=\"/pt-BR/exams/practical/attempt-uuid/review/end\""));
+        assert!(html.contains("name=\"csrf\" value=\"end-csrf\""));
+        let review = html.find("exam-review-window").unwrap();
+        let report = html.find("class=\"exam-report\"").unwrap();
+        assert!(review < report, "the review comes before the correction");
+
+        graded.review_window = Some(ReviewWindow {
+            seconds_left: 60,
+            opened: false,
+            end_csrf: "end-csrf".into(),
+        });
+        let html = view! { <PracticalExamScreen locale=Locale::Portuguese exam=graded.clone()/> }
+            .to_html();
+        assert!(
+            html.contains("Abrindo seus clusters para revisão")
+                && !html.contains("id=\"lab-terminal\"")
+        );
+
+        graded.review_window = None;
+        let html = view! { <PracticalExamScreen locale=Locale::Portuguese exam=graded/> }.to_html();
+        assert!(!html.contains("exam-review-window"), "no window, no panel");
     }
 
     #[test]
