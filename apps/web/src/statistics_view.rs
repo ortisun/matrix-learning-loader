@@ -385,7 +385,7 @@ pub fn statistics_view(locale: Locale, statistics: Statistics, export: String) -
     view! {
         <section class="statistics" aria-labelledby="statistics-title">
             <div class="dashboard-section-heading">
-                <h2 id="statistics-title">{locale.text("Statistics", "Estatísticas")}</h2>
+                <h2 id="statistics-title">{locale.text("Program indicators", "Indicadores do programa")}</h2>
                 <a class="stat-export" href=export download="">{locale.text("Export CSV", "Exportar CSV")}</a>
             </div>
             {tiles}
