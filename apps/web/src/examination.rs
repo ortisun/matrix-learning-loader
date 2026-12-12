@@ -16,12 +16,55 @@ pub struct Blueprint {
     pub access_profile: AccessProfile,
     pub attempt_id: Option<String>,
     pub csrf: String,
+    /// The program's id, for the Simulados filter.
+    #[serde(default)]
+    pub program_key: String,
+    /// The program's passing percentage, when its exam facts give one.
+    #[serde(default)]
+    pub passing: Option<u8>,
+    #[serde(default)]
+    pub outcome: Option<ExamOutcome>,
+}
+
+/// The learner's attempt at one exam (there is at most one per exam).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ExamOutcome {
+    /// `active` or `submitted` for theory; a laboratory state, `completed`
+    /// when graded, for practical exams.
+    pub state: String,
+    pub score: Option<f64>,
+    pub maximum: Option<f64>,
+    /// The day it was finished, `YYYY-MM-DD`.
+    pub finished: Option<String>,
+    /// Minutes from start to finish.
+    pub minutes: Option<i64>,
+}
+
+impl ExamOutcome {
+    pub fn done(&self) -> bool {
+        matches!(self.state.as_str(), "submitted" | "completed")
+    }
+
+    pub fn percent(&self) -> Option<u8> {
+        match (self.score, self.maximum) {
+            (Some(score), Some(maximum)) if maximum > 0.0 => {
+                Some((score / maximum * 100.0).round().clamp(0.0, 100.0) as u8)
+            }
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct ExamIndex {
     pub blueprints: Vec<Blueprint>,
     pub practical_blueprints: Vec<crate::practical_examination::PracticalBlueprint>,
+    /// The program the page is filtered to.
+    #[serde(default)]
+    pub program: Option<String>,
+    /// Names of the programs the learner follows as tracks, offered first.
+    #[serde(default)]
+    pub tracked: Vec<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -114,69 +157,425 @@ fn Countdown(locale: Locale, initial_seconds: i32, running: bool) -> AnyView {
     .into_any()
 }
 
+/// One exam card, theory or practical, as the Simulados page shows it.
+struct Card {
+    practical: bool,
+    id: String,
+    title: String,
+    program: String,
+    duration_seconds: i32,
+    items: Option<i64>,
+    strict: bool,
+    attempt: Option<String>,
+    csrf: String,
+    passing: Option<u8>,
+    outcome: Option<ExamOutcome>,
+}
+
+impl Card {
+    fn href(&self, locale: Locale) -> Option<String> {
+        let attempt = self.attempt.as_ref()?;
+        Some(if self.practical {
+            format!("/{}/exams/practical/{attempt}", locale.code())
+        } else {
+            format!("/{}/exams/{attempt}?question=1", locale.code())
+        })
+    }
+
+    fn active(&self) -> bool {
+        self.attempt.is_some() && !self.outcome.as_ref().is_some_and(ExamOutcome::done)
+    }
+}
+
+fn exam_minutes(seconds: i32) -> String {
+    let minutes = (seconds.max(0) + 59) / 60;
+    if minutes >= 120 && minutes % 60 == 0 {
+        format!("{} h", minutes / 60)
+    } else {
+        format!("{minutes} min")
+    }
+}
+
+/// `YYYY-MM-DD` as the locale writes a date.
+fn exam_date(locale: Locale, date: &str) -> String {
+    match (locale, date.split('-').collect::<Vec<_>>().as_slice()) {
+        (Locale::Portuguese, [year, month, day]) => format!("{day}/{month}/{year}"),
+        _ => date.to_owned(),
+    }
+}
+
+fn exam_card(locale: Locale, card: Card) -> AnyView {
+    let code = locale.code();
+    let done = card.outcome.as_ref().is_some_and(ExamOutcome::done);
+    let active = card.active();
+    let best = card
+        .outcome
+        .as_ref()
+        .filter(|_| done)
+        .and_then(ExamOutcome::percent);
+    let passed = best
+        .zip(card.passing)
+        .map(|(best, passing)| best >= passing);
+    let tag = if active {
+        locale.text("In progress", "Em andamento")
+    } else if done {
+        locale.text("Finished", "Concluído")
+    } else if card.strict {
+        locale.text("Strict mode", "Modo estrito")
+    } else {
+        locale.text("Not started", "Não iniciado")
+    };
+    let format = match (card.practical, card.strict) {
+        (true, _) => locale.text(
+            "Browser terminal · graded automatically by criterion",
+            "Terminal no navegador · correção automática por critério",
+        ),
+        (false, true) => locale.text(
+            "Single choice · closed book, everything else locked",
+            "Escolha única · sem consulta, o resto bloqueado",
+        ),
+        (false, false) => locale.text(
+            "Single choice · advisory timer, feedback per question",
+            "Escolha única · cronômetro indicativo, comentário por questão",
+        ),
+    };
+    let href = card.href(locale);
+    let action = match (&href, done, active) {
+        (Some(href), true, _) => view! {
+            <a class="exam-primary-link" href=href.clone()>{locale.text("Review result", "Ver correção")}</a>
+        }
+        .into_any(),
+        (Some(href), false, _) => view! {
+            <a class="exam-primary-link" href=href.clone()>{if card.practical {
+                locale.text("Resume practical exam", "Retomar prova prática")
+            } else {
+                locale.text("Resume exam", "Retomar simulado")
+            }}</a>
+        }
+        .into_any(),
+        (None, ..) => {
+            let (action, label) = if card.practical {
+                (
+                    format!("/{code}/exams/practical/start"),
+                    locale.text("Start practical exam", "Iniciar prova prática"),
+                )
+            } else {
+                (
+                    format!("/{code}/exams/start"),
+                    locale.text("Start exam", "Iniciar simulado"),
+                )
+            };
+            view! {
+                <form class="exam-start-form" method="post" action=action>
+                    <input type="hidden" name="blueprint" value=card.id.clone()/>
+                    <input type="hidden" name="csrf" value=card.csrf.clone()/>
+                    <button class="exam-primary" type="submit">{label}</button>
+                </form>
+            }
+            .into_any()
+        }
+    };
+    let score_label = if done {
+        locale.text("Your score", "Sua nota")
+    } else {
+        locale.text("No attempt yet", "Sem tentativa ainda")
+    };
+    view! {
+        <li class="exam-card" data-active=active.then_some("true")>
+            <div class="exam-card-top">
+                <span class="exam-badge">{card.program}</span>
+                <span class="exam-tag">{tag}</span>
+            </div>
+            <h3>{card.title}</h3>
+            <p class="exam-format">{format}</p>
+            <dl class="exam-facts">
+                {card.items.map(|items| view! {
+                    <div><dt>{locale.text("Questions", "Questões")}</dt><dd>{items}</dd></div>
+                })}
+                <div><dt>{locale.text("Duration", "Duração")}</dt><dd>{exam_minutes(card.duration_seconds)}</dd></div>
+                {card.passing.map(|passing| view! {
+                    <div><dt>{locale.text("Passing", "Aprovação")}</dt><dd>{format!("{passing}%")}</dd></div>
+                })}
+            </dl>
+            <div class="exam-best" data-passed=passed.map(|passed| passed.to_string())>
+                <div class="meter-label">
+                    <span>{score_label}</span>
+                    <strong>{best.map_or_else(|| "—".to_owned(), |best| format!("{best}%"))}</strong>
+                </div>
+                <span class="exam-meter" aria-hidden="true">
+                    <span style=format!("width:{}%", best.unwrap_or(0))></span>
+                    {card.passing.map(|passing| view! { <i style=format!("left:{passing}%")></i> })}
+                </span>
+            </div>
+            {card.strict.then(|| if card.practical {
+                view! { <crate::practical_examination::ClosedBookPolicy locale/> }.into_any()
+            } else {
+                view! {
+                    <div class="exam-policy">
+                        <strong>{locale.text("Strict mode", "Modo estrito")}</strong>
+                        <p>{locale.text(
+                            "Lessons, notes, search and other activities are locked until you submit or time runs out.",
+                            "Aulas, notas, busca e outras atividades ficam bloqueadas até a entrega ou o fim do prazo.",
+                        )}</p>
+                    </div>
+                }.into_any()
+            })}
+            {action}
+        </li>
+    }
+    .into_any()
+}
+
+/// One finished exam in the history table.
+struct HistoryRow {
+    /// `YYYY-MM-DD`.
+    date: String,
+    title: String,
+    program: String,
+    percent: Option<u8>,
+    passing: Option<u8>,
+    minutes: Option<i64>,
+    href: String,
+}
+
+/// The address of the page filtered to a program.
+fn exam_filter(locale: Locale, program: Option<&str>) -> String {
+    match program {
+        Some(program) => format!("/{}/exams?program={program}", locale.code()),
+        None => format!("/{}/exams", locale.code()),
+    }
+}
+
 #[component]
 pub fn ExamIndexScreen(locale: Locale, index: ExamIndex) -> AnyView {
     let ExamIndex {
         blueprints,
         practical_blueprints,
+        program,
+        tracked,
     } = index;
+    let mut programs: Vec<(String, String)> = Vec::new();
+    for (key, name) in blueprints
+        .iter()
+        .map(|blueprint| (&blueprint.program_key, &blueprint.program))
+        .chain(
+            practical_blueprints
+                .iter()
+                .map(|blueprint| (&blueprint.program_key, &blueprint.program)),
+        )
+    {
+        if !key.is_empty() && !programs.iter().any(|(known, _)| known == key) {
+            programs.push((key.clone(), name.clone()));
+        }
+    }
+    programs.sort_by(|a, b| a.1.cmp(&b.1));
+    let program = program.filter(|key| programs.iter().any(|(known, _)| known == key));
+    let keep = |key: &str| program.as_deref().is_none_or(|program| program == key);
+    let theory: Vec<Card> = blueprints
+        .into_iter()
+        .filter(|blueprint| keep(&blueprint.program_key))
+        .map(|blueprint| Card {
+            practical: false,
+            strict: blueprint.access_profile == AccessProfile::StrictClosedBook,
+            id: blueprint.id,
+            title: blueprint.title,
+            program: blueprint.program,
+            duration_seconds: blueprint.duration_seconds,
+            items: Some(blueprint.item_count),
+            attempt: blueprint.attempt_id,
+            csrf: blueprint.csrf,
+            passing: blueprint.passing,
+            outcome: blueprint.outcome,
+        })
+        .collect();
+    let practical: Vec<Card> = practical_blueprints
+        .into_iter()
+        .filter(|blueprint| keep(&blueprint.program_key))
+        .map(|blueprint| Card {
+            practical: true,
+            strict: blueprint.access_profile == AccessProfile::StrictClosedBook,
+            id: blueprint.id,
+            title: blueprint.title,
+            program: blueprint.program,
+            duration_seconds: blueprint.duration_seconds,
+            items: None,
+            attempt: blueprint.attempt_id,
+            csrf: blueprint.csrf,
+            passing: blueprint.passing,
+            outcome: blueprint.outcome,
+        })
+        .collect();
+    let active: Vec<(String, String)> = practical
+        .iter()
+        .chain(&theory)
+        .filter(|card| card.active())
+        .filter_map(|card| Some((card.title.clone(), card.href(locale)?)))
+        .collect();
+    let mut history: Vec<HistoryRow> = practical
+        .iter()
+        .chain(&theory)
+        .filter_map(|card| {
+            let outcome = card.outcome.as_ref().filter(|outcome| outcome.done())?;
+            Some(HistoryRow {
+                date: outcome.finished.clone().unwrap_or_default(),
+                title: card.title.clone(),
+                program: card.program.clone(),
+                percent: outcome.percent(),
+                passing: card.passing,
+                minutes: outcome.minutes,
+                href: card.href(locale)?,
+            })
+        })
+        .collect();
+    history.sort_by(|a, b| b.date.cmp(&a.date));
+    let chip = |key: Option<String>, name: String| {
+        let current = key == program;
+        view! {
+            <a class="chip" href=exam_filter(locale, key.as_deref()) aria-current=current.then_some("true")>{name}</a>
+        }
+    };
+    // The learner's own programs (and the one chosen) stay in view; the
+    // rest wait behind "More programs".
+    let (shown, more): (Vec<_>, Vec<_>) = programs.into_iter().partition(|(key, name)| {
+        tracked.contains(name) || program.as_deref() == Some(key.as_str())
+    });
+    let filters = std::iter::once(chip(None, locale.text("All", "Todos").to_owned()))
+        .chain(shown.into_iter().map(|(key, name)| chip(Some(key), name)))
+        .collect_view();
+    let more = (!more.is_empty()).then(|| {
+        view! {
+            <details class="exam-more">
+                <summary>{locale.text("More programs", "Mais programas")}</summary>
+                <div>{more.into_iter().map(|(key, name)| chip(Some(key), name)).collect_view()}</div>
+            </details>
+        }
+    });
+    let practical_empty = practical.is_empty();
+    let theory_empty = theory.is_empty();
+    let history_empty = history.is_empty();
     view! {
         <article class="exam-sheet exam-index-page page">
-            <nav class="lab-path" aria-label=locale.text("Breadcrumb", "Caminho de navegação")>
-                <a href=format!("/{}", locale.code())>{locale.text("Catalog", "Catálogo")}</a>
-                <span aria-hidden="true">"/"</span>
-                <span>{locale.text("Practice exams", "Simulados")}</span>
-            </nav>
             <header class="exam-heading page-heading">
-                <h1>{locale.text("Practice exams", "Simulados")}</h1>
+                <h1>{locale.text("Mock exams", "Simulados e exames")}</h1>
                 <p>{locale.text(
-                    "Work through an approved question set with an advisory timer, then review the submitted result.",
-                    "Resolva um conjunto aprovado de questões com um cronômetro indicativo e depois revise o resultado enviado.",
+                    "Practical exams in a real environment graded automatically, and timed theory exams of certifications and public-service exams.",
+                    "Provas práticas em ambiente real com correção automática, e simulados teóricos cronometrados de certificações e concursos.",
                 )}</p>
             </header>
-            <section class="exam-index" aria-labelledby="available-exams-title">
-                <h2 id="available-exams-title">{locale.text("Available exams", "Simulados disponíveis")}</h2>
-                {if blueprints.is_empty() {
-                    view! { <p class="exam-empty" role="status">{locale.text(
-                        "No practice exam is available in this language.",
-                        "Nenhum simulado está disponível neste idioma.",
-                    )}</p> }.into_any()
-                } else {
-                    view! { <ul>{blueprints.into_iter().map(|blueprint| {
-                        let duration = format_duration(blueprint.duration_seconds);
-                        view! { <li>
-                            <div class="exam-card-heading">
-                                <div><span>{blueprint.program}</span><h3>{blueprint.title}</h3></div>
-                                <dl>
-                                    <div><dt>{locale.text("Questions", "Questões")}</dt><dd>{blueprint.item_count}</dd></div>
-                                    <div><dt>{locale.text("Advisory time", "Tempo indicativo")}</dt><dd>{duration}</dd></div>
-                                </dl>
-                            </div>
-                            {(blueprint.access_profile == AccessProfile::StrictClosedBook).then(|| view! {
-                                <div class="exam-policy">
-                                    <strong>{locale.text("Strict mode", "Modo estrito")}</strong>
-                                    <p>{locale.text(
-                                        "Lessons, notes, search and other activities are locked until you submit or time runs out.",
-                                        "Aulas, notas, busca e outras atividades ficam bloqueadas até a entrega ou o fim do prazo.",
-                                    )}</p>
-                                </div>
-                            })}
-                            {if let Some(attempt_id) = blueprint.attempt_id {
-                                view! { <a class="exam-primary-link" href=format!(
-                                    "/{}/exams/{attempt_id}?question=1", locale.code()
-                                )>{locale.text("Resume exam", "Retomar simulado")}</a> }.into_any()
-                            } else {
-                                view! { <form class="exam-start-form" method="post" action=format!("/{}/exams/start", locale.code())>
-                                    <input type="hidden" name="blueprint" value=blueprint.id/>
-                                    <input type="hidden" name="csrf" value=blueprint.csrf/>
-                                    <button class="exam-primary" type="submit">{locale.text("Start exam", "Iniciar simulado")}</button>
-                                </form> }.into_any()
-                            }}
-                        </li> }
-                    }).collect_view()}</ul> }.into_any()
-                }}
-            </section>
-            <crate::practical_examination::PracticalBlueprintList locale blueprints=practical_blueprints/>
+            {(!active.is_empty()).then(|| view! {
+                <section class="exam-active" aria-label=locale.text("Active session", "Sessão ativa")>
+                    {active.into_iter().map(|(title, href)| view! {
+                        <div>
+                            <p><span>{locale.text("Active session", "Sessão ativa")}</span><strong>{title}</strong></p>
+                            <a class="button primary" href=href>{locale.text("Back to the exam", "Voltar à prova")}</a>
+                        </div>
+                    }).collect_view()}
+                </section>
+            })}
+            <nav class="exam-sections" aria-label=locale.text("Kind of exam", "Tipo de avaliação")>
+                <a href="#practical-blueprints">{locale.text("Practical", "Práticos")}</a>
+                <a href="#available-exams">{locale.text("Theory", "Objetivos e teóricos")}</a>
+                <a href="#exam-history">{locale.text("History", "Histórico")}</a>
+            </nav>
+            <div class="exam-filters" role="group" aria-label=locale.text("Program", "Programa")>{filters}{more}</div>
+            <div class="exam-layout">
+                <div class="exam-main">
+                    <section id="practical-blueprints" class="exam-index practical-blueprints"
+                        aria-labelledby="practical-blueprints-title">
+                        <div class="exam-section-head">
+                            <h2 id="practical-blueprints-title">{locale.text("Practical exams", "Provas práticas")}</h2>
+                            <p>{locale.text(
+                                "Time starts when your start request enters the queue, including environment preparation.",
+                                "O tempo começa quando a solicitação entra na fila, incluindo a preparação do ambiente.",
+                            )}</p>
+                        </div>
+                        {if practical_empty {
+                            view! { <p class="exam-empty" role="status">{locale.text(
+                                "No practical exam is available in this language.",
+                                "Nenhuma prova prática está disponível neste idioma.",
+                            )}</p> }.into_any()
+                        } else {
+                            view! { <ul class="exam-cards">{practical.into_iter().map(|card| exam_card(locale, card)).collect_view()}</ul> }.into_any()
+                        }}
+                    </section>
+                    <section id="available-exams" class="exam-index" aria-labelledby="available-exams-title">
+                        <div class="exam-section-head">
+                            <h2 id="available-exams-title">{locale.text("Theory exams", "Simulados objetivos e teóricos")}</h2>
+                        </div>
+                        {if theory_empty {
+                            view! { <p class="exam-empty" role="status">{locale.text(
+                                "No practice exam is available in this language.",
+                                "Nenhum simulado está disponível neste idioma.",
+                            )}</p> }.into_any()
+                        } else {
+                            view! { <ul class="exam-cards">{theory.into_iter().map(|card| exam_card(locale, card)).collect_view()}</ul> }.into_any()
+                        }}
+                    </section>
+                    <section id="exam-history" class="exam-history" aria-labelledby="exam-history-title">
+                        <h2 id="exam-history-title">{locale.text("History", "Histórico")}</h2>
+                        {if history_empty {
+                            view! { <p class="exam-empty">{locale.text(
+                                "Finished exams appear here with their score.",
+                                "Os simulados concluídos aparecem aqui com a nota.",
+                            )}</p> }.into_any()
+                        } else {
+                            view! {
+                                <div class="table-scroll"><table>
+                                    <thead><tr>
+                                        <th scope="col">{locale.text("Date", "Data")}</th>
+                                        <th scope="col">{locale.text("Exam", "Simulado")}</th>
+                                        <th scope="col">{locale.text("Score", "Nota")}</th>
+                                        <th scope="col">{locale.text("Time", "Tempo")}</th>
+                                        <th scope="col">{locale.text("Result", "Resultado")}</th>
+                                        <th scope="col"><span class="visually-hidden">{locale.text("Actions", "Ações")}</span></th>
+                                    </tr></thead>
+                                    <tbody>{history.into_iter().map(|HistoryRow { date, title, program, percent, passing, minutes, href }| {
+                                        let result = match (percent, passing) {
+                                            (Some(percent), Some(passing)) if percent >= passing => locale.text("Passed", "Aprovado").to_owned(),
+                                            (Some(_), Some(passing)) => match locale {
+                                                Locale::English => format!("Below {passing}%"),
+                                                Locale::Portuguese => format!("Abaixo de {passing}%"),
+                                            },
+                                            _ => "—".to_owned(),
+                                        };
+                                        view! {
+                                            <tr>
+                                                <td>{exam_date(locale, &date)}</td>
+                                                <th scope="row">{title}<small>{program}</small></th>
+                                                <td>{percent.map_or_else(|| "—".to_owned(), |percent| format!("{percent}%"))}</td>
+                                                <td>{minutes.map_or_else(|| "—".to_owned(), |minutes| format!("{minutes} min"))}</td>
+                                                <td data-passed=percent.zip(passing).map(|(percent, passing)| (percent >= passing).to_string())>{result}</td>
+                                                <td><a href=href>{locale.text("Review result", "Ver correção")}</a></td>
+                                            </tr>
+                                        }
+                                    }).collect_view()}</tbody>
+                                </table></div>
+                            }.into_any()
+                        }}
+                    </section>
+                </div>
+                <aside class="exam-aside card" aria-labelledby="exam-how-title">
+                    <h2 id="exam-how-title">{locale.text("How the practical exam works", "Como funciona o exame prático")}</h2>
+                    <ol>
+                        <li>{locale.text(
+                            "We prepare an isolated environment: a container, or Kubernetes clusters in kind for cluster tasks.",
+                            "Preparamos um ambiente isolado: um contêiner, ou clusters Kubernetes no kind para tarefas de cluster.",
+                        )}</li>
+                        <li>{locale.text(
+                            "You solve each task in the browser terminal, with only the documentation the exam allows.",
+                            "Você resolve cada tarefa no terminal do navegador, só com a documentação que a prova permite.",
+                        )}</li>
+                        <li>{locale.text(
+                            "Scripts check the final state and give partial credit per criterion.",
+                            "Scripts verificam o estado final e dão nota parcial por critério.",
+                        )}</li>
+                        <li>{locale.text(
+                            "The result shows each criterion and turns what you missed into review cards.",
+                            "O resultado mostra cada critério e transforma o que você errou em cartões de revisão.",
+                        )}</li>
+                    </ol>
+                </aside>
+            </div>
         </article>
     }
     .into_any()
@@ -651,25 +1050,37 @@ mod tests {
     fn index_offers_native_start_and_stable_resume_routes() {
         let html = view! { <ExamIndexScreen locale=Locale::Portuguese index=ExamIndex { blueprints: vec![
             Blueprint { id: "new".into(), title: "Novo".into(), program: "CKS".into(), duration_seconds: 3600,
-                item_count: 20, access_profile: AccessProfile::StrictClosedBook, attempt_id: None, csrf: "csrf-token".into() },
+                item_count: 20, access_profile: AccessProfile::StrictClosedBook, attempt_id: None, csrf: "csrf-token".into(),
+                program_key: "cks".into(), passing: Some(67), outcome: None },
             Blueprint { id: "resume".into(), title: "Em andamento".into(), program: "CKS".into(), duration_seconds: 1800,
-                item_count: 10, access_profile: AccessProfile::TimedPractice, attempt_id: Some("attempt-uuid".into()), csrf: "unused".into() },
+                item_count: 10, access_profile: AccessProfile::TimedPractice, attempt_id: Some("attempt-uuid".into()), csrf: "unused".into(),
+                program_key: "cks".into(), passing: Some(67),
+                outcome: Some(ExamOutcome { state: "active".into(), ..ExamOutcome::default() }) },
+            Blueprint { id: "done".into(), title: "Revisão".into(), program: "CKA".into(), duration_seconds: 1800,
+                item_count: 10, access_profile: AccessProfile::TimedPractice, attempt_id: Some("done-attempt".into()), csrf: "unused".into(),
+                program_key: "cka".into(), passing: Some(66),
+                outcome: Some(ExamOutcome { state: "submitted".into(), score: Some(7.0), maximum: Some(10.0),
+                    finished: Some("2026-11-29".into()), minutes: Some(38) }) },
         ], practical_blueprints: vec![crate::practical_examination::PracticalBlueprint {
             id: "practical-new".into(), title: "Resposta a incidentes".into(), program: "CKS".into(),
             duration_seconds: 2700, access_profile: AccessProfile::StrictClosedBook,
             attempt_id: None, csrf: "practical-csrf".into(),
+            program_key: "cks".into(), passing: Some(67), outcome: None,
         }, crate::practical_examination::PracticalBlueprint {
             id: "practical-resume".into(), title: "Recuperação".into(), program: "CKS".into(),
             duration_seconds: 1800, access_profile: AccessProfile::TimedPractice,
             attempt_id: Some("practical-attempt".into()), csrf: "unused".into(),
-        }] }/> }.to_html();
+            program_key: "cks".into(), passing: Some(67),
+            outcome: Some(ExamOutcome { state: "ready".into(), ..ExamOutcome::default() }),
+        }], program: None, tracked: vec!["CKS".into()] }/> }.to_html();
         assert!(html.contains("action=\"/pt-BR/exams/start\""));
         assert!(html.contains("name=\"blueprint\" value=\"new\""));
         assert!(html.contains("name=\"csrf\" value=\"csrf-token\""));
         assert!(html.contains("href=\"/pt-BR/exams/attempt-uuid?question=1\""));
         assert!(html.contains("Iniciar simulado"));
         assert!(html.contains("Retomar simulado"));
-        assert_eq!(html.matches("Modo estrito").count(), 2);
+        // Each strict card carries the tag and the policy.
+        assert_eq!(html.matches("Modo estrito").count(), 4);
         assert!(html.contains("Somente esta prova e o terminal dela ficam disponíveis"));
         assert!(html.contains("id=\"practical-blueprints\""));
         assert!(html.contains("action=\"/pt-BR/exams/practical/start\""));
@@ -678,6 +1089,27 @@ mod tests {
         assert!(html.contains("href=\"/pt-BR/exams/practical/practical-attempt\""));
         assert!(html.contains("Iniciar prova prática"));
         assert!(html.contains("Retomar prova prática"));
+        // Two attempts are under way, and the finished one is in the history.
+        assert_eq!(html.matches("Voltar à prova").count(), 2);
+        assert!(html.contains("<td>29/11/2026</td>") && html.contains("<td>70%</td>"));
+        assert!(html.contains("Aprovado") && html.contains("38 min"));
+        assert!(html.contains("href=\"/pt-BR/exams/done-attempt?question=1\">Ver correção"));
+        assert!(html.contains("href=\"/pt-BR/exams?program=cka\""));
+        let more = html
+            .find("Mais programas")
+            .expect("untracked programs wait behind a disclosure");
+        assert!(
+            html.find("program=cks").unwrap() < more && html.find("program=cka").unwrap() > more
+        );
+        let filtered = view! { <ExamIndexScreen locale=Locale::Portuguese index=ExamIndex {
+            blueprints: vec![Blueprint { id: "done".into(), title: "Revisão".into(), program: "CKA".into(),
+                duration_seconds: 1800, item_count: 10, access_profile: AccessProfile::TimedPractice,
+                attempt_id: None, csrf: "c".into(), program_key: "cka".into(), passing: None, outcome: None }],
+            practical_blueprints: vec![], program: Some("cks".into()), tracked: vec![] }/> }.to_html();
+        assert!(
+            filtered.contains("Revisão"),
+            "an unknown program filter shows everything"
+        );
     }
 
     #[test]

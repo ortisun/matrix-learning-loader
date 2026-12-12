@@ -54,6 +54,26 @@ The stable learner identifier determines the PostgreSQL policy lock. An allowed 
 
 The guarantee applies to the implemented platform routes and scoped terminal authority. Production deployments must keep the direct operator CLI and Docker connection on the execution side of the trust boundary. Previously delivered data and external assistance are outside the platform's control.
 
+## Simulados page
+
+`/{locale}/exams` follows the design's "Simulados e exames". The design's tabs become in-page sections, so every exam stays on one page without a script:
+
+- **Sections.** Practical exams come first, then theory exams, then the history. The "Práticos", "Objetivos e teóricos" and "Histórico" links jump to each one.
+- **Active session.** Every exam with an attempt still under way gets a banner with "Back to the exam".
+- **Program filter.** `?program=<id>` filters the page. The learner's track programs and the chosen program are shown as chips, and every other program waits behind "More programs".
+- **Cards.** Each card shows:
+  - the program and the state (in progress, finished, strict mode or not started);
+  - the format;
+  - the questions, the duration and the program's passing percentage;
+  - the learner's score on a bar marked at the pass line;
+  - one action: start, resume or review the result.
+- **History.** Finished exams are listed newest first, with the date, score, minutes taken, pass or below the pass line, and a link to the correction.
+- **How the practical exam works.** A side panel summarizes it in four steps.
+
+`examination.my_exam_overview(session, locale)` adds the program, the passing percentage and the learner's attempt (there is at most one per exam) to each exam. It reads the visible exams from `list_blueprints_with_profile` and `list_practical_blueprints_with_profile`, so the closed-book rule that hides other exams applies to it unchanged.
+
+Deployment: apply migration 0124 and grant the web login `EXECUTE` on `examination.my_exam_overview(text,text)`.
+
 ## Local verification
 
 The web harness loads a two-item Portuguese blueprint. It checks private prompts and ownership, saves and clears flags, reloads the attempt, mutates a source question to exercise snapshot stability, and rejects an answer after the PostgreSQL deadline. The learner then finalizes and sees the same result on retry. The PostgreSQL recovery harness compares an in-progress saved answer and a separate finalized result before and after restoration. [Browser harness](../../infrastructure/web/README.md) · [Recovery harness](../../infrastructure/postgres/README.md)

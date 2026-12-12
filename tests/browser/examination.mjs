@@ -341,6 +341,16 @@ export async function verifyExamination(administrator, learner, anonymousPage, b
     if (process.env.TEST_CATALOG_SCREENSHOT_DIR) {
       await page.screenshot({path: `${process.env.TEST_CATALOG_SCREENSHOT_DIR}/examination-result.png`, fullPage: true});
     }
+    // The Simulados page lists the finished exam in its history with the
+    // 1/2 score, and its card offers the result instead of a new start.
+    privateResponse(await page.goto(listUrl));
+    const history = page.locator("#exam-history tbody tr").filter({has: page.locator(`a[href^="/pt-BR/exams/${attempt}"]`)});
+    assert.equal(await history.count(), 1, "the finished exam is in the history");
+    assert.match(await history.innerText(), /50%/);
+    assert.equal(await page.locator(`.exam-index a.exam-primary-link[href^="/pt-BR/exams/${attempt}"]`).innerText(), "Ver correção");
+    for (const section of ["Práticos", "Objetivos e teóricos", "Histórico"]) {
+      assert.equal(await page.getByRole("navigation", {name: "Tipo de avaliação"}).getByRole("link", {name: section}).count(), 1);
+    }
     changeSourceKey(false);
     console.log("Timed examination ownership, private keys, saved revisions and flags, deadline enforcement and immutable 1/2 result passed.");
   } finally {
