@@ -51,6 +51,10 @@ A Chromium drill starts a closed-book attempt for a dedicated learner with two m
 
 The current mode supports one task. Multi-task or mixed exams and Kubernetes or VM execution remain separate work.
 
+## Mock exam workspace
+
+An open Kubernetes mock exam follows the design's "Exame prático em VM". A thin bar holds the exit to the exam list, the title, one chip per task, the environment state, the server-deadline clock and "Finish and grade". Each chip links to `?task=N`, carries the task's title and weight in its accessible name, and shows a dot when the task is flagged. Below the bar, the open task sits on the left, with its cluster switch, instructions, flag and draft form, and the previous and next links. The terminal fills the right side. The forms, the countdown and the terminal keep their ids, so the page script and the server routes are unchanged.
+
 ## Review after grading
 
 A graded Kubernetes mock exam shows each task's solution and lesson, the learner's attempts at the same exam, and a button that turns missed checks into `command` review cards ([ADR 0023](../adr/0023-practical-exam-review.md)).
