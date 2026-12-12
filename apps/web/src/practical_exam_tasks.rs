@@ -5,7 +5,7 @@
 
 use crate::{LabCriterionResult, Locale};
 use learning_domain::kubernetes_exam::{
-    TaskOutcome, WeightedCriterion, domain_totals, task_outcome, task_totals,
+    TaskOutcome, TaskTime, WeightedCriterion, advice, domain_totals, task_outcome, task_totals,
 };
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -71,6 +71,9 @@ pub struct ExamReview {
     /// Review cards already made from this attempt.
     pub cards: u32,
     pub csrf: String,
+    /// The program's passing percentage, when its exam facts give one.
+    #[serde(default)]
+    pub passing: Option<u8>,
 }
 
 fn minutes(seconds: u32) -> String {
@@ -186,45 +189,39 @@ fn attempt_percent(score: u32, maximum: u32) -> u32 {
         .unwrap_or(0)
 }
 
-fn review_section(locale: Locale, route: &str, review: ExamReview) -> AnyView {
+/// The flashcards line of "What to do now": a form while missed checks have
+/// no cards yet, a link to the review once they do.
+fn cards_action(locale: Locale, route: &str, review: &ExamReview) -> Option<AnyView> {
     let code = locale.code();
-    let cards = if review.cards > 0 {
-        view! {
-            <p class="exam-review-cards">{format!("{} {}", review.cards,
-                locale.text("review cards made from your mistakes.", "cartões de revisão criados a partir dos seus erros."))}" "
-                <a href=format!("/{code}/reviews")>{locale.text("Open spaced review", "Abrir a revisão espaçada")}</a></p>
-        }
-        .into_any()
+    if review.cards > 0 {
+        Some(
+            view! {
+                <p class="exam-review-cards">{format!("{} {}", review.cards,
+                    locale.text("review cards made from your mistakes.", "cartões de revisão criados a partir dos seus erros."))}" "
+                    <a href=format!("/{code}/reviews")>{locale.text("Open spaced review", "Abrir a revisão espaçada")}</a></p>
+            }
+            .into_any(),
+        )
     } else if review.missed > 0 {
-        view! {
-            <form method="post" action=format!("{route}/cards") class="exam-review-cards">
-                <input type="hidden" name="csrf" value=review.csrf/>
-                <button type="submit">{format!("{} ({})",
-                    locale.text("Make flashcards from mistakes", "Gerar flashcards dos erros"), review.missed)}</button>
-            </form>
-        }
-        .into_any()
+        Some(
+            view! {
+                <form method="post" action=format!("{route}/cards") class="exam-review-cards">
+                    <input type="hidden" name="csrf" value=review.csrf.clone()/>
+                    <button type="submit">{format!("{} ({})",
+                        locale.text("Make flashcards from mistakes", "Gerar flashcards dos erros"), review.missed)}</button>
+                </form>
+            }
+            .into_any(),
+        )
     } else {
-        ().into_any()
-    };
-    view! {
-        <section class="exam-review" aria-labelledby="exam-review-title">
-            <h3 id="exam-review-title">{locale.text("Next steps", "O que fazer agora")}</h3>
-            {cards}
-            {(review.attempts.len() > 1).then(|| view! {
-                <h4>{locale.text("Your attempts", "Suas tentativas")}</h4>
-                <ol class="exam-attempts">{review.attempts.into_iter().map(|attempt| view! {
-                    <li aria-current=attempt.current.then_some("true")>
-                        <time datetime=attempt.at.clone()>{attempt.at.chars().take(10).collect::<String>()}</time>
-                        <strong>{format!("{}%", attempt_percent(attempt.score, attempt.maximum))}</strong>
-                    </li>
-                }).collect_view()}</ol>
-            })}
-        </section>
+        None
     }
-    .into_any()
 }
 
+/// The graded mock exam as the design's "Resultado do simulado": the score
+/// against the pass mark and the previous attempt, the counts and actions,
+/// the correction per task, and beside it the result per domain, what to do
+/// now and the learner's attempts.
 pub fn results(
     locale: Locale,
     route: &str,
@@ -257,71 +254,249 @@ pub fn results(
             .map(|task| (task.id.as_str(), task.domain.as_str())),
         &criteria,
     );
-    view! {
-        <section class="exam-results" aria-labelledby="exam-results-title">
-            <h2 id="exam-results-title">{locale.text("Results by task", "Correção por tarefa")}</h2>
-            <dl class="exam-result-counts">
-                <div><dt>{locale.text("Complete", "Completas")}</dt><dd>{counts[0]}</dd></div>
-                <div><dt>{locale.text("Partial", "Parciais")}</dt><dd>{counts[1]}</dd></div>
-                <div><dt>{locale.text("No points", "Sem pontos")}</dt><dd>{counts[2]}</dd></div>
-                <div><dt>{locale.text("Time on tasks", "Tempo nas tarefas")}</dt><dd>{minutes(used)}</dd></div>
-            </dl>
-            <ol class="exam-result-tasks">{tasks.iter().map(|task| {
+    let (earned, possible) = criteria
+        .iter()
+        .fold((0, 0), |(earned, possible), criterion| {
+            (earned + criterion.earned, possible + criterion.possible)
+        });
+    // The recorded score of this attempt, or the sum of its criteria.
+    let percent = review
+        .as_ref()
+        .and_then(|review| review.attempts.iter().find(|attempt| attempt.current))
+        .map_or_else(
+            || attempt_percent(earned, possible),
+            |attempt| attempt_percent(attempt.score, attempt.maximum),
+        );
+    let passing = review.as_ref().and_then(|review| review.passing);
+    let passed = passing.map(|passing| percent >= u32::from(passing));
+    // The attempt before this one, to show the change.
+    let previous = review.as_ref().and_then(|review| {
+        let current = review.attempts.iter().position(|attempt| attempt.current)?;
+        let before = review.attempts.get(current.checked_sub(1)?)?;
+        Some(attempt_percent(before.score, before.maximum))
+    });
+    let best = review.as_ref().is_some_and(|review| {
+        review.attempts.len() > 1
+            && review
+                .attempts
+                .iter()
+                .all(|attempt| attempt_percent(attempt.score, attempt.maximum) <= percent)
+    });
+    let verdict = match (passed, passing) {
+        (Some(true), Some(passing)) => match locale {
+            Locale::English => format!("Above the pass mark ({passing}%)"),
+            Locale::Portuguese => format!("Acima da aprovação ({passing}%)"),
+        },
+        (Some(false), Some(passing)) => match locale {
+            Locale::English => format!("Below the pass mark ({passing}%)"),
+            Locale::Portuguese => format!("Abaixo da aprovação ({passing}%)"),
+        },
+        _ => locale.text("Final score", "Nota final").to_owned(),
+    };
+    let trend = previous.map(|previous| {
+        let delta = i64::from(percent) - i64::from(previous);
+        let change = match (delta.signum(), locale) {
+            (1, Locale::English) => format!("+{delta} points over the previous attempt."),
+            (1, Locale::Portuguese) => format!("+{delta} pontos sobre a tentativa anterior."),
+            (-1, Locale::English) => format!("{delta} points from the previous attempt."),
+            (-1, Locale::Portuguese) => format!("{delta} pontos em relação à tentativa anterior."),
+            (_, Locale::English) => "The same score as the previous attempt.".to_owned(),
+            (_, Locale::Portuguese) => "A mesma nota da tentativa anterior.".to_owned(),
+        };
+        if best {
+            format!(
+                "{} {change}",
+                locale.text(
+                    "Your best score on this exam.",
+                    "Sua melhor nota neste simulado."
+                )
+            )
+        } else {
+            change
+        }
+    });
+    let times: Vec<TaskTime<'_>> = tasks
+        .iter()
+        .map(|task| TaskTime {
+            task: &task.id,
+            domain: &task.domain,
+            seconds: task.viewed_seconds,
+        })
+        .collect();
+    let advice = advice(&times, &criteria);
+    let blank: Vec<String> = tasks
+        .iter()
+        .filter(|task| advice.blank.contains(&task.id))
+        .map(|task| format!("T{}", task.ordinal))
+        .collect();
+    let time_advice = (!blank.is_empty()).then(|| {
+        let list = blank.join(", ");
+        view! {
+            <li>
+                <strong>{locale.text("Manage your time", "Gerencie o tempo")}</strong>
+                <p>{match locale {
+                    Locale::English => format!("{list} stayed blank: {} points lost without trying. Skip a task that takes more than 1.5× its share of the time and come back to it.", points(advice.blank_points)),
+                    Locale::Portuguese => format!("{list} ficaram em branco: {} pontos perdidos sem tentar. Pule a tarefa que passar de 1,5× o tempo dela e volte depois.", points(advice.blank_points)),
+                }}</p>
+            </li>
+        }
+        .into_any()
+    });
+    let domain_advice = advice.weakest.as_ref().map(|(domain, earned, possible)| {
+        let lesson = tasks
+            .iter()
+            .filter(|task| &task.domain == domain)
+            .find(|task| {
                 let (earned, possible) = task_totals(&task.id, &criteria);
-                let outcome = task_outcome(earned, possible);
-                let passed = |check: &str| criteria.iter()
-                    .any(|criterion| criterion.path == format!("{}/{check}", task.id) && criterion.earned > 0);
+                earned < possible
+            })
+            .and_then(|task| task.lesson.clone());
+        view! {
+            <li>
+                <strong>{match locale {
+                    Locale::English => format!("Train {domain}"),
+                    Locale::Portuguese => format!("Treine {domain}"),
+                }}</strong>
+                <p>{match locale {
+                    Locale::English => format!("{} of {} points: your weakest domain in this exam.", points(*earned), points(*possible)),
+                    Locale::Portuguese => format!("{} de {} pontos: o seu domínio mais fraco neste simulado.", points(*earned), points(*possible)),
+                }}</p>
+                {lesson.map(|lesson| view! {
+                    <a href=format!("/{code}/lessons/{}", lesson.edition)>{format!("{} {}", locale.text("Lesson:", "Aula:"), lesson.title)}</a>
+                })}
+            </li>
+        }
+        .into_any()
+    });
+    let cards = review
+        .as_ref()
+        .and_then(|review| cards_action(locale, route, review));
+    let attempts = review
+        .as_ref()
+        .filter(|review| review.attempts.len() > 1)
+        .map(|review| {
+            view! {
+                <section class="exam-report-card" aria-labelledby="exam-attempts-title">
+                    <h3 id="exam-attempts-title">{locale.text("Your attempts", "Suas tentativas")}</h3>
+                    <ol class="exam-attempts">{review.attempts.iter().map(|attempt| view! {
+                        <li aria-current=attempt.current.then_some("true")>
+                            <time datetime=attempt.at.clone()>{attempt.at.chars().take(10).collect::<String>()}</time>
+                            <strong>{format!("{}%", attempt_percent(attempt.score, attempt.maximum))}</strong>
+                        </li>
+                    }).collect_view()}</ol>
+                </section>
+            }
+            .into_any()
+        });
+    let has_advice = time_advice.is_some() || domain_advice.is_some() || cards.is_some();
+    let next = has_advice.then(|| {
+        view! {
+            <section class="exam-report-card exam-review" aria-labelledby="exam-review-title">
+                <h3 id="exam-review-title">{locale.text("What to do now", "O que fazer agora")}</h3>
+                <ul class="exam-advice">{time_advice}{domain_advice}</ul>
+                {cards}
+            </section>
+        }
+        .into_any()
+    });
+    let by_domain = view! {
+        <section class="exam-report-card" aria-labelledby="exam-domains-title">
+            <h3 id="exam-domains-title">{locale.text("By domain", "Por domínio")}</h3>
+            <ul class="exam-result-domains">{domains.into_iter().map(|(domain, earned, possible)| {
+                let share = attempt_percent(earned, possible);
                 view! {
-                    <li>
-                        <details>
-                            <summary>
-                                <span class="exam-task-number">{format!("T{}", task.ordinal)}</span>
-                                <span>{task.title.clone()}</span>
-                                <span>{format!("{} / {}", points(earned), points(possible))}</span>
-                                <span>{minutes(task.viewed_seconds)}</span>
-                                <span class="exam-outcome" data-outcome=match outcome {
-                                    TaskOutcome::Complete => "complete",
-                                    TaskOutcome::Partial => "partial",
-                                    TaskOutcome::NoPoints => "none",
-                                }>{outcome_label(locale, outcome)}</span>
-                            </summary>
-                            <p class="exam-task-meta">{format!("{} · {} {}% · {}", task.domain,
-                                locale.text("weight", "peso"), task.weight, task.context)}</p>
-                            <ul class="exam-checks">{task.checks.clone().unwrap_or_default().into_iter().map(|check| {
-                                let ok = passed(&check.id);
-                                view! {
-                                    <li data-passed=ok.to_string()>
-                                        <span aria-hidden="true">{if ok { "✓" } else { "✗" }}</span>
-                                        <span>{check.description}</span>
-                                        <small>{format!("{} {}", check.points, locale.text("points", "pontos"))}</small>
-                                        <span class="visually-hidden">{if ok {
-                                            locale.text("passed", "aprovado")
-                                        } else {
-                                            locale.text("not passed", "não aprovado")
-                                        }}</span>
-                                    </li>
-                                }
-                            }).collect_view()}</ul>
-                            {task.lesson.clone().map(|lesson| view! {
-                                <p class="exam-task-lesson">{locale.text("Lesson:", "Aula:")}" "
-                                    <a href=format!("/{code}/lessons/{}", lesson.edition)>{lesson.title}</a></p>
-                            })}
-                            {task.solution.clone().map(|solution| view! {
-                                <details class="exam-solution">
-                                    <summary>{locale.text("Solution", "Solução")}</summary>
-                                    <pre><code>{solution}</code></pre>
-                                </details>
-                            })}
-                        </details>
-                    </li>
+                    <li><span>{domain}</span><strong>{format!("{} / {}", points(earned), points(possible))}</strong>
+                        <i class="exam-domain-bar" aria-hidden="true"><b style=format!("width:{share}%")></b></i></li>
                 }
-            }).collect_view()}</ol>
-            <h3>{locale.text("By domain", "Por domínio")}</h3>
-            <ul class="exam-result-domains">{domains.into_iter().map(|(domain, earned, possible)| view! {
-                <li><span>{domain}</span><strong>{format!("{} / {}", points(earned), points(possible))}</strong></li>
             }).collect_view()}</ul>
-            {review.map(|review| review_section(locale, route, review))}
         </section>
+    }
+    .into_any();
+    let score = view! {
+        <section class="exam-report-score" data-passed=passed.map(|passed| passed.to_string())
+            aria-label=locale.text("Final score", "Nota final")>
+            <div class="exam-report-ring" style=format!("--score:{percent}%")>
+                <strong>{format!("{percent}%")}</strong>
+            </div>
+            <div class="exam-report-summary">
+                <p class="exam-report-verdict">{verdict}</p>
+                {trend.map(|trend| view! { <p>{trend}</p> })}
+                <dl class="exam-result-counts">
+                    <div><dt>{locale.text("Complete", "Completas")}</dt><dd>{counts[0]}</dd></div>
+                    <div><dt>{locale.text("Partial", "Parciais")}</dt><dd>{counts[1]}</dd></div>
+                    <div><dt>{locale.text("No points", "Sem pontos")}</dt><dd>{counts[2]}</dd></div>
+                    <div><dt>{locale.text("Time on tasks", "Tempo nas tarefas")}</dt><dd>{minutes(used)}</dd></div>
+                </dl>
+            </div>
+        </section>
+    }
+    .into_any();
+    view! {
+        <div class="exam-report">
+            {score}
+            <div class="exam-report-body">
+                <section class="exam-results" aria-labelledby="exam-results-title">
+                    <h2 id="exam-results-title">{locale.text("Results by task", "Correção por tarefa")}</h2>
+                    <p class="exam-results-hint">{locale.text("Open a task to see its checks.", "Abra uma tarefa para ver os critérios.")}</p>
+                    <ol class="exam-result-tasks">{tasks.iter().map(|task| {
+                        let (earned, possible) = task_totals(&task.id, &criteria);
+                        let outcome = task_outcome(earned, possible);
+                        let passed = |check: &str| criteria.iter()
+                            .any(|criterion| criterion.path == format!("{}/{check}", task.id) && criterion.earned > 0);
+                        view! {
+                            <li>
+                                <details>
+                                    <summary>
+                                        <span class="exam-task-number">{format!("T{}", task.ordinal)}</span>
+                                        <span>{task.title.clone()}</span>
+                                        <span>{format!("{} / {}", points(earned), points(possible))}</span>
+                                        <span>{minutes(task.viewed_seconds)}</span>
+                                        <span class="exam-outcome" data-outcome=match outcome {
+                                            TaskOutcome::Complete => "complete",
+                                            TaskOutcome::Partial => "partial",
+                                            TaskOutcome::NoPoints => "none",
+                                        }>{outcome_label(locale, outcome)}</span>
+                                    </summary>
+                                    <p class="exam-task-meta">{format!("{} · {} {}% · {}", task.domain,
+                                        locale.text("weight", "peso"), task.weight, task.context)}</p>
+                                    <ul class="exam-checks">{task.checks.clone().unwrap_or_default().into_iter().map(|check| {
+                                        let ok = passed(&check.id);
+                                        view! {
+                                            <li data-passed=ok.to_string()>
+                                                <span aria-hidden="true">{if ok { "✓" } else { "✗" }}</span>
+                                                <span>{check.description}</span>
+                                                <small>{format!("{} {}", check.points, locale.text("points", "pontos"))}</small>
+                                                <span class="visually-hidden">{if ok {
+                                                    locale.text("passed", "aprovado")
+                                                } else {
+                                                    locale.text("not passed", "não aprovado")
+                                                }}</span>
+                                            </li>
+                                        }
+                                    }).collect_view()}</ul>
+                                    {task.lesson.clone().map(|lesson| view! {
+                                        <p class="exam-task-lesson">{locale.text("Lesson:", "Aula:")}" "
+                                            <a href=format!("/{code}/lessons/{}", lesson.edition)>{lesson.title}</a></p>
+                                    })}
+                                    {task.solution.clone().map(|solution| view! {
+                                        <details class="exam-solution">
+                                            <summary>{locale.text("Solution", "Solução")}</summary>
+                                            <pre><code>{solution}</code></pre>
+                                        </details>
+                                    })}
+                                </details>
+                            </li>
+                        }
+                        .into_any()
+                    }).collect_view()}</ol>
+                </section>
+                <aside class="exam-report-aside">
+                    {by_domain}
+                    {next}
+                    {attempts}
+                </aside>
+            </div>
+        </div>
     }
     .into_any()
 }
@@ -432,6 +607,7 @@ mod tests {
             missed: 3,
             cards: 0,
             csrf: "cards-key".into(),
+            passing: Some(66),
         };
         let route = "/pt-BR/exams/practical/a1";
         let html = results(
@@ -460,6 +636,13 @@ mod tests {
         .to_html();
         assert!(made.contains("3 cartões de revisão criados"));
         assert!(!made.contains("/cards\""));
+        // Task one earned nothing and task two was opened, so nothing is blank;
+        // the score is compared with the pass mark and the previous attempt.
+        assert!(html.contains("Acima da aprovação (66%)"), "{html}");
+        assert!(
+            html.contains("Sua melhor nota neste simulado. +10 pontos sobre a tentativa anterior.")
+        );
+        assert!(html.contains("Treine workloads") && !html.contains("Gerencie o tempo"));
     }
 
     #[test]
@@ -499,5 +682,35 @@ mod tests {
         assert!(html.contains("2m 05s") && html.contains("4m 10s"));
         assert!(html.contains("Second check") && html.contains("data-passed=\"false\""));
         assert!(html.contains("<span>workloads</span><strong>84.0 / 100.0</strong>"));
+        assert!(html.contains(">84%<") && html.contains("Nota final"));
+    }
+
+    #[test]
+    fn a_task_never_opened_counts_as_lost_time() {
+        let mut tasks = tasks(true);
+        tasks[1].viewed_seconds = 0;
+        let criteria = vec![
+            LabCriterionResult {
+                path: "one/a".into(),
+                earned: 3_600,
+                possible: 3_600,
+            },
+            LabCriterionResult {
+                path: "two/a".into(),
+                earned: 0,
+                possible: 4_000,
+            },
+        ];
+        let html = results(
+            Locale::Portuguese,
+            "/pt-BR/exams/practical/a1",
+            &tasks,
+            &criteria,
+            None,
+        )
+        .to_html();
+        assert!(
+            html.contains("Gerencie o tempo") && html.contains("T2 ficaram em branco: 40.0 pontos")
+        );
     }
 }
