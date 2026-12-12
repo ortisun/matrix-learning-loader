@@ -38,9 +38,10 @@ export async function verifyExplanation(author, reader) {
   const address = author.url();
   await author.getByText("A explicação está sendo preparada", {exact: false}).waitFor();
 
-  const before = readFileSync(process.env.TEST_ESSAY_MODEL_LOG, "utf8").trim().split("\n").length;
+  const logged = () => readFileSync(process.env.TEST_ESSAY_MODEL_LOG, "utf8").split("\n").filter(Boolean);
+  const before = logged().length;
   answer();
-  const requests = readFileSync(process.env.TEST_ESSAY_MODEL_LOG, "utf8").trim().split("\n");
+  const requests = logged();
   assert.equal(requests.length, before + 1, "one call to the pinned model");
   const sent = JSON.parse(requests.at(-1));
   assert.equal(sent.user.style, "diagram");
