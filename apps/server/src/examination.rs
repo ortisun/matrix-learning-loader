@@ -70,9 +70,29 @@ fn submit_csrf(token: &str, attempt: &str) -> String {
     notebook::form_key(token, &format!("exam-submit/{attempt}"))
 }
 
+#[derive(Deserialize)]
+struct IndexQuery {
+    program: Option<String>,
+}
+
+/// One row of `examination.my_exam_overview`: kind, exam, program, passing
+/// percentage, attempt state, score, maximum, finish day and minutes taken.
+type OverviewRow = (
+    String,
+    String,
+    String,
+    Option<i32>,
+    Option<String>,
+    Option<f64>,
+    Option<f64>,
+    Option<String>,
+    Option<i32>,
+);
+
 async fn index(
     State(pool): State<PgPool>,
     Path(code): Path<String>,
+    Query(query): Query<IndexQuery>,
     terminal: Option<Extension<super::terminal::TerminalOrigin>>,
     headers: HeaderMap,
 ) -> Result<Response> {
@@ -95,21 +115,72 @@ async fn index(
                 access_profile: profile(row.get("access_profile"))?,
                 attempt_id: row.get("attempt_id"),
                 csrf,
+                program_key: String::new(),
+                passing: None,
+                outcome: None,
             })
         })
-        .collect::<Result<Vec<_>>>()?;
-    let practical_blueprints = super::practical_examination::blueprints(
+        .collect::<Result<Vec<Blueprint>>>()?;
+    let mut blueprints = blueprints;
+    let mut practical_blueprints = super::practical_examination::blueprints(
         &pool,
         token,
         lang,
         terminal.is_some_and(|Extension(terminal)| terminal.browser_enabled()),
     )
     .await?;
+    let overview: Vec<OverviewRow> = sqlx::query_as(
+        "SELECT kind,blueprint_id::text,program_id,passing_percent,state,score::float8,maximum::float8,
+                to_char(finished_at AT TIME ZONE 'UTC','YYYY-MM-DD'),
+                (extract(epoch FROM finished_at-started_at)/60)::int
+           FROM examination.my_exam_overview($1,$2)",
+    )
+    .bind(token)
+    .bind(lang.code())
+    .fetch_all(&pool)
+    .await
+    .map_err(catalog_admin::database_error)?;
+    for (kind, id, program, passing, state, score, maximum, finished, minutes) in overview {
+        let passing = passing.and_then(|passing| u8::try_from(passing).ok());
+        let outcome = state.map(|state| learning_web::examination::ExamOutcome {
+            state,
+            score,
+            maximum,
+            finished,
+            minutes: minutes.map(i64::from),
+        });
+        if kind == "practical" {
+            if let Some(blueprint) = practical_blueprints
+                .iter_mut()
+                .find(|blueprint| blueprint.id == id)
+            {
+                blueprint.program_key = program;
+                blueprint.passing = passing;
+                blueprint.outcome = outcome;
+            }
+        } else if let Some(blueprint) = blueprints.iter_mut().find(|blueprint| blueprint.id == id) {
+            blueprint.program_key = program;
+            blueprint.passing = passing;
+            blueprint.outcome = outcome;
+        }
+    }
+    let program = query.program.filter(|program| {
+        program.len() <= 120
+            && program
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    });
+    let tracked = super::tracks::listing(&pool, token, lang)
+        .await
+        .map(|(tracks, _)| tracks.into_iter().map(|track| track.title).collect())
+        .unwrap_or_default();
     Ok(render(
         lang,
         Page::ExamIndex(ExamIndex {
             blueprints,
             practical_blueprints,
+            program,
+            tracked,
         }),
     ))
 }
