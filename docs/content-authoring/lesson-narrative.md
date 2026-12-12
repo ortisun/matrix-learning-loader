@@ -6,7 +6,7 @@ Every lesson in every program follows one teaching arc. The owner set it on 2026
 2. **Real life.** Go deeper through examples from real work: situations a professional actually meets, told as short stories with people, stakes, mistakes and consequences. Each story reveals the next layer of the mechanism.
 3. **The exam and the fundamentals.** Close with what the certification or public exam asks about the subject, the traps its questions set, and the fundamentals the learner must master to answer any variation.
 
-This page is the contract for that arc. It applies to the Kubernetes packages as well; the [Kubernetes authoring guide](kubernetes-certifications.md) still governs their files, volumes, figures, questions, decks and labs. The [lesson markup](lesson-markup.md) is unchanged.
+This page is the contract for that arc; the [lesson-storytelling skill](../../.claude/skills/lesson-storytelling/SKILL.md) is the guide to writing it well. It applies to the Kubernetes packages as well; the [Kubernetes authoring guide](kubernetes-certifications.md) still governs their files, volumes, figures, questions, decks and labs. The [lesson markup](lesson-markup.md) is unchanged.
 
 ## Sections, in order
 

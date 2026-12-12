@@ -12,6 +12,43 @@ pub struct PracticalBlueprint {
     pub access_profile: AccessProfile,
     pub attempt_id: Option<String>,
     pub csrf: String,
+    /// The program's id, for the Simulados filter.
+    #[serde(default)]
+    pub program_key: String,
+    /// The program's passing percentage, when its exam facts give one.
+    #[serde(default)]
+    pub passing: Option<u8>,
+    #[serde(default)]
+    pub outcome: Option<ExamOutcome>,
+}
+
+/// The learner's attempt at one exam (there is at most one per exam).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ExamOutcome {
+    /// `active` or `submitted` for theory; a laboratory state, `completed`
+    /// when graded, for practical exams.
+    pub state: String,
+    pub score: Option<f64>,
+    pub maximum: Option<f64>,
+    /// The day it was finished, `YYYY-MM-DD`.
+    pub finished: Option<String>,
+    /// Minutes from start to finish.
+    pub minutes: Option<i64>,
+}
+
+impl ExamOutcome {
+    pub fn done(&self) -> bool {
+        matches!(self.state.as_str(), "submitted" | "completed")
+    }
+
+    pub fn percent(&self) -> Option<u8> {
+        match (self.score, self.maximum) {
+            (Some(score), Some(maximum)) if maximum > 0.0 => {
+                Some((score / maximum * 100.0).round().clamp(0.0, 100.0) as u8)
+            }
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -137,7 +174,7 @@ fn GradeCriteria(locale: Locale, criteria: Vec<crate::LabCriterionResult>) -> im
 }
 
 #[component]
-fn ClosedBookPolicy(locale: Locale) -> impl IntoView {
+pub(crate) fn ClosedBookPolicy(locale: Locale) -> impl IntoView {
     view! {
         <div class="exam-policy">
             <strong>{locale.text("Strict mode", "Modo estrito")}</strong>
@@ -146,67 +183,6 @@ fn ClosedBookPolicy(locale: Locale) -> impl IntoView {
                 "Somente esta prova e o terminal dela ficam disponíveis. Aulas, notas, busca e outros laboratórios ficam bloqueados até a entrega ou o fim do prazo.",
             )}</p>
         </div>
-    }
-}
-
-#[component]
-pub fn PracticalBlueprintList(
-    locale: Locale,
-    blueprints: Vec<PracticalBlueprint>,
-) -> impl IntoView {
-    view! {
-        <section id="practical-blueprints" class="exam-index practical-blueprints"
-            aria-labelledby="practical-blueprints-title">
-            <div class="practical-section-heading">
-                <div>
-                    <p class="exam-eyebrow">{locale.text("Live environment", "Ambiente real")}</p>
-                    <h2 id="practical-blueprints-title">{locale.text(
-                        "Timed practical exams",
-                        "Provas práticas cronometradas",
-                    )}</h2>
-                </div>
-                <p>{locale.text(
-                    "Time starts when your start request enters the queue, including environment preparation.",
-                    "O tempo começa quando a solicitação entra na fila, incluindo a preparação do ambiente.",
-                )}</p>
-            </div>
-            {if blueprints.is_empty() {
-                view! { <p class="exam-empty" role="status">{locale.text(
-                    "No practical exam is available in this language.",
-                    "Nenhuma prova prática está disponível neste idioma.",
-                )}</p> }.into_any()
-            } else {
-                view! { <ul>{blueprints.into_iter().map(|blueprint| {
-                    let duration = format_duration(blueprint.duration_seconds);
-                    view! { <li>
-                        <div class="exam-card-heading">
-                            <div><span>{blueprint.program}</span><h3>{blueprint.title}</h3></div>
-                            <dl><div>
-                                <dt>{locale.text("Total time", "Tempo total")}</dt>
-                                <dd>{duration}</dd>
-                            </div></dl>
-                        </div>
-                        {(blueprint.access_profile == AccessProfile::StrictClosedBook)
-                            .then(|| view! { <ClosedBookPolicy locale/> })}
-                        {if let Some(attempt_id) = blueprint.attempt_id {
-                            view! { <a class="exam-primary-link" href=format!(
-                                "/{}/exams/practical/{attempt_id}", locale.code()
-                            )>{locale.text("Resume practical exam", "Retomar prova prática")}</a> }.into_any()
-                        } else {
-                            view! { <form class="exam-start-form" method="post"
-                                action=format!("/{}/exams/practical/start", locale.code())>
-                                <input type="hidden" name="blueprint" value=blueprint.id/>
-                                <input type="hidden" name="csrf" value=blueprint.csrf/>
-                                <button class="exam-primary" type="submit">{locale.text(
-                                    "Start practical exam",
-                                    "Iniciar prova prática",
-                                )}</button>
-                            </form> }.into_any()
-                        }}
-                    </li> }
-                }).collect_view()}</ul> }.into_any()
-            }}
-        </section>
     }
 }
 
