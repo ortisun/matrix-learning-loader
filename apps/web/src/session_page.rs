@@ -192,8 +192,9 @@ fn question_view(
     let long = question.prompt.stem.chars().count() > 160;
     view! {
         <form class="session-question" method="post" action=action>
+            {crate::lesson_text::stem_before(&question.prompt.stem, locale)}
             <fieldset>
-                <legend class="session-title" class:long=long>{rich_text(&question.prompt.stem)}</legend>
+                <legend class="session-title" class:long=long>{crate::lesson_text::stem_legend(&question.prompt.stem, locale)}</legend>
                 <ul>{options}</ul>
             </fieldset>
             <input type="hidden" name="item" value=question.item/>

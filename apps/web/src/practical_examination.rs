@@ -114,15 +114,8 @@ fn Countdown(locale: Locale, seconds: i32) -> impl IntoView {
 }
 
 #[component]
-fn Grade(
-    locale: Locale,
-    result: PracticalResult,
-    /// A mock exam lists its checks per task instead.
-    #[prop(optional)]
-    score_only: bool,
-) -> impl IntoView {
-    let criteria = (!score_only)
-        .then(|| view! { <GradeCriteria locale criteria=result.criteria/> }.into_any());
+fn Grade(locale: Locale, result: PracticalResult) -> impl IntoView {
+    let criteria = view! { <GradeCriteria locale criteria=result.criteria/> }.into_any();
     view! {
         <section class="practical-grade" aria-labelledby="practical-score-title">
             <div class="practical-score" data-practical-result="durable">
@@ -267,13 +260,25 @@ pub fn PracticalExamScreen(locale: Locale, exam: PracticalExam) -> AnyView {
             </div>
             {(strict && show_countdown).then(|| view! { <ClosedBookPolicy locale/> })}
             {if let Some(result) = result {
-                view! { <div class="practical-layout completed">
-                    <div><Grade locale result score_only=mock/>{exam_results}</div>
-                    <aside class="practical-brief">
-                        <h2>{locale.text("Task instructions", "Instruções da tarefa")}</h2>
-                        <p>{instructions}</p>
-                    </aside>
-                </div> }.into_any()
+                if mock {
+                    // A graded mock exam is its report, full width; the
+                    // general instructions stay one click away.
+                    view! { <div class="practical-report">
+                        {exam_results}
+                        <details class="practical-instructions">
+                            <summary>{locale.text("Exam instructions", "Instruções da prova")}</summary>
+                            <p>{instructions}</p>
+                        </details>
+                    </div> }.into_any()
+                } else {
+                    view! { <div class="practical-layout completed">
+                        <div><Grade locale result/></div>
+                        <aside class="practical-brief">
+                            <h2>{locale.text("Task instructions", "Instruções da tarefa")}</h2>
+                            <p>{instructions}</p>
+                        </aside>
+                    </div> }.into_any()
+                }
             } else {
                 view! { <div class="practical-layout">
                     <section class="practical-brief" aria-labelledby="practical-task-title">

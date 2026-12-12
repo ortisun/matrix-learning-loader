@@ -552,9 +552,100 @@ pub fn validate_svg(bytes: &[u8]) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Largest question figure: a PNG cut from an exam paper or an SVG.
+pub const MAX_QUESTION_FIGURE_BYTES: usize = 512 * 1024;
+
+/// A question figure name: like a lesson figure, but a PNG is also accepted.
+pub fn valid_question_figure_name(name: &str) -> bool {
+    match name.strip_suffix(".png") {
+        Some(stem) => valid_figure_name(&format!("{stem}.svg")),
+        None => valid_figure_name(name),
+    }
+}
+
+/// Figure names referenced by `![alt](asset:name "caption")` lines of a
+/// question stem, SVG or PNG.
+pub fn referenced_question_figures(stem: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in stem.lines().map(str::trim) {
+        let Some(rest) = line.strip_prefix("![") else {
+            continue;
+        };
+        let Some((_, rest)) = rest.split_once("](asset:") else {
+            continue;
+        };
+        let Some(inner) = rest.strip_suffix(')') else {
+            continue;
+        };
+        let name = inner.split_once(" \"").map_or(inner, |(name, _)| name);
+        if valid_question_figure_name(name) && !names.iter().any(|known| known == name) {
+            names.push(name.to_owned());
+        }
+    }
+    names
+}
+
+/// Check a question figure by its name: SVGs pass `validate_svg`, PNGs must
+/// be a PNG stream of at most 512 KiB and 4000 × 4000 pixels. Returns the
+/// media type to store.
+pub fn validate_question_figure(name: &str, bytes: &[u8]) -> Result<&'static str, &'static str> {
+    if !valid_question_figure_name(name) {
+        return Err(
+            "figure name must be lowercase letters, digits, -, _ or . ending in .svg or .png",
+        );
+    }
+    if name.ends_with(".svg") {
+        validate_svg(bytes)?;
+        return Ok("image/svg+xml");
+    }
+    const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+    if bytes.is_empty() || bytes.len() > MAX_QUESTION_FIGURE_BYTES {
+        return Err("figure is empty or larger than 512 KiB");
+    }
+    if bytes.len() < 33 || !bytes.starts_with(SIGNATURE) || &bytes[12..16] != b"IHDR" {
+        return Err("figure is not a PNG image");
+    }
+    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    if width == 0 || height == 0 || width > 4000 || height > 4000 {
+        return Err("figure must be at most 4000 × 4000 pixels");
+    }
+    Ok("image/png")
+}
+
 #[cfg(test)]
 mod figure_tests {
     use super::*;
+
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        bytes.extend(width.to_be_bytes());
+        bytes.extend(height.to_be_bytes());
+        bytes.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
+        bytes
+    }
+
+    #[test]
+    fn question_figures_accept_png_and_safe_svg_only() {
+        assert_eq!(
+            validate_question_figure("cfc-q12.png", &png(800, 300)),
+            Ok("image/png")
+        );
+        assert_eq!(
+            validate_question_figure("cfc-q12.svg", SAFE.as_bytes()),
+            Ok("image/svg+xml")
+        );
+        assert!(validate_question_figure("cfc-q12.png", SAFE.as_bytes()).is_err());
+        assert!(validate_question_figure("cfc-q12.png", &png(5000, 300)).is_err());
+        assert!(validate_question_figure("CFC.png", &png(10, 10)).is_err());
+        assert!(validate_question_figure("cfc.gif", &png(10, 10)).is_err());
+        assert_eq!(
+            referenced_question_figures(
+                "Text.\n\n![Chart](asset:q-1.png \"Prices\")\n![x](asset:q-2.svg)\n![y](asset:q-1.png)"
+            ),
+            vec!["q-1.png".to_owned(), "q-2.svg".to_owned()]
+        );
+    }
 
     const SAFE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200"><defs><marker id="a"/></defs><path d="M0 0" marker-end="url(#a)"/><use href="#a"/><text font-family="system-ui">DNS</text></svg>"##;
 

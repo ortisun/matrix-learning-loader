@@ -162,6 +162,7 @@ GRANT INSERT(tenant_id,author_id,edition_id,body,note_id,title,tags),UPDATE(body
 GRANT USAGE ON SCHEMA content TO web_test;
 GRANT SELECT ON content.approved_edition, content.published_lesson TO web_test;
 GRANT EXECUTE ON FUNCTION content.read_lesson_asset(text,uuid,text) TO web_test;
+GRANT EXECUTE ON FUNCTION assessment.read_item_figure(text,text) TO web_test;
 CREATE ROLE reviewer_test LOGIN PASSWORD :'pw';
 GRANT USAGE ON SCHEMA content TO reviewer_test;
 GRANT SELECT ON content.lesson, content.deck_version TO reviewer_test;
@@ -304,7 +305,8 @@ GRANT EXECUTE ON FUNCTION assessment.essay_list(text,text), assessment.read_essa
     assessment.submit_essay(text,uuid,uuid,text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION assessment.valid_single_choice_options(jsonb),
     assessment.valid_authoritative_references(text[]),
-    assessment.store_practice_draft(text,text,text,text,integer,text,jsonb) TO author_test;
+    assessment.store_practice_draft(text,text,text,text,integer,text,jsonb),
+    assessment.attach_item_figure(text,text,text,text,integer,text,text,text,bytea) TO author_test;
 GRANT EXECUTE ON FUNCTION assessment.author_questions(text,uuid),assessment.author_question(text,uuid,uuid),
     assessment.author_store_question(text,uuid,text,text,text,integer,text,jsonb),
     assessment.reviewer_questions(text),assessment.reviewer_question(text,uuid,uuid),
