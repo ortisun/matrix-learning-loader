@@ -39,6 +39,7 @@ mod practical;
 mod practical_blueprint_studio;
 mod practical_exam_review;
 mod practical_examination;
+mod question_assets;
 mod question_bank;
 mod question_studio;
 mod readiness;
@@ -410,6 +411,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(documents::router())
         .merge(connections::router())
         .merge(lesson_assets::router())
+        .merge(question_assets::router())
         .merge(generated_diagrams::router())
         .merge(tracks::router())
         .merge(session::router())
