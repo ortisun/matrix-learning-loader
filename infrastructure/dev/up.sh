@@ -213,6 +213,29 @@ if ! seeded essays:v2; then
     done
     mark essays:v2
 fi
+# Prerequisite graphs, so the knowledge map draws its edges: the catalog
+# manager persona drafts each revision and the reviewer persona approves it
+# with the seed rationale, like every other seeded artifact.
+prerequisite_cli() {
+    local persona=$1 token
+    shift
+    token=$(db -v persona="$persona" <<<"SELECT dev.issue_session(:'persona');")
+    DATABASE_URL="$app_url" MATRIX_SESSION_TOKEN="$token" target/debug/catalog-check "$@"
+}
+for graph in content/programs/*/*/prerequisites/*.json; do
+    [[ -e $graph ]] || continue
+    seeded "prerequisites:$graph" && continue
+    package=${graph%/prerequisites/*}
+    program=$(jq -er '.program' "$package/coverage.json")
+    public=$(db -v program="$program" <<<"SELECT public_id FROM catalog.program WHERE program_id=:'program';")
+    [[ -n $public ]] || continue
+    version=$(jq -er '.curriculum_version' "$graph")
+    revision=$(jq -er '.revision' "$graph")
+    prerequisite_cli gestor --prerequisite-draft "$public" "$graph" >/dev/null
+    digest=$(prerequisite_cli revisor --review-prerequisites "$public" "$version" "$revision" | jq -er '.digest')
+    prerequisite_cli revisor --approve-prerequisites "$public" "$version" "$revision" "$digest" "$rationale" >/dev/null
+    mark "prerequisites:$graph"
+done
 
 # Container laboratories with terminal access, plus a timed practical exam.
 if ! seeded labs:cks; then
