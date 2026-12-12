@@ -59,16 +59,12 @@ Each objective has one **core lesson** for the competency and, where useful, **f
 
 ### Lesson structure
 
-1. Open with the real problem and define the topic in language a first-time learner can follow.
-2. A `> [!OBJECTIVES]` list of 3–5 observable outcomes (shown in the lesson header). Follow it with a short roadmap from the first foundation to the decision the learner will practice.
-3. Foundations sections that build the mental model.
-4. Kubernetes sections with annotated YAML and commands.
-5. `## Hands-on walkthrough` with commands and expected output.
-6. `## Troubleshooting` with symptoms, causes and checks.
-7. `## In production` with operational and career guidance.
-8. `## Exam notes` with what the CKA/CKAD/CKS task usually expects and time-saving commands.
-9. `## Check your understanding` with 3–5 open questions (answers belong in the flashcards).
-10. `## Summary` connects the foundations to the Kubernetes mechanism, the decision in the opening problem and how to verify its outcome.
+Lessons follow the teaching arc in [Lesson narrative](lesson-narrative.md): what the subject is, real-life stories that carry the depth, then what the exam asks and the fundamentals behind it. A core lesson keeps everything the earlier structure required, placed along that arc:
+
+- Foundations and the Kubernetes mechanism go in *What … is* and the *How it works* sections, with annotated YAML and commands.
+- Troubleshooting, production practice and career advice go inside the *In real life* stories, as the evidence and decisions of the people in them.
+- `## Hands-on` keeps the commands with expected output.
+- *What the exam asks* holds the exam notes, the traps, the defaults to memorise, the time-saving commands and the fundamentals.
 
 Every lesson has at least one figure and at least two inline links to official documentation.
 
@@ -183,11 +179,11 @@ The command creates a disposable kind cluster, applies the setup, requires a sco
 
 ## Reference package
 
-`workloads-1` in `cka` is the reference objective: the lesson `rolling-updates-and-rollbacks`, its questions, the `rolling-updates` deck and the `cka-rollout-recovery` lab. Match its depth, structure and tone, and the volumes in *Volume per objective*.
+`workloads-1` in `cka` is the reference objective: the lesson `rolling-updates-and-rollbacks` (revision 3 is the reference for the narrative arc), its questions, the `rolling-updates` deck and the `cka-rollout-recovery` lab. Match its depth, structure and tone, and the volumes in *Volume per objective*.
 
 ## Quality checklist
 
 - Accurate for v1.37, with every command and field checked against the cited documentation.
 - Foundations explained deeply enough that a learner could teach them.
-- At least one figure, one table or flow, one hands-on walkthrough, troubleshooting, production and exam notes in each core lesson.
+- The narrative arc, with at least one figure, one table or flow, one hands-on walkthrough and stories that cover troubleshooting and production in each core lesson.
 - Questions, flashcards and labs aligned with the lesson they support.
