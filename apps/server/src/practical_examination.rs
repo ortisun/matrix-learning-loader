@@ -14,7 +14,7 @@ use learning_web::{
     LabCriterionResult, Locale, Page,
     examination::AccessNotice,
     practical_exam_tasks::ExamTask,
-    practical_examination::{PracticalBlueprint, PracticalExam, PracticalResult},
+    practical_examination::{PracticalBlueprint, PracticalExam, PracticalResult, ReviewWindow},
 };
 use serde::Deserialize;
 use sqlx::{PgPool, Row};
@@ -44,6 +44,10 @@ pub(super) fn router() -> Router<PgPool> {
         .route(
             "/{locale}/exams/practical/{attempt}/tasks/{ordinal}",
             post(save_task),
+        )
+        .route(
+            "/{locale}/exams/practical/{attempt}/review/end",
+            post(end_review),
         )
         // A task draft holds up to 16 KiB of notes.
         .layer(DefaultBodyLimit::max(64 * 1024))
@@ -243,6 +247,30 @@ async fn read(
         None
     };
     let tasks = tasks(pool, token, &attempt, ready).await?;
+    // A graded mock exam inside its review window (ADR 0032). The function is
+    // owner-scoped; when it cannot be read, the page shows no window.
+    let review_window = if report.is_some() && !tasks.is_empty() {
+        sqlx::query_as::<_, (i64, bool)>(
+            "SELECT ceil(extract(epoch FROM review_until-clock_timestamp()))::bigint,opened
+               FROM simulation.my_review_window($1,$2::uuid)",
+        )
+        .bind(token)
+        .bind(&attempt)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten()
+        .map(|(seconds_left, opened)| ReviewWindow {
+            seconds_left,
+            opened,
+            end_csrf: review_end_csrf(token, &attempt),
+        })
+    } else {
+        None
+    };
+    let review_terminal = review_window
+        .as_ref()
+        .is_some_and(|window| window.opened && terminal_available);
     Ok(PracticalExam {
         current: u32::from(!tasks.is_empty()),
         tasks,
@@ -252,11 +280,48 @@ async fn read(
         instructions: row.get("instructions"),
         remaining_seconds: row.get("remaining_seconds"),
         submit_csrf: ready.then(|| submit_csrf(token, &attempt)),
-        terminal_csrf: (ready && terminal_available).then(|| terminal::csrf(token, &attempt)),
+        terminal_csrf: ((ready && terminal_available) || review_terminal)
+            .then(|| terminal::csrf(token, &attempt)),
         id: attempt,
         result: report,
         review: None,
+        review_window,
     })
+}
+
+fn review_end_csrf(token: &str, attempt: &str) -> String {
+    notebook::form_key(token, &format!("exam-review-end/{attempt}"))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewForm {
+    csrf: String,
+}
+
+/// End a graded mock exam's review now; the worker then removes its clusters.
+async fn end_review(
+    State(pool): State<PgPool>,
+    Path((code, attempt)): Path<(String, String)>,
+    headers: HeaderMap,
+    Form(form): Form<ReviewForm>,
+) -> Result<Response> {
+    locale(&code)?;
+    let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let attempt = editorial::canonical_id(&attempt)?;
+    authoring::validate_form_key(&form.csrf, &review_end_csrf(token, &attempt))?;
+    let status: String = sqlx::query_scalar("SELECT simulation.end_review($1,$2::uuid)")
+        .bind(token)
+        .bind(&attempt)
+        .fetch_one(&pool)
+        .await
+        .map_err(catalog_admin::database_error)?;
+    match status.as_str() {
+        "ended" | "not_found" => Ok(notebook::private(
+            Redirect::to(&format!("/{code}/exams/practical/{attempt}")).into_response(),
+        )),
+        _ => Err(StatusCode::UNAUTHORIZED),
+    }
 }
 
 #[derive(Deserialize)]

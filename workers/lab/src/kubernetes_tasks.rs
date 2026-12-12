@@ -19,11 +19,15 @@ pub(super) const EVIDENCE_FORMAT: &str = "kubernetes-task/evidence-v1";
 pub(super) const EXAM_EVALUATOR: &str = "kubernetes-exam/1";
 pub(super) const EXAM_EVIDENCE_FORMAT: &str = "kubernetes-exam/evidence-v1";
 const DEFAULT_CLUSTER_LIMIT: i64 = 4;
+/// The review window of a graded mock exam, in minutes (ADR 0032).
+const DEFAULT_REVIEW_MINUTES: i32 = 60;
 
 pub(super) struct Settings {
     host: Uuid,
     trusted: bool,
     cluster_limit: i64,
+    /// Minutes a graded mock exam keeps its clusters for review (ADR 0032).
+    review_minutes: i32,
 }
 
 impl Settings {
@@ -45,10 +49,20 @@ impl Settings {
                 .ok_or("MATRIX_KIND_CLUSTER_LIMIT must be 1 to 64")?,
             Err(_) => DEFAULT_CLUSTER_LIMIT,
         };
+        // The terminal runtime and the learner token last at most two hours.
+        let review_minutes = match env::var("MATRIX_KIND_REVIEW_MINUTES") {
+            Ok(value) => value
+                .parse::<i32>()
+                .ok()
+                .filter(|minutes| (0..=120).contains(minutes))
+                .ok_or("MATRIX_KIND_REVIEW_MINUTES must be 0 to 120")?,
+            Err(_) => DEFAULT_REVIEW_MINUTES,
+        };
         Ok(Self {
             host,
             trusted,
             cluster_limit,
+            review_minutes,
         })
     }
 }
@@ -331,6 +345,7 @@ async fn tick(
         "SELECT id::text FROM simulation.attempt
          WHERE execution_provider IN ('kubernetes-task','kubernetes-exam') AND (cleaned_at IS NULL OR state='assessing')
          AND next_try<=now() AND (state<>'ready' OR expires_at<=now())
+         AND NOT (state='completed' AND review_opened_at IS NOT NULL AND review_until>now())
          AND (state<>'capturing' OR expires_at<=clock_timestamp()
               OR terminal_io_until IS NULL OR terminal_io_until<=clock_timestamp())
          ORDER BY next_try,created_at LIMIT 32",
@@ -366,7 +381,9 @@ async fn process(
         "SELECT state,specification::text AS specification,
          encode(public.digest(specification::text,'sha256'),'hex') AS fingerprint,
          ceil(extract(epoch FROM expires_at))::bigint AS deadline,
-         ceil(extract(epoch FROM expires_at-now()))::int AS ttl
+         ceil(extract(epoch FROM expires_at-now()))::int AS ttl,
+         CASE WHEN state='completed' AND review_opened_at IS NULL AND review_until>now()
+              THEN ceil(extract(epoch FROM review_until))::bigint END AS review_deadline
          FROM simulation.attempt WHERE id=$1::uuid AND execution_provider IN ('kubernetes-task','kubernetes-exam')
          AND (cleaned_at IS NULL OR state='assessing') AND next_try<=now()",
     )
@@ -408,7 +425,15 @@ async fn step(
     let attempt = Uuid::parse_str(id)?;
     let specification: String = row.get("specification");
     let fingerprint: String = row.get("fingerprint");
-    let lab = Lab::parse(&specification);
+    let lab = match (
+        row.get::<Option<i64>, _>("review_deadline"),
+        Lab::parse(&specification),
+    ) {
+        (Some(review_deadline), Some(lab)) => {
+            return open_review(db, id, settings, lab, &fingerprint, review_deadline).await;
+        }
+        (_, lab) => lab,
+    };
     if matches!(workload(state, ttl), Workload::LaboratoryCleanup) {
         if ttl <= 0 {
             sqlx::query("UPDATE simulation.attempt SET state='expired' WHERE id=$1::uuid AND state IN ('queued','provisioning','ready','capturing')")
@@ -458,12 +483,24 @@ async fn step(
                    THEN jsonb_array_length(specification->'clusters') ELSE 1 END),0)::bigint
                  FROM simulation.attempt
                  WHERE execution_provider IN ('kubernetes-task','kubernetes-exam') AND cleaned_at IS NULL
-                 AND id<>$1::uuid AND state IN ('provisioning','ready','capturing')",
+                 AND id<>$1::uuid AND (state IN ('provisioning','ready','capturing')
+                      OR (state='completed' AND review_until>now()))",
             )
             .bind(id)
             .fetch_one(&mut *db)
             .await?;
             if active + lab.clusters() > settings.cluster_limit {
+                // A review never blocks a start: end the oldest one so its
+                // cleanup frees its clusters, then try again shortly.
+                sqlx::query(
+                    "UPDATE simulation.attempt SET review_until=now(),next_try=now()
+                     WHERE id=(SELECT id FROM simulation.attempt
+                               WHERE execution_provider='kubernetes-exam' AND state='completed'
+                               AND cleaned_at IS NULL AND review_until>now()
+                               ORDER BY review_until LIMIT 1)",
+                )
+                .execute(&mut *db)
+                .await?;
                 sqlx::query("UPDATE simulation.attempt SET next_try=now()+interval '15 seconds' WHERE id=$1::uuid")
                     .bind(id)
                     .execute(&mut *db)
@@ -579,11 +616,14 @@ async fn step(
                 return backoff(db, id, true).await;
             };
             let updated = sqlx::query(
-                "UPDATE simulation.attempt SET result=$2::jsonb,state='completed',next_try=now()
+                "UPDATE simulation.attempt SET result=$2::jsonb,state='completed',next_try=now(),
+                 review_until=CASE WHEN execution_provider='kubernetes-exam' AND $3>0
+                                   THEN now()+make_interval(mins=>$3) END
                  WHERE id=$1::uuid AND state='assessing'",
             )
             .bind(id)
             .bind(serde_json::to_string(&result)?)
+            .bind(settings.review_minutes)
             .execute(&mut *db)
             .await?
             .rows_affected();
@@ -591,6 +631,68 @@ async fn step(
         }
         _ => Ok(ExecutionOutcome::Lost),
     }
+}
+
+/// Reopen a graded mock exam for review (ADR 0032): adopt its clusters as
+/// they were sealed, issue fresh learner tokens, start a kubectl terminal
+/// that ends with the window and register it as the attempt's new terminal
+/// generation. When that fails, the review ends and cleanup runs as usual.
+async fn open_review(
+    db: &mut PgConnection,
+    id: &str,
+    settings: &Settings,
+    lab: Lab,
+    fingerprint: &str,
+    review_deadline: i64,
+) -> Result<ExecutionOutcome> {
+    let attempt = Uuid::parse_str(id)?;
+    let deadline = u64::try_from(review_deadline)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    let ttl_seconds = u32::try_from(deadline.saturating_sub(now).max(1))?;
+    let trusted = settings.trusted;
+    let terminal_fingerprint = fingerprint.to_owned();
+    let reopening = std::sync::Arc::new(lab);
+    let reopened = blocking(move || {
+        let provisioned = reopening.provision(attempt, ttl_seconds, trusted)?;
+        learning_lab::kubectl_terminal::remove(attempt).map_err(|error| error.to_string())?;
+        learning_lab::kubectl_terminal::ensure(
+            attempt,
+            &terminal_fingerprint,
+            deadline,
+            &provisioned.kubeconfig,
+        )
+        .map_err(|error| error.to_string())
+    })
+    .await;
+    let status: Option<String> = match reopened {
+        Ok(runtime) => sqlx::query_scalar(
+            "SELECT status FROM simulation.register_review_runtime($1::uuid,$2::uuid,$3,decode($4,'hex'))",
+        )
+        .bind(id)
+        .bind(settings.host.to_string())
+        .bind(&runtime.container_id)
+        .bind(&runtime.scenario_fingerprint)
+        .fetch_optional(&mut *db)
+        .await?,
+        Err(error) => {
+            eprintln!("Review of {id} could not open: {error}");
+            None
+        }
+    };
+    if status.as_deref() == Some("registered") {
+        return Ok(ExecutionOutcome::Succeeded);
+    }
+    let updated = sqlx::query(
+        "UPDATE simulation.attempt SET review_until=now(),next_try=now()
+         WHERE id=$1::uuid AND state='completed' AND review_opened_at IS NULL",
+    )
+    .bind(id)
+    .execute(&mut *db)
+    .await?
+    .rows_affected();
+    Ok(acknowledged(updated, ExecutionOutcome::Deferred))
 }
 
 async fn fail(db: &mut PgConnection, id: &str) -> Result<ExecutionOutcome> {
