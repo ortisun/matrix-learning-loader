@@ -187,8 +187,10 @@ export async function verifyLearnerDashboard(owner, other, anonymousPage, base, 
     await english.click();
     assert.equal(await page.locator("html").getAttribute("lang"), "en-US");
     assert.deepEqual(parameters(page.url()), selectedParameters);
-    assert.equal(await page.locator('select[name="scope"]').inputValue(), selected[0].value);
-    assert.equal(await page.locator('select[name="days"]').inputValue(), "7");
+    assert.equal(await page.getByRole("navigation", {name: "Program and curriculum", exact: true})
+      .locator('[aria-current="true"]').textContent(), selected[0].title);
+    assert.equal(await page.getByRole("navigation", {name: "Period", exact: true})
+      .locator('[aria-current="true"]').textContent(), "7 days");
     await page.getByRole("heading", {name: "Daily observed activity", exact: true}).waitFor();
     await page.getByRole("heading", {name: "Observed objective results", exact: true}).waitFor();
     assert.deepEqual(await dailyTimeline(page, 7), series);
