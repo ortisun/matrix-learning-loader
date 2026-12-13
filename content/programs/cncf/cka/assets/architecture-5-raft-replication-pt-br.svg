@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" role="img" aria-labelledby="title desc">
+  <title id="title">Replicação do log do Raft num cluster etcd de três membros</title>
+  <desc id="desc">No termo 7, o líder A acrescenta a entrada 7 e a envia aos followers B e C. B já tem a entrada 6, acrescenta a 7 e confirma, então a entrada 7 fica gravada em dois de três membros e é confirmada (committed). C não tem a entrada 6, rejeita o pedido, e o líder recua e reenvia as entradas que faltam.</desc>
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0f8a6a"/>
+    </marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c2410c"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="15" fill="currentColor">
+    <text x="440" y="30" text-anchor="middle" font-size="18" font-weight="700">Termo 7: uma escrita, da proposta ao commit</text>
+
+    <text x="20" y="98" font-weight="700">Líder A</text>
+    <text x="20" y="228" font-weight="700">Follower B</text>
+    <text x="20" y="358" font-weight="700">Follower C</text>
+
+    <g text-anchor="middle">
+      <rect x="120" y="70" width="72" height="44" fill="#0f8a6a" fill-opacity="0.14" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="156" y="98">5 · t6</text>
+      <rect x="192" y="70" width="72" height="44" fill="#0f8a6a" fill-opacity="0.14" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="228" y="98">6 · t7</text>
+      <rect x="264" y="70" width="72" height="44" fill="#2f6fde" fill-opacity="0.14" stroke="#2f6fde" stroke-width="1.5"/>
+      <text x="300" y="98">7 · t7</text>
+
+      <rect x="120" y="200" width="72" height="44" fill="#0f8a6a" fill-opacity="0.14" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="156" y="228">5 · t6</text>
+      <rect x="192" y="200" width="72" height="44" fill="#0f8a6a" fill-opacity="0.14" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="228" y="228">6 · t7</text>
+      <rect x="264" y="200" width="72" height="44" fill="#2f6fde" fill-opacity="0.14" stroke="#2f6fde" stroke-width="1.5"/>
+      <text x="300" y="228">7 · t7</text>
+
+      <rect x="120" y="330" width="72" height="44" fill="#0f8a6a" fill-opacity="0.14" stroke="#0f8a6a" stroke-width="1.5"/>
+      <text x="156" y="358">5 · t6</text>
+      <rect x="192" y="330" width="72" height="44" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="228" y="358" font-size="13" fill="#6b7280">faltando</text>
+    </g>
+
+    <line x1="336" y1="56" x2="336" y2="392" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 5"/>
+    <text x="120" y="414" fill="#c2410c">commit index 7: a entrada 7 está em A e B, maioria de 3</text>
+
+    <g fill="none" stroke-width="2">
+      <path d="M346 100 C 392 130, 392 180, 346 212" stroke="#2f6fde" marker-end="url(#ab)"/>
+      <path d="M352 232 C 410 200, 410 120, 352 86" stroke="#0f8a6a" marker-end="url(#ag)"/>
+      <path d="M342 110 C 420 200, 420 300, 270 344" stroke="#2f6fde" stroke-dasharray="6 4" marker-end="url(#ab)"/>
+      <path d="M270 364 C 330 380, 400 380, 410 320" stroke="#c2410c" stroke-dasharray="3 4" marker-end="url(#ao)"/>
+    </g>
+
+    <g>
+      <text x="440" y="78">1  A acrescenta a entrada 7 ao próprio log</text>
+      <text x="440" y="104" fill="#2f6fde">2  AppendEntries(prev 6 · t7, entrada 7)</text>
+      <text x="440" y="130" fill="#0f8a6a">3  B acha a entrada 6 · t7, acrescenta, diz sim</text>
+      <text x="440" y="156">4  A e B formam maioria: commit da 7</text>
+      <text x="440" y="182">5  A aplica a entrada 7 e responde ao cliente</text>
+      <text x="440" y="208" font-size="13" fill="#6b7280">os followers recebem o novo commit index na</text>
+      <text x="440" y="226" font-size="13" fill="#6b7280">próxima AppendEntries ou heartbeat e aplicam também</text>
+      <text x="440" y="330" fill="#c2410c">6  C não tem a entrada 6, então rejeita</text>
+      <text x="440" y="356">7  A reduz o nextIndex de C e reenvia</text>
+      <text x="440" y="378">    as entradas 6 e 7 até os logs baterem</text>
+    </g>
+
+    <g font-size="13">
+      <rect x="440" y="424" width="18" height="14" fill="#0f8a6a" fill-opacity="0.14" stroke="#0f8a6a"/>
+      <text x="466" y="436">confirmada antes</text>
+      <rect x="600" y="424" width="18" height="14" fill="#2f6fde" fill-opacity="0.14" stroke="#2f6fde"/>
+      <text x="626" y="436">entrada nova (índice · termo)</text>
+    </g>
+  </g>
+</svg>
