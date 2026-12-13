@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" role="img" aria-labelledby="t d">
+  <title id="t">Como um PDB transforma contagens de Pods numa decisão de eviction</title>
+  <desc id="d">Um Deployment com quatro réplicas é selecionado por um PDB com maxUnavailable 1. O controlador de disrupção calcula expectedPods 4, currentHealthy 4 e desiredHealthy 3, então disruptionsAllowed é 1. Um drain envia um pedido de eviction ao API server, que responde 200 e apaga o Pod quando o orçamento permite, 429 quando disruptionsAllowed é 0 e 500 quando mais de um PDB seleciona o Pod. Um delete simples nunca lê o orçamento.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" fill="currentColor">
+    <rect x="20" y="20" width="270" height="170" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="36" y="46" font-size="16" font-weight="600">Deployment checkout</text>
+    <text x="36" y="68" font-size="14" fill="#6b7280">replicas: 4 · label app=checkout</text>
+    <rect x="36" y="86" width="52" height="40" rx="6" fill="#0f8a6a" fill-opacity="0.15" stroke="#0f8a6a"/>
+    <text x="62" y="111" font-size="14" text-anchor="middle">Ready</text>
+    <rect x="96" y="86" width="52" height="40" rx="6" fill="#0f8a6a" fill-opacity="0.15" stroke="#0f8a6a"/>
+    <text x="122" y="111" font-size="14" text-anchor="middle">Ready</text>
+    <rect x="156" y="86" width="52" height="40" rx="6" fill="#0f8a6a" fill-opacity="0.15" stroke="#0f8a6a"/>
+    <text x="182" y="111" font-size="14" text-anchor="middle">Ready</text>
+    <rect x="216" y="86" width="52" height="40" rx="6" fill="#0f8a6a" fill-opacity="0.15" stroke="#0f8a6a"/>
+    <text x="242" y="111" font-size="14" text-anchor="middle">Ready</text>
+    <text x="36" y="160" font-size="14">PDB: maxUnavailable 1</text>
+    <text x="36" y="178" font-size="14" fill="#6b7280">selector app=checkout</text>
+
+    <line x1="290" y1="105" x2="338" y2="105" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+    <rect x="340" y="20" width="250" height="170" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="356" y="46" font-size="16" font-weight="600">Status do PDB</text>
+    <text x="356" y="74" font-size="14">expectedPods</text><text x="574" y="74" font-size="14" text-anchor="end">4</text>
+    <text x="356" y="98" font-size="14">currentHealthy</text><text x="574" y="98" font-size="14" text-anchor="end">4</text>
+    <text x="356" y="122" font-size="14">desiredHealthy (4 − 1)</text><text x="574" y="122" font-size="14" text-anchor="end">3</text>
+    <line x1="356" y1="136" x2="574" y2="136" stroke="#6b7280"/>
+    <text x="356" y="160" font-size="15" font-weight="600">disruptionsAllowed</text><text x="574" y="160" font-size="15" font-weight="600" text-anchor="end">1</text>
+    <text x="356" y="180" font-size="13" fill="#6b7280">currentHealthy − desiredHealthy</text>
+
+    <rect x="20" y="250" width="200" height="70" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="120" y="280" font-size="15" font-weight="600" text-anchor="middle">kubectl drain</text>
+    <text x="120" y="302" font-size="14" text-anchor="middle" fill="#6b7280">pedido de eviction</text>
+    <line x1="220" y1="285" x2="338" y2="285" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+    <rect x="340" y="240" width="250" height="90" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="465" y="272" font-size="15" font-weight="600" text-anchor="middle">API server</text>
+    <text x="465" y="294" font-size="14" text-anchor="middle">lê todo PDB</text>
+    <text x="465" y="314" font-size="14" text-anchor="middle">que seleciona o Pod</text>
+    <line x1="465" y1="190" x2="465" y2="238" stroke="#6b7280" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
+
+    <line x1="590" y1="260" x2="648" y2="230" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="590" y1="285" x2="648" y2="295" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="590" y1="310" x2="648" y2="360" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+    <rect x="650" y="200" width="230" height="56" rx="8" fill="#0f8a6a" fill-opacity="0.12" stroke="#0f8a6a"/>
+    <text x="664" y="224" font-size="14" font-weight="600">200 OK</text>
+    <text x="664" y="244" font-size="13">allowed &gt; 0: Pod apagado</text>
+    <rect x="650" y="268" width="230" height="56" rx="8" fill="#c2410c" fill-opacity="0.10" stroke="#c2410c"/>
+    <text x="664" y="292" font-size="14" font-weight="600">429 Too Many Requests</text>
+    <text x="664" y="312" font-size="13">allowed = 0: drain tenta de novo</text>
+    <rect x="650" y="336" width="230" height="56" rx="8" fill="#c2410c" fill-opacity="0.10" stroke="#c2410c"/>
+    <text x="664" y="360" font-size="14" font-weight="600">500</text>
+    <text x="664" y="380" font-size="13">dois PDBs selecionam o Pod</text>
+
+    <rect x="20" y="350" width="200" height="56" rx="10" fill="none" stroke="#6b7280" stroke-dasharray="5 4"/>
+    <text x="120" y="374" font-size="14" text-anchor="middle">kubectl delete pod</text>
+    <text x="120" y="394" font-size="13" text-anchor="middle" fill="#6b7280">nunca lê um PDB</text>
+    <text x="240" y="420" font-size="13" fill="#6b7280">Um Pod que nenhum PDB seleciona sempre pode sofrer eviction.</text>
+  </g>
+</svg>
