@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Apagar um objeto com finalizers: a API o marca, os controladores limpam, o objeto some por último</title>
+  <desc id="desc">Um pedido de exclusão de uma claim define metadata.deletionTimestamp e a claim aparece como Terminating. O controlador de proteção de PVC espera até nenhum Pod usar a claim e remove o finalizer. Com a lista de finalizers vazia, o API server remove o objeto, e o controlador de PersistentVolume aplica a reclaim policy do volume.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="40" y="30" font-weight="700">kubectl delete pvc data</text>
+
+    <rect x="40" y="48" width="262" height="110" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="56" y="74" font-weight="700">1. O API server marca</text>
+    <text x="56" y="96" font-size="13">define metadata.deletionTimestamp</text>
+    <text x="56" y="116" font-size="13">responde 202 Accepted</text>
+    <text x="56" y="136" font-size="13" fill="#c2410c">kubectl mostra Terminating</text>
+    <path d="M302 103 L336 103" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="340" y="48" width="250" height="110" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="360" y="74" font-weight="700">2. O controlador age</text>
+    <text x="360" y="96" font-size="13">a proteção de PVC espera</text>
+    <text x="360" y="116" font-size="13">até nenhum Pod usar a claim</text>
+    <text x="360" y="136" font-size="13">e então remove o finalizer</text>
+    <path d="M590 103 L636 103" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="640" y="48" width="220" height="110" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="660" y="74" font-weight="700">3. Objeto removido</text>
+    <text x="660" y="96" font-size="13">lista de finalizers vazia:</text>
+    <text x="660" y="116" font-size="13">o API server apaga</text>
+    <text x="660" y="136" font-size="13">a claim do etcd</text>
+
+    <rect x="40" y="186" width="550" height="62" rx="8" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="60" y="210" font-size="13">metadata:</text>
+    <text x="76" y="230" font-size="13">finalizers: [kubernetes.io/pvc-protection]</text>
+    <text x="620" y="210" font-size="13" fill="#6b7280">Em Terminating, finalizers</text>
+    <text x="620" y="230" font-size="13" fill="#6b7280">saem, mas não entram.</text>
+
+    <path d="M845 158 L845 280" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <line x1="40" y1="268" x2="860" y2="268" stroke="#6b7280" stroke-width="1"/>
+    <text x="40" y="296" font-weight="700">Depois, o volume vinculado reage</text>
+
+    <rect x="40" y="312" width="380" height="120" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="60" y="338" font-weight="700">PV com Retain</text>
+    <text x="60" y="360" font-size="13">fase Released; o claimRef guarda o UID da</text>
+    <text x="60" y="380" font-size="13">claim antiga, e uma claim nova de mesmo</text>
+    <text x="60" y="400" font-size="13">nome não se vincula. Os dados ficam.</text>
+
+    <rect x="480" y="312" width="380" height="120" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="500" y="338" font-weight="700">PV com Delete</text>
+    <text x="500" y="360" font-size="13">o provisionador apaga o disco por trás;</text>
+    <text x="500" y="380" font-size="13">só então o finalizer dele libera o</text>
+    <text x="500" y="400" font-size="13">objeto PV. Os dados se foram.</text>
+
+    <path d="M845 284 L700 308" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M845 284 L300 308" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="40" y="458" font-size="13" fill="#6b7280">A claim não é dona do PV: quem aplica a reclaim policy é o controlador de PV, não o coletor de lixo.</text>
+  </g>
+</svg>

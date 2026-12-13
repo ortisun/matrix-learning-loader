@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" role="img" aria-labelledby="title desc">
+  <title id="title">Comparação dos modos de binding Immediate e WaitForFirstConsumer</title>
+  <desc id="desc">Com binding Immediate o volume é criado na zona a assim que a claim existe, e o Pod pode ficar preso depois porque a zona a não tem espaço. Com WaitForFirstConsumer a claim espera até um Pod usá-la, o scheduler escolhe um nó na zona b e o registra na claim, e só então o volume é criado na zona b, junto do Pod.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="30" y="34" font-weight="700">volumeBindingMode: Immediate</text>
+    <text x="300" y="34" font-size="13" fill="#6b7280">o padrão quando o campo é omitido</text>
+    <g fill="none" stroke-width="2">
+      <rect x="30" y="50" width="190" height="78" rx="8" stroke="#2f6fde"/>
+      <rect x="250" y="50" width="190" height="78" rx="8" stroke="#2f6fde"/>
+      <rect x="470" y="50" width="190" height="78" rx="8" stroke="#6b7280"/>
+      <rect x="690" y="50" width="190" height="78" rx="8" stroke="#c2410c" stroke-dasharray="6 4"/>
+    </g>
+    <text x="125" y="80" text-anchor="middle" font-weight="700">PVC criada</text>
+    <text x="125" y="102" text-anchor="middle" font-size="13" fill="#6b7280">nenhum Pod a usa ainda</text>
+    <text x="345" y="80" text-anchor="middle" font-weight="700">Volume criado</text>
+    <text x="345" y="102" text-anchor="middle" font-size="13" fill="#6b7280">na zone-a, PVC Bound</text>
+    <text x="565" y="80" text-anchor="middle" font-weight="700">Pod criado</text>
+    <text x="565" y="102" text-anchor="middle" font-size="13" fill="#6b7280">precisa rodar na zone-a</text>
+    <text x="785" y="80" text-anchor="middle" font-weight="700" fill="#c2410c">Pod Pending</text>
+    <text x="785" y="102" text-anchor="middle" font-size="13" fill="#c2410c">zone-a sem espaço:</text>
+    <text x="785" y="119" text-anchor="middle" font-size="13" fill="#c2410c">conflito de node affinity</text>
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M220 89 H246" marker-end="url(#arrow)"/>
+      <path d="M440 89 H466" marker-end="url(#arrow)"/>
+      <path d="M660 89 H686" marker-end="url(#arrow)"/>
+    </g>
+    <text x="30" y="160" font-size="13" fill="#6b7280">O provisionador escolheu a zona antes de o scheduler saber onde o Pod poderia rodar.</text>
+
+    <path d="M30 192 H880" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 5"/>
+
+    <text x="30" y="232" font-weight="700">volumeBindingMode: WaitForFirstConsumer</text>
+    <g fill="none" stroke-width="2">
+      <rect x="30" y="248" width="190" height="78" rx="8" stroke="#6b7280"/>
+      <rect x="250" y="248" width="190" height="78" rx="8" stroke="#2f6fde"/>
+      <rect x="470" y="248" width="190" height="78" rx="8" stroke="#2f6fde"/>
+      <rect x="690" y="248" width="190" height="78" rx="8" stroke="#0f8a6a"/>
+    </g>
+    <text x="125" y="278" text-anchor="middle" font-weight="700">PVC Pending</text>
+    <text x="125" y="300" text-anchor="middle" font-size="13" fill="#6b7280">aguardando consumidor</text>
+    <text x="345" y="278" text-anchor="middle" font-weight="700">Pod criado</text>
+    <text x="345" y="300" text-anchor="middle" font-size="13" fill="#6b7280">scheduler filtra os nós</text>
+    <text x="565" y="278" text-anchor="middle" font-weight="700">Nó escolhido</text>
+    <text x="565" y="300" text-anchor="middle" font-size="13" fill="#6b7280">zone-b, gravado na</text>
+    <text x="565" y="317" text-anchor="middle" font-size="13" fill="#6b7280">anotação selected-node</text>
+    <text x="785" y="278" text-anchor="middle" font-weight="700" fill="#0f8a6a">Volume na zone-b</text>
+    <text x="785" y="300" text-anchor="middle" font-size="13" fill="#6b7280">PVC Bound, Pod inicia</text>
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M220 287 H246" marker-end="url(#arrow)"/>
+      <path d="M440 287 H466" marker-end="url(#arrow)"/>
+      <path d="M660 287 H686" marker-end="url(#arrow)"/>
+    </g>
+    <text x="30" y="358" font-size="13" fill="#6b7280">O scheduler decide primeiro, com todas as restrições do Pod à vista; o provisionador segue.</text>
+    <text x="30" y="384" font-size="13" fill="#6b7280">Definir spec.nodeName pula o scheduler, e neste modo a claim nunca sai de Pending.</text>
+    <text x="30" y="410" font-size="13" fill="#6b7280">Use um nodeSelector em kubernetes.io/hostname no lugar.</text>
+  </g>
+</svg>

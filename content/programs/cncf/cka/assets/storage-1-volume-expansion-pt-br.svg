@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 410" role="img" aria-labelledby="title desc">
+  <title id="title">As duas fases da expansão de uma PersistentVolumeClaim</title>
+  <desc id="desc">A admissão primeiro confere se a StorageClass da claim define allowVolumeExpansion como true. Você aumenta o pedido de storage da claim de 5Gi para 8Gi. O external-resizer chama ControllerExpandVolume e o disco no backend e o PV crescem para 8Gi enquanto a claim ainda informa 5Gi. O kubelet e o node plugin CSI chamam NodeExpandVolume para aumentar o sistema de arquivos. Só então o status.capacity da claim mostra 8Gi e o df dentro do Pod mostra o novo tamanho. O campo allocatedResourceStatuses passa de ControllerResizeInProgress para NodeResizePending e NodeResizeInProgress e é limpo no fim.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="20" y="30" font-weight="700">Portão: a StorageClass da claim tem allowVolumeExpansion: true</text>
+    <text x="20" y="50" font-size="13" fill="#6b7280">senão a admissão rejeita o patch e nada abaixo acontece</text>
+
+    <g fill="none" stroke-width="2">
+      <rect x="20" y="72" width="200" height="120" rx="10" stroke="#6b7280"/>
+      <rect x="245" y="72" width="200" height="120" rx="10" stroke="#2f6fde"/>
+      <rect x="470" y="72" width="200" height="120" rx="10" stroke="#2f6fde"/>
+      <rect x="695" y="72" width="200" height="120" rx="10" stroke="#0f8a6a"/>
+    </g>
+    <text x="120" y="98" text-anchor="middle" font-weight="700">1. Pedido</text>
+    <text x="120" y="122" text-anchor="middle" font-size="13" fill="#6b7280">você altera a PVC</text>
+    <text x="120" y="144" text-anchor="middle" font-size="13">requests.storage</text>
+    <text x="120" y="164" text-anchor="middle" font-size="13">5Gi → 8Gi</text>
+
+    <text x="345" y="98" text-anchor="middle" font-weight="700">2. Controlador</text>
+    <text x="345" y="122" text-anchor="middle" font-size="13" fill="#6b7280">external-resizer</text>
+    <text x="345" y="144" text-anchor="middle" font-size="13">ControllerExpandVolume</text>
+    <text x="345" y="164" text-anchor="middle" font-size="13">disco e PV já com 8Gi</text>
+
+    <text x="570" y="98" text-anchor="middle" font-weight="700">3. Nó</text>
+    <text x="570" y="122" text-anchor="middle" font-size="13" fill="#6b7280">kubelet + node plugin</text>
+    <text x="570" y="144" text-anchor="middle" font-size="13">NodeExpandVolume</text>
+    <text x="570" y="164" text-anchor="middle" font-size="13">aumenta o ext4 ou XFS</text>
+
+    <text x="795" y="98" text-anchor="middle" font-weight="700" fill="#0f8a6a">4. Concluído</text>
+    <text x="795" y="122" text-anchor="middle" font-size="13" fill="#6b7280">as duas visões batem</text>
+    <text x="795" y="144" text-anchor="middle" font-size="13">status.capacity 8Gi</text>
+    <text x="795" y="164" text-anchor="middle" font-size="13">df no Pod ≈ 8G</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M221 132 H242" marker-end="url(#arrow)"/>
+      <path d="M446 132 H467" marker-end="url(#arrow)"/>
+      <path d="M671 132 H692" marker-end="url(#arrow)"/>
+    </g>
+
+    <text x="20" y="232" font-weight="700" fill="#6b7280">PVC status.capacity</text>
+    <text x="120" y="258" text-anchor="middle" font-size="13">5Gi</text>
+    <text x="345" y="258" text-anchor="middle" font-size="13">5Gi</text>
+    <text x="570" y="258" text-anchor="middle" font-size="13">5Gi</text>
+    <text x="795" y="258" text-anchor="middle" font-size="13" fill="#0f8a6a">8Gi</text>
+
+    <text x="20" y="298" font-weight="700" fill="#6b7280">PVC status.allocatedResourceStatuses.storage</text>
+    <text x="120" y="324" text-anchor="middle" font-size="13" fill="#6b7280">(ainda nada)</text>
+    <text x="345" y="324" text-anchor="middle" font-size="13">ControllerResizeInProgress</text>
+    <text x="570" y="324" text-anchor="middle" font-size="13" fill="#c2410c">NodeResizePending</text>
+    <text x="570" y="342" text-anchor="middle" font-size="13" fill="#c2410c">depois NodeResizeInProgress</text>
+    <text x="795" y="324" text-anchor="middle" font-size="13" fill="#6b7280">(limpo)</text>
+
+    <path d="M20 366 H900" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 5"/>
+    <text x="20" y="392" font-size="13" fill="#6b7280">Entre as etapas 2 e 3 a PVC mostra a condição FileSystemResizePending: o disco cresceu, o filesystem ainda não.</text>
+  </g>
+</svg>
