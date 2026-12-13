@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" role="img" aria-labelledby="title desc">
+  <title id="title">Onde a saída espera entre uma chamada de print e o leitor</title>
+  <desc id="desc">No espaço de usuário, uma chamada de print põe o texto no buffer do stdio do runtime da linguagem. O buffer é esvaziado a cada linha quando o stdout é um terminal, e só quando enche quando o stdout é um pipe ou arquivo. Uma chamada de sistema write entrega então os bytes ao kernel pelo descritor de arquivo 1. O kernel os guarda num buffer de pipe de 64 KiB por padrão até o leitor, como um runtime de contêineres, consumi-los. Um pipe cheio bloqueia quem escreve.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="24" y="34" font-size="13" fill="#6b7280">Espaço de usuário: o processo da aplicação</text>
+    <rect x="24" y="48" width="200" height="64" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="124" y="74" text-anchor="middle" font-weight="700">print / printf / log</text>
+    <text x="124" y="96" text-anchor="middle" font-size="13" fill="#6b7280">seu código escreve texto</text>
+
+    <path d="M224 80 L270 80" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="274" y="48" width="340" height="150" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="444" y="74" text-anchor="middle" font-weight="700">buffer do stdio no runtime da linguagem</text>
+    <text x="294" y="102" font-size="13">stdout é terminal: flush por linha</text>
+    <text x="294" y="126" font-size="13" fill="#c2410c">stdout é pipe ou arquivo: flush ao encher</text>
+    <text x="294" y="150" font-size="13">stderr no C: nenhum buffer</text>
+    <text x="294" y="178" font-size="13" fill="#6b7280">fflush, -u, PYTHONUNBUFFERED=1</text>
+
+    <path d="M444 198 L444 262" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="456" y="252" font-size="13">write(1, buf, n)</text>
+
+    <line x1="24" y1="226" x2="876" y2="226" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="876" y="218" text-anchor="end" font-size="13" fill="#6b7280">fronteira da chamada de sistema</text>
+    <text x="24" y="250" font-size="13" fill="#6b7280">Kernel</text>
+
+    <rect x="24" y="266" width="220" height="104" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="134" y="290" text-anchor="middle" font-weight="700">Tabela de descritores</text>
+    <text x="134" y="314" text-anchor="middle" font-size="13">0 stdin · 1 stdout · 2 stderr</text>
+    <text x="134" y="336" text-anchor="middle" font-size="13" fill="#6b7280">herdada pelos processos</text>
+    <text x="134" y="358" text-anchor="middle" font-size="13" fill="#6b7280">filhos</text>
+
+    <path d="M244 318 L318 318" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="322" y="266" width="250" height="104" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="447" y="290" text-anchor="middle" font-weight="700">Buffer do pipe</text>
+    <text x="447" y="314" text-anchor="middle" font-size="13">64 KiB por padrão no Linux</text>
+    <text x="447" y="336" text-anchor="middle" font-size="13" fill="#c2410c">pipe cheio: quem escreve bloqueia</text>
+    <text x="447" y="358" text-anchor="middle" font-size="13" fill="#6b7280">sem leitor: SIGPIPE / EPIPE</text>
+
+    <path d="M572 318 L646 318" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="650" y="266" width="226" height="104" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="763" y="290" text-anchor="middle" font-weight="700">Processo leitor</text>
+    <text x="763" y="314" text-anchor="middle" font-size="13">shell, tee ou o</text>
+    <text x="763" y="336" text-anchor="middle" font-size="13">runtime de contêineres</text>
+    <text x="763" y="358" text-anchor="middle" font-size="13" fill="#6b7280">read(fd, …)</text>
+
+    <text x="24" y="404" font-size="13" fill="#6b7280">O texto que ainda está no buffer do stdio se perde se o processo for morto com SIGKILL.</text>
+  </g>
+</svg>

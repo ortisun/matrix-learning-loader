@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 430" role="img" aria-labelledby="title desc">
+  <title id="title">Como um volume de bloco e um sistema de arquivos de rede chegam ao contêiner</title>
+  <desc id="desc">Um volume de bloco é anexado a um nó, formatado e montado uma vez num caminho global, depois recebe bind mount no diretório do Pod e no contêiner. Um sistema de arquivos de rede não tem etapa de attach: o kubelet monta o export pela rede direto no diretório de volumes de cada Pod, e assim vários nós escrevem enquanto o servidor coordena o acesso.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="10" y="40" font-weight="700">Storage de bloco: um só kernel é dono do filesystem, por isso ReadWriteOnce</text>
+
+    <rect x="10" y="60" width="160" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="22" y="84" font-weight="700">Disco no backend</text>
+    <text x="22" y="106" font-size="13" fill="#6b7280">dispositivo de bloco</text>
+    <text x="22" y="124" font-size="13" fill="#6b7280">numa SAN ou na nuvem</text>
+
+    <rect x="195" y="60" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="207" y="84" font-weight="700">1. Attach</text>
+    <text x="207" y="106" font-size="13" fill="#6b7280">disco surge em um</text>
+    <text x="207" y="124" font-size="13" fill="#6b7280">nó como /dev/sdb</text>
+    <text x="207" y="142" font-size="13" fill="#6b7280">(VolumeAttachment)</text>
+
+    <rect x="380" y="60" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="392" y="84" font-weight="700">2. Stage</text>
+    <text x="392" y="106" font-size="13" fill="#6b7280">mkfs se vazio, depois</text>
+    <text x="392" y="124" font-size="13" fill="#6b7280">monta uma vez por nó</text>
+    <text x="392" y="142" font-size="13" fill="#6b7280">num caminho global</text>
+
+    <rect x="565" y="60" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="577" y="84" font-weight="700">3. Publish</text>
+    <text x="577" y="106" font-size="13" fill="#6b7280">bind mount em</text>
+    <text x="577" y="124" font-size="13" fill="#6b7280">/var/lib/kubelet/</text>
+    <text x="577" y="142" font-size="13" fill="#6b7280">pods/UID/volumes</text>
+
+    <rect x="750" y="60" width="160" height="96" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="762" y="84" font-weight="700">Contêiner</text>
+    <text x="762" y="106" font-size="13" fill="#6b7280">o runtime monta o</text>
+    <text x="762" y="124" font-size="13" fill="#6b7280">dir. do Pod em /data</text>
+    <text x="762" y="142" font-size="13" fill="#6b7280">no mount namespace</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M171 108 L192 108" marker-end="url(#arrow)"/>
+      <path d="M356 108 L377 108" marker-end="url(#arrow)"/>
+      <path d="M541 108 L562 108" marker-end="url(#arrow)"/>
+      <path d="M726 108 L747 108" marker-end="url(#arrow)"/>
+    </g>
+
+    <text x="10" y="222" font-weight="700">Filesystem de rede: o servidor arbitra o acesso, por isso ReadWriteMany é possível</text>
+
+    <rect x="10" y="242" width="160" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="22" y="266" font-weight="700">Servidor NFS</text>
+    <text x="22" y="288" font-size="13" fill="#6b7280">exporta um diretório</text>
+    <text x="22" y="306" font-size="13" fill="#6b7280">pela porta TCP 2049</text>
+
+    <rect x="195" y="242" width="160" height="96" rx="10" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="207" y="266" font-weight="700" fill="#6b7280">Sem attach</text>
+    <text x="207" y="288" font-size="13" fill="#6b7280">nada é entregue</text>
+    <text x="207" y="306" font-size="13" fill="#6b7280">a um único nó</text>
+
+    <rect x="380" y="242" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="392" y="266" font-weight="700">Mount</text>
+    <text x="392" y="288" font-size="13" fill="#6b7280">o kubelet monta o</text>
+    <text x="392" y="306" font-size="13" fill="#6b7280">export direto no</text>
+    <text x="392" y="324" font-size="13" fill="#6b7280">dir. de volume do Pod</text>
+
+    <rect x="565" y="242" width="160" height="96" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="577" y="266" font-weight="700">Repete por Pod</text>
+    <text x="577" y="288" font-size="13" fill="#6b7280">em qualquer nó; toda</text>
+    <text x="577" y="306" font-size="13" fill="#6b7280">montagem vê a mesma</text>
+    <text x="577" y="324" font-size="13" fill="#6b7280">árvore do servidor</text>
+
+    <rect x="750" y="242" width="160" height="96" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="762" y="266" font-weight="700">Contêineres</text>
+    <text x="762" y="288" font-size="13" fill="#6b7280">em vários nós leem</text>
+    <text x="762" y="306" font-size="13" fill="#6b7280">e escrevem os</text>
+    <text x="762" y="324" font-size="13" fill="#6b7280">mesmos arquivos</text>
+
+    <g stroke="#6b7280" stroke-width="2" fill="none">
+      <path d="M171 290 L192 290" marker-end="url(#arrow)"/>
+      <path d="M356 290 L377 290" marker-end="url(#arrow)"/>
+      <path d="M541 290 L562 290" marker-end="url(#arrow)"/>
+      <path d="M726 290 L747 290" marker-end="url(#arrow)"/>
+    </g>
+
+    <text x="470" y="380" text-anchor="middle" font-size="13" fill="#c2410c">Dois nós montando o mesmo ext4 ou XFS para escrita o corrompem: cada kernel guarda metadados que o outro não vê.</text>
+    <text x="470" y="404" text-anchor="middle" font-size="13" fill="#6b7280">É no attach que o Kubernetes recusa um segundo nó para um volume de bloco ReadWriteOnce (erro Multi-Attach).</text>
+  </g>
+</svg>

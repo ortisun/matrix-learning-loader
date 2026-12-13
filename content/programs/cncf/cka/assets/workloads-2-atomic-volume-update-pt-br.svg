@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">O kubelet troca um symlink para atualizar um volume de ConfigMap de forma atômica</title>
+  <desc id="desc">Cada chave no diretório montado é um symlink que passa pelo symlink ..data. Para atualizar, o kubelet grava um novo diretório com horário, aponta um symlink temporário para ele e o renomeia sobre ..data num único passo atômico; depois remove o diretório antigo. Uma montagem com subPath prendeu o arquivo antigo no início do contêiner e continua vendo esse arquivo.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrow-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0f8a6a"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <text x="30" y="34" font-weight="700">mountPath /etc/app (o que o contêiner vê)</text>
+
+    <rect x="30" y="52" width="220" height="40" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="140" y="77" text-anchor="middle" font-size="13">app.conf → ..data/app.conf</text>
+    <rect x="30" y="104" width="220" height="40" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="140" y="129" text-anchor="middle" font-size="13">log.level → ..data/log.level</text>
+
+    <path d="M250 98 L338 98" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <rect x="340" y="76" width="160" height="44" rx="6" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="420" y="103" text-anchor="middle" font-weight="700">..data</text>
+
+    <path d="M500 88 L598 60" stroke="#6b7280" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <path d="M500 110 L598 150" stroke="#0f8a6a" stroke-width="2" fill="none" marker-end="url(#arrow-new)"/>
+    <text x="548" y="124" text-anchor="middle" font-size="13" fill="#0f8a6a">depois do rename</text>
+
+    <rect x="600" y="36" width="270" height="52" rx="6" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="735" y="58" text-anchor="middle" font-size="13">..2026_12_04_10_15_00.4183</text>
+    <text x="735" y="77" text-anchor="middle" font-size="13" fill="#6b7280">arquivos antigos, apagados após a troca</text>
+
+    <rect x="600" y="126" width="270" height="52" rx="6" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="735" y="148" text-anchor="middle" font-size="13">..2026_12_04_10_16_30.9921</text>
+    <text x="735" y="167" text-anchor="middle" font-size="13" fill="#0f8a6a">arquivos novos, gravados por inteiro antes</text>
+
+    <text x="30" y="226" font-weight="700">A sequência de atualização</text>
+    <rect x="30" y="242" width="200" height="84" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="130" y="268" text-anchor="middle" font-weight="700">1. gravar</text>
+    <text x="130" y="290" text-anchor="middle" font-size="13">novo diretório</text>
+    <text x="130" y="308" text-anchor="middle" font-size="13">com horário</text>
+    <path d="M230 284 L246 284" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="248" y="242" width="200" height="84" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="348" y="268" text-anchor="middle" font-weight="700">2. ligar</text>
+    <text x="348" y="290" text-anchor="middle" font-size="13">..data_tmp aponta</text>
+    <text x="348" y="308" text-anchor="middle" font-size="13">para o diretório novo</text>
+    <path d="M448 284 L464 284" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="466" y="242" width="200" height="84" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="566" y="268" text-anchor="middle" font-weight="700">3. renomear</text>
+    <text x="566" y="290" text-anchor="middle" font-size="13">..data_tmp sobre ..data:</text>
+    <text x="566" y="308" text-anchor="middle" font-size="13">um passo atômico</text>
+    <path d="M666 284 L682 284" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="684" y="242" width="186" height="84" rx="10" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <text x="777" y="268" text-anchor="middle" font-weight="700">4. limpar</text>
+    <text x="777" y="290" text-anchor="middle" font-size="13">remover o antigo</text>
+    <text x="777" y="308" text-anchor="middle" font-size="13">com horário</text>
+
+    <text x="30" y="360" font-size="13">Quem lê abre o conjunto antigo completo ou o conjunto novo completo, nunca uma mistura.</text>
+
+    <rect x="30" y="382" width="840" height="70" rx="10" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="50" y="408" font-weight="700" fill="#c2410c">subPath: app.conf</text>
+    <text x="50" y="430" font-size="13">O runtime faz bind mount do arquivo para o qual app.conf apontava quando o contêiner iniciou. Depois da troca,</text>
+    <text x="50" y="447" font-size="13">esse caminho ainda mostra o conteúdo antigo: uma montagem com subPath nunca vê atualizações de ConfigMap ou Secret.</text>
+  </g>
+</svg>

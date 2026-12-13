@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">A ordem de um upgrade minor com kubeadm</title>
+  <desc id="desc">Faça backup do etcd e da PKI, atualize o primeiro nó de control plane com kubeadm upgrade apply, os outros nós de control plane com kubeadm upgrade node e depois os workers, um de cada vez. Cada nó é drenado antes de o kubelet ser atualizado e recebe uncordon depois. Os kubelets podem ficar atrás do API server dentro da política de diferença de versão.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+    <rect x="20" y="20" width="190" height="150" rx="10" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="115" y="46" text-anchor="middle" font-weight="700">0. Backup</text>
+    <text x="36" y="76" font-size="13">etcdctl snapshot save</text>
+    <text x="36" y="98" font-size="13">etcdutl snapshot status</text>
+    <text x="36" y="120" font-size="13">copiar /etc/kubernetes/pki</text>
+    <text x="36" y="150" font-size="13" fill="#6b7280">guardar fora do nó</text>
+
+    <rect x="240" y="20" width="200" height="150" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="340" y="46" text-anchor="middle" font-weight="700">1. Primeiro control plane</text>
+    <text x="256" y="76" font-size="13">repo v1.36 → v1.37</text>
+    <text x="256" y="98" font-size="13">instalar kubeadm 1.37.x</text>
+    <text x="256" y="120" font-size="13">kubeadm upgrade plan</text>
+    <text x="256" y="142" font-size="13" font-weight="700">kubeadm upgrade apply</text>
+    <text x="256" y="162" font-size="13" fill="#6b7280">etcd + Pods do control plane</text>
+
+    <rect x="470" y="20" width="200" height="150" rx="10" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="570" y="46" text-anchor="middle" font-weight="700">2. Outros control planes</text>
+    <text x="486" y="76" font-size="13">um de cada vez</text>
+    <text x="486" y="98" font-size="13">instalar kubeadm 1.37.x</text>
+    <text x="486" y="120" font-size="13" font-weight="700">kubeadm upgrade node</text>
+    <text x="486" y="142" font-size="13" fill="#6b7280">add-ons sobem depois</text>
+    <text x="486" y="162" font-size="13" fill="#6b7280">do último</text>
+
+    <rect x="700" y="20" width="180" height="150" rx="10" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="790" y="46" text-anchor="middle" font-weight="700">3. Workers</text>
+    <text x="716" y="76" font-size="13">um ou poucos por vez</text>
+    <text x="716" y="98" font-size="13">kubeadm + kubectl</text>
+    <text x="716" y="120" font-size="13" font-weight="700">kubeadm upgrade node</text>
+    <text x="716" y="142" font-size="13" fill="#6b7280">reescreve só a config</text>
+    <text x="716" y="162" font-size="13" fill="#6b7280">do kubelet</text>
+
+    <path d="M210 95 L236 95" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M440 95 L466 95" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M670 95 L696 95" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <text x="450" y="212" text-anchor="middle" font-weight="700">Depois, em cada nó, um por vez</text>
+    <rect x="40" y="230" width="150" height="56" rx="8" fill="none" stroke="#c2410c" stroke-width="2"/>
+    <text x="115" y="254" text-anchor="middle" font-weight="700">kubectl drain</text>
+    <text x="115" y="274" text-anchor="middle" font-size="13" fill="#6b7280">--ignore-daemonsets</text>
+    <rect x="215" y="230" width="190" height="56" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="310" y="254" text-anchor="middle" font-weight="700">kubelet + kubectl</text>
+    <text x="310" y="274" text-anchor="middle" font-size="13" fill="#6b7280">unhold, instalar 1.37.x, hold</text>
+    <rect x="430" y="230" width="210" height="56" rx="8" fill="none" stroke="#2f6fde" stroke-width="2"/>
+    <text x="535" y="254" text-anchor="middle" font-weight="700">systemctl daemon-reload</text>
+    <text x="535" y="274" text-anchor="middle" font-size="13" fill="#6b7280">systemctl restart kubelet</text>
+    <rect x="665" y="230" width="195" height="56" rx="8" fill="none" stroke="#0f8a6a" stroke-width="2"/>
+    <text x="762" y="254" text-anchor="middle" font-weight="700">kubectl uncordon</text>
+    <text x="762" y="274" text-anchor="middle" font-size="13" fill="#6b7280">conferir Ready e VERSION</text>
+    <path d="M190 258 L211 258" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M405 258 L426 258" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M640 258 L661 258" stroke="#6b7280" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <text x="450" y="330" text-anchor="middle" font-weight="700">Versões durante o upgrade (permitidas pela política de skew)</text>
+    <text x="40" y="364" font-size="13">kube-apiserver</text>
+    <rect x="200" y="350" width="660" height="20" rx="4" fill="#2f6fde" fill-opacity="0.25" stroke="#2f6fde"/>
+    <text x="530" y="365" text-anchor="middle" font-size="13">1.36 → 1.37 primeiro (instâncias HA com até um minor de diferença)</text>
+    <text x="40" y="396" font-size="13">CM, scheduler</text>
+    <rect x="200" y="382" width="660" height="20" rx="4" fill="#2f6fde" fill-opacity="0.15" stroke="#2f6fde"/>
+    <text x="530" y="397" text-anchor="middle" font-size="13">seguem o API server do mesmo nó, nunca à frente dele</text>
+    <text x="40" y="428" font-size="13">kubelets</text>
+    <rect x="200" y="414" width="660" height="20" rx="4" fill="#0f8a6a" fill-opacity="0.2" stroke="#0f8a6a"/>
+    <text x="530" y="429" text-anchor="middle" font-size="13">ficam na 1.36 até o nó ser drenado; até três minors atrás</text>
+    <text x="40" y="458" font-size="13" fill="#6b7280">Nunca pule um minor: 1.35 → 1.37 significa 1.35 → 1.36 → 1.37.</text>
+  </g>
+</svg>
