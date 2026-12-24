@@ -54,6 +54,7 @@ mod study_plan;
 mod study_time;
 mod terminal;
 mod today;
+mod topics;
 mod tracks;
 mod visual_cards;
 mod visual_png;
@@ -220,6 +221,7 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::MistakeDetail(_)
         | Page::MistakeCard(_)
         | Page::LearnerDashboard(_)
+        | Page::Topic(_)
         | Page::Tracks(_)
         | Page::QuestionPractice(_)
         | Page::QuestionNotebook(_)
@@ -416,6 +418,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(question_assets::router())
         .merge(generated_diagrams::router())
         .merge(tracks::router())
+        .merge(topics::router())
         .merge(session::router())
         .merge(knowledge_map::router())
         .merge(explanation::router())

@@ -91,6 +91,8 @@ mod study_timer;
 mod terminal;
 #[cfg(feature = "ssr")]
 pub mod today_page;
+#[cfg(feature = "ssr")]
+pub mod topic_page;
 pub mod tracks_page;
 #[cfg(any(test, all(feature = "hydrate", target_arch = "wasm32")))]
 mod visual_preview;
@@ -283,6 +285,9 @@ pub enum Page {
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Tracks(Box<tracks_page::TracksPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Topic(Box<topic_page::TopicPage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     QuestionPractice(Box<question_bank::QuestionBankPage>),
@@ -554,6 +559,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::Tracks(_) => "/tracks".to_owned(),
         #[cfg(feature = "ssr")]
+        Page::Topic(page) => format!("/topics/{}", page.track.id),
+        #[cfg(feature = "ssr")]
         Page::QuestionPractice(page) => page.program.as_ref().map_or_else(
             || "/questions".to_owned(),
             |program| {
@@ -725,6 +732,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         }.into_any(),
         #[cfg(feature = "ssr")]
         Page::Tracks(page) => tracks_page::tracks_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::Topic(page) => topic_page::screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::QuestionPractice(page) => question_bank::question_bank_screen(locale, *page),
         #[cfg(feature = "ssr")]

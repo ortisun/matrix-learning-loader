@@ -125,6 +125,9 @@ GRANT EXECUTE ON FUNCTION simulation.author_scenarios(text,uuid),
 GRANT SELECT ON simulation.my_attempt,simulation.lesson_lab,simulation.my_practical_evidence TO web_test;
 GRANT EXECUTE ON FUNCTION simulation.request_lab(uuid,uuid,uuid),simulation.submit_lab(uuid) TO web_test;
 GRANT USAGE ON SCHEMA memory TO web_test;
+GRANT SELECT, INSERT ON workspace.personal_topic, workspace.topic_source TO web_test;
+GRANT UPDATE (archived_at) ON workspace.personal_topic TO web_test;
+GRANT INSERT (topic_id,note_id,note_revision,passage_start) ON memory.card TO web_test;
 GRANT SELECT ON memory.card TO web_test;
 GRANT SELECT (entry_id,program_id) ON workspace.mistake_entry TO web_test;
 GRANT INSERT (id,edition_id,question,answer,target,kind) ON memory.card TO web_test;
@@ -669,6 +672,8 @@ db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-calendar.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-plan-refresh.sql
+db -v owner_token="$token" -v peer_token="$review_token" \
+    -v other_tenant_token="$strict_second_tenant_token" < tests/sql/personal-tracks.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/upcoming-study-plan.sql
 db -v owner_token="$token" -v other_token="$other_token" \
@@ -1418,6 +1423,8 @@ SQL
     ASSESSMENT_TEST_DB="$name" TEST_BASE_URL="$base" TEST_SESSION="$token" TEST_SECOND_SESSION="$other_token" \
         TEST_AWS_PROGRAM="${public_ids[0]}" node tests/browser/reference-programs.mjs
 fi
+# Run after the fixtures which assert exact counts of notebook revisions and reviews.
+TEST_BASE_URL="$base" TEST_SESSION="$token" TEST_SECOND_SESSION="$other_token" node tests/browser/personal-tracks.mjs
 if [[ ${VERIFY_TROUBLESHOOTING:-0} == 1 ]]; then
     troubleshooting=content/programs/cncf/cks/labs/staging-integrity-troubleshooting.json
     troubleshooting_edition=$(db <<'SQL'

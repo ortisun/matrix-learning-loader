@@ -23,6 +23,9 @@ pub struct Deck {
 }
 
 pub fn deck_label(locale: Locale, deck: &Deck) -> String {
+    if deck.key.starts_with("topic:") {
+        return deck.program.clone().unwrap_or_default();
+    }
     if deck.key == "mistakes" {
         return locale.text("Error notebook", "Caderno de erros").to_owned();
     }

@@ -73,7 +73,7 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::LearnerDashboard(_) => "stats",
         #[cfg(feature = "ssr")]
-        Page::Tracks(_) => "tracks",
+        Page::Tracks(_) | Page::Topic(_) => "tracks",
         #[cfg(feature = "ssr")]
         Page::QuestionPractice(_) | Page::QuestionNotebook(_) => "questions",
         #[cfg(feature = "ssr")]

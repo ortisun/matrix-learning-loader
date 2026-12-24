@@ -92,12 +92,15 @@ async fn open(
     for track in &mut tracks {
         track.archive_csrf = archive_csrf(token, &track.track);
     }
+    let request = Uuid::new_v4().to_string();
     Ok(render(
         lang,
         Page::Tracks(Box::new(TracksPage {
             tracks,
             programs,
-            request: Uuid::new_v4().to_string(),
+            personal: super::topics::listing(&pool, token).await?,
+            topic_csrf: notebook::form_key(token, &format!("topic/{request}")),
+            request,
             csrf: create_csrf(token),
             kind: learning_web::tracks_page::form_kind(query.kind.as_deref()).to_owned(),
         })),
