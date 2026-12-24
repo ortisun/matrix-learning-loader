@@ -51,6 +51,13 @@ pub struct UpcomingExam {
     pub href: String,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimedMock {
+    pub title: String,
+    pub minutes: u16,
+    pub href: String,
+}
+
 #[derive(Clone, Default)]
 pub struct TodayPage {
     /// Days since 1970-01-01, for the date line.
@@ -65,6 +72,7 @@ pub struct TodayPage {
     pub skipped: Vec<String>,
     /// The guided session of these blocks.
     pub start: Option<String>,
+    pub timed_mock: Option<TimedMock>,
     pub fading: Vec<Fading>,
     pub tracks: Vec<TrackProgress>,
     pub exams: Vec<UpcomingExam>,
@@ -124,7 +132,31 @@ fn duration(minutes: u16) -> String {
 
 fn session(locale: Locale, page: &TodayPage) -> AnyView {
     let total: u16 = page.blocks.iter().map(|block| block.minutes).sum();
+    let alternative = page.timed_mock.clone().map(|exam| {
+        let guidance = if page.blocks.iter().any(|block| block.kind == "review") {
+            locale.text("After reviewing your cards, you can use the rest of your session for a timed mock exam.",
+                "Depois de revisar os cartões, você pode usar o restante da sessão para um simulado cronometrado.")
+        } else {
+            locale.text("You can use this time for a timed mock exam.",
+                "Você pode usar este tempo para um simulado cronometrado.")
+        };
+        view! {
+            <div class="today-why">
+                <p>{guidance}</p>
+                <a class="button" href=exam.href>{format!("{} · {} · {}", locale.text("Timed mock exam", "Simulado cronometrado"),
+                    duration(exam.minutes),exam.title)}</a>
+            </div>
+        }
+    });
     if page.blocks.is_empty() {
+        if alternative.is_some() {
+            return view! {
+                <section class="today-session card" id="today-session" aria-labelledby="today-session-title">
+                    <h2 id="today-session-title">{locale.text("Timed practice","Prática com tempo marcado")}</h2>
+                    {alternative}
+                </section>
+            }.into_any();
+        }
         return view! {
             <section class="today-session card" id="today-session" aria-labelledby="today-session-title">
                 <h2 id="today-session-title">{locale.text("Nothing to study yet", "Ainda não há o que estudar")}</h2>
@@ -181,6 +213,7 @@ fn session(locale: Locale, page: &TodayPage) -> AnyView {
                 {locale.text("Start session", "Começar sessão")}</a>
             <div class="today-bar" aria-hidden="true">{bar}</div>
             <ol class="today-blocks">{rows}</ol>
+            {alternative}
             <p class="today-why"><strong>{locale.text("Why this order:", "Por que esta ordem:")}</strong>" "
                 {locale.text(
                     "retrieving from memory first, new content in the middle and practice last, while the lesson is still fresh.",
@@ -421,6 +454,7 @@ mod tests {
             ],
             skipped: vec![],
             start: Some("/pt-BR/session?plan=r~review~10~5".into()),
+            timed_mock: None,
             fading: vec![Fading {
                 title: "CoreDNS".into(),
                 href: "/pt-BR/lessons/e2".into(),
@@ -443,6 +477,31 @@ mod tests {
             }],
             can_manage: false,
             can_review: true,
+        }
+    }
+
+    #[test]
+    fn timed_mock_links_to_the_catalog_and_preserves_the_guided_session() {
+        for (locale, label) in [
+            (Locale::English, "Timed mock exam"),
+            (Locale::Portuguese, "Simulado cronometrado"),
+        ] {
+            let mut today = page();
+            assert!(
+                !today_screen(locale, today.clone())
+                    .to_html()
+                    .contains(label)
+            );
+            today.timed_mock = Some(TimedMock {
+                title: "NetworkPolicy".into(),
+                minutes: 15,
+                href: format!("/{}/exams?program=cks#available-exams", locale.code()),
+            });
+            let html = today_screen(locale, today).to_html();
+            assert!(html.contains(label));
+            assert!(html.contains("15 min · NetworkPolicy"));
+            assert!(html.contains("/exams?program=cks#available-exams"));
+            assert!(html.contains("/session?plan=r~review~10~5"));
         }
     }
 

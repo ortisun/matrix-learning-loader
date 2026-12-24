@@ -318,7 +318,8 @@ GRANT EXECUTE ON FUNCTION assessment.author_questions(text,uuid),assessment.auth
     assessment.approve_browser_question(text,uuid,uuid,text,text) TO web_test;
 GRANT USAGE ON SCHEMA examination TO web_test;
 GRANT EXECUTE ON FUNCTION examination.start_attempt(text,uuid,uuid),
-    examination.start_practical_attempt(text,uuid,uuid),examination.my_exam_history(text,text) TO web_test;
+    examination.start_practical_attempt(text,uuid,uuid),examination.my_exam_history(text,text),
+    study_planner.session_priorities(text,text,uuid[],text[]) TO web_test;
 GRANT EXECUTE ON FUNCTION examination.list_blueprints_with_profile(text,text),examination.start_attempt(text,uuid),
     examination.read_attempt_with_profile(text,uuid),examination.read_attempt_with_completion(text,uuid),
     examination.save_answer(text,uuid,integer,integer,text,boolean),
@@ -425,7 +426,8 @@ import_practice() {
     DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --practice "$1"
 }
 practice_drafts=(content/programs/cncf/cks/questions/*.json)
-for practice in "${practice_drafts[@]}"; do import_practice "$practice"; done
+DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --practice-dir content/programs/cncf/cks/questions
 [[ $(db -c "SELECT count(*) FROM assessment.item_version WHERE program_id='cks'") == "${#practice_drafts[@]}" ]]
 [[ $(db -c "SELECT count(*) FROM assessment.approved_prompt WHERE program_id='cks'") == 0 ]]
 [[ $(db <<'SQL'
@@ -674,6 +676,8 @@ db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-calendar.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-plan-refresh.sql
+db -v owner_token="$token" -v other_token="$other_token" \
+    -v other_tenant_token="$strict_second_tenant_token" < tests/sql/adaptive-plan.sql
 db -v owner_token="$token" -v peer_token="$review_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/personal-tracks.sql
 db -v owner_token="$token" -v other_token="$other_token" \

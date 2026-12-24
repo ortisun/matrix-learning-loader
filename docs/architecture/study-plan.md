@@ -16,6 +16,14 @@ A current below-maximum assessment can suggest a published lesson for the same o
 
 Opening today's plan evaluates the recommendation against the latest committed practice and laboratory results in the selected curriculum. Generation and refresh share the same ranking rule and use the locale selected at generation. The page indicates when the current recommendation differs from the saved one. If no lesson remains published in the curriculum, the original activity stays visible without an actionable lesson link. Refresh derives the activity from PostgreSQL on read. The original recommendation, plan revision, time allocation, assigned cards and existing review progress remain durable. Graders commit independently of the planner.
 
+## Today sessions
+
+The signed-in home page ranks the learner's active and studied catalog tracks with the same evidence and prerequisite rules as the daily plan. Choosing a focus limits the candidates to that program. Today explains a current shortfall beside the lesson, links to practice on its objective and prefers the original failed scenario when it remains approved for that lesson. A focused 45-minute session can include a lab. A tired learner skips labs. Reviews still use the due queue and the guided session keeps its original order and swaps.
+
+A timed mock can replace the study and practice portion of the session. Today shows the shortest eligible timed practice in the selected curriculum and language when the full timer fits after reviews. At equal durations, a new exam comes first. The history query determines which completed exams allow another attempt. Strict exams stay outside this recommendation. Following the link opens the filtered exam catalog. The learner starts the exam there, under its own access policy. The timed alternative is omitted for tired sessions. Neither projection changes a saved day's assignments or records completion.
+
+Apply migration 0132 after the retake migration. Grant the web role EXECUTE on `study_planner.session_priorities(text,text,uuid[],text[])`.
+
 ## Activity completion
 
 Today's plan offers **Mark as studied** for the activity it currently shows. The native form posts the plan and the exact lesson edition with a session-bound CSRF value. PostgreSQL accepts it only for today's actionable plan, under the current preference and calendar revisions and the learner's local date. The edition must still be the effective recommendation, so a tab opened before a refresh receives a conflict and the current plan. An identical retry is idempotent, and a plan accepts one completion. The strict-examination policy blocks the request.

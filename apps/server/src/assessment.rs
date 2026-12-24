@@ -315,6 +315,8 @@ pub(super) async fn record_choice(
     Ok(())
 }
 
+pub(super) const LESSON_QUESTION_LIMIT: i32 = 20;
+
 /// Approved questions for a lesson's objective and language, each with the
 /// learner's latest result on that revision and a fresh form request.
 pub(super) async fn lesson_questions(
@@ -334,9 +336,10 @@ pub(super) async fn lesson_questions(
            FROM assessment.approved_prompt p JOIN content.approved_edition e
                 USING(program_id,curriculum_version,objective_id,locale)
           WHERE e.edition_id=$1::uuid
-          ORDER BY p.item_id LIMIT 20",
+          ORDER BY p.item_id LIMIT $2",
     )
     .bind(edition)
+    .bind(LESSON_QUESTION_LIMIT)
     .fetch_all(&mut **tx)
     .await
     .map_err(db)?;

@@ -10,10 +10,10 @@ use learning_domain::session_plan::{
 };
 use learning_web::{
     Locale,
-    today_page::{self, Block, Choice, Fading, TodayPage, TrackProgress, UpcomingExam},
+    today_page::{self, Block, Choice, Fading, TimedMock, TodayPage, TrackProgress, UpcomingExam},
 };
 use serde::Deserialize;
-use sqlx::PgPool;
+use sqlx::{PgPool, Row};
 use std::collections::HashMap;
 
 /// The choices in the address: `minutes`, `energy`, `focus` and the swapped
@@ -31,6 +31,18 @@ struct Shown {
     title: String,
     reason: String,
     href: String,
+}
+
+/// One curriculum's first daily activity and shortest available theory exam.
+struct SessionPriority {
+    program: String,
+    edition: Option<String>,
+    title: Option<String>,
+    reason: Option<String>,
+    retry: Option<String>,
+    program_key: String,
+    exam_title: Option<String>,
+    exam_seconds: Option<i32>,
 }
 
 /// The longest stretch of a laboratory the plan books.
@@ -107,10 +119,88 @@ pub(super) async fn load(
     });
     let mut tx = notebook::scoped(pool, token).await.ok()?;
 
-    // Lessons the plan may offer: the one in progress, then each track's
-    // next lesson, the focus track first and then by exam date.
+    // Include programs from recorded study time and the daily plan as well as explicit tracks.
+    let mut ordered: Vec<_> = tracks.iter().collect();
+    ordered.sort_by_key(|track| (!track.focus, track.days_left.unwrap_or(i64::MAX)));
+    let mut scopes = Vec::new();
+    for (program, version) in ordered
+        .iter()
+        .map(|t| (&t.program, &t.version))
+        .chain(home.tracks.iter().map(|t| (&t.program, &t.version)))
+    {
+        if focus.as_ref().is_none_or(|key| key == program) && !scopes.contains(&(program, version))
+        {
+            scopes.push((program, version));
+        }
+    }
+    let (programs, versions): (Vec<_>, Vec<_>) = scopes.into_iter().unzip();
+    let priorities = sqlx::query(
+        "SELECT program_uuid::text,edition_id::text,title,reason,retry_scenario::text,
+                program_key,exam_title,exam_seconds
+           FROM study_planner.session_priorities($1,$2,$3::text[]::uuid[],$4)
+          ORDER BY array_position($3::text[],program_uuid::text)",
+    )
+    .bind(token)
+    .bind(code)
+    .bind(&programs)
+    .bind(&versions)
+    .try_map(|row| {
+        Ok(SessionPriority {
+            program: row.try_get("program_uuid")?,
+            edition: row.try_get("edition_id")?,
+            title: row.try_get("title")?,
+            reason: row.try_get("reason")?,
+            retry: row.try_get("retry_scenario")?,
+            program_key: row.try_get("program_key")?,
+            exam_title: row.try_get("exam_title")?,
+            exam_seconds: row.try_get("exam_seconds")?,
+        })
+    })
+    .fetch_all(&mut *tx)
+    .await
+    .ok()?;
+    let mut reasons = HashMap::new();
+    let mut retries = HashMap::new();
     let mut lessons: Vec<(String, String, Option<String>, bool)> = Vec::new();
-    if let Some(resume) = &home.resume {
+    for SessionPriority {
+        program,
+        edition,
+        title,
+        reason,
+        retry,
+        ..
+    } in &priorities
+    {
+        let (Some(edition), Some(title), Some(reason)) = (edition, title, reason) else {
+            continue;
+        };
+        if reasons.contains_key(edition) {
+            continue;
+        }
+        let explanation = match reason.as_str() {
+            "practice" => text(
+                "You missed a question on this topic. Review the lesson and try again.",
+                "Você errou uma questão deste tema. Revise a aula e tente de novo.",
+            ),
+            "lab" => text(
+                "Your last lab on this task earned partial or no credit. Review the steps before retrying.",
+                "Você perdeu pontos nesta tarefa de laboratório. Revise os passos antes de tentar de novo.",
+            ),
+            "prerequisite" => text(
+                "Study this prerequisite before moving on to the next topic.",
+                "Estude este pré-requisito antes de avançar para o próximo tema.",
+            ),
+            _ => continue,
+        };
+        if let Some(scenario) = retry {
+            retries.insert(edition.clone(), scenario.clone());
+        }
+        reasons.insert(edition.clone(), explanation);
+        lessons.push((edition.clone(), title.clone(), Some(program.clone()), false));
+    }
+    if let Some(resume) = &home.resume
+        && !reasons.contains_key(&resume.edition)
+    {
         let track = home
             .tracks
             .iter()
@@ -121,12 +211,13 @@ pub(super) async fn load(
                     .is_some_and(|last| last.edition == resume.edition)
             })
             .map(|track| track.program.clone());
-        lessons.push((resume.edition.clone(), resume.title.clone(), track, true));
+        if focus.is_none() || track == focus {
+            lessons.push((resume.edition.clone(), resume.title.clone(), track, true));
+        }
     }
-    let mut ordered: Vec<_> = tracks.iter().collect();
-    ordered.sort_by_key(|track| (!track.focus, track.days_left.unwrap_or(i64::MAX)));
     for track in &ordered {
-        if let Some(next) = &track.next
+        if focus.as_ref().is_none_or(|key| key == &track.program)
+            && let Some(next) = &track.next
             && !lessons.iter().any(|(edition, ..)| edition == &next.edition)
         {
             lessons.push((
@@ -161,22 +252,25 @@ pub(super) async fn load(
                 edition,
                 (
                     usize::try_from(words).unwrap_or(0),
-                    u32::try_from(questions).unwrap_or(0),
+                    u32::try_from(
+                        questions.min(i64::from(super::assessment::LESSON_QUESTION_LIMIT)),
+                    )
+                    .unwrap_or(0),
                 ),
             )
         })
         .collect();
-    let lab: Option<(String, String, Option<i32>)> = match lessons.first() {
-        Some((edition, ..)) => sqlx::query_as(
-            "SELECT id::text,title,ttl_seconds FROM simulation.lesson_lab
-              WHERE edition_id=$1::uuid ORDER BY title,id LIMIT 1",
-        )
-        .bind(edition)
-        .fetch_optional(&mut *tx)
-        .await
-        .ok()?,
-        None => None,
-    };
+    let retry_ids: Vec<_> = retries.values().collect();
+    let labs: Vec<(String, String, String, i32)> = sqlx::query_as(
+        "SELECT DISTINCT ON (edition_id) edition_id::text,id::text,title,ttl_seconds
+           FROM simulation.lesson_lab WHERE edition_id::text=ANY($1)
+          ORDER BY edition_id,(id::text=ANY($2)) DESC,title,id",
+    )
+    .bind(&editions)
+    .bind(&retry_ids)
+    .fetch_all(&mut *tx)
+    .await
+    .ok()?;
     // Lessons whose cards are overdue (forgetting) or due within two days
     // (cooling), by their latest review.
     let fading: Vec<(String, String, bool)> = sqlx::query_as(
@@ -186,9 +280,11 @@ pub(super) async fn load(
          SELECT c.edition_id::text,e.title,min(l.due_at)<now()
            FROM memory.card c JOIN latest l ON l.card_id=c.id
            JOIN content.approved_edition e ON e.edition_id=c.edition_id
-          WHERE l.due_at<now()+interval '2 days'
+           JOIN catalog.public_program p ON p.program_id=e.program_id
+          WHERE ($1::text IS NULL OR p.public_id::text=$1) AND l.due_at<now()+interval '2 days'
           GROUP BY c.edition_id,e.title ORDER BY min(l.due_at) LIMIT 3",
     )
+    .bind(focus.as_deref())
     .fetch_all(&mut *tx)
     .await
     .unwrap_or_default();
@@ -273,7 +369,9 @@ pub(super) async fn load(
             },
             track: track.clone(),
         });
-        let mut reason = if *in_progress {
+        let mut reason = if let Some(reason) = reasons.get(edition) {
+            reason.clone()
+        } else if *in_progress {
             format!(
                 "{} {left} min.",
                 text(
@@ -321,19 +419,34 @@ pub(super) async fn load(
                 },
                 track: track.clone(),
             });
-            shown.insert(id, ("practice".into(), Shown {
-                title: title_of(edition, &lessons),
-                reason: text("Questions on the topic you are studying, with the key after each one.",
-                    "Questões do tema que você está estudando, com gabarito depois de cada uma."),
-                href: format!("/{code}/lessons/{edition}#lesson-questions"),
-            }));
+            let reason = reasons.get(edition).cloned().unwrap_or_else(|| {
+                text(
+                    "Questions on the topic you are studying, with the key after each one.",
+                    "Questões do tema que você está estudando, com gabarito depois de cada uma.",
+                )
+            });
+            shown.insert(
+                id,
+                (
+                    "practice".into(),
+                    Shown {
+                        title: title_of(edition, &lessons),
+                        reason,
+                        href: format!("/{code}/lessons/{edition}#lesson-questions"),
+                    },
+                ),
+            );
         }
     }
-    if let (Some((scenario, title, ttl)), Some((edition, _, track, _))) = (&lab, lessons.first()) {
-        let length = ttl
-            .map(|seconds| u16::try_from(seconds / 60).unwrap_or(LAB_MINUTES))
+    // The retry scenario must still be approved for this objective.
+    lessons.sort_by_key(|(edition, ..)| !retries.contains_key(edition));
+    for (edition, _, track, _) in &lessons {
+        let Some((_, scenario, title, ttl)) = labs.iter().find(|lab| &lab.0 == edition) else {
+            continue;
+        };
+        let length = u16::try_from(ttl.div_euclid(60) + i32::from(ttl.rem_euclid(60) != 0))
             .unwrap_or(LAB_MINUTES)
-            .min(LAB_MINUTES);
+            .clamp(1, LAB_MINUTES);
         let id = format!("lab:{scenario}@{edition}");
         candidates.push(Candidate {
             id: id.clone(),
@@ -350,17 +463,24 @@ pub(super) async fn load(
                 "lab".into(),
                 Shown {
                     title: format!("Lab: {title}"),
-                    reason: text(
-                        "The laboratory of the lesson's topic, graded automatically.",
-                        "O laboratório do tema da aula, com correção automática.",
-                    ),
-                    href: format!("/{code}/lessons/{edition}#lesson-next"),
+                    reason: if retries.get(edition) == Some(scenario) {
+                        text(
+                            "Retry the lab where you lost points and check the new score.",
+                            "Refaça o laboratório em que perdeu pontos e confira a nova nota.",
+                        )
+                    } else {
+                        text(
+                            "The laboratory of the lesson's topic, graded automatically.",
+                            "O laboratório do tema da aula, com correção automática.",
+                        )
+                    },
+                    href: format!("/{code}/lessons/{edition}/labs#lab-{scenario}"),
                 },
             ),
         );
     }
     let mistakes = u32::try_from(home.mistakes.len()).unwrap_or(0);
-    if mistakes > 0 {
+    if mistakes > 0 && focus.is_none() {
         candidates.push(Candidate {
             id: "mistakes".into(),
             kind: Kind::Practice,
@@ -387,6 +507,16 @@ pub(super) async fn load(
     }
 
     let planned = session_plan::plan(minutes, energy, focus.as_deref(), &candidates, &skipped);
+    let timed_mock = priorities.iter().find_map(|suggestion| {
+        let seconds = u32::try_from(suggestion.exam_seconds?).ok()?;
+        let key = &suggestion.program_key;
+        let duration = session_plan::timed_alternative(minutes, energy, &planned, seconds)?;
+        Some(TimedMock {
+            title: suggestion.exam_title.clone()?,
+            minutes: duration,
+            href: format!("/{code}/exams?program={key}#available-exams"),
+        })
+    });
     // The guided session runs this plan, frozen in its address.
     let start = (!planned.is_empty()).then(|| {
         let mut url = url::form_urlencoded::Serializer::new(String::new());
@@ -509,6 +639,7 @@ pub(super) async fn load(
         blocks,
         skipped,
         start,
+        timed_mock,
         fading: fading
             .into_iter()
             .map(|(edition, title, forgetting)| Fading {
