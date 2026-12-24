@@ -126,6 +126,7 @@ GRANT SELECT ON simulation.my_attempt,simulation.lesson_lab,simulation.my_practi
 GRANT EXECUTE ON FUNCTION simulation.request_lab(uuid,uuid,uuid),simulation.submit_lab(uuid) TO web_test;
 GRANT USAGE ON SCHEMA memory TO web_test;
 GRANT SELECT ON memory.card TO web_test;
+GRANT SELECT (entry_id,program_id) ON workspace.mistake_entry TO web_test;
 GRANT INSERT (id,edition_id,question,answer,target,kind) ON memory.card TO web_test;
 GRANT SELECT,INSERT,UPDATE ON memory.review_preference TO web_test;
 GRANT SELECT,INSERT ON memory.review TO web_test;

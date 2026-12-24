@@ -4,6 +4,12 @@ A learner opens a published lesson edition or an owned error notebook entry, wri
 
 A completed cited Library draft can also seed an editable card. The learner checks the excerpt, confirms the text and retention, and reviews the saved card through the same FSRS queue. [Flashcards from cited drafts](generated-flashcards.md)
 
+## Guided sessions
+
+Today fixes the due card identifiers and expected review sequences at the start of a guided session. A program focus restricts the queue to that program, including cards made from its mistakes. The session address carries the assignments and a random run ID. Each step rechecks ownership, the due date and sequence. A skipped card remains due. A card rated in another tab cannot silently be replaced by a different one.
+
+The summary counts the caller's committed review events marked with this run ID. Ratings from the regular queue or daily plan have no run ID. Migration 0128 adds the nullable column and a partial index. The web role also needs `SELECT (entry_id, program_id) ON workspace.mistake_entry` under the existing owner policy. See [verification grants](../../infrastructure/web/verify.sh).
+
 ## Scheduling contract
 
 The backend uses the Rust fsrs crate pinned to 7.0.0 (BSD-3-Clause) with its FSRS-7 default parameter vector. Each review records the actual parameters, library version, time, elapsed whole days, desired retention, rating, estimated recall before the review, and resulting difficulty and both stability traces. The next interval rounds the selected model interval to the nearest day with a minimum of one day. Due time advances in multiples of 24 hours. Elapsed time uses complete 24-hour periods since the preceding review, including across daylight-saving transitions. The first review has no prior recall estimate. [Upstream scheduling examples](https://github.com/open-spaced-repetition/fsrs-rs)

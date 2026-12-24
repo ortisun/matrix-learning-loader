@@ -220,8 +220,8 @@ fn step_view(locale: Locale, step: Step) -> (String, AnyView) {
         Step::NoCard => (
             locale.text("Flashcard", "Flashcard").to_owned(),
             view! { <p class="session-note">{locale.text(
-                "No card is due any more. The review block ends here.",
-                "Nenhum cartão vence mais agora. O bloco de revisão termina aqui.")}</p> }
+                "This card is no longer due. Continue to the next step.",
+                "Este cartão já saiu da fila. Continue para o próximo passo.")}</p> }
             .into_any(),
         ),
         Step::Concept { title, lead, objectives, minutes, href } => (

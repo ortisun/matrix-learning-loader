@@ -10,10 +10,20 @@ export async function verifyStudySession(context, base, locale) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   try {
+    // Advancing without rating must never award a review, even with no cards due.
+    await page.goto(`${base}/${locale}/session?plan=r~review~6~3&minutes=10`);
+    for (let i = 0; i < 3; i++) {
+      await Promise.all([page.waitForNavigation(), page.locator('[data-key="next"]').click()]);
+    }
+    const cards = page.locator(".session-results li").filter({
+      hasText: english ? "cards reviewed" : "cartões revisados",
+    });
+    assert.equal(await cards.locator("b").textContent(), "0", "skipped cards are not reviews");
     await page.goto(`${base}/${locale}?minutes=25`);
     await page.locator(".today-start").click();
     await page.waitForURL(/\/session\?/);
     assert.equal(await page.locator("nav.app-nav").count(), 0, "the session hides the navigation");
+    let rated = 0;
     let steps = 0;
     for (; steps < 60; steps += 1) {
       await page.locator(".session").waitFor();
@@ -24,6 +34,7 @@ export async function verifyStudySession(context, base, locale) {
         await page.keyboard.press(" ");
         await page.locator("details.session-reveal[open]").waitFor();
         await Promise.all([page.waitForNavigation(), page.locator('.session-grades button[data-key="3"]').click()]);
+        rated += 1;
         continue;
       }
       const question = page.locator("form.session-question");
@@ -37,6 +48,7 @@ export async function verifyStudySession(context, base, locale) {
     }
     assert(steps > 0 && steps < 60, "the session ends on its summary");
     const results = await page.locator(".session-results").textContent();
+    assert.equal(await cards.locator("b").textContent(), String(rated), "only confirmed reviews count");
     assert.match(results, english ? /correct answers/ : /respostas certas/);
     await page.getByRole("link", {name: english ? "Back to Today" : "Voltar ao início"}).waitFor();
     assert.deepEqual(errors, []);

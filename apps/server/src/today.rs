@@ -4,7 +4,7 @@
 //! lets `learning_domain::session_plan` fit them into the chosen time, and
 //! adds what is fading from memory, the tracks and the next exams.
 
-use super::{home, notebook, tracks};
+use super::{home, memory, notebook, tracks};
 use learning_domain::session_plan::{
     self, CARD_SECONDS, Candidate, Energy, Kind, QUESTION_SECONDS, Size,
 };
@@ -192,11 +192,17 @@ pub(super) async fn load(
     .fetch_all(&mut *tx)
     .await
     .unwrap_or_default();
+    let due = match focus.as_deref() {
+        Some(program) => memory::due_assignments(&mut tx, Some(program), true, 60)
+            .await
+            .ok()?
+            .len() as u32,
+        None => u32::try_from(home.cards.due).unwrap_or(0),
+    };
     tx.commit().await.ok()?;
 
     let mut candidates = Vec::new();
     let mut shown: HashMap<String, (String, Shown)> = HashMap::new();
-    let due = u32::try_from(home.cards.due).unwrap_or(0);
     if due > 0 {
         candidates.push(Candidate {
             id: "review".into(),
