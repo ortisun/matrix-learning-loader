@@ -1,6 +1,8 @@
 pub mod authoring;
 pub mod generated;
 pub mod kubectl_terminal;
+#[cfg(test)]
+mod lfcs_tests;
 pub mod pty;
 mod qualification;
 mod terminal_metadata;
@@ -58,6 +60,7 @@ struct Fixture {
 struct Criterion {
     path: String,
     kind: Check,
+    expected: Option<String>,
     points: u32,
 }
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -65,6 +68,8 @@ struct Criterion {
 enum Check {
     MatchingBytes,
     RecordedDigest,
+    ExactText,
+    PrivateFile,
 }
 #[derive(Serialize)]
 pub struct Evidence {
@@ -102,7 +107,13 @@ pub struct SubmissionArtifact {
 pub enum SubmissionArtifactState {
     Missing,
     Rejected,
-    Captured { sha256: String, bytes: Vec<u8> },
+    Captured {
+        sha256: String,
+        bytes: Vec<u8>,
+        // Pre-permission snapshots can replay byte checks, but cannot prove a mode.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mode: Option<u32>,
+    },
 }
 
 fn filename(name: &str) -> bool {
@@ -133,9 +144,18 @@ impl Scenario {
             || !s.files.iter().any(|f| f.name == s.reference_from)
             || s.criteria.is_empty()
             || s.criteria.len() > 32
-            || s.criteria
-                .iter()
-                .any(|c| !filename(&c.path) || c.points == 0 || c.points > 100)
+            || s.criteria.iter().any(|c| {
+                !filename(&c.path)
+                    || c.points == 0
+                    || c.points > 100
+                    || match c.kind {
+                        Check::ExactText => c
+                            .expected
+                            .as_ref()
+                            .is_none_or(|text| text.len() > 65536 || text.contains('\0')),
+                        _ => c.expected.is_some(),
+                    }
+            })
         {
             return Err("invalid scenario definition".into());
         }
@@ -187,7 +207,7 @@ impl Scenario {
         }
         let mut total = 0_u64;
         for artifact in &submission.artifacts {
-            if let SubmissionArtifactState::Captured { sha256, bytes } = &artifact.state {
+            if let SubmissionArtifactState::Captured { sha256, bytes, .. } = &artifact.state {
                 total = total
                     .checked_add(bytes.len() as u64)
                     .filter(|size| *size <= LAB_BYTES)
@@ -213,8 +233,16 @@ impl Scenario {
                 .find(|artifact| artifact.path == criterion.path)
                 .expect("validated submission paths");
             let passed = match &artifact.state {
-                SubmissionArtifactState::Captured { sha256, bytes } => match criterion.kind {
+                SubmissionArtifactState::Captured {
+                    sha256,
+                    bytes,
+                    mode,
+                } => match criterion.kind {
                     Check::MatchingBytes => sha256 == &reference,
+                    Check::ExactText => {
+                        criterion.expected.as_deref().map(str::as_bytes) == Some(bytes.as_slice())
+                    }
+                    Check::PrivateFile => *mode == Some(0o600),
                     Check::RecordedDigest => std::str::from_utf8(bytes)
                         .is_ok_and(|value| value.trim().eq_ignore_ascii_case(&reference)),
                 },
@@ -224,7 +252,10 @@ impl Scenario {
             result.maximum += criterion.points;
             result.score += earned;
             result.criteria.push(Evidence {
-                path: criterion.path.clone(),
+                path: match criterion.kind {
+                    Check::PrivateFile => format!("{} (0600)", criterion.path),
+                    _ => criterion.path.clone(),
+                },
                 kind: criterion.kind,
                 earned,
                 possible: criterion.points,
@@ -595,7 +626,12 @@ impl Container {
         }
         Ok(())
     }
-    fn artifact(&self, name: &str, remaining: u64) -> Result<SubmissionArtifactState> {
+    fn artifact(
+        &self,
+        name: &str,
+        remaining: u64,
+        capture_mode: bool,
+    ) -> Result<SubmissionArtifactState> {
         // Stream the Docker archive without extracting learner-owned paths on the host.
         let mut child = Command::new("docker")
             .args(["cp", &format!("{}:/work/{name}", self.name()), "-"])
@@ -628,7 +664,7 @@ impl Container {
         let Some(first) = entries.next() else {
             return Ok(SubmissionArtifactState::Rejected);
         };
-        let content = {
+        let (content, mode) = {
             let mut entry = first?;
             if !entry.header().entry_type().is_file()
                 || entry.size() > remaining
@@ -638,7 +674,12 @@ impl Container {
             }
             let mut content = Vec::new();
             entry.read_to_end(&mut content)?;
-            content
+            let mode = if capture_mode {
+                Some(entry.header().mode()? & 0o7777)
+            } else {
+                None
+            };
+            (content, mode)
         };
         if entries.next().is_some() {
             return Ok(SubmissionArtifactState::Rejected);
@@ -646,6 +687,7 @@ impl Container {
         Ok(SubmissionArtifactState::Captured {
             sha256: format!("{:x}", Sha256::digest(&content)),
             bytes: content,
+            mode,
         })
     }
     /// Capture each declared criterion path once, up to the aggregate evidence limit.
@@ -657,7 +699,11 @@ impl Container {
         let mut total = 0_u64;
         let mut artifacts = Vec::new();
         for path in s.criterion_paths() {
-            let state = self.artifact(path, LAB_BYTES - total)?;
+            let capture_mode = s
+                .criteria
+                .iter()
+                .any(|criterion| criterion.path == path && criterion.kind == Check::PrivateFile);
+            let state = self.artifact(path, LAB_BYTES - total, capture_mode)?;
             if let SubmissionArtifactState::Captured { bytes, .. } = &state {
                 total += bytes.len() as u64;
             }
@@ -813,6 +859,7 @@ mod tests {
             state: SubmissionArtifactState::Captured {
                 sha256: format!("{:x}", Sha256::digest(bytes)),
                 bytes: bytes.to_vec(),
+                mode: None,
             },
         }
     }

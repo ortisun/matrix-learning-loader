@@ -52,6 +52,8 @@ struct QualificationPlan {
 struct OutputPlan {
     path: String,
     kind: Check,
+    expected: Option<String>,
+    private: bool,
     points: u32,
 }
 
@@ -73,7 +75,12 @@ impl QualificationPlan {
                 .iter_mut()
                 .find(|output| output.path == criterion.path)
             {
-                if output.kind != criterion.kind {
+                if criterion.kind == Check::PrivateFile {
+                    output.private = true;
+                } else if output.kind == Check::PrivateFile {
+                    output.kind = criterion.kind;
+                    output.expected = criterion.expected.clone();
+                } else if output.kind != criterion.kind || output.expected != criterion.expected {
                     return Err("qualification rejects conflicting criterion kinds".into());
                 }
                 output.points = output
@@ -84,6 +91,8 @@ impl QualificationPlan {
                 outputs.push(OutputPlan {
                     path: criterion.path.clone(),
                     kind: criterion.kind,
+                    expected: criterion.expected.clone(),
+                    private: criterion.kind == Check::PrivateFile,
                     points: criterion.points,
                 });
             }
@@ -566,8 +575,8 @@ fn write_partial_outputs(
 
 fn incorrect_material(scenario: &Scenario, output: &OutputPlan, seed: Uuid, case: &str) -> Vec<u8> {
     let mut bytes = format!("qualification-{case}-incorrect:{seed}:{}\n", output.path).into_bytes();
-    if output.kind == Check::MatchingBytes {
-        while bytes == correct_material(scenario, output.kind) {
+    if matches!(output.kind, Check::MatchingBytes | Check::ExactText) {
+        while bytes == correct_material(scenario, output) {
             bytes.push(b'!');
         }
     }
@@ -592,6 +601,23 @@ fn apply_alternative_action(
 ) -> Result<()> {
     for output in &plan.outputs {
         let status = match output.kind {
+            Check::PrivateFile | Check::ExactText => Command::new("docker")
+                .args([
+                    "exec",
+                    "--user",
+                    STUDENT,
+                    "-w",
+                    "/work",
+                    &lab.name(),
+                    "/bin/sh",
+                    "-eu",
+                    "-c",
+                    r#"printf '%s' "$1" > "$2""#,
+                    "qualification-alternative",
+                    output.expected.as_deref().unwrap_or_default(),
+                    &output.path,
+                ])
+                .status()?,
             Check::MatchingBytes => Command::new("docker")
                 .args([
                     "exec",
@@ -631,12 +657,17 @@ fn apply_alternative_action(
         if !status.success() {
             return Err("qualification alternative learner action failed".into());
         }
+        apply_permissions(lab, output)?;
     }
     Ok(())
 }
 
 fn apply_reference_output(lab: &Container, scenario: &Scenario, output: &OutputPlan) -> Result<()> {
     let status = match output.kind {
+        Check::PrivateFile | Check::ExactText => {
+            write_learner_file(lab, &output.path, &correct_material(scenario, output))?;
+            return apply_permissions(lab, output);
+        }
         Check::MatchingBytes => Command::new("docker")
             .args([
                 "exec",
@@ -673,11 +704,38 @@ fn apply_reference_output(lab: &Container, scenario: &Scenario, output: &OutputP
     if !status.success() {
         return Err("qualification reference learner action failed".into());
     }
+    apply_permissions(lab, output)
+}
+
+fn apply_permissions(lab: &Container, output: &OutputPlan) -> Result<()> {
+    if output.private
+        && !Command::new("docker")
+            .args([
+                "exec",
+                "--user",
+                STUDENT,
+                &lab.name(),
+                "/bin/chmod",
+                "0600",
+                &format!("/work/{}", output.path),
+            ])
+            .status()?
+            .success()
+    {
+        return Err("qualification permission change failed".into());
+    }
     Ok(())
 }
 
-fn correct_material(scenario: &Scenario, kind: Check) -> Vec<u8> {
-    match kind {
+fn correct_material(scenario: &Scenario, output: &OutputPlan) -> Vec<u8> {
+    match output.kind {
+        Check::ExactText => output
+            .expected
+            .as_ref()
+            .expect("validated exact text")
+            .as_bytes()
+            .to_vec(),
+        Check::PrivateFile => Vec::new(),
         Check::MatchingBytes => scenario
             .files
             .iter()
@@ -705,7 +763,7 @@ fn write_learner_file(lab: &Container, path: &str, bytes: &[u8]) -> Result<()> {
             "/bin/sh",
             "-eu",
             "-c",
-            "umask 077; cat > \"$1\"",
+            "umask 022; cat > \"$1\"",
             "qualification-write",
             path,
         ])

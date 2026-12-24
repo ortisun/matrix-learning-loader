@@ -21,6 +21,7 @@ excalidraw_port=${MATRIX_DEV_EXCALIDRAW_PORT:-3340}
 drawio_port=${MATRIX_DEV_DRAWIO_PORT:-3341}
 bpmn_port=${MATRIX_DEV_BPMN_PORT:-3342}
 mkdir -p "$logs"
+chmod 700 "$state"
 
 if [[ ${1:-} == --reset ]]; then
     docker rm -fv "$container" >/dev/null 2>&1 || true
@@ -261,6 +262,31 @@ SQL
     mark labs:cks
 fi
 
+# Linux command practice and timed exams use the same approved tasks.
+if ! seeded labs:lfcs:v1; then
+    for lab in content/programs/linux-foundation/lfcs/labs/*.json; do
+        db -v spec="$(jq -c . "$lab")" <<'SQL'
+BEGIN;
+INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,specification,ttl_seconds,approved)
+SELECT 'lfcs','lfcs-2026-12-06',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,1800,true
+WHERE NOT EXISTS (SELECT FROM simulation.scenario WHERE program_id='lfcs' AND specification=:'spec'::jsonb);
+INSERT INTO simulation.terminal_profile(scenario_fingerprint)
+SELECT digest((:'spec'::jsonb)::text,'sha256') ON CONFLICT DO NOTHING;
+INSERT INTO examination.practical_blueprint(edition_id,scenario_id,title,duration_seconds,available)
+SELECT DISTINCT ON (edition.locale) edition.edition_id, scenario.id,
+       'LFCS · '||(scenario.specification->>'title'),1200,true
+FROM content.approved_edition AS edition
+JOIN simulation.scenario AS scenario USING(program_id,curriculum_version,objective_id)
+WHERE edition.program_id='lfcs' AND scenario.specification=:'spec'::jsonb
+  AND NOT EXISTS (SELECT FROM examination.practical_blueprint b JOIN content.lesson l USING(edition_id)
+                  WHERE b.scenario_id=scenario.id AND l.locale=edition.locale)
+ORDER BY edition.locale,edition.revision DESC,edition.edition_id;
+COMMIT;
+SQL
+    done
+    mark labs:lfcs:v1
+fi
+
 # Kubernetes task laboratories on kind (ADR 0018). Each published task file is
 # a reviewed scenario; here they are seeded as approved local fixtures.
 # Every kind task of CKA, CKAD and CKS, so each lesson can open the lab of
@@ -398,6 +424,7 @@ stop() {
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
     docker rm -f "${editors[@]}" >/dev/null 2>&1 || true
     wait 2>/dev/null || true
+    if [[ -n ${broker_dir:-} ]]; then rmdir "$broker_dir" 2>/dev/null || true; fi
     echo "Stopped. Data is kept in the $volume volume."
 }
 trap stop INT TERM EXIT
@@ -408,20 +435,23 @@ start() {
     pids+=("$!")
 }
 
-broker_socket="$(cd "$state" && pwd -P)/broker.sock"
-rm -f "$broker_socket"
+# Keep the Unix socket short and private even in deeply nested worktrees.
+broker_dir=$(mktemp -d /tmp/matrix-broker.XXXXXXXX)
+broker_socket="$(cd "$broker_dir" && pwd -P)/broker.sock"
 host_id=$(cat "$state/host-id")
 origin="http://localhost:$public_port"
 
-start broker env LAB_TERMINAL_BROKER_SOCKET="$broker_socket" LAB_TERMINAL_GATEWAY_UID="$(id -u)" \
+terminal_env=(LAB_TERMINAL_ORIGIN="$origin" LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true)
+start broker env "${terminal_env[@]}" LAB_HOST_ID="$host_id" LAB_TERMINAL_BROKER_SOCKET="$broker_socket" LAB_TERMINAL_GATEWAY_UID="$(id -u)" \
     LAB_TERMINAL_BROKER_DATABASE_URL="$app_url" target/debug/terminal-broker
 for ((attempt=0; attempt<50; attempt++)); do [[ -S $broker_socket ]] && break; sleep .2; done
-start gateway env -u DATABASE_URL LAB_TERMINAL_BROKER_SOCKET="$broker_socket" \
+[[ -S $broker_socket ]] || { echo "Terminal broker failed to start. Check $logs/broker.log" >&2; exit 1; }
+start gateway env -u DATABASE_URL -u LAB_TERMINAL_BROKER_DATABASE_URL -u DOCKER_HOST "${terminal_env[@]}" LAB_TERMINAL_BROKER_SOCKET="$broker_socket" \
     LAB_TERMINAL_BROKER_UID="$(id -u)" LAB_TERMINAL_GATEWAY_ADDR="127.0.0.1:$gateway_port" \
     target/debug/terminal-gateway
 server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_ADDR="127.0.0.1:$app_port"
     MATRIX_DEV_LOGIN=1 LAB_TERMINAL_TICKETS_ENABLED=true LAB_TERMINAL_BROWSER_ENABLED=true
-    LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false
+    "${terminal_env[@]}" LAB_KUBERNETES_BROWSER_ENABLED=false
     EXCALIDRAW_ORIGIN="http://127.0.0.1:$excalidraw_port" DRAWIO_ORIGIN="http://127.0.0.1:$drawio_port"
     BPMN_ORIGIN="http://127.0.0.1:$bpmn_port")
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then
