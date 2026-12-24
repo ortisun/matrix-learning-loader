@@ -29,10 +29,10 @@ INSERT INTO assessment.item_version(
     stem,options,policy,authoritative_references
 ) VALUES
 ('exam-fixture','1','exam-objective','exam-q1',1,'en-US','Original question one',
- '[{"id":"a","text":"Option A"},{"id":"b","text":"Option B"}]',
+ '[{"id":"a","text":"Option A"},{"id":"b","text":"Option B"},{"id":"c","text":"Option C"}]',
  'single-choice-exact/1',ARRAY['https://example.test/q1']),
 ('exam-fixture','1','exam-objective','exam-q2',1,'en-US','Original question two',
- '[{"id":"a","text":"First"},{"id":"b","text":"Second"}]',
+ '[{"id":"b","text":"Second"},{"id":"a","text":"First"},{"id":"c","text":"Third"}]',
  'single-choice-exact/1',ARRAY['https://example.test/q2']),
 ('exam-fixture','1','exam-objective','exam-unapproved',1,'en-US','Unapproved question',
  '[{"id":"a","text":"A"},{"id":"b","text":"B"}]',
@@ -121,6 +121,10 @@ FROM assessment.item_version WHERE item_id='exam-q1';
 INSERT INTO examination.blueprint_item(blueprint_id,ordinal,item_uuid)
 SELECT current_setting('test.exam_unlisted')::uuid,1,item_uuid
 FROM assessment.item_version WHERE item_id='exam-q1';
+
+-- Both questions have their key first. Only the main exam may reorder them.
+INSERT INTO examination.independent_options(blueprint_id,program_id)
+VALUES(current_setting('test.exam_main')::uuid,'exam-fixture');
 
 UPDATE examination.blueprint SET available=true
 WHERE title<>'Unavailable examination';
@@ -229,6 +233,25 @@ BEGIN
 END
 $test$;
 RESET ROLE;
+
+-- The two keys must occupy different slots. Both attempts and result
+-- review use the stored order, with every original id/text pair intact.
+DO $test$
+DECLARE positions integer;
+BEGIN
+    SELECT count(DISTINCT choice.slot) INTO positions
+    FROM examination.attempt_item i
+    CROSS JOIN LATERAL jsonb_array_elements(i.options) WITH ORDINALITY choice(value,slot)
+    WHERE i.attempt_id=current_setting('test.exam_attempt')::uuid
+      AND choice.value->>'id'=i.correct_option_id;
+    ASSERT positions=2, 'an authoring position must not give away the key';
+    ASSERT NOT EXISTS (
+        SELECT FROM examination.attempt_item i JOIN assessment.item_version v USING(item_uuid)
+        WHERE i.attempt_id=current_setting('test.exam_attempt')::uuid
+          AND (NOT i.options @> v.options OR jsonb_array_length(i.options)<>jsonb_array_length(v.options))
+    );
+END
+$test$;
 
 -- Withdrawal does not hide the durable resumable attempt from its owner.
 UPDATE examination.blueprint SET available=false

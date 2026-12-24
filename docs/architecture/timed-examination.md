@@ -4,6 +4,12 @@ The learner selects a fixed examination blueprint and receives one durable attem
 
 The examination snapshot carries the question and ordered options, exact source identity, and private key and feedback. Later question edits and approvals leave the attempt's material intact. Learner pages receive only the current prompt, the learner's saved answer and flags, navigation, and remaining time before finalization. The server requires an active session and matches both tenant and learner before reading or changing an attempt.
 
+## Option order
+
+Migration 0129 opts twenty original blueprints into balanced presentation in both languages. Before enabling another blueprint in `examination.independent_options`, check that its alternatives can stand alone. Keep the authored order for external papers and items that refer to option positions. Two-choice items retain their order.
+
+At the first start, PostgreSQL assigns the answer to a randomly chosen least-used position among items of the same width and shuffles the remaining options. The stored attempt keeps this order through navigation, autosave, replay and grading by option ID. The policy leaves prior attempts and ordinary practice untouched.
+
 ## Blueprint studio
 
 A platform catalog manager opens **Exam blueprints** from a course's authoring page. The manager selects a curriculum version and question language, enters the title and duration, chooses timed practice or a strict closed-book exam, and may set a minimum score on the 0–100 scale. Each selected row pins an approved question revision. Number the chosen questions consecutively from 1 to set the attempt order. A draft contains 1–50 questions. The browser offers up to 200 approved revisions within the selected scope.
