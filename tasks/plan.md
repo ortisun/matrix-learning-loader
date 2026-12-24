@@ -39,3 +39,12 @@
 ## Decisões para o piloto
 
 Propor retenção de staging incompleto de 24 horas e original válido até exclusão pelo titular. A operação define quota por titular e tenant após o ensaio de capacidade. O responsável editorial escolhe um objetivo, dois excertos e um guia autorizado para o teste. Conferir a classificação dos escopos e as exigências de verificação do OAuth no Console do projeto destinado à distribuição. Custos de armazenamento, backup, processamento e modelo pertencem ao Matrix. O Google informa uso gratuito da API durante a prévia e quotas por plano. Revalidar o contrato na abertura do piloto. [Quotas oficiais](https://developers.google.com/notebook/docs/rate-limits) · [Publicação do cliente OAuth](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance)
+
+## Entrega de estudo pessoal e prática recorrente
+
+O aluno deve conseguir começar pelo próprio material ou por uma certificação e voltar a estudar a partir de evidências. [Critérios de aceite](todo.md#estudo-pessoal-e-prática-recorrente).
+
+1. Workspace mantém o objetivo e as notas privadas de cada trilha. A busca local verifica trechos e a revisão antes de criar um cartão. Validar isolamento com dois alunos e edição concorrente antes de integrar o fluxo ao plano.
+2. O planejador usa evidências de erros e a disponibilidade de laboratórios. Simulation reutiliza o ambiente descartável e os critérios de correção da plataforma para o pacote LFCS. Verificar estado inicial, parcial e corrigido.
+3. Examination mantém o histórico e disponibiliza nova tentativa de treino após a conclusão. Rever concorrência, restrições e preservação das provas anteriores.
+4. Aplicar as migrações em ordem, revisar permissões e executar as jornadas de navegador e os testes do workspace. Evitar que arquivos particulares sejam enviados a terceiros.
