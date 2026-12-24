@@ -62,6 +62,26 @@ fn with_namespace<'a>(args: &mut Vec<&'a str>, namespace: &'a Option<String>) {
     }
 }
 
+// A denied AccessReview prints "no" (optionally followed by a reason)
+// and exits non-zero. Transport and API errors are not access decisions.
+fn permission(ok: bool, stdout: &str) -> Result<bool> {
+    match (ok, stdout.trim()) {
+        (true, "yes") => Ok(true),
+        (false, answer) if answer == "no" || answer.starts_with("no - ") => Ok(false),
+        _ => Err("kubectl returned no reliable authorization decision".into()),
+    }
+}
+
+fn process_exit(read: bool, status: &str, expected: i32) -> Result<bool> {
+    let exit = status
+        .trim()
+        .parse::<u8>()
+        .ok()
+        .filter(|_| read)
+        .ok_or("probe container did not report an exit code")?;
+    Ok(i32::from(exit) == expected)
+}
+
 fn observe(cluster: &KindCluster, probe: &Probe, attempt: usize) -> Result<bool> {
     Ok(match probe {
         Probe::Jsonpath {
@@ -97,8 +117,12 @@ fn observe(cluster: &KindCluster, probe: &Probe, attempt: usize) -> Result<bool>
         } => {
             let mut args = vec!["get", resource.as_str()];
             with_namespace(&mut args, namespace);
-            let (ok, _) = cluster.kubectl_status(&args, None, CHECK_TIMEOUT)?;
-            ok == matches!(probe, Probe::Exists { .. })
+            args.extend(["--ignore-not-found", "-o", "name"]);
+            let (ok, name) = cluster.kubectl_status(&args, None, CHECK_TIMEOUT)?;
+            if !ok {
+                return Err("could not observe the requested resource".into());
+            }
+            name.trim().is_empty() == matches!(probe, Probe::Absent { .. })
         }
         Probe::Ready {
             resource,
@@ -135,8 +159,8 @@ fn observe(cluster: &KindCluster, probe: &Probe, attempt: usize) -> Result<bool>
                 as_subject.as_str(),
             ];
             with_namespace(&mut args, namespace);
-            let (_, stdout) = cluster.kubectl_status(&args, None, CHECK_TIMEOUT)?;
-            (stdout.trim() == "yes") == *expect
+            let (ok, stdout) = cluster.kubectl_status(&args, None, CHECK_TIMEOUT)?;
+            permission(ok, &stdout)? == *expect
         }
         Probe::Exec {
             namespace,
@@ -156,7 +180,6 @@ fn observe(cluster: &KindCluster, probe: &Probe, attempt: usize) -> Result<bool>
                 namespace,
                 image.as_str(),
                 "--restart=Never",
-                "--rm",
                 "-i",
                 "--quiet",
                 "--pod-running-timeout=60s",
@@ -164,12 +187,45 @@ fn observe(cluster: &KindCluster, probe: &Probe, attempt: usize) -> Result<bool>
                 "--",
             ];
             args.extend(command.iter().map(String::as_str));
-            let (ok, stdout) = cluster.kubectl_status(&args, Some(b""), WAIT_TIMEOUT)?;
-            let exit_matches = if *expect_exit == 0 { ok } else { !ok };
-            exit_matches
+            // Keep the Pod until its own process status has been read. A
+            // nonzero kubectl exit alone can also mean the Pod never ran.
+            let run = cluster.kubectl_status(&args, Some(b""), WAIT_TIMEOUT);
+            let status = cluster.kubectl_status(
+                &["get", "pod", &name, "-n", namespace, "-o",
+                  &format!("jsonpath={{.status.containerStatuses[?(@.name=='{name}')].state.terminated.exitCode}}")],
+                None, CHECK_TIMEOUT,
+            );
+            let (deleted, _) = cluster.kubectl_status(
+                &[
+                    "delete",
+                    "pod",
+                    &name,
+                    "-n",
+                    namespace,
+                    "--ignore-not-found",
+                    "--wait=false",
+                ],
+                None,
+                CHECK_TIMEOUT,
+            )?;
+            if !deleted {
+                return Err("could not clean up the probe Pod".into());
+            }
+            let (_, stdout) = run?;
+            let (read, status) = status?;
+            process_exit(read, &status, *expect_exit)?
                 && stdout_contains
                     .as_deref()
                     .is_none_or(|part| stdout.contains(part))
+        }
+        Probe::ServiceStopped { node, service } => {
+            let script =
+                format!("systemctl show --property=ActiveState --value -- {service}.service");
+            let (ok, state) = cluster.node_shell(*node == Node::Worker, &script, CHECK_TIMEOUT)?;
+            if !ok || state.trim().is_empty() {
+                return Err("could not observe service state".into());
+            }
+            state.trim() == "inactive"
         }
         Probe::NodeFile {
             node,
@@ -178,22 +234,31 @@ fn observe(cluster: &KindCluster, probe: &Probe, attempt: usize) -> Result<bool>
             contains,
         } => {
             let quoted = format!("'{}'", path.replace('\'', "'\\''"));
+            if !exists {
+                let script =
+                    format!("if test -e {quoted}; then echo present; else echo absent; fi");
+                let (ok, state) =
+                    cluster.node_shell(*node == Node::Worker, &script, CHECK_TIMEOUT)?;
+                return match (ok, state.trim()) {
+                    (true, "absent") => Ok(true),
+                    (true, "present") => Ok(false),
+                    _ => Err("could not observe node file".into()),
+                };
+            }
             let script = match contains {
                 Some(_) => format!("cat {quoted}"),
                 None => format!("test -e {quoted}"),
             };
             let (ok, stdout) = cluster.node_shell(*node == Node::Worker, &script, CHECK_TIMEOUT)?;
-            if *exists {
-                ok && contains.as_deref().is_none_or(|part| stdout.contains(part))
-            } else {
-                !ok
-            }
+            ok && contains.as_deref().is_none_or(|part| stdout.contains(part))
         }
     })
 }
 
 /// Observe every check and score the result.
 pub(crate) fn evaluate(cluster: &KindCluster, task: &Task) -> Result<Evaluation> {
+    // Grading can run separately from provisioning on a stored task.
+    task.validate()?;
     let mut checks = Vec::new();
     for (index, check) in task.checks.iter().enumerate() {
         let passed = observe(cluster, &check.probe, index)?;
@@ -658,6 +723,25 @@ pub fn remove(attempt: Uuid) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn permission_requires_an_explicit_decision() {
+        assert!(permission(true, "yes\n").unwrap());
+        assert!(!permission(false, "no\n").unwrap());
+        assert!(!permission(false, "no - denied by policy").unwrap());
+        assert!(permission(false, "").is_err());
+        assert!(permission(false, "yes").is_err());
+        assert!(permission(true, "invalid").is_err());
+    }
+
+    #[test]
+    fn failed_pod_launch_cannot_satisfy_a_negative_check() {
+        assert!(process_exit(false, "", 1).is_err());
+        assert!(process_exit(true, "", 1).is_err());
+        assert!(!process_exit(true, "2", 1).unwrap());
+        assert!(process_exit(true, "1", 1).unwrap());
+        assert!(process_exit(true, "0", 0).unwrap());
+    }
 
     #[test]
     fn learners_get_only_the_namespaces_created_by_setup() {
