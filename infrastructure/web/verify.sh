@@ -317,6 +317,8 @@ GRANT EXECUTE ON FUNCTION assessment.author_questions(text,uuid),assessment.auth
     assessment.reviewer_question_programs(text),assessment.reviewer_question_page(text,uuid,integer),
     assessment.approve_browser_question(text,uuid,uuid,text,text) TO web_test;
 GRANT USAGE ON SCHEMA examination TO web_test;
+GRANT EXECUTE ON FUNCTION examination.start_attempt(text,uuid,uuid),
+    examination.start_practical_attempt(text,uuid,uuid),examination.my_exam_history(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION examination.list_blueprints_with_profile(text,text),examination.start_attempt(text,uuid),
     examination.read_attempt_with_profile(text,uuid),examination.read_attempt_with_completion(text,uuid),
     examination.save_answer(text,uuid,integer,integer,text,boolean),

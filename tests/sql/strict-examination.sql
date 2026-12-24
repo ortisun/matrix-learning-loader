@@ -82,6 +82,10 @@ BEGIN
     ASSERT (SELECT access_profile FROM examination.list_blueprints_with_profile(alternate_token,'en-US')
         WHERE attempt_id=started.attempt_id)='strict-theory-closed-book/1';
     ASSERT NOT EXISTS(SELECT FROM examination.read_attempt_with_profile(alternate_token,practice));
+    ASSERT NOT EXISTS(SELECT FROM examination.my_exam_history(alternate_token,'en-US')
+        WHERE attempt_id IS DISTINCT FROM started.attempt_id OR can_retake);
+    SELECT * INTO STRICT decision FROM examination.start_attempt(alternate_token,timed,practice);
+    ASSERT decision.status='restricted' AND decision.attempt_id IS NULL;
     ASSERT examination.save_answer(alternate_token,practice,1,0,'least',false)='restricted';
     ASSERT examination.save_answer(alternate_token,started.attempt_id,1,0,'least',true)='saved';
     RESET ROLE;

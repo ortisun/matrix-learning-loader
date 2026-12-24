@@ -62,6 +62,11 @@ fn start_csrf(token: &str, blueprint: &str) -> String {
     notebook::form_key(token, &format!("exam-start/{blueprint}"))
 }
 
+pub(super) fn retake_csrf(token: &str, blueprint: &str, previous: &str, practical: bool) -> String {
+    let kind = if practical { "practical" } else { "theory" };
+    notebook::form_key(token, &format!("exam-retake/{kind}/{blueprint}/{previous}"))
+}
+
 fn answer_csrf(token: &str, attempt: &str, ordinal: i32) -> String {
     notebook::form_key(token, &format!("exam-answer/{attempt}/{ordinal}"))
 }
@@ -75,7 +80,7 @@ struct IndexQuery {
     program: Option<String>,
 }
 
-/// One row of `examination.my_exam_overview`: kind, exam, program, passing
+/// One row of `examination.my_exam_history`: kind, exam, program, passing
 /// percentage, attempt state, score, maximum, finish day and minutes taken.
 type OverviewRow = (
     String,
@@ -87,6 +92,8 @@ type OverviewRow = (
     Option<f64>,
     Option<String>,
     Option<i32>,
+    Option<String>,
+    bool,
 );
 
 async fn index(
@@ -118,29 +125,42 @@ async fn index(
                 program_key: String::new(),
                 passing: None,
                 outcome: None,
+                previous: Vec::new(),
+                retake_csrf: None,
             })
         })
         .collect::<Result<Vec<Blueprint>>>()?;
     let mut blueprints = blueprints;
-    let mut practical_blueprints = super::practical_examination::blueprints(
-        &pool,
-        token,
-        lang,
-        terminal.is_some_and(|Extension(terminal)| terminal.browser_enabled()),
-    )
-    .await?;
+    let terminal_enabled = terminal.is_some_and(|Extension(terminal)| terminal.browser_enabled());
+    let mut practical_blueprints =
+        super::practical_examination::blueprints(&pool, token, lang, terminal_enabled).await?;
     let overview: Vec<OverviewRow> = sqlx::query_as(
         "SELECT kind,blueprint_id::text,program_id,passing_percent,state,score::float8,maximum::float8,
-                to_char(finished_at AT TIME ZONE 'UTC','YYYY-MM-DD'),
-                (extract(epoch FROM finished_at-started_at)/60)::int
-           FROM examination.my_exam_overview($1,$2)",
+                to_char(finished_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US'),
+                (extract(epoch FROM finished_at-started_at)/60)::int,
+                attempt_id::text,coalesce(can_retake,false)
+           FROM examination.my_exam_history($1,$2)
+           ORDER BY started_at DESC,attempt_id DESC",
     )
     .bind(token)
     .bind(lang.code())
     .fetch_all(&pool)
     .await
     .map_err(catalog_admin::database_error)?;
-    for (kind, id, program, passing, state, score, maximum, finished, minutes) in overview {
+    for (
+        kind,
+        id,
+        program,
+        passing,
+        state,
+        score,
+        maximum,
+        finished,
+        minutes,
+        attempt,
+        can_retake,
+    ) in overview
+    {
         let passing = passing.and_then(|passing| u8::try_from(passing).ok());
         let outcome = state.map(|state| learning_web::examination::ExamOutcome {
             state,
@@ -149,19 +169,43 @@ async fn index(
             finished,
             minutes: minutes.map(i64::from),
         });
-        if kind == "practical" {
-            if let Some(blueprint) = practical_blueprints
-                .iter_mut()
-                .find(|blueprint| blueprint.id == id)
-            {
-                blueprint.program_key = program;
-                blueprint.passing = passing;
-                blueprint.outcome = outcome;
+        let practical = kind == "practical";
+        let (current, key, threshold, latest, previous, retake) = if practical {
+            let Some(card) = practical_blueprints.iter_mut().find(|card| card.id == id) else {
+                continue;
+            };
+            (
+                &card.attempt_id,
+                &mut card.program_key,
+                &mut card.passing,
+                &mut card.outcome,
+                &mut card.previous,
+                &mut card.retake_csrf,
+            )
+        } else {
+            let Some(card) = blueprints.iter_mut().find(|card| card.id == id) else {
+                continue;
+            };
+            (
+                &card.attempt_id,
+                &mut card.program_key,
+                &mut card.passing,
+                &mut card.outcome,
+                &mut card.previous,
+                &mut card.retake_csrf,
+            )
+        };
+        *key = program;
+        *threshold = passing;
+        if let (Some(attempt), Some(outcome)) = (attempt, outcome) {
+            if current.as_ref() == Some(&attempt) {
+                if can_retake && (!practical || terminal_enabled) {
+                    *retake = Some(retake_csrf(token, &id, &attempt, practical));
+                }
+                *latest = Some(outcome);
+            } else if outcome.done() {
+                previous.push((attempt, outcome));
             }
-        } else if let Some(blueprint) = blueprints.iter_mut().find(|blueprint| blueprint.id == id) {
-            blueprint.program_key = program;
-            blueprint.passing = passing;
-            blueprint.outcome = outcome;
         }
     }
     let program = query.program.filter(|program| {
@@ -189,6 +233,7 @@ async fn index(
 #[serde(deny_unknown_fields)]
 struct StartForm {
     blueprint: String,
+    previous: Option<String>,
     csrf: String,
 }
 
@@ -202,15 +247,25 @@ async fn start(
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let blueprint = editorial::canonical_id(&form.blueprint)?;
-    authoring::validate_form_key(&form.csrf, &start_csrf(token, &blueprint))?;
+    let previous = form
+        .previous
+        .as_deref()
+        .map(editorial::canonical_id)
+        .transpose()?;
+    let expected = match &previous {
+        Some(attempt) => retake_csrf(token, &blueprint, attempt, false),
+        None => start_csrf(token, &blueprint),
+    };
+    authoring::validate_form_key(&form.csrf, &expected)?;
     if grader.is_none() {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     let (status, attempt): (String, Option<String>) = sqlx::query_as(
-        "SELECT status,attempt_id::text FROM examination.start_attempt($1,$2::uuid)",
+        "SELECT status,attempt_id::text FROM examination.start_attempt($1,$2::uuid,$3::uuid)",
     )
     .bind(token)
     .bind(blueprint)
+    .bind(previous)
     .fetch_one(&pool)
     .await
     .map_err(catalog_admin::database_error)?;

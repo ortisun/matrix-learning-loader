@@ -209,6 +209,14 @@ async function verifyManualGrade(ownerContext, otherContext, base, blueprint) {
     privateResponse(await page.reload());
     assert.equal(await page.locator("#practical-exam").innerText(), result);
     privateResponse(await otherContext.request.get(submitUrl), 404);
+    privateResponse(await page.goto(started.listUrl));
+    const retake = startForm(page, blueprint);
+    assert.equal(await retake.locator('[name="previous"]').inputValue(), started.attempt);
+    assert.equal(await retake.getByRole("button", {name: "Refazer prova prática"}).count(), 1);
+    const grade = page.locator(`#exam-history a[href^="/pt-BR/exams/practical/${started.attempt}"]`);
+    assert.match(await grade.locator("xpath=ancestor::tr").innerText(), /100%/);
+    await grade.click();
+    assert.equal(await page.locator("#practical-exam").innerText(), result);
     runWorker();
     assert.equal(execFileSync("docker", [
       "ps", "-aq", "--filter", `name=^/matrix-lab-${started.attempt}$`,
