@@ -35,7 +35,7 @@ export async function verifyConversation(author, reader) {
   const logged = readFileSync(process.env.TEST_ESSAY_MODEL_LOG, "utf8").trim().split("\n").map(JSON.parse);
   assert.equal(logged.at(-1).user.learner_last_message, "I has five years of experience with Kubernetes.",
     "the learner's words travel as data");
-  await author.goto(sessionUrl);
+  // The pending page reloads itself. A competing goto can interrupt either navigation.
   await author.locator(".talk-correction").waitFor();
   assert.match(await author.locator(".talk-correction").textContent(), /I has → I have/);
   assert.match(await author.locator(".talk-translation").last().textContent(), /obrigado, conte mais/);
@@ -54,7 +54,6 @@ export async function verifyConversation(author, reader) {
   assert.equal(heard.at(-1).language, "en", "a recorded turn is transcribed in the target language");
   const history = readFileSync(process.env.TEST_ESSAY_MODEL_LOG, "utf8").trim().split("\n").map(JSON.parse).at(-1).user;
   assert.equal(history.conversation.length, 1, "the earlier exchange travels with the turn");
-  await author.goto(sessionUrl);
   await author.getByText("Transcrito da sua voz").waitFor();
 
   assert.equal((await reader.request.get(sessionUrl, {failOnStatusCode: false})).status(), 404, "sessions are private");
