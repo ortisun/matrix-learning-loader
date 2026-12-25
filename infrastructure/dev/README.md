@@ -15,9 +15,23 @@ Open <http://localhost:3330/dev/login> and choose a persona:
 | `gestor` | Catalog manager, also a learner |
 | `revisor` | Independent content reviewer |
 
-Requirements: Docker, Rust with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130, Node.js, `jq` and `openssl`. The script builds the PostgreSQL image if it is missing.
+Requirements: Docker, Rust with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130, Node.js, `jq`, `lsof` and `openssl`. The script builds the PostgreSQL image if it is missing.
 
 Install Poppler with `pdftotext` on the server PATH to import text PDFs. Markdown, plain text and chart CSV work without it. See [personal tracks](../../docs/architecture/tracks.md#personal-subjects).
+
+## Run a second instance
+
+Choose seven consecutive free TCP ports. For example, to keep an existing development server running, start the second one from its own worktree with
+
+```sh
+MATRIX_DEV_INSTANCE_PORT=3350 infrastructure/dev/up.sh
+```
+
+Open <http://localhost:3350/dev/login> in a separate browser profile or private window. Browsers share cookies across ports on `localhost`, so signing in on a second port can replace the first session.
+
+The base port (1024–65529) sets the proxy, followed by the application, terminal gateway, Excalidraw, Draw.io, BPMN and PostgreSQL in that order. This setting takes precedence over individual port overrides. In the example, Docker resources use the prefix `matrix-dev-3350-` and credentials and logs live in `infrastructure/dev/.state/instances/3350/`. The database volume records its owning directory. Restart with the same variable and worktree to keep studying. Only pass `--reset` with that same variable if you intend to delete that instance’s database. Omitting the variable selects the original environment.
+
+Run `infrastructure/dev/verify-instance.sh` to test port and resource selection without starting Docker.
 
 ## What the script does
 

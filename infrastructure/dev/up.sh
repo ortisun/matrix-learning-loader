@@ -9,20 +9,34 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-state=infrastructure/dev/.state
-logs=$state/logs
-container=matrix-dev-postgres
-volume=matrix-dev-data
-db_port=${MATRIX_DEV_DB_PORT:-55432}
-public_port=${MATRIX_DEV_PORT:-3330}
-app_port=3001
-gateway_port=3002
-excalidraw_port=${MATRIX_DEV_EXCALIDRAW_PORT:-3340}
-drawio_port=${MATRIX_DEV_DRAWIO_PORT:-3341}
-bpmn_port=${MATRIX_DEV_BPMN_PORT:-3342}
+source infrastructure/dev/instance.sh
+configure_instance
 mkdir -p "$logs"
 chmod 700 "$state"
 
+for tool in docker cargo node jq openssl lsof; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
+done
+for port in "$public_port" "$app_port" "$gateway_port" "$excalidraw_port" "$drawio_port" "$bpmn_port"; do
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+        echo "Port $port is already in use. Choose another MATRIX_DEV_INSTANCE_PORT or stop the other process." >&2
+        exit 1
+    fi
+done
+if [[ -n ${MATRIX_DEV_INSTANCE_PORT:-} ]]; then
+    # Docker names are shared across worktrees. Check ownership before reset.
+    owner=$(cd "$state" && pwd -P)
+    if docker volume inspect "$volume" >/dev/null 2>&1 &&
+       [[ $(docker volume inspect -f '{{index .Labels "matrix.dev.state"}}' "$volume") != "$owner" ]]; then
+        echo "Instance $public_port belongs to another directory. Choose another port." >&2
+        exit 1
+    fi
+    if ! docker container inspect "$container" >/dev/null 2>&1 &&
+       lsof -nP -iTCP:"$db_port" -sTCP:LISTEN >/dev/null 2>&1; then
+        echo "Database port $db_port is already in use." >&2
+        exit 1
+    fi
+fi
 if [[ ${1:-} == --reset ]]; then
     docker rm -fv "$container" >/dev/null 2>&1 || true
     docker volume rm "$volume" >/dev/null 2>&1 || true
@@ -30,15 +44,9 @@ if [[ ${1:-} == --reset ]]; then
     echo "Local database removed."
 fi
 
-for port in "$public_port" "$app_port" "$gateway_port" "$excalidraw_port" "$drawio_port" "$bpmn_port"; do
-    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
-        echo "Port $port is already in use. Set MATRIX_DEV_PORT or stop the other process." >&2
-        exit 1
-    fi
-done
-for tool in docker cargo node jq openssl; do
-    command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
-done
+if [[ -n ${MATRIX_DEV_INSTANCE_PORT:-} ]]; then
+    docker volume create --label "matrix.dev.state=$owner" "$volume" >/dev/null
+fi
 bindgen=$(command -v wasm-bindgen || echo "$HOME/.cargo/bin/wasm-bindgen")
 [[ -x $bindgen && $("$bindgen" --version) == "wasm-bindgen 0.2.130" ]] || {
     echo "Install wasm-bindgen-cli 0.2.130: cargo install wasm-bindgen-cli --version 0.2.130 --locked" >&2
@@ -401,23 +409,22 @@ fi
 
 # Drawing editors (ADR 0028) on their own origin: 127.0.0.1 while the platform
 # is opened on localhost, so the server accepts them as a separate host.
-editors=(matrix-dev-excalidraw matrix-dev-drawio matrix-dev-bpmn)
 docker rm -f "${editors[@]}" >/dev/null 2>&1 || true
 if ! docker image inspect matrix-learning-excalidraw:0.18.1 >/dev/null 2>&1; then
     echo "Building the Excalidraw editor..."
     (cd integrations/excalidraw && npm ci --silent && npm run --silent build) >/dev/null
     docker build -q -t matrix-learning-excalidraw:0.18.1 integrations/excalidraw >/dev/null
 fi
-docker run -d --name matrix-dev-excalidraw -e PLATFORM_ORIGIN="http://localhost:$public_port" \
+docker run -d --name "${editors[0]}" -e PLATFORM_ORIGIN="http://localhost:$public_port" \
     -p "127.0.0.1:$excalidraw_port:8080" matrix-learning-excalidraw:0.18.1 >/dev/null
-docker run -d --name matrix-dev-drawio -p "127.0.0.1:$drawio_port:8080" \
+docker run -d --name "${editors[1]}" -p "127.0.0.1:$drawio_port:8080" \
     jgraph/drawio@sha256:9911eb718f41ad68bd5f348f1c8ae4c54e032580d12b1c0a6bb65982f4e04576 >/dev/null
 if ! docker image inspect matrix-learning-bpmn:18.33.1 >/dev/null 2>&1; then
     echo "Building the BPMN editor..."
     (cd integrations/bpmn && npm ci --silent && npm run --silent build) >/dev/null
     docker build -q -t matrix-learning-bpmn:18.33.1 integrations/bpmn >/dev/null
 fi
-docker run -d --name matrix-dev-bpmn -e PLATFORM_ORIGIN="http://localhost:$public_port" \
+docker run -d --name "${editors[2]}" -e PLATFORM_ORIGIN="http://localhost:$public_port" \
     -p "127.0.0.1:$bpmn_port:8080" matrix-learning-bpmn:18.33.1 >/dev/null
 
 pids=()
