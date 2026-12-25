@@ -3,7 +3,8 @@
 Run the whole platform on one machine with persistent data.
 
 ```sh
-infrastructure/dev/up.sh            # build, migrate, seed once, start everything
+infrastructure/dev/up.sh            # build, migrate, refresh content, start everything
+infrastructure/dev/up.sh --resume   reuse previously loaded program packages
 infrastructure/dev/up.sh --reset    # delete the local database first
 ```
 
@@ -30,6 +31,8 @@ MATRIX_DEV_INSTANCE_PORT=3350 infrastructure/dev/up.sh
 Open <http://localhost:3350/dev/login> in a separate browser profile or private window. Browsers share cookies across ports on `localhost`, so signing in on a second port can replace the first session.
 
 The base port (1024–65529) sets the proxy, followed by the application, terminal gateway, Excalidraw, Draw.io, BPMN and PostgreSQL in that order. This setting takes precedence over individual port overrides. In the example, Docker resources use the prefix `matrix-dev-3350-` and credentials and logs live in `infrastructure/dev/.state/instances/3350/`. The database volume records its owning directory. Restart with the same variable and worktree to keep studying. Only pass `--reset` with that same variable if you intend to delete that instance’s database. Omitting the variable selects the original environment.
+
+For a faster restart after the first import, run `MATRIX_DEV_INSTANCE_PORT=3350 infrastructure/dev/up.sh --resume`. This still builds the application, checks migration digests, applies new migrations and loads missing programs. It skips reimporting lessons, questions, decks and blueprints for programs already loaded. Omit `--resume` after changing those files.
 
 Run `infrastructure/dev/verify-instance.sh` to test port and resource selection without starting Docker.
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the platform locally with persistent data.
 #
-#   infrastructure/dev/up.sh          build, migrate, seed once, start everything
+#   infrastructure/dev/up.sh          build, migrate, refresh content, start everything
+#   infrastructure/dev/up.sh --resume reuse previously loaded program packages
 #   infrastructure/dev/up.sh --reset  delete the local database first
 #
 # Open http://localhost:3330/dev/login and choose a persona. Ctrl+C stops the
@@ -9,6 +10,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+if (( $# > 1 )) || [[ -n ${1:-} && $1 != --reset && $1 != --resume ]]; then
+    echo "Usage: infrastructure/dev/up.sh [--resume|--reset]" >&2
+    exit 2
+fi
 source infrastructure/dev/instance.sh
 configure_instance
 mkdir -p "$logs"
@@ -83,14 +88,13 @@ db -c "CREATE SCHEMA IF NOT EXISTS dev;
        CREATE TABLE IF NOT EXISTS dev.applied_migration(
            name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());
        CREATE TABLE IF NOT EXISTS dev.seed(name text PRIMARY KEY, done_at timestamptz NOT NULL DEFAULT now());"
+# The launcher is the only migration writer for this local instance.
+history=$(db -c "SELECT name,sha256 FROM dev.applied_migration")
 applied=0
 for migration in migrations/*.sql; do
     name=$(basename "$migration")
     digest=$(shasum -a 256 "$migration" | cut -d' ' -f1)
-    recorded=$(db -v name="$name" <<'SQL'
-SELECT sha256 FROM dev.applied_migration WHERE name=:'name';
-SQL
-)
+    recorded=$(awk -F'|' -v name="$name" '$1 == name {print $2}' <<< "$history")
     if [[ -z $recorded ]]; then
         db < "$migration" >/dev/null
         db -v name="$name" -v digest="$digest" <<'SQL'
@@ -165,27 +169,28 @@ UPDATE catalog.program SET listed=true WHERE program_id=:'program';
 SQL
     mark "program:$program"
 }
-# Lessons, questions, exams and decks added after a program was first seeded. The
-# imports are replay-safe, so seeded programs pick up new content (such as a
-# new lesson revision) on every start; only editions not yet approved are
-# approved.
-for package in content/programs/*/*; do
-    [[ -f $package/coverage.json ]] || continue
-    program=$(jq -er '.program' "$package/coverage.json")
-    seeded "program:$program" || continue
-    if [[ -d $package/lessons ]]; then catalog --lesson-dir "$package/lessons"; fi
-    approve_lessons "$program"
-    if [[ -d $package/questions ]]; then
-        catalog --practice-dir "$package/questions"
-        review --approve-practice-dir "$package/questions" "$rationale"
-    fi
-    seed_blueprints "$package"
-    for deck in "$package"/flashcards/*.json; do
-        [[ -e $deck ]] || continue
-        catalog --deck "$deck"
-        review --approve-deck "$deck" "$rationale"
+# Only skip refresh on explicit request. Missing programs still seed below.
+if [[ ${1:-} == --resume ]]; then
+    echo "Reusing existing program content. Run without --resume to import new revisions."
+else
+    for package in content/programs/*/*; do
+        [[ -f $package/coverage.json ]] || continue
+        program=$(jq -er '.program' "$package/coverage.json")
+        seeded "program:$program" || continue
+        if [[ -d $package/lessons ]]; then catalog --lesson-dir "$package/lessons"; fi
+        approve_lessons "$program"
+        if [[ -d $package/questions ]]; then
+            catalog --practice-dir "$package/questions"
+            review --approve-practice-dir "$package/questions" "$rationale"
+        fi
+        seed_blueprints "$package"
+        for deck in "$package"/flashcards/*.json; do
+            [[ -e $deck ]] || continue
+            catalog --deck "$deck"
+            review --approve-deck "$deck" "$rationale"
+        done
     done
-done
+fi
 # Seed new programs after refreshing existing ones so a first start imports each package once.
 seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
 seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
