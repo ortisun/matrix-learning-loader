@@ -27,6 +27,7 @@ pub struct TopicPage {
     pub sources: Vec<Document>,
     pub available: Vec<Document>,
     pub question: Option<String>,
+    pub selected_source: Option<String>,
     pub quotes: Vec<Quote>,
     pub ask_csrf: String,
     pub archive_csrf: String,
@@ -78,12 +79,28 @@ fn evidence(locale: Locale, base: &str, question: &str, quotes: Vec<Quote>) -> A
     }.into_any()
 }
 
+fn source_picker(locale: Locale, sources: &[Document], selected: Option<&str>) -> Option<AnyView> {
+    (sources.len() > 1).then(|| view! {
+        <label class="field" for="topic-source">{locale.text("Search in", "Pesquisar em")}
+            <select id="topic-source" name="source">
+                <option value="" selected=selected.is_none()>{locale.text("All sources","Todas as fontes")}</option>
+                {sources.iter().map(|note| view! {
+                    <option value=note.id.clone() selected=selected.is_some_and(|id| id == note.id)>
+                        {format!("{} · v{}",note.title,note.revision)}
+                    </option>
+                }).collect_view()}
+            </select>
+        </label>
+    }.into_any())
+}
+
 pub fn screen(locale: Locale, page: TopicPage) -> AnyView {
     let TopicPage {
         track,
         sources,
         available,
         question,
+        selected_source,
         quotes,
         ask_csrf,
         archive_csrf,
@@ -152,9 +169,12 @@ pub fn screen(locale: Locale, page: TopicPage) -> AnyView {
                     {(!sources.is_empty()).then(||view!{
                         <form action=format!("{base}/ask") method="post" class="card topic-stack">
                             <input type="hidden" name="csrf" value=ask_csrf/>
-                            <label for="topic-question"><strong>{locale.text("Ask your sources","Pergunte às suas fontes")}</strong></label>
+                            <h2>{locale.text("Ask your sources","Pergunte às suas fontes")}</h2>
                             <p class="muted">{locale.text("Search up to three matching passages in the current notes.","Busque até três trechos com os termos da pergunta nas notas atuais.")}</p>
-                            <input id="topic-question" name="question" value=question.unwrap_or_default() maxlength="512" required/>
+                            {source_picker(locale, &sources, selected_source.as_deref())}
+                            <label class="field" for="topic-question">{locale.text("Question","Pergunta")}
+                                <input id="topic-question" name="question" value=question.unwrap_or_default() maxlength="512" required/>
+                            </label>
                             <button class="primary">{locale.text("Find answer","Buscar resposta")}</button>
                         </form>
                     })}

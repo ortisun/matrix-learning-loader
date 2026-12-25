@@ -162,6 +162,12 @@ async fn open(
 struct Question {
     csrf: String,
     question: String,
+    source: Option<String>,
+}
+
+struct Search {
+    question: String,
+    source: Option<String>,
 }
 
 async fn ask(
@@ -179,7 +185,15 @@ async fn ask(
         token,
         locale(&code)?,
         &id,
-        Some(f.question.trim().to_owned()),
+        Some(Search {
+            question: f.question.trim().to_owned(),
+            source: f
+                .source
+                .as_deref()
+                .filter(|id| !id.is_empty())
+                .map(canonical_id)
+                .transpose()?,
+        }),
         None,
     )
     .await
@@ -190,7 +204,7 @@ async fn show(
     token: &str,
     lang: Locale,
     id: &str,
-    question: Option<String>,
+    search: Option<Search>,
     notice: Option<&'static str>,
 ) -> Result<Response> {
     let mut tx = notebook::scoped(pool, token).await?;
@@ -198,6 +212,7 @@ async fn show(
         .await?
         .pop()
         .ok_or(StatusCode::NOT_FOUND)?;
+    let selected = search.as_ref().and_then(|query| query.source.as_deref());
     let rows=sqlx::query(
         "WITH notes AS (
             SELECT n.*,s.topic_id IS NOT NULL AS linked
@@ -205,14 +220,15 @@ async fn show(
             ORDER BY linked DESC,n.updated_at DESC,n.note_id LIMIT 220
          )
          SELECT n.note_id::text,n.edition_id::text,n.title,n.revision,e.title AS lesson,e.locale AS language,n.linked,
-                CASE WHEN n.linked AND $2 THEN n.body ELSE left(n.body,160) END AS body
+                left(n.body,160) AS body,
+                CASE WHEN n.linked AND $2 AND ($3::uuid IS NULL OR n.note_id=$3::uuid) THEN n.body END AS excerpt
          FROM notes n LEFT JOIN content.approved_edition e ON e.edition_id=n.edition_id
          ORDER BY n.linked DESC,n.updated_at DESC,n.note_id")
-        .bind(id).bind(question.is_some()).fetch_all(&mut *tx).await.map_err(db)?;
+        .bind(id).bind(search.is_some()).bind(selected).fetch_all(&mut *tx).await.map_err(db)?;
     tx.commit().await.map_err(db)?;
     let mut available = Vec::new();
     let mut sources = Vec::new();
-    let mut bodies = Vec::new();
+    let mut refs = Vec::new();
     for row in &rows {
         let body: &str = row.get("body");
         let note = Document {
@@ -224,22 +240,23 @@ async fn show(
         };
         if row.get("linked") {
             sources.push(note);
-            bodies.push(body);
+            if let Some(excerpt) = row.get::<Option<&str>, _>("excerpt") {
+                refs.push(Source {
+                    citation: row.get("note_id"),
+                    excerpt,
+                });
+            }
         } else {
             available.push(note);
         }
     }
     let mut quotes = Vec::new();
-    if let Some(q) = &question {
-        let refs: Vec<_> = sources
-            .iter()
-            .zip(bodies)
-            .map(|(note, excerpt)| Source {
-                citation: &note.id,
-                excerpt,
-            })
-            .collect();
-        let draft = retrieval::select_passages(q, &refs).map_err(|_| INVALID)?;
+    if let Some(query) = &search {
+        // A stale or unlinked note must never broaden a search to other sources.
+        if selected.is_some() && refs.is_empty() {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        let draft = retrieval::select_passages(&query.question, &refs).map_err(|_| INVALID)?;
         for passage in retrieval::validate_passages(&draft, &refs).map_err(|_| INVALID)? {
             let source = sources
                 .iter()
@@ -275,7 +292,8 @@ async fn show(
             track,
             sources,
             available,
-            question,
+            selected_source: selected.map(str::to_owned),
+            question: search.map(|query| query.question),
             quotes,
             notice,
             ask_csrf: notebook::form_key(token, &format!("topic/{id}/ask")),

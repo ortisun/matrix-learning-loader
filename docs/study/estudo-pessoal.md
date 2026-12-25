@@ -4,7 +4,7 @@
 
 1. Em **Trilhas**, escolha **Qualquer assunto**. Dê um nome à trilha e descreva o que você quer conseguir fazer. Uma meta possível é explicar como funciona uma fila de mensagens.
 2. Importe um arquivo ou vincule uma nota do caderno. Para experimentar, salve o exemplo abaixo em `filas.md`.
-3. Em **Pergunte às suas fontes**, escreva “Para que serve a confirmação de processamento?” e use **Buscar resposta**.
+3. Em **Pergunte às suas fontes**, use **Pesquisar em** para escolher uma nota ou todas, caso tenha mais de uma fonte. Escreva “Para que serve a confirmação de processamento?” e use **Buscar resposta**.
 4. Leia o trecho e confira a nota pelo link da citação. Você pode ajustar a pergunta antes de escolher **Salvar trecho como resposta**.
 5. Abra **Revisar cartões**. Tente explicar o conceito de memória antes de revelar o trecho. A avaliação da sua resposta define o próximo intervalo de revisão.
 
