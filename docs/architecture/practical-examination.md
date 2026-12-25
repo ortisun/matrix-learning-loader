@@ -20,11 +20,17 @@ Time starts when PostgreSQL queues the attempt, so runtime preparation consumes 
 
 The exact PostgreSQL deadline bounds terminal tickets, writer leases, the last admitted operation and sealing. The worker must confirm the freeze before that deadline. A learner can submit while time remains and still see an unscored expiration if capture misses the cutoff. Assessment from committed on-time evidence can finish after the deadline and after runtime cleanup. The host reaper schedules destruction using the same deadline rounded up to a whole second. Actual destruction also depends on the reaper interval and engine availability. Automatic submission at the deadline requires a host mechanism that can freeze guest changes independently of the application clock.
 
+### Retaking a practical exam
+
+**Retake practical exam** is available for eligible timed practices after grading, failure or expiry. Submission capture and assessment must finish first. The simulation worker records the terminal state, so the page can briefly show an elapsed clock before a new run becomes available. Every retry gets a fresh queue entry, workspace and deadline. The earlier submission, grade and review window belong to the original attempt. Existing quotas, terminal eligibility and admission checks apply to the new request. Closed-book blueprints keep one attempt.
+
+The [catalog retake protocol](timed-examination.md#retaking-a-timed-practice) also applies to laboratories, under the simulation membership lock. Apply migration 0131 and grant the web login `EXECUTE` on `examination.start_practical_attempt(text,uuid,uuid)` and `examination.my_exam_history(text,text)`.
+
 ## Authority and failure cases
 
 | Boundary | Enforcement |
 |---|---|
-| Attempt discovery and ownership | The session resolves to an exact tenant and learner. Existing attempts have a unique blueprint and membership pair. A concurrent or repeated start returns the same attempt and deadline. |
+| Attempt discovery and ownership | The session resolves to an exact tenant and learner. Only one attempt per blueprint and membership can be in progress. Replaying a start returns the latest attempt and its original deadline. |
 | Theoretical closed-book mode | The practical routes remain subject to the study gate. PostgreSQL also denies direct learner operations during a closed-book theoretical attempt in any membership. The theoretical start gate still checks uncleaned simulation attempts. |
 | Practical closed-book mode | See [Closed-book practical profile](#closed-book-practical-profile). PostgreSQL admits only the active attempt's page, submission and terminal authority. |
 | Preparation and terminal | The existing allowlist, registered runtime, verified host, single writer lease, and exact session and attempt checks apply. A practical runtime reaches readiness only with terminal authority registered. |
@@ -72,7 +78,7 @@ A graded Kubernetes mock exam shows each task's solution and lesson, the learner
 
 The report follows the design's "Resultado do simulado". It takes the full width of the page, and the exam's general instructions fold into a disclosure.
 
-- **Score.** A ring shows the score, with the verdict against the program's pass mark (from `examination.my_exam_overview`) and the change from the previous attempt.
+- **Score.** A ring shows the score, with the verdict against the program's pass mark (from `examination.my_exam_history`) and the change from the previous attempt.
 - **Counts.** Complete, partial and no-points tasks, and the time spent on tasks.
 - **Correction per task.** Each task opens to show its checks, its lesson and its solution.
 - **Side panel.** It shows three things:

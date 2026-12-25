@@ -125,7 +125,11 @@ GRANT EXECUTE ON FUNCTION simulation.author_scenarios(text,uuid),
 GRANT SELECT ON simulation.my_attempt,simulation.lesson_lab,simulation.my_practical_evidence TO web_test;
 GRANT EXECUTE ON FUNCTION simulation.request_lab(uuid,uuid,uuid),simulation.submit_lab(uuid) TO web_test;
 GRANT USAGE ON SCHEMA memory TO web_test;
+GRANT SELECT, INSERT ON workspace.personal_topic, workspace.topic_source TO web_test;
+GRANT UPDATE (archived_at) ON workspace.personal_topic TO web_test;
+GRANT INSERT (topic_id,note_id,note_revision,passage_start) ON memory.card TO web_test;
 GRANT SELECT ON memory.card TO web_test;
+GRANT SELECT (entry_id,program_id) ON workspace.mistake_entry TO web_test;
 GRANT INSERT (id,edition_id,question,answer,target,kind) ON memory.card TO web_test;
 GRANT SELECT,INSERT,UPDATE ON memory.review_preference TO web_test;
 GRANT SELECT,INSERT ON memory.review TO web_test;
@@ -211,7 +215,8 @@ import_lesson() {
     DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --lesson "$1"
 }
 lessons=(content/programs/cncf/cks/lessons/*.json)
-for lesson in "${lessons[@]}"; do import_lesson "$lesson"; done
+DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --lesson-dir content/programs/cncf/cks/lessons
 lesson=content/programs/cncf/cks/lessons/rbac.en-US.json
 import_lesson "$lesson"
 [[ $(db -c 'SELECT count(*) FROM content.published_lesson') == 0 ]]
@@ -224,12 +229,21 @@ SELECT 'cks','1.37','qa-reader','cluster-hardening-1',1,locale,'Synthetic readin
        ARRAY['https://kubernetes.io/docs/'] FROM unnest(ARRAY['en-US','pt-BR']) AS locale;
 SQL
 draft_id=$(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='rbac-scope' AND locale='en-US' ORDER BY revision DESC LIMIT 1")
-while read -r edition; do
-    if DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve "$edition" 'unauthorized fixture'; then
-        echo "Author could approve a lesson" >&2; exit 1
-    fi
-    DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve "$edition" 'Synthetic browser acceptance fixture'
-done < <(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='qa-reader'")
+reader_editions=$(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='qa-reader' ORDER BY locale")
+if DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --approve "$draft_id" 'unauthorized fixture'; then
+    echo "Author could approve a lesson" >&2; exit 1
+fi
+approve_readers() {
+    DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" \
+        target/debug/catalog-check --approve-lessons 'Synthetic browser acceptance fixture'
+}
+# A duplicate at the end must roll back the entire review.
+if printf '%s\n%s\n' "$reader_editions" "$reader_editions" | approve_readers; then
+    echo "Duplicate approval accepted" >&2; exit 1
+fi
+[[ $(db -c "SELECT count(*) FROM content.approval") == 0 ]]
+approve_readers <<< "$reader_editions"
 [[ $(db -c "SELECT count(*) FROM content.approval WHERE reviewer='reviewer_test'") == 2 ]]
 # Curated deck fixture: imported by the author, approved by the reviewer.
 cat > "$tmp/deck.json" <<'JSON'
@@ -313,6 +327,9 @@ GRANT EXECUTE ON FUNCTION assessment.author_questions(text,uuid),assessment.auth
     assessment.reviewer_question_programs(text),assessment.reviewer_question_page(text,uuid,integer),
     assessment.approve_browser_question(text,uuid,uuid,text,text) TO web_test;
 GRANT USAGE ON SCHEMA examination TO web_test;
+GRANT EXECUTE ON FUNCTION examination.start_attempt(text,uuid,uuid),
+    examination.start_practical_attempt(text,uuid,uuid),examination.my_exam_history(text,text),
+    study_planner.session_priorities(text,text,uuid[],text[]) TO web_test;
 GRANT EXECUTE ON FUNCTION examination.list_blueprints_with_profile(text,text),examination.start_attempt(text,uuid),
     examination.read_attempt_with_profile(text,uuid),examination.read_attempt_with_completion(text,uuid),
     examination.save_answer(text,uuid,integer,integer,text,boolean),
@@ -419,7 +436,8 @@ import_practice() {
     DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --practice "$1"
 }
 practice_drafts=(content/programs/cncf/cks/questions/*.json)
-for practice in "${practice_drafts[@]}"; do import_practice "$practice"; done
+DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --practice-dir content/programs/cncf/cks/questions
 [[ $(db -c "SELECT count(*) FROM assessment.item_version WHERE program_id='cks'") == "${#practice_drafts[@]}" ]]
 [[ $(db -c "SELECT count(*) FROM assessment.approved_prompt WHERE program_id='cks'") == 0 ]]
 [[ $(db <<'SQL'
@@ -668,6 +686,10 @@ db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-calendar.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/study-plan-refresh.sql
+db -v owner_token="$token" -v other_token="$other_token" \
+    -v other_tenant_token="$strict_second_tenant_token" < tests/sql/adaptive-plan.sql
+db -v owner_token="$token" -v peer_token="$review_token" \
+    -v other_tenant_token="$strict_second_tenant_token" < tests/sql/personal-tracks.sql
 db -v owner_token="$token" -v other_token="$other_token" \
     -v other_tenant_token="$strict_second_tenant_token" < tests/sql/upcoming-study-plan.sql
 db -v owner_token="$token" -v other_token="$other_token" \
@@ -1417,6 +1439,8 @@ SQL
     ASSESSMENT_TEST_DB="$name" TEST_BASE_URL="$base" TEST_SESSION="$token" TEST_SECOND_SESSION="$other_token" \
         TEST_AWS_PROGRAM="${public_ids[0]}" node tests/browser/reference-programs.mjs
 fi
+# Run after the fixtures which assert exact counts of notebook revisions and reviews.
+TEST_BASE_URL="$base" TEST_SESSION="$token" TEST_SECOND_SESSION="$other_token" node tests/browser/personal-tracks.mjs
 if [[ ${VERIFY_TROUBLESHOOTING:-0} == 1 ]]; then
     troubleshooting=content/programs/cncf/cks/labs/staging-integrity-troubleshooting.json
     troubleshooting_edition=$(db <<'SQL'

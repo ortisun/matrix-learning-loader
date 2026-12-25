@@ -23,3 +23,12 @@ Cada item entrega um comportamento verificável. Os caminhos indicam as áreas d
 | [ ] | T16. Habilitar piloto e avaliar após T09/T12/T14/T15 | Operação, autores, revisor e aluno | Executar A1–A10 com autoria manual. Para habilitar geração, exigir também T11 e avaliação com revisor independente. Testar desligamento isolado de upload externo e geração. |
 
 **Marcos de demonstração.** T07 mostra PDF no Matrix e no caderno Google. T12 mostra criação e enriquecimento com prova editorial. T16 reúne as jornadas e estabelece se a operação pode ser ampliada.
+
+## Estudo pessoal e prática recorrente
+
+- [x] T1 · Em Trilhas, criar e reabrir um objetivo privado. Testar outro aluno em PostgreSQL e no navegador.
+- [x] T2 · A partir de T1, importar ou associar notas, localizar evidência, criar cartões e praticar. Testar fonte ausente, revisão desatualizada e a fila de revisão.
+- [x] T3 · Priorizar atividade relacionada ao erro no plano. Testar orçamento, escopo e progresso.
+- [x] T4 · Publicar no ambiente de desenvolvimento os exercícios de Linux vinculados ao LFCS. Verificar execução e avaliação em ambiente descartável.
+- [x] T5 · Refazer simulados de treino preservando tentativas anteriores. Testar repetição, acesso e histórico no PostgreSQL.
+- [x] T6 · Integrar T1–T5. Conferir migrações, permissões, navegador, formatação, Clippy e testes Rust.

@@ -248,6 +248,37 @@ pub(super) struct NextCard {
     pub(super) command: bool,
 }
 
+/// Freeze the due queue for Today's session. Keep the expected sequence with
+/// each card so a review in another tab never advances this session's queue.
+pub(super) async fn due_assignments(
+    tx: &mut Transaction<'_, Postgres>,
+    focus: Option<&str>,
+    interleave: bool,
+    limit: i64,
+) -> Result<Vec<String>> {
+    sqlx::query_scalar(
+        "WITH due AS (
+            SELECT s.id, s.reviews, s.due_at, s.edition_id,
+                   min(s.due_at) OVER (PARTITION BY s.edition_id) AS block_due
+            FROM memory.schedule s
+            JOIN memory.card c ON c.id=s.id
+            LEFT JOIN content.approved_edition e ON e.edition_id=s.edition_id
+            LEFT JOIN workspace.mistake_entry m ON m.entry_id=c.mistake_entry_id
+            LEFT JOIN catalog.public_program p ON p.program_id=coalesce(e.program_id,m.program_id)
+            WHERE s.due_at<=now() AND ($1::text IS NULL OR p.public_id::text=$1)
+        )
+        SELECT replace(id::text,'-','')||':'||(reviews+1)::text FROM due
+        ORDER BY CASE WHEN $2 THEN due_at ELSE block_due END,
+                 CASE WHEN $2 THEN NULL ELSE edition_id END,due_at,id LIMIT $3",
+    )
+    .bind(focus)
+    .bind(interleave)
+    .bind(limit)
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(db)
+}
+
 pub(super) async fn next_card(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     token: &str,
@@ -387,9 +418,11 @@ pub async fn grade(
     let token = token(&headers)?;
     check(token, &format!("review/{id}/{}", form.sequence), &form.csrf)?;
     let mut tx = notebook::scoped(&pool, token).await?;
-    grade_card(&mut tx, &id, form.sequence, form.rating).await?;
+    let back = super::session::return_to(&code, form.session.as_deref());
+    let guided = back.and_then(super::session::review_session);
+    grade_card(&mut tx, &id, form.sequence, form.rating, guided.as_deref()).await?;
     tx.commit().await.map_err(db)?;
-    if let Some(back) = super::session::return_to(&code, form.session.as_deref()) {
+    if let Some(back) = back {
         return Ok(notebook::private(Redirect::to(back).into_response()));
     }
     Ok(deck_redirect(&code, form.deck.as_deref()))
@@ -452,6 +485,7 @@ pub(super) async fn grade_card(
     id: &str,
     sequence: i32,
     rating: i16,
+    guided: Option<&str>,
 ) -> Result<()> {
     if !(1..=4).contains(&rating) || sequence < 1 {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
@@ -485,12 +519,12 @@ pub(super) async fn grade_card(
             _ => states.easy,
         };
         let interval = interval_days(next.interval);
-        sqlx::query("INSERT INTO memory.review(card_id,sequence,rating,elapsed_days,target,predicted_recall,stability,stability_fast,difficulty,interval_days,due_at,scheduler,parameters)
-            VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+interval '24 hours'*$10,'fsrs-rs/7.0.0', $11) ON CONFLICT DO NOTHING")
+        sqlx::query("INSERT INTO memory.review(card_id,sequence,rating,elapsed_days,target,predicted_recall,stability,stability_fast,difficulty,interval_days,due_at,scheduler,parameters,guided_session)
+            VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+interval '24 hours'*$10,'fsrs-rs/7.0.0', $11,$12::uuid) ON CONFLICT DO NOTHING")
             .bind(id).bind(sequence).bind(rating).bind(elapsed).bind(target)
             .bind(prior.map(|s|model.current_retrievability(s,elapsed as f32)))
             .bind(next.memory.stability).bind(next.memory.stability_fast).bind(next.memory.difficulty)
-            .bind(interval).bind(fsrs::DEFAULT_PARAMETERS.as_slice()).execute(&mut **tx).await.map_err(db)?;
+            .bind(interval).bind(fsrs::DEFAULT_PARAMETERS.as_slice()).bind(guided).execute(&mut **tx).await.map_err(db)?;
     }
     let recorded: Option<i16> = sqlx::query_scalar(
         "SELECT rating FROM memory.review WHERE card_id::text=$1 AND sequence=$2",

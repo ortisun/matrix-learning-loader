@@ -341,8 +341,7 @@ export async function verifyExamination(administrator, learner, anonymousPage, b
     if (process.env.TEST_CATALOG_SCREENSHOT_DIR) {
       await page.screenshot({path: `${process.env.TEST_CATALOG_SCREENSHOT_DIR}/examination-result.png`, fullPage: true});
     }
-    // The Simulados page lists the finished exam in its history with the
-    // 1/2 score, and its card offers the result instead of a new start.
+    // The result and an explicit retake coexist on the same exam card.
     privateResponse(await page.goto(listUrl));
     const history = page.locator("#exam-history tbody tr").filter({has: page.locator(`a[href^="/pt-BR/exams/${attempt}"]`)});
     assert.equal(await history.count(), 1, "the finished exam is in the history");
@@ -352,6 +351,39 @@ export async function verifyExamination(administrator, learner, anonymousPage, b
       assert.equal(await page.getByRole("navigation", {name: "Tipo de avaliação"}).getByRole("link", {name: section}).count(), 1);
     }
     changeSourceKey(false);
+    const retake = {blueprint: BLUEPRINT, previous: attempt,
+      csrf: await startForm.locator('[name="csrf"]').inputValue()};
+    assert.equal(await startForm.locator('[name="previous"]').inputValue(), attempt);
+    const postRetake = form => learner.request.post(startUrl, {form, maxRedirects: 0});
+    privateResponse(await postRetake({...retake, csrf: startCsrf}), 403);
+    privateResponse(await postRetake({...retake, previous: BLUEPRINT}), 403);
+    await clickPost(page, startForm, "Refazer simulado", startUrl);
+    const freshUrl = new URL(page.url());
+    freshUrl.search = "";
+    const fresh = freshUrl.pathname.split("/").pop();
+    assert.notEqual(fresh, attempt);
+    assert.equal((await answerValues(page)).values.revision, "0");
+    assert.equal(await page.locator('input[name="choice"]:checked').inputValue(), "");
+    noGradingMaterial(await page.content());
+    privateResponse(await administrator.request.get(freshUrl.href), 404);
+    const duplicate = await postRetake(retake);
+    privateResponse(duplicate, 303);
+    assert.equal(new URL(duplicate.headers().location, base).pathname, freshUrl.pathname);
+    privateResponse(await page.goto(listUrl));
+    assert.equal(await startForm.count(), 0);
+    assert.match(await history.innerText(), /50%/);
+    privateResponse(await page.goto(freshUrl.href));
+    await clickPost(page, finish, "Finalizar simulado", freshUrl.href + "/submit");
+    privateResponse(await page.goto(listUrl));
+    const secondResult = page.locator(`#exam-history a[href^="/pt-BR/exams/${fresh}"]`);
+    assert.equal(await secondResult.count(), 1);
+    assert.match(await secondResult.locator("xpath=ancestor::tr").innerText(), /0%/);
+    assert.match(await history.innerText(), /50%/);
+    const stale = await postRetake(retake);
+    privateResponse(stale, 303);
+    assert.equal(new URL(stale.headers().location, base).pathname, freshUrl.pathname);
+    await history.locator("a").click();
+    assert.equal(await page.locator("main").innerText(), resultText);
     console.log("Timed examination ownership, private keys, saved revisions and flags, deadline enforcement and immutable 1/2 result passed.");
   } finally {
     await context.close();

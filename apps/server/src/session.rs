@@ -41,15 +41,24 @@ pub(super) fn router() -> Router<PgPool> {
 pub(super) fn return_to<'a>(code: &str, target: Option<&'a str>) -> Option<&'a str> {
     let target = target?;
     (target.starts_with(&format!("/{code}/session?"))
-        && target.len() <= 2500
+        && target.len() <= 5500
         && !target.contains("//")
         && !target.contains('\\')
         && !target.chars().any(char::is_control))
     .then_some(target)
 }
 
+/// Only an actual INSERT in memory.review gives this session credit.
+pub(super) fn review_session(back: &str) -> Option<String> {
+    let (_, query) = back.split_once('?')?;
+    let (_, value) = url::form_urlencoded::parse(query.as_bytes()).find(|(key, _)| key == "run")?;
+    uuid::Uuid::parse_str(&value).ok().map(|id| id.to_string())
+}
+
 #[derive(Deserialize)]
 pub(super) struct SessionQuery {
+    run: Option<String>,
+    cards: Option<String>,
     plan: Option<String>,
     #[serde(default)]
     step: usize,
@@ -67,6 +76,12 @@ pub(super) struct SessionQuery {
 fn address(code: &str, query: &SessionQuery, plan: &str, step: usize, answered: bool) -> String {
     let mut url = url::form_urlencoded::Serializer::new(String::new());
     url.append_pair("plan", plan);
+    if let Some(run) = &query.run {
+        url.append_pair("run", run);
+    }
+    if let Some(cards) = &query.cards {
+        url.append_pair("cards", cards);
+    }
     url.append_pair("step", &step.to_string());
     if let Some(started) = query.started {
         url.append_pair("started", &started.to_string());
@@ -138,13 +153,57 @@ async fn open(
     let started = *query.started.get_or_insert(now);
     let remaining = Some(i64::from(minutes) * 60 - (now - started).max(0));
     let mut tx = notebook::scoped(&pool, token).await?;
+    let reviews = steps
+        .iter()
+        .filter(|s| matches!(s, Step::Review { .. }))
+        .count();
+    if reviews > 60 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    if reviews > 0 && query.run.is_none() {
+        query.run = Some(uuid::Uuid::new_v4().to_string());
+        let interleave = review_techniques::load(&mut tx, token).await?.interleave;
+        query.cards = Some(
+            memory::due_assignments(&mut tx, query.focus.as_deref(), interleave, reviews as i64)
+                .await?
+                .join(","),
+        );
+        let start = address(&code, &query, &plan, position, false);
+        tx.commit()
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        return Ok(Redirect::to(&start).into_response());
+    }
+    if query
+        .run
+        .as_deref()
+        .is_some_and(|run| uuid::Uuid::parse_str(run).is_err())
+        || query.cards.as_ref().is_some_and(|cards| cards.len() > 2700)
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
     let answered = query.answered.is_some();
     let lesson_href = |edition: &str| format!("/{code}/lessons/{edition}");
     let (view, explain) = match steps.get(position) {
-        Some(Step::Review { .. }) => {
-            let interleave = review_techniques::load(&mut tx, token).await?.interleave;
-            let next = memory::next_card(&mut tx, token, None, interleave).await?;
-            match next.card {
+        Some(Step::Review { ordinal }) => {
+            let assigned = query
+                .cards
+                .as_deref()
+                .and_then(|cards| cards.split(',').nth(*ordinal as usize))
+                .and_then(|entry| entry.split_once(':'));
+            let card = if let Some((id, sequence)) = assigned {
+                let id = uuid::Uuid::parse_str(id).map_err(|_| StatusCode::BAD_REQUEST)?;
+                let sequence = sequence
+                    .parse::<i32>()
+                    .map_err(|_| StatusCode::BAD_REQUEST)?;
+                memory::next_card(&mut tx, token, Some(vec![id.to_string()]), false)
+                    .await?
+                    .card
+                    .filter(|card| card.sequence == sequence)
+            } else {
+                None
+            };
+            match card {
                 Some(card) => {
                     let explain = card.source.as_ref().map(|source| lesson_href(&source.id));
                     let back = address(&code, &query, &plan, position + 1, false);
@@ -258,7 +317,16 @@ async fn open(
         None => {
             let more = today_page::address(lang, 10, &energy, query.focus.as_deref(), &[]);
             (
-                summary(&code, &mut tx, token, &blocks, &today, more).await?,
+                summary(
+                    &code,
+                    &mut tx,
+                    token,
+                    &blocks,
+                    &today,
+                    more,
+                    query.run.as_deref(),
+                )
+                .await?,
                 None,
             )
         }
@@ -284,7 +352,7 @@ async fn open(
 }
 
 /// The end of the session: answers to the plan's questions (their latest
-/// results), the cards the review block held and the lesson studied.
+/// results), the cards rated in this session and the lesson studied.
 async fn summary(
     code: &str,
     tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
@@ -292,14 +360,20 @@ async fn summary(
     blocks: &[Block],
     today: &str,
     more: String,
+    run: Option<&str>,
 ) -> Result<View> {
     use learning_domain::assessment::SingleChoiceOutcome;
-    let (mut right, mut answered, mut cards) = (0, 0, 0);
+    let (mut right, mut answered) = (0, 0);
+    let cards: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM memory.review WHERE guided_session=$1::uuid")
+            .bind(run)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let mut lesson = None;
     for block in blocks {
         let (kind, key) = block.id.split_once(':').unwrap_or((block.id.as_str(), ""));
         match kind {
-            "review" => cards += block.units.unwrap_or(0),
             "practice" if !key.is_empty() => {
                 let questions = assessment::lesson_questions(tx, token, key).await?;
                 for question in questions.iter().take(block.units.unwrap_or(0) as usize) {
@@ -327,7 +401,7 @@ async fn summary(
     Ok(View::Summary {
         right,
         answered,
-        cards,
+        cards: cards as u32,
         lesson,
         today: today.split('#').next().unwrap_or(today).to_owned(),
         more,

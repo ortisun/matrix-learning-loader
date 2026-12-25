@@ -4,7 +4,8 @@ BEGIN;
 CREATE ROLE examination_web_test NOLOGIN;
 GRANT USAGE ON SCHEMA examination TO examination_web_test;
 GRANT EXECUTE ON FUNCTION examination.list_blueprints(text,text),
-    examination.start_attempt(text,uuid),examination.read_attempt(text,uuid),
+    examination.start_attempt(text,uuid),examination.start_attempt(text,uuid,uuid),
+    examination.my_exam_history(text,text),examination.my_exam_overview(text,text),examination.read_attempt(text,uuid),
     examination.save_answer(text,uuid,integer,integer,text,boolean)
 TO examination_web_test;
 
@@ -29,10 +30,10 @@ INSERT INTO assessment.item_version(
     stem,options,policy,authoritative_references
 ) VALUES
 ('exam-fixture','1','exam-objective','exam-q1',1,'en-US','Original question one',
- '[{"id":"a","text":"Option A"},{"id":"b","text":"Option B"}]',
+ '[{"id":"a","text":"Option A"},{"id":"b","text":"Option B"},{"id":"c","text":"Option C"}]',
  'single-choice-exact/1',ARRAY['https://example.test/q1']),
 ('exam-fixture','1','exam-objective','exam-q2',1,'en-US','Original question two',
- '[{"id":"a","text":"First"},{"id":"b","text":"Second"}]',
+ '[{"id":"b","text":"Second"},{"id":"a","text":"First"},{"id":"c","text":"Third"}]',
  'single-choice-exact/1',ARRAY['https://example.test/q2']),
 ('exam-fixture','1','exam-objective','exam-unapproved',1,'en-US','Unapproved question',
  '[{"id":"a","text":"A"},{"id":"b","text":"B"}]',
@@ -121,6 +122,10 @@ FROM assessment.item_version WHERE item_id='exam-q1';
 INSERT INTO examination.blueprint_item(blueprint_id,ordinal,item_uuid)
 SELECT current_setting('test.exam_unlisted')::uuid,1,item_uuid
 FROM assessment.item_version WHERE item_id='exam-q1';
+
+-- Both questions have their key first. Only the main exam may reorder them.
+INSERT INTO examination.independent_options(blueprint_id,program_id)
+VALUES(current_setting('test.exam_main')::uuid,'exam-fixture');
 
 UPDATE examination.blueprint SET available=true
 WHERE title<>'Unavailable examination';
@@ -229,6 +234,25 @@ BEGIN
 END
 $test$;
 RESET ROLE;
+
+-- The two keys must occupy different slots. Both attempts and result
+-- review use the stored order, with every original id/text pair intact.
+DO $test$
+DECLARE positions integer;
+BEGIN
+    SELECT count(DISTINCT choice.slot) INTO positions
+    FROM examination.attempt_item i
+    CROSS JOIN LATERAL jsonb_array_elements(i.options) WITH ORDINALITY choice(value,slot)
+    WHERE i.attempt_id=current_setting('test.exam_attempt')::uuid
+      AND choice.value->>'id'=i.correct_option_id;
+    ASSERT positions=2, 'an authoring position must not give away the key';
+    ASSERT NOT EXISTS (
+        SELECT FROM examination.attempt_item i JOIN assessment.item_version v USING(item_uuid)
+        WHERE i.attempt_id=current_setting('test.exam_attempt')::uuid
+          AND (NOT i.options @> v.options OR jsonb_array_length(i.options)<>jsonb_array_length(v.options))
+    );
+END
+$test$;
 
 -- Withdrawal does not hide the durable resumable attempt from its owner.
 UPDATE examination.blueprint SET available=false
@@ -527,5 +551,39 @@ BEGIN
         'examination.finish_submission(text,uuid,jsonb)','EXECUTE');
 END
 $test$;
+
+-- Withdrawal blocks a fresh start, while ordinary retries can still reopen the result.
+SET LOCAL ROLE examination_web_test;
+DO $test$
+DECLARE original uuid:=current_setting('test.exam_attempt')::uuid;
+    blueprint uuid:=current_setting('test.exam_main')::uuid;
+BEGIN
+    ASSERT (SELECT status FROM examination.start_attempt(repeat('a1',32),blueprint,original))='not_found';
+    ASSERT (SELECT attempt_id FROM examination.start_attempt(repeat('a1',32),blueprint))=original;
+END $test$;
+RESET ROLE;
+UPDATE examination.blueprint SET available=true WHERE id=current_setting('test.exam_main')::uuid;
+SET LOCAL ROLE examination_web_test;
+DO $test$
+DECLARE original uuid:=current_setting('test.exam_attempt')::uuid;
+    blueprint uuid:=current_setting('test.exam_main')::uuid;
+    fresh record;
+BEGIN
+    ASSERT (SELECT status FROM examination.start_attempt(repeat('a4',32),blueprint,original))='not_found';
+    SELECT * INTO STRICT fresh FROM examination.start_attempt(repeat('a1',32),blueprint,original);
+    ASSERT fresh.status='created' AND fresh.attempt_id<>original;
+    ASSERT (SELECT attempt_id FROM examination.start_attempt(repeat('a1',32),blueprint,original))=fresh.attempt_id;
+    ASSERT (SELECT attempt_id FROM examination.start_attempt(repeat('a1',32),blueprint))=fresh.attempt_id;
+    ASSERT (SELECT attempt_id FROM examination.list_blueprints(repeat('a1',32),'en-US')
+        WHERE blueprint_id=blueprint)=fresh.attempt_id;
+    ASSERT (SELECT attempt_id FROM examination.my_exam_overview(repeat('a1',32),'en-US')
+        WHERE blueprint_id=blueprint)=fresh.attempt_id;
+    ASSERT (SELECT count(*) FROM examination.my_exam_history(repeat('a1',32),'en-US')
+        WHERE blueprint_id=blueprint AND (attempt_id=original AND score=1 OR attempt_id=fresh.attempt_id AND score IS NULL))=2;
+    ASSERT NOT EXISTS(SELECT FROM examination.my_exam_history(repeat('a4',32),'en-US')
+        WHERE blueprint_id=blueprint AND attempt_id IS NOT NULL);
+    ASSERT (SELECT result->>'score' FROM examination.read_attempt(repeat('a1',32),original))='1';
+END $test$;
+RESET ROLE;
 
 ROLLBACK;

@@ -143,9 +143,9 @@ pub(super) async fn decorate(
         .iter()
         .filter(|check| loaded.lessons.contains_key(&check.objective))
         .count();
-    // The program's pass mark, through the same overview as the exam list.
+    // The program's pass mark, through the same history as the exam list.
     let passing: Option<i32> = sqlx::query_scalar(
-        "SELECT passing_percent FROM examination.my_exam_overview($1,$2) WHERE attempt_id::text=$3",
+        "SELECT passing_percent FROM examination.my_exam_history($1,$2) WHERE attempt_id::text=$3",
     )
     .bind(token)
     .bind(lang.code())

@@ -116,6 +116,7 @@ impl Variant {
                         SubmissionArtifactState::Captured {
                             sha256: format!("{:x}", Sha256::digest(&bytes)),
                             bytes,
+                            mode: Some(0o644),
                         }
                     });
                 SubmissionArtifact {

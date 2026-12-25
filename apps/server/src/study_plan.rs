@@ -538,7 +538,7 @@ async fn grade(
     authoring::validate_form_key(&form.csrf, &review_csrf(token, &plan, &card, form.sequence))?;
     let mut tx = pool.begin().await.map_err(catalog_admin::database_error)?;
     authorize_review(&mut tx, token, &plan, &card, form.sequence).await?;
-    memory::grade_card(&mut tx, &card, form.sequence, form.rating).await?;
+    memory::grade_card(&mut tx, &card, form.sequence, form.rating, None).await?;
     authorize_review(&mut tx, token, &plan, &card, form.sequence).await?;
     tx.commit().await.map_err(catalog_admin::database_error)?;
     Ok(Redirect::to(&format!("/{}/study-plan/{plan}/reviews", lang.code())).into_response())

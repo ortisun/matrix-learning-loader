@@ -116,10 +116,22 @@ async function refreshRecommendation(context, plan, batch, source, lesson, batch
     // learner form; no fixture or persistence mutation resolves the old miss.
     const corrected = await practiceResult(source, lesson, "role", "reviewed-answer-sentinel");
     assert.notEqual(corrected, evidenceUrl);
+    privateResponse(await source.goto(new URL("/pt-BR?minutes=45", planUrl).href));
+    // A different item, revision or language can still require practice on this objective.
+    const remainingPractice = source.locator('.today-block[data-kind="lesson"]')
+      .filter({hasText: /errou uma questão/});
     privateResponse(await plan.goto(planUrl));
     await plan.locator('.study-plan-activity[data-refreshed="true"]').waitFor();
     const nextSource = activity.locator(".study-plan-source");
     assert(await nextSource.count() <= 1);
+    const nextEvidence = await nextSource.count() ? await nextSource.getAttribute("href") : null;
+    const hasAnotherMiss = nextEvidence?.includes("/assessments/") ?? false;
+    assert.equal(await remainingPractice.count(), Number(hasAnotherMiss),
+      "Today and the refreshed plan must agree on remaining practice evidence");
+    if (hasAnotherMiss) {
+      assert.equal(await remainingPractice.locator(".today-block-body a").getAttribute("href"),
+        await activity.locator("h3 a").getAttribute("href"));
+    }
     if (await nextSource.count()) {
       const nextUrl = new URL(await nextSource.getAttribute("href"), planUrl).href;
       assert.notEqual(nextUrl, evidenceUrl, "the resolved comparable miss must no longer drive the recommendation");
@@ -274,6 +286,29 @@ export async function verifyStudyPlan(owner, other, anonymousPage, base, lessonP
     assert.match(new URL(evidenceUrl).pathname, /^\/(en-US|pt-BR)\/(assessments|labs)\/[a-f0-9-]{36}$/);
     privateResponse(await owner.request.get(evidenceUrl));
     assert.equal((await other.request.get(evidenceUrl)).status(), 404);
+    // Today and the saved plan should point at the same unresolved result.
+    // Opening the mock catalog must leave the guided card batch untouched.
+    const today = new URL("/pt-BR", base);
+    today.search = new URLSearchParams({minutes: "45", energy: "focused", focus: scope.split(":")[0]});
+    privateResponse(await source.goto(today.href));
+    const blocks = source.locator("#today-session .today-block");
+    assert.equal(await blocks.first().getAttribute("data-kind"), "review");
+    const recommendation = source.locator('.today-block[data-kind="lesson"] .today-block-body');
+    assert.equal(new URL(await recommendation.locator("a").getAttribute("href"), base).href, activityUrl);
+    assert.match(await recommendation.textContent(), /errou uma questão/);
+    const timed = source.getByRole("link", {name: /^Simulado cronometrado/});
+    assert.equal(await timed.count(), 1, await source.locator("#today-session").textContent());
+    assert.match(await timed.textContent(), /10 min/);
+    const catalog = new URL(await timed.getAttribute("href"), base);
+    assert.equal(catalog.pathname, "/pt-BR/exams");
+    assert.equal(catalog.searchParams.get("program"), "cks");
+    privateResponse(await source.goto(catalog.href));
+    assert.equal(await source.locator("#available-exams").count(), 1);
+    today.searchParams.set("minutes", "10");
+    privateResponse(await source.goto(today.href));
+    assert.equal(await blocks.count(), 1);
+    assert.equal(await blocks.first().getAttribute("data-kind"), "review");
+    assert.equal(await timed.count(), 0, "a mock must leave time for due cards");
     const allocations = page.locator(".study-plan-allocation > div");
     const activityAllocation = allocations.filter({has: page.getByText("Atividade", {exact: true})});
     const reviewAllocation = allocations.filter({has: page.getByText("Revisão de cartões", {exact: true})});

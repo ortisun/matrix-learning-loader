@@ -114,12 +114,12 @@ fn whole_minutes(count: u32, seconds: u32) -> u16 {
 }
 
 /// The kinds a session of this length and energy holds, in order. Tired
-/// learners get no new laboratory; only long sessions hold one.
+/// learners skip labs. Focused learners can also fit one into 45 minutes.
 fn slots(length: u16, energy: Energy) -> &'static [Kind] {
     match (length, energy) {
         (..=15, _) => &[Kind::Review, Kind::Practice],
         (..=60, Energy::Tired) => &[Kind::Review, Kind::Practice, Kind::Lesson],
-        (..=60, _) => &[Kind::Review, Kind::Lesson, Kind::Practice],
+        (..45, _) | (..=60, Energy::Normal) => &[Kind::Review, Kind::Lesson, Kind::Practice],
         (_, Energy::Tired) => &[Kind::Review, Kind::Lesson, Kind::Practice],
         _ => &[Kind::Review, Kind::Lesson, Kind::Lab, Kind::Practice],
     }
@@ -216,6 +216,26 @@ pub fn plan(
             })
         })
         .collect()
+}
+
+/// A timed mock can replace the study and practice blocks after the due
+/// reviews. The exam runs separately, with its own timer and access policy.
+pub fn timed_alternative(
+    length: u16,
+    energy: Energy,
+    blocks: &[Block],
+    seconds: u32,
+) -> Option<u16> {
+    if energy == Energy::Tired || seconds == 0 {
+        return None;
+    }
+    let reviews: u16 = blocks
+        .iter()
+        .filter(|block| block.kind == Kind::Review)
+        .map(|block| block.minutes)
+        .sum();
+    let minutes = whole_minutes(1, seconds);
+    (minutes <= length.saturating_sub(reviews)).then_some(minutes)
 }
 
 /// One step of the guided session: each card and question on its own, the
@@ -398,6 +418,53 @@ mod tests {
 
     fn kinds(blocks: &[Block]) -> Vec<Kind> {
         blocks.iter().map(|block| block.kind).collect()
+    }
+
+    #[test]
+    fn timed_alternative_preserves_reviews_and_requires_the_full_timer() {
+        let blocks = [
+            Block {
+                id: "review".into(),
+                kind: Kind::Review,
+                minutes: 6,
+                units: Some(3),
+            },
+            Block {
+                id: "lesson:e".into(),
+                kind: Kind::Lesson,
+                minutes: 12,
+                units: None,
+            },
+        ];
+        assert_eq!(
+            timed_alternative(25, Energy::Normal, &blocks, 19 * 60),
+            Some(19)
+        );
+        assert_eq!(
+            timed_alternative(25, Energy::Normal, &blocks, 19 * 60 + 1),
+            None
+        );
+        assert_eq!(timed_alternative(25, Energy::Tired, &blocks, 600), None);
+        assert_eq!(timed_alternative(10, Energy::Focused, &[], 300), Some(5));
+    }
+
+    #[test]
+    fn a_focused_session_retries_a_short_lab_without_displacing_reviews() {
+        let pool = [
+            reviews(5),
+            lesson("l", 12, "cka"),
+            lab("retry", 30),
+            questions("q", 5, "cka"),
+        ];
+        let blocks = plan(45, Energy::Focused, Some("cka"), &pool, &[]);
+        assert_eq!(
+            kinds(&blocks),
+            [Kind::Review, Kind::Lesson, Kind::Lab, Kind::Practice]
+        );
+        assert_eq!(blocks[2].minutes, 30);
+        assert!(total(&blocks) <= 45);
+        assert!(!kinds(&plan(45, Energy::Tired, None, &pool, &[])).contains(&Kind::Lab));
+        assert!(!kinds(&plan(45, Energy::Focused, Some("aws"), &pool, &[])).contains(&Kind::Lab));
     }
 
     #[test]

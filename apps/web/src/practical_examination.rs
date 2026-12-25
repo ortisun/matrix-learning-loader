@@ -20,9 +20,13 @@ pub struct PracticalBlueprint {
     pub passing: Option<u8>,
     #[serde(default)]
     pub outcome: Option<ExamOutcome>,
+    #[serde(default)]
+    pub previous: Vec<(String, ExamOutcome)>,
+    #[serde(default)]
+    pub retake_csrf: Option<String>,
 }
 
-/// The learner's attempt at one exam (there is at most one per exam).
+/// The learner's outcome for a single attempt.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExamOutcome {
     /// `active` or `submitted` for theory; a laboratory state, `completed`
@@ -30,7 +34,7 @@ pub struct ExamOutcome {
     pub state: String,
     pub score: Option<f64>,
     pub maximum: Option<f64>,
-    /// The day it was finished, `YYYY-MM-DD`.
+    /// UTC date and time of completion.
     pub finished: Option<String>,
     /// Minutes from start to finish.
     pub minutes: Option<i64>,
@@ -39,6 +43,10 @@ pub struct ExamOutcome {
 impl ExamOutcome {
     pub fn done(&self) -> bool {
         matches!(self.state.as_str(), "submitted" | "completed")
+    }
+
+    pub fn closed(&self) -> bool {
+        self.done() || matches!(self.state.as_str(), "failed" | "expired")
     }
 
     pub fn percent(&self) -> Option<u8> {

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the platform locally with persistent data.
 #
-#   infrastructure/dev/up.sh          build, migrate, seed once, start everything
+#   infrastructure/dev/up.sh          build, migrate, refresh content, start everything
+#   infrastructure/dev/up.sh --resume reuse previously loaded program packages
 #   infrastructure/dev/up.sh --reset  delete the local database first
 #
 # Open http://localhost:3330/dev/login and choose a persona. Ctrl+C stops the
@@ -9,19 +10,38 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-state=infrastructure/dev/.state
-logs=$state/logs
-container=matrix-dev-postgres
-volume=matrix-dev-data
-db_port=${MATRIX_DEV_DB_PORT:-55432}
-public_port=${MATRIX_DEV_PORT:-3330}
-app_port=3001
-gateway_port=3002
-excalidraw_port=${MATRIX_DEV_EXCALIDRAW_PORT:-3340}
-drawio_port=${MATRIX_DEV_DRAWIO_PORT:-3341}
-bpmn_port=${MATRIX_DEV_BPMN_PORT:-3342}
+if (( $# > 1 )) || [[ -n ${1:-} && $1 != --reset && $1 != --resume ]]; then
+    echo "Usage: infrastructure/dev/up.sh [--resume|--reset]" >&2
+    exit 2
+fi
+source infrastructure/dev/instance.sh
+configure_instance
 mkdir -p "$logs"
+chmod 700 "$state"
 
+for tool in docker cargo node jq openssl lsof; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
+done
+for port in "$public_port" "$app_port" "$gateway_port" "$excalidraw_port" "$drawio_port" "$bpmn_port"; do
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+        echo "Port $port is already in use. Choose another MATRIX_DEV_INSTANCE_PORT or stop the other process." >&2
+        exit 1
+    fi
+done
+if [[ -n ${MATRIX_DEV_INSTANCE_PORT:-} ]]; then
+    # Docker names are shared across worktrees. Check ownership before reset.
+    owner=$(cd "$state" && pwd -P)
+    if docker volume inspect "$volume" >/dev/null 2>&1 &&
+       [[ $(docker volume inspect -f '{{index .Labels "matrix.dev.state"}}' "$volume") != "$owner" ]]; then
+        echo "Instance $public_port belongs to another directory. Choose another port." >&2
+        exit 1
+    fi
+    if ! docker container inspect "$container" >/dev/null 2>&1 &&
+       lsof -nP -iTCP:"$db_port" -sTCP:LISTEN >/dev/null 2>&1; then
+        echo "Database port $db_port is already in use." >&2
+        exit 1
+    fi
+fi
 if [[ ${1:-} == --reset ]]; then
     docker rm -fv "$container" >/dev/null 2>&1 || true
     docker volume rm "$volume" >/dev/null 2>&1 || true
@@ -29,15 +49,9 @@ if [[ ${1:-} == --reset ]]; then
     echo "Local database removed."
 fi
 
-for port in "$public_port" "$app_port" "$gateway_port" "$excalidraw_port" "$drawio_port" "$bpmn_port"; do
-    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
-        echo "Port $port is already in use. Set MATRIX_DEV_PORT or stop the other process." >&2
-        exit 1
-    fi
-done
-for tool in docker cargo node jq openssl; do
-    command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
-done
+if [[ -n ${MATRIX_DEV_INSTANCE_PORT:-} ]]; then
+    docker volume create --label "matrix.dev.state=$owner" "$volume" >/dev/null
+fi
 bindgen=$(command -v wasm-bindgen || echo "$HOME/.cargo/bin/wasm-bindgen")
 [[ -x $bindgen && $("$bindgen" --version) == "wasm-bindgen 0.2.130" ]] || {
     echo "Install wasm-bindgen-cli 0.2.130: cargo install wasm-bindgen-cli --version 0.2.130 --locked" >&2
@@ -74,14 +88,13 @@ db -c "CREATE SCHEMA IF NOT EXISTS dev;
        CREATE TABLE IF NOT EXISTS dev.applied_migration(
            name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());
        CREATE TABLE IF NOT EXISTS dev.seed(name text PRIMARY KEY, done_at timestamptz NOT NULL DEFAULT now());"
+# The launcher is the only migration writer for this local instance.
+history=$(db -c "SELECT name,sha256 FROM dev.applied_migration")
 applied=0
 for migration in migrations/*.sql; do
     name=$(basename "$migration")
     digest=$(shasum -a 256 "$migration" | cut -d' ' -f1)
-    recorded=$(db -v name="$name" <<'SQL'
-SELECT sha256 FROM dev.applied_migration WHERE name=:'name';
-SQL
-)
+    recorded=$(awk -F'|' -v name="$name" '$1 == name {print $2}' <<< "$history")
     if [[ -z $recorded ]]; then
         db < "$migration" >/dev/null
         db -v name="$name" -v digest="$digest" <<'SQL'
@@ -102,6 +115,20 @@ mark() { db -v name="$1" <<<"INSERT INTO dev.seed(name) VALUES(:'name') ON CONFL
 catalog() { DATABASE_URL="$app_url" target/debug/catalog-check "$@" >/dev/null; }
 review() { DATABASE_URL="$reviewer_url" target/debug/catalog-check "$@" >/dev/null; }
 rationale='Local development seed - not editorially reviewed'
+
+approve_lessons() {
+    local editions
+    editions=$(db -v program="$1" <<'SQL'
+SELECT l.edition_id FROM content.lesson l
+WHERE l.program_id=:'program' AND NOT EXISTS (
+  SELECT FROM content.approval a
+  WHERE (a.program_id,a.curriculum_version,a.lesson_id,a.locale,a.revision)
+      =(l.program_id,l.curriculum_version,l.lesson_id,l.locale,l.revision))
+ORDER BY l.lesson_id,l.locale,l.revision;
+SQL
+)
+    if [[ -n $editions ]]; then review --approve-lessons "$rationale" <<< "$editions"; fi
+}
 
 seed_blueprints() {
     local package=$1 blueprint
@@ -125,11 +152,9 @@ seed_program() {
 INSERT INTO catalog.program(program_id,name) VALUES(:'program',:'name') ON CONFLICT DO NOTHING;
 SQL
     catalog --import "$package/coverage.json"
-    for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
+    if [[ -d $package/lessons ]]; then catalog --lesson-dir "$package/lessons"; fi
     if [[ -d $package/questions ]]; then catalog --practice-dir "$package/questions"; fi
-    while read -r edition; do
-        review --approve "$edition" "$rationale"
-    done < <(db -v program="$program" <<<"SELECT edition_id FROM content.lesson WHERE program_id=:'program' ORDER BY lesson_id,locale,revision;")
+    approve_lessons "$program"
     if [[ -d $package/questions ]]; then review --approve-practice-dir "$package/questions" "$rationale"; fi
     if [[ -d $package/flashcards ]]; then
         for deck in "$package"/flashcards/*.json; do
@@ -144,37 +169,28 @@ UPDATE catalog.program SET listed=true WHERE program_id=:'program';
 SQL
     mark "program:$program"
 }
-# Lessons, questions, exams and decks added after a program was first seeded. The
-# imports are replay-safe, so seeded programs pick up new content (such as a
-# new lesson revision) on every start; only editions not yet approved are
-# approved.
-for package in content/programs/*/*; do
-    [[ -f $package/coverage.json ]] || continue
-    program=$(jq -er '.program' "$package/coverage.json")
-    seeded "program:$program" || continue
-    for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
-    while read -r edition; do
-        [[ -n $edition ]] && review --approve "$edition" "$rationale"
-    done < <(db -v program="$program" <<'SQL'
-SELECT l.edition_id FROM content.lesson l
-WHERE l.program_id=:'program' AND NOT EXISTS (
-  SELECT FROM content.approval a
-  WHERE (a.program_id,a.curriculum_version,a.lesson_id,a.locale,a.revision)
-      =(l.program_id,l.curriculum_version,l.lesson_id,l.locale,l.revision))
-ORDER BY l.lesson_id,l.locale,l.revision;
-SQL
-)
-    if [[ -d $package/questions ]]; then
-        catalog --practice-dir "$package/questions"
-        review --approve-practice-dir "$package/questions" "$rationale"
-    fi
-    seed_blueprints "$package"
-    for deck in "$package"/flashcards/*.json; do
-        [[ -e $deck ]] || continue
-        catalog --deck "$deck"
-        review --approve-deck "$deck" "$rationale"
+# Only skip refresh on explicit request. Missing programs still seed below.
+if [[ ${1:-} == --resume ]]; then
+    echo "Reusing existing program content. Run without --resume to import new revisions."
+else
+    for package in content/programs/*/*; do
+        [[ -f $package/coverage.json ]] || continue
+        program=$(jq -er '.program' "$package/coverage.json")
+        seeded "program:$program" || continue
+        if [[ -d $package/lessons ]]; then catalog --lesson-dir "$package/lessons"; fi
+        approve_lessons "$program"
+        if [[ -d $package/questions ]]; then
+            catalog --practice-dir "$package/questions"
+            review --approve-practice-dir "$package/questions" "$rationale"
+        fi
+        seed_blueprints "$package"
+        for deck in "$package"/flashcards/*.json; do
+            [[ -e $deck ]] || continue
+            catalog --deck "$deck"
+            review --approve-deck "$deck" "$rationale"
+        done
     done
-done
+fi
 # Seed new programs after refreshing existing ones so a first start imports each package once.
 seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
 seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
@@ -261,24 +277,63 @@ SQL
     mark labs:cks
 fi
 
+# Linux command practice and timed exams use the same approved tasks.
+if ! seeded labs:lfcs:v1; then
+    for lab in content/programs/linux-foundation/lfcs/labs/*.json; do
+        db -v spec="$(jq -c . "$lab")" <<'SQL'
+BEGIN;
+INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,specification,ttl_seconds,approved)
+SELECT 'lfcs','lfcs-2026-12-06',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,1800,true
+WHERE NOT EXISTS (SELECT FROM simulation.scenario WHERE program_id='lfcs' AND specification=:'spec'::jsonb);
+INSERT INTO simulation.terminal_profile(scenario_fingerprint)
+SELECT digest((:'spec'::jsonb)::text,'sha256') ON CONFLICT DO NOTHING;
+INSERT INTO examination.practical_blueprint(edition_id,scenario_id,title,duration_seconds,available)
+SELECT DISTINCT ON (edition.locale) edition.edition_id, scenario.id,
+       'LFCS · '||(scenario.specification->>'title'),1200,true
+FROM content.approved_edition AS edition
+JOIN simulation.scenario AS scenario USING(program_id,curriculum_version,objective_id)
+WHERE edition.program_id='lfcs' AND scenario.specification=:'spec'::jsonb
+  AND NOT EXISTS (SELECT FROM examination.practical_blueprint b JOIN content.lesson l USING(edition_id)
+                  WHERE b.scenario_id=scenario.id AND l.locale=edition.locale)
+ORDER BY edition.locale,edition.revision DESC,edition.edition_id;
+COMMIT;
+SQL
+    done
+    mark labs:lfcs:v1
+fi
+
 # Kubernetes task laboratories on kind (ADR 0018). Each published task file is
 # a reviewed scenario; here they are seeded as approved local fixtures.
 # Every kind task of CKA, CKAD and CKS, so each lesson can open the lab of
 # its own topic; a task already seeded is skipped.
-if ! seeded labs:kubernetes-tasks:v2; then
+if ! seeded labs:kubernetes-tasks:v3; then
     for lab in content/programs/cncf/{cka,ckad,cks}/labs/*.json; do
         [[ -f $lab ]] || continue
         jq -e '.format == "kubernetes-task/v1"' "$lab" >/dev/null || continue
-        db -v spec="$(jq -c . "$lab")" <<'SQL'
+        db -v spec="$(jq -c . "$lab")" -v curriculum="$(jq -er '.version' "${lab%/labs/*}/coverage.json")" <<'SQL'
+-- Replace only earlier local fixtures. Editorial revisions and attempts
+-- retain their identity, specification and approval history.
+BEGIN;
+UPDATE simulation.scenario AS old SET approved=false
+WHERE old.approved AND old.program_id=(:'spec'::jsonb)->>'program'
+    AND old.curriculum_version=:'curriculum'
+    AND old.specification->>'format'='kubernetes-task/v1'
+    AND old.specification->>'id'=(:'spec'::jsonb)->>'id'
+    AND (old.specification->>'version')::integer < ((:'spec'::jsonb)->>'version')::integer
+    AND NOT EXISTS (SELECT FROM simulation.browser_scenario_author_event AS author
+                    WHERE author.scenario_id=old.id);
 INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,specification,ttl_seconds,approved)
-SELECT (:'spec'::jsonb)->>'program','1.37',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,
+SELECT (:'spec'::jsonb)->>'program',:'curriculum',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,
        ((:'spec'::jsonb)->>'ttl_seconds')::integer,true
 WHERE NOT EXISTS(SELECT FROM simulation.scenario AS seeded
     WHERE seeded.program_id=(:'spec'::jsonb)->>'program'
-      AND seeded.specification->>'id'=(:'spec'::jsonb)->>'id');
+      AND seeded.curriculum_version=:'curriculum'
+      AND seeded.specification->>'id'=(:'spec'::jsonb)->>'id'
+      AND (seeded.specification->>'version')::integer >= ((:'spec'::jsonb)->>'version')::integer);
+COMMIT;
 SQL
     done
-    mark labs:kubernetes-tasks:v2
+    mark labs:kubernetes-tasks:v3
 fi
 
 # Optional: laboratory drafts through OpenAI (ADR 0012) when a key is present.
@@ -359,23 +414,22 @@ fi
 
 # Drawing editors (ADR 0028) on their own origin: 127.0.0.1 while the platform
 # is opened on localhost, so the server accepts them as a separate host.
-editors=(matrix-dev-excalidraw matrix-dev-drawio matrix-dev-bpmn)
 docker rm -f "${editors[@]}" >/dev/null 2>&1 || true
 if ! docker image inspect matrix-learning-excalidraw:0.18.1 >/dev/null 2>&1; then
     echo "Building the Excalidraw editor..."
     (cd integrations/excalidraw && npm ci --silent && npm run --silent build) >/dev/null
     docker build -q -t matrix-learning-excalidraw:0.18.1 integrations/excalidraw >/dev/null
 fi
-docker run -d --name matrix-dev-excalidraw -e PLATFORM_ORIGIN="http://localhost:$public_port" \
+docker run -d --name "${editors[0]}" -e PLATFORM_ORIGIN="http://localhost:$public_port" \
     -p "127.0.0.1:$excalidraw_port:8080" matrix-learning-excalidraw:0.18.1 >/dev/null
-docker run -d --name matrix-dev-drawio -p "127.0.0.1:$drawio_port:8080" \
+docker run -d --name "${editors[1]}" -p "127.0.0.1:$drawio_port:8080" \
     jgraph/drawio@sha256:9911eb718f41ad68bd5f348f1c8ae4c54e032580d12b1c0a6bb65982f4e04576 >/dev/null
 if ! docker image inspect matrix-learning-bpmn:18.33.1 >/dev/null 2>&1; then
     echo "Building the BPMN editor..."
     (cd integrations/bpmn && npm ci --silent && npm run --silent build) >/dev/null
     docker build -q -t matrix-learning-bpmn:18.33.1 integrations/bpmn >/dev/null
 fi
-docker run -d --name matrix-dev-bpmn -e PLATFORM_ORIGIN="http://localhost:$public_port" \
+docker run -d --name "${editors[2]}" -e PLATFORM_ORIGIN="http://localhost:$public_port" \
     -p "127.0.0.1:$bpmn_port:8080" matrix-learning-bpmn:18.33.1 >/dev/null
 
 pids=()
@@ -384,6 +438,7 @@ stop() {
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
     docker rm -f "${editors[@]}" >/dev/null 2>&1 || true
     wait 2>/dev/null || true
+    if [[ -n ${broker_dir:-} ]]; then rmdir "$broker_dir" 2>/dev/null || true; fi
     echo "Stopped. Data is kept in the $volume volume."
 }
 trap stop INT TERM EXIT
@@ -394,20 +449,23 @@ start() {
     pids+=("$!")
 }
 
-broker_socket="$(cd "$state" && pwd -P)/broker.sock"
-rm -f "$broker_socket"
+# Keep the Unix socket short and private even in deeply nested worktrees.
+broker_dir=$(mktemp -d /tmp/matrix-broker.XXXXXXXX)
+broker_socket="$(cd "$broker_dir" && pwd -P)/broker.sock"
 host_id=$(cat "$state/host-id")
 origin="http://localhost:$public_port"
 
-start broker env LAB_TERMINAL_BROKER_SOCKET="$broker_socket" LAB_TERMINAL_GATEWAY_UID="$(id -u)" \
+terminal_env=(LAB_TERMINAL_ORIGIN="$origin" LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true)
+start broker env "${terminal_env[@]}" LAB_HOST_ID="$host_id" LAB_TERMINAL_BROKER_SOCKET="$broker_socket" LAB_TERMINAL_GATEWAY_UID="$(id -u)" \
     LAB_TERMINAL_BROKER_DATABASE_URL="$app_url" target/debug/terminal-broker
 for ((attempt=0; attempt<50; attempt++)); do [[ -S $broker_socket ]] && break; sleep .2; done
-start gateway env -u DATABASE_URL LAB_TERMINAL_BROKER_SOCKET="$broker_socket" \
+[[ -S $broker_socket ]] || { echo "Terminal broker failed to start. Check $logs/broker.log" >&2; exit 1; }
+start gateway env -u DATABASE_URL -u LAB_TERMINAL_BROKER_DATABASE_URL -u DOCKER_HOST "${terminal_env[@]}" LAB_TERMINAL_BROKER_SOCKET="$broker_socket" \
     LAB_TERMINAL_BROKER_UID="$(id -u)" LAB_TERMINAL_GATEWAY_ADDR="127.0.0.1:$gateway_port" \
     target/debug/terminal-gateway
 server_env=(DATABASE_URL="$app_url" EXAM_GRADING_DATABASE_URL="$app_url" LISTEN_ADDR="127.0.0.1:$app_port"
     MATRIX_DEV_LOGIN=1 LAB_TERMINAL_TICKETS_ENABLED=true LAB_TERMINAL_BROWSER_ENABLED=true
-    LAB_TERMINAL_ALLOW_LOOPBACK_HTTP=true LAB_TERMINAL_ORIGIN="$origin" LAB_KUBERNETES_BROWSER_ENABLED=false
+    "${terminal_env[@]}" LAB_KUBERNETES_BROWSER_ENABLED=false
     EXCALIDRAW_ORIGIN="http://127.0.0.1:$excalidraw_port" DRAWIO_ORIGIN="http://127.0.0.1:$drawio_port"
     BPMN_ORIGIN="http://127.0.0.1:$bpmn_port")
 if [[ -n ${MATRIX_AI_API_KEY:-} ]]; then

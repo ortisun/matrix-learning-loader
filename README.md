@@ -1,6 +1,6 @@
 # Matrix Learning Loader
 
-A universal learning platform for studying, practicing, assessing and retaining knowledge. The first program is CKS. The Rust workspace includes a bilingual lesson reader, private notes and diagrams, FSRS reviews and an experimental container laboratory. PostgreSQL stores published editions, learner artifacts, review history and lab results. The CKS curriculum inventory tracks editorial coverage.
+Study a subject from your own notes or follow a published curriculum. Personal tracks turn cited passages into cards for spaced review. Certification tracks combine bilingual lessons, practice questions, timed exams and graded Kubernetes and Linux laboratories. The daily planner uses recent mistakes and due reviews to suggest what to do next.
 
 ## Run locally
 
@@ -8,6 +8,7 @@ A universal learning platform for studying, practicing, assessing and retaining 
 
 ## Study guides
 
+- [Do primeiro documento à revisão · trilhas pessoais, cartões e prática LFCS](docs/study/estudo-pessoal.md)
 - [AWS · segurança, dados e machine learning, com prática em Kubernetes e finanças](docs/study/aws.md)
 - [CNPI da APIMEC Brasil · análise de investimentos](docs/study/cnpi-apimec.md)
 - [Golden Kubestronaut · Kubernetes, cloud native e Linux](docs/study/golden-kubestronaut.md)

@@ -293,6 +293,7 @@ export async function verifyLabTerminal(author, reader, lesson) {
 
     // The native submit committed in the second tab, while this first tab still owns the old
     // WebSocket. Its real keyboard event must not mutate the runtime after that authority change.
+    await author.bringToFront();
     const lateOutput = "late-terminal-command-ran";
     await typeCommand(author, `echo late-overwrite>/work/checksum;echo ${lateOutput}`);
     await author.locator([

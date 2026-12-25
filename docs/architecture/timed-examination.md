@@ -1,8 +1,14 @@
 # Timed theoretical examinations
 
-The learner selects a fixed examination blueprint and receives one durable attempt for that blueprint version. The initial recipe contains one to fifty ordered, approved single-choice items from one program, curriculum version and language. Release freezes the blueprint settings and item identities. PostgreSQL validates eligibility and snapshots the pinned material when the learner starts. Operators can withdraw a blueprint from new attempts. Existing attempts remain available to their owners.
+The learner selects a fixed examination blueprint and receives a durable attempt for that blueprint version. The initial recipe contains one to fifty ordered, approved single-choice items from one program, curriculum version and language. Release freezes the blueprint settings and item identities. PostgreSQL validates eligibility and snapshots the pinned material when the learner starts. Operators can withdraw a blueprint from new attempts. Existing attempts remain available to their owners.
 
 The examination snapshot carries the question and ordered options, exact source identity, and private key and feedback. Later question edits and approvals leave the attempt's material intact. Learner pages receive only the current prompt, the learner's saved answer and flags, navigation, and remaining time before finalization. The server requires an active session and matches both tenant and learner before reading or changing an attempt.
+
+## Option order
+
+Migration 0129 opts twenty original blueprints into balanced presentation in both languages. Before enabling another blueprint in `examination.independent_options`, check that its alternatives can stand alone. Keep the authored order for external papers and items that refer to option positions. Two-choice items retain their order.
+
+At the first start, PostgreSQL assigns the answer to a randomly chosen least-used position among items of the same width and shuffles the remaining options. The stored attempt keeps this order through navigation, autosave, replay and grading by option ID. The policy leaves prior attempts and ordinary practice untouched.
 
 ## Blueprint studio
 
@@ -66,13 +72,17 @@ The guarantee applies to the implemented platform routes and scoped terminal aut
   - the format;
   - the questions, the duration and the program's passing percentage;
   - the learner's score on a bar marked at the pass line;
-  - one action: start, resume or review the result.
+  - start, resume, review and, after a graded timed practice, retake.
 - **History.** Finished exams are listed newest first, with the date, score, minutes taken, pass or below the pass line, and a link to the correction.
 - **How the practical exam works.** A side panel summarizes it in four steps.
 
-`examination.my_exam_overview(session, locale)` adds the program, the passing percentage and the learner's attempt (there is at most one per exam) to each exam. It reads the visible exams from `list_blueprints_with_profile` and `list_practical_blueprints_with_profile`, so the closed-book rule that hides other exams applies to it unchanged.
+### Retaking a timed practice
 
-Deployment: apply migration 0124 and grant the web login `EXECUTE` on `examination.my_exam_overview(text,text)`.
+Start and resume always return the latest owned attempt. **Retake exam** submits its own form key bound to the session, blueprint, exam kind and previous attempt. Under the membership and blueprint lock, PostgreSQL compares the previous id to the latest attempt. Only a matching submitted timed practice can start a fresh clock with new answer rows. A duplicate or stale request returns the latest attempt, even after a subsequent submission. A deadline pending grading still counts as active. Closed-book exams retain a single attempt.
+
+`examination.my_exam_history(session, locale)` expands each visible exam to the same tenant and learner’s attempts. A strict session sees only the admitted attempt. Cards use the latest attempt and history links go to each individual result. The history also supplies the passing percentage when reviewing earlier attempts. The existing `my_exam_overview` returns just the latest attempt per blueprint.
+
+Deploy migration 0131 after 0124. Grant the web login `EXECUTE` on `examination.my_exam_history(text,text)`, `examination.my_exam_overview(text,text)` and `examination.start_attempt(text,uuid,uuid)`. The two-argument start keeps its existing replay contract.
 
 ## Local verification
 

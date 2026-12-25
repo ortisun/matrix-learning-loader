@@ -309,6 +309,8 @@ export async function verifyStrictExamination(
     const blocked = [
       ["lesson", () => administrator.request.get(lessonUrl)],
       ["lesson note", () => administrator.request.get(noteUrl)],
+      ["personal sources", () => administrator.request.get(new URL(`/pt-BR/topics/${strictAttempt}`, base).href)],
+      ["new personal track", () => administrator.request.post(new URL("/pt-BR/topics", base).href, {form:{}})],
       ["knowledge map", () => administrator.request.get(new URL("/pt-BR/knowledge-map", base).href)],
       ["error notebook", () => administrator.request.get(new URL("/pt-BR/mistakes", base).href)],
       ["dashboard", () => administrator.request.get(new URL("/pt-BR/dashboard", base).href)],

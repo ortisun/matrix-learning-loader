@@ -53,6 +53,10 @@ cargo run --locked -p catalog-check -- --lesson content/programs/cncf/cks/lesson
 cargo run --locked -p catalog-check -- --lesson content/programs/cncf/cks/lessons/rbac.pt-BR.json
 ```
 
+To import every lesson in a package, run `catalog-check --lesson-dir content/programs/cncf/cks/lessons` as the author. It reads JSON files in filename order and validates each lesson and its figures in the same way as `--lesson`. Each draft commits separately. Fix the first failing file and rerun the command to resume.
+
+A reviewer can approve one edition with `catalog-check --approve "$edition" "$rationale"`. For a batch, put the reviewed edition UUIDs in a file, one per line, then run `catalog-check --approve-lessons "$rationale" < reviewed-ids.txt` with the reviewer login. All approvals in that batch commit together. An unknown, duplicate or previously approved edition rolls back the batch.
+
 The inventory revision preserves the source URL, source hash, domain weights and objective mappings as JSONB. Each domain may also carry a display title per interface language, `"title": {"en-US": "Cluster Setup", "pt-BR": "Configuração do cluster"}`; it names the module in the learner's course outline. Titles have 1 to 120 characters. Without one, the outline derives a label from the domain ID. Domains appear in inventory order and lessons in the order of their objectives, so list domains and objectives in the order learners should study them. Learner-facing roles have no inventory or draft table grants. The program listing is separately controlled. A canonical inventory can be imported concurrently and repeatedly. Changing any field under the same program and revision fails. Use a new version when the source changes.
 
 After applying migration `0023_content_authoring.sql`, grant the existing authoring database login execute permission on `curriculum.store_inventory(text,text,jsonb)` and `content.store_lesson_draft(text,text,text,text,integer,text,text,text,text[])`. The functions use that login's existing table permissions. The browser uses separate functions that verify the exact authenticated session.

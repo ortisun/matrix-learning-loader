@@ -95,6 +95,10 @@ pub enum Probe {
         #[serde(default)]
         stdout_contains: Option<String>,
     },
+    ServiceStopped {
+        node: Node,
+        service: String,
+    },
     NodeFile {
         node: Node,
         path: String,
@@ -257,6 +261,7 @@ fn probe_valid(probe: &Probe) -> bool {
                     .as_deref()
                     .is_none_or(|value| text(value, 512))
         }
+        Probe::ServiceStopped { service, .. } => identifier(service),
         Probe::NodeFile { path, contains, .. } => {
             path.starts_with('/')
                 && text(path, 512)
@@ -381,7 +386,7 @@ impl Task {
                 Probe::Ready { namespace, .. } | Probe::Exec { namespace, .. } => {
                     Some(namespace.clone())
                 }
-                Probe::NodeFile { .. } => None,
+                Probe::NodeFile { .. } | Probe::ServiceStopped { .. } => None,
             };
             names.extend(namespace);
         }
@@ -540,6 +545,21 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn disabling_a_running_service_earns_only_partial_credit() {
+        let service: Task = serde_json::from_str(include_str!(
+            "../../../content/programs/cncf/cks/labs/cks-disable-unneeded-service.json"
+        ))
+        .unwrap();
+        assert_eq!(service.score(&["disabled", "unit-kept"]), 60);
+        assert!(service.checks.iter().any(|check| check.id == "stopped"
+            && matches!(&check.probe, Probe::ServiceStopped { service, node: Node::ControlPlane } if service == "legacy-ftp")));
+        assert!(!probe_valid(&Probe::ServiceStopped {
+            node: Node::ControlPlane,
+            service: "invalid name".into()
+        }));
     }
 
     #[test]

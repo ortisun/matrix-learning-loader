@@ -372,4 +372,23 @@ DO $test$ DECLARE viewed record; BEGIN
 END $test$;
 RESET ROLE;
 
+SET LOCAL ROLE web_test;
+DO $test$
+DECLARE owner_token text:=current_setting('test.pe_owner');
+  blueprint uuid:=current_setting('test.pe_timely')::uuid;
+  original uuid:=current_setting('test.pe_timely_attempt')::uuid;
+  fresh record;
+BEGIN
+  ASSERT (SELECT status FROM examination.start_practical_attempt(
+    current_setting('test.pe_foreign'),blueprint,original))='not_found';
+  SELECT * INTO STRICT fresh FROM examination.start_practical_attempt(owner_token,blueprint,original);
+  ASSERT fresh.status='created' AND fresh.attempt_id<>original;
+  ASSERT (SELECT attempt_id FROM examination.start_practical_attempt(owner_token,blueprint,original))=fresh.attempt_id;
+  ASSERT (SELECT attempt_id FROM examination.start_practical_attempt(owner_token,blueprint))=fresh.attempt_id;
+  ASSERT (SELECT result->>'score' FROM examination.read_practical_attempt(owner_token,original))='100';
+  ASSERT (SELECT count(*) FROM examination.my_exam_history(owner_token,'pt-BR')
+    WHERE blueprint_id=blueprint AND (attempt_id=original AND score=100 OR attempt_id=fresh.attempt_id AND score IS NULL))=2;
+END $test$;
+RESET ROLE;
+
 ROLLBACK;

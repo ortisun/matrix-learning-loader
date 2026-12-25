@@ -24,6 +24,10 @@ pub struct Blueprint {
     pub passing: Option<u8>,
     #[serde(default)]
     pub outcome: Option<ExamOutcome>,
+    #[serde(default)]
+    pub previous: Vec<(String, ExamOutcome)>,
+    #[serde(default)]
+    pub retake_csrf: Option<String>,
 }
 
 pub use crate::practical_examination::ExamOutcome;
@@ -143,20 +147,25 @@ struct Card {
     csrf: String,
     passing: Option<u8>,
     outcome: Option<ExamOutcome>,
+    previous: Vec<(String, ExamOutcome)>,
+    retake_csrf: Option<String>,
 }
 
 impl Card {
     fn href(&self, locale: Locale) -> Option<String> {
-        let attempt = self.attempt.as_ref()?;
-        Some(if self.practical {
+        Some(self.attempt_href(locale, self.attempt.as_ref()?))
+    }
+
+    fn attempt_href(&self, locale: Locale, attempt: &str) -> String {
+        if self.practical {
             format!("/{}/exams/practical/{attempt}", locale.code())
         } else {
             format!("/{}/exams/{attempt}?question=1", locale.code())
-        })
+        }
     }
 
     fn active(&self) -> bool {
-        self.attempt.is_some() && !self.outcome.as_ref().is_some_and(ExamOutcome::done)
+        self.attempt.is_some() && !self.outcome.as_ref().is_some_and(ExamOutcome::closed)
     }
 }
 
@@ -171,14 +180,37 @@ fn exam_minutes(seconds: i32) -> String {
 
 /// `YYYY-MM-DD` as the locale writes a date.
 fn exam_date(locale: Locale, date: &str) -> String {
+    let date = date.split_once(' ').map_or(date, |(day, _)| day);
     match (locale, date.split('-').collect::<Vec<_>>().as_slice()) {
         (Locale::Portuguese, [year, month, day]) => format!("{day}/{month}/{year}"),
         _ => date.to_owned(),
     }
 }
 
-fn exam_card(locale: Locale, card: Card) -> AnyView {
+fn exam_start_form(locale: Locale, card: &Card, previous: Option<&str>, csrf: &str) -> AnyView {
     let code = locale.code();
+    let action = if card.practical {
+        format!("/{code}/exams/practical/start")
+    } else {
+        format!("/{code}/exams/start")
+    };
+    let label = match (card.practical, previous.is_some()) {
+        (true, true) => locale.text("Retake practical exam", "Refazer prova prática"),
+        (true, false) => locale.text("Start practical exam", "Iniciar prova prática"),
+        (false, true) => locale.text("Retake exam", "Refazer simulado"),
+        (false, false) => locale.text("Start exam", "Iniciar simulado"),
+    };
+    view! {
+        <form class="exam-start-form" method="post" action=action>
+            <input type="hidden" name="blueprint" value=card.id.clone()/>
+            {previous.map(|id| view! { <input type="hidden" name="previous" value=id.to_owned()/> })}
+            <input type="hidden" name="csrf" value=csrf.to_owned()/>
+            <button class="exam-primary" type="submit">{label}</button>
+        </form>
+    }.into_any()
+}
+
+fn exam_card(locale: Locale, card: Card) -> AnyView {
     let done = card.outcome.as_ref().is_some_and(ExamOutcome::done);
     let active = card.active();
     let best = card
@@ -191,6 +223,8 @@ fn exam_card(locale: Locale, card: Card) -> AnyView {
         .map(|(best, passing)| best >= passing);
     let tag = if active {
         locale.text("In progress", "Em andamento")
+    } else if card.attempt.is_some() && !done {
+        locale.text("Ended without a score", "Encerrado sem nota")
     } else if done {
         locale.text("Finished", "Concluído")
     } else if card.strict {
@@ -218,7 +252,10 @@ fn exam_card(locale: Locale, card: Card) -> AnyView {
             <a class="exam-primary-link" href=href.clone()>{locale.text("Review result", "Ver correção")}</a>
         }
         .into_any(),
-        (Some(href), false, _) => view! {
+        (Some(href), false, false) => view! {
+            <a class="exam-primary-link" href=href.clone()>{locale.text("View attempt", "Ver tentativa")}</a>
+        }.into_any(),
+        (Some(href), false, true) => view! {
             <a class="exam-primary-link" href=href.clone()>{if card.practical {
                 locale.text("Resume practical exam", "Retomar prova prática")
             } else {
@@ -226,30 +263,20 @@ fn exam_card(locale: Locale, card: Card) -> AnyView {
             }}</a>
         }
         .into_any(),
-        (None, ..) => {
-            let (action, label) = if card.practical {
-                (
-                    format!("/{code}/exams/practical/start"),
-                    locale.text("Start practical exam", "Iniciar prova prática"),
-                )
-            } else {
-                (
-                    format!("/{code}/exams/start"),
-                    locale.text("Start exam", "Iniciar simulado"),
-                )
-            };
-            view! {
-                <form class="exam-start-form" method="post" action=action>
-                    <input type="hidden" name="blueprint" value=card.id.clone()/>
-                    <input type="hidden" name="csrf" value=card.csrf.clone()/>
-                    <button class="exam-primary" type="submit">{label}</button>
-                </form>
-            }
-            .into_any()
-        }
+        (None, ..) => exam_start_form(locale, &card, None, &card.csrf),
     };
-    let score_label = if done {
+    let retake = card
+        .attempt
+        .as_deref()
+        .zip(card.retake_csrf.as_deref())
+        .filter(|_| !card.strict && card.outcome.as_ref().is_some_and(ExamOutcome::closed))
+        .map(|(previous, csrf)| exam_start_form(locale, &card, Some(previous), csrf));
+    let score_label = if active {
+        locale.text("Awaiting score", "Aguardando nota")
+    } else if done {
         locale.text("Your score", "Sua nota")
+    } else if card.attempt.is_some() {
+        locale.text("No score recorded", "Nenhuma nota registrada")
     } else {
         locale.text("No attempt yet", "Sem tentativa ainda")
     };
@@ -294,6 +321,7 @@ fn exam_card(locale: Locale, card: Card) -> AnyView {
                 }.into_any()
             })}
             {action}
+            {retake}
         </li>
     }
     .into_any()
@@ -301,7 +329,7 @@ fn exam_card(locale: Locale, card: Card) -> AnyView {
 
 /// One finished exam in the history table.
 struct HistoryRow {
-    /// `YYYY-MM-DD`.
+    /// UTC completion timestamp for ordering across blueprints.
     date: String,
     title: String,
     program: String,
@@ -359,6 +387,8 @@ pub fn ExamIndexScreen(locale: Locale, index: ExamIndex) -> AnyView {
             csrf: blueprint.csrf,
             passing: blueprint.passing,
             outcome: blueprint.outcome,
+            previous: blueprint.previous,
+            retake_csrf: blueprint.retake_csrf,
         })
         .collect();
     let practical: Vec<Card> = practical_blueprints
@@ -376,6 +406,8 @@ pub fn ExamIndexScreen(locale: Locale, index: ExamIndex) -> AnyView {
             csrf: blueprint.csrf,
             passing: blueprint.passing,
             outcome: blueprint.outcome,
+            previous: blueprint.previous,
+            retake_csrf: blueprint.retake_csrf,
         })
         .collect();
     let active: Vec<(String, String)> = practical
@@ -387,17 +419,21 @@ pub fn ExamIndexScreen(locale: Locale, index: ExamIndex) -> AnyView {
     let mut history: Vec<HistoryRow> = practical
         .iter()
         .chain(&theory)
-        .filter_map(|card| {
-            let outcome = card.outcome.as_ref().filter(|outcome| outcome.done())?;
-            Some(HistoryRow {
-                date: outcome.finished.clone().unwrap_or_default(),
-                title: card.title.clone(),
-                program: card.program.clone(),
-                percent: outcome.percent(),
-                passing: card.passing,
-                minutes: outcome.minutes,
-                href: card.href(locale)?,
-            })
+        .flat_map(|card| {
+            card.attempt
+                .iter()
+                .zip(card.outcome.iter())
+                .chain(card.previous.iter().map(|(id, outcome)| (id, outcome)))
+                .filter(|(_, outcome)| outcome.done())
+                .map(move |(attempt, outcome)| HistoryRow {
+                    date: outcome.finished.clone().unwrap_or_default(),
+                    title: card.title.clone(),
+                    program: card.program.clone(),
+                    percent: outcome.percent(),
+                    passing: card.passing,
+                    minutes: outcome.minutes,
+                    href: card.attempt_href(locale, attempt),
+                })
         })
         .collect();
     history.sort_by(|a, b| b.date.cmp(&a.date));
@@ -1030,33 +1066,35 @@ mod tests {
         let html = view! { <ExamIndexScreen locale=Locale::Portuguese index=ExamIndex { blueprints: vec![
             Blueprint { id: "new".into(), title: "Novo".into(), program: "CKS".into(), duration_seconds: 3600,
                 item_count: 20, access_profile: AccessProfile::StrictClosedBook, attempt_id: None, csrf: "csrf-token".into(),
-                program_key: "cks".into(), passing: Some(67), outcome: None },
+                program_key: "cks".into(), passing: Some(67), previous: vec![], retake_csrf: None, outcome: None },
             Blueprint { id: "resume".into(), title: "Em andamento".into(), program: "CKS".into(), duration_seconds: 1800,
                 item_count: 10, access_profile: AccessProfile::TimedPractice, attempt_id: Some("attempt-uuid".into()), csrf: "unused".into(),
                 program_key: "cks".into(), passing: Some(67),
-                outcome: Some(ExamOutcome { state: "active".into(), ..ExamOutcome::default() }) },
+                previous: vec![("older".into(),ExamOutcome { state: "submitted".into(), score: Some(9.0), maximum: Some(10.0), ..ExamOutcome::default() })], retake_csrf: None, outcome: Some(ExamOutcome { state: "active".into(), ..ExamOutcome::default() }) },
             Blueprint { id: "done".into(), title: "Revisão".into(), program: "CKA".into(), duration_seconds: 1800,
                 item_count: 10, access_profile: AccessProfile::TimedPractice, attempt_id: Some("done-attempt".into()), csrf: "unused".into(),
                 program_key: "cka".into(), passing: Some(66),
-                outcome: Some(ExamOutcome { state: "submitted".into(), score: Some(7.0), maximum: Some(10.0),
+                previous: vec![], retake_csrf: Some("retake-csrf".into()), outcome: Some(ExamOutcome { state: "submitted".into(), score: Some(7.0), maximum: Some(10.0),
                     finished: Some("2026-11-29".into()), minutes: Some(38) }) },
         ], practical_blueprints: vec![crate::practical_examination::PracticalBlueprint {
             id: "practical-new".into(), title: "Resposta a incidentes".into(), program: "CKS".into(),
             duration_seconds: 2700, access_profile: AccessProfile::StrictClosedBook,
             attempt_id: None, csrf: "practical-csrf".into(),
-            program_key: "cks".into(), passing: Some(67), outcome: None,
+            program_key: "cks".into(), passing: Some(67), previous: vec![], retake_csrf: None, outcome: None,
         }, crate::practical_examination::PracticalBlueprint {
             id: "practical-resume".into(), title: "Recuperação".into(), program: "CKS".into(),
             duration_seconds: 1800, access_profile: AccessProfile::TimedPractice,
             attempt_id: Some("practical-attempt".into()), csrf: "unused".into(),
             program_key: "cks".into(), passing: Some(67),
-            outcome: Some(ExamOutcome { state: "ready".into(), ..ExamOutcome::default() }),
+            previous: vec![], retake_csrf: None, outcome: Some(ExamOutcome { state: "ready".into(), ..ExamOutcome::default() }),
         }], program: None, tracked: vec!["CKS".into()] }/> }.to_html();
         assert!(html.contains("action=\"/pt-BR/exams/start\""));
         assert!(html.contains("name=\"blueprint\" value=\"new\""));
         assert!(html.contains("name=\"csrf\" value=\"csrf-token\""));
         assert!(html.contains("href=\"/pt-BR/exams/attempt-uuid?question=1\""));
         assert!(html.contains("Iniciar simulado"));
+        assert_eq!(html.matches("Refazer simulado").count(), 1);
+        assert!(html.contains("name=\"previous\" value=\"done-attempt\""));
         assert!(html.contains("Retomar simulado"));
         assert_eq!(html.matches("Modo estrito").count(), 2);
         assert_eq!(html.matches("Sem consulta").count(), 2);
@@ -1068,7 +1106,8 @@ mod tests {
         assert!(html.contains("href=\"/pt-BR/exams/practical/practical-attempt\""));
         assert!(html.contains("Iniciar prova prática"));
         assert!(html.contains("Retomar prova prática"));
-        // Two attempts are under way, and the finished one is in the history.
+        assert!(html.contains("/pt-BR/exams/older?question=1") && html.contains("<td>90%</td>"));
+        assert!(html.contains("name=\"csrf\" value=\"retake-csrf\""));
         assert_eq!(html.matches("Voltar à prova").count(), 2);
         assert!(html.contains("<td>29/11/2026</td>") && html.contains("<td>70%</td>"));
         assert!(html.contains("Aprovado") && html.contains("38 min"));
@@ -1083,7 +1122,7 @@ mod tests {
         let filtered = view! { <ExamIndexScreen locale=Locale::Portuguese index=ExamIndex {
             blueprints: vec![Blueprint { id: "done".into(), title: "Revisão".into(), program: "CKA".into(),
                 duration_seconds: 1800, item_count: 10, access_profile: AccessProfile::TimedPractice,
-                attempt_id: None, csrf: "c".into(), program_key: "cka".into(), passing: None, outcome: None }],
+                attempt_id: None, csrf: "c".into(), program_key: "cka".into(), passing: None, previous: vec![], retake_csrf: None, outcome: None }],
             practical_blueprints: vec![], program: Some("cks".into()), tracked: vec![] }/> }.to_html();
         assert!(
             filtered.contains("Revisão"),

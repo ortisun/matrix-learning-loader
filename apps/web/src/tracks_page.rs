@@ -47,7 +47,21 @@ pub struct ProgramChoice {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PersonalTrack {
+    pub id: String,
+    pub title: String,
+    pub goal: String,
+    pub sources: i64,
+    pub cards: i64,
+    pub due: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TracksPage {
+    #[serde(default)]
+    pub personal: Vec<PersonalTrack>,
+    #[serde(default)]
+    pub topic_csrf: String,
     pub tracks: Vec<Track>,
     pub programs: Vec<ProgramChoice>,
     /// A fresh id for the create form, so a repeated submission is harmless.
@@ -88,8 +102,8 @@ const KINDS: [(&str, &str, &str, &str, &str); 4] = [
         "any",
         "Any subject",
         "Qualquer assunto",
-        "Draft lessons and cards from the sources you saved.",
-        "Rascunhos de aulas e cartões a partir das fontes que você salvou.",
+        "Study your documents with questions and flashcards.",
+        "Estude seus documentos com perguntas e cartões.",
     ),
 ];
 
@@ -357,8 +371,8 @@ fn program_form(
         (
             locale.text("Certification", "Certificação"),
             locale.text(
-                "Lessons follow the domains and weights of the official exam guide. Practical exams get Kubernetes cluster labs graded automatically.",
-                "As aulas seguem os domínios e pesos do guia oficial do exame. Provas práticas ganham labs em cluster Kubernetes com correção automática.",
+                "Lessons follow the domains and weights of the official exam guide. Practice in graded Kubernetes and Linux labs.",
+                "As aulas seguem os domínios e pesos do guia oficial do exame. Pratique em laboratórios de Kubernetes e Linux com correção automática.",
             ),
             locale.text("Create certification track", "Criar trilha de certificação"),
         )
@@ -394,10 +408,62 @@ fn program_form(
     .into_any()
 }
 
-/// Kinds that are not tracks yet say where that study happens today.
-fn elsewhere(locale: Locale, kind: &str) -> AnyView {
+fn personal_form(locale: Locale, request: String, csrf: String) -> AnyView {
     let code = locale.code();
-    let (text, links): (&str, Vec<(String, &str)>) = if kind == "language" {
+    view! {
+        <form method="post" action=format!("/{code}/topics")>
+            <input type="hidden" name="csrf" value=csrf/>
+            <input type="hidden" name="request" value=request/>
+            <div class="field track-program">
+                <label for="topic-title">{locale.text("Subject","Assunto")}</label>
+                <input id="topic-title" name="title" maxlength="120" required placeholder=locale.text("e.g. Marine ecology","Ex. Ecologia marinha")/>
+            </div>
+            <div class="field track-program">
+                <label for="topic-goal">{locale.text("What would you like to learn?","O que você quer aprender?")}</label>
+                <input id="topic-goal" name="goal" maxlength="512" required placeholder=locale.text("Explain how coral reefs form","Explicar como se formam os recifes de coral")/>
+            </div>
+            <button class="primary" type="submit">{locale.text("Create personal track","Criar trilha pessoal")}</button>
+            <p class="track-note">{locale.text("Your track is private. Add files or notes after creating it.","Sua trilha é privada. Depois de criá-la, adicione arquivos ou notas.")}" "
+                <a href=format!("/{code}/library")>{locale.text("Open the library","Abrir a biblioteca")}</a></p>
+        </form>
+    }.into_any()
+}
+
+impl PersonalTrack {
+    pub fn card_label(&self, locale: Locale) -> &'static str {
+        if self.cards == 1 {
+            locale.text("card", "cartão")
+        } else {
+            locale.text("cards", "cartões")
+        }
+    }
+}
+
+fn personal_list(locale: Locale, tracks: Vec<PersonalTrack>) -> AnyView {
+    let code = locale.code();
+    if tracks.is_empty() {
+        return ().into_any();
+    }
+    view! {
+        <section class="tracks-active">
+            <h2>{locale.text("Personal tracks","Trilhas pessoais")}</h2>
+            <ul class="track-list">{tracks.into_iter().map(|t| {
+                let counts=format!("{} {} · {} {} · {} {}",t.sources,if t.sources==1 {locale.text("source","fonte")}else{locale.text("sources","fontes")},t.cards,t.card_label(locale),t.due,locale.text("due","para revisar"));
+                view! {
+                    <li class="card topic-summary">
+                        <h3 class="track-title"><a href=format!("/{code}/topics/{}",t.id)>{t.title}</a></h3>
+                        <p>{t.goal}</p>
+                        <p class="muted">{counts}</p>
+                    </li>
+                }
+            }).collect_view()}</ul>
+        </section>
+    }.into_any()
+}
+
+fn language(locale: Locale) -> AnyView {
+    let code = locale.code();
+    let (text, links) =
         (
             locale.text(
                 "Language practice happens in its own area: role-play conversations answered by voice or typing, with corrections and useful words, and speaking exercises with diction feedback. Level-based language tracks are not available yet.",
@@ -407,19 +473,7 @@ fn elsewhere(locale: Locale, kind: &str) -> AnyView {
                 (format!("/{code}/conversation"), locale.text("Open Languages", "Abrir Idiomas")),
                 (format!("/{code}/speaking"), locale.text("Speaking and diction", "Oratória e dicção")),
             ],
-        )
-    } else {
-        (
-            locale.text(
-                "Save lessons as sources in the library, then request grounded drafts of lessons, cards and diagrams that you review before studying. Tracks built from your own files are not available yet.",
-                "Salve aulas como fontes na biblioteca e peça rascunhos fundamentados de aulas, cartões e diagramas, que você revisa antes de estudar. Trilhas a partir dos seus próprios arquivos ainda não estão disponíveis.",
-            ),
-            vec![
-                (format!("/{code}/library"), locale.text("Open the library", "Abrir a biblioteca")),
-                (format!("/{code}/notebook"), locale.text("Open the notebook", "Abrir o caderno")),
-            ],
-        )
-    };
+        );
     view! {
         <div class="track-elsewhere">
             <p>{text}</p>
@@ -485,17 +539,14 @@ fn methods(locale: Locale) -> AnyView {
         [
             ("Any subject", "Qualquer assunto"),
             (
-                "Drafts grounded in the sources you saved",
-                "Rascunhos fundamentados nas fontes que você salvou",
+                "Questions answered with cited excerpts",
+                "Perguntas respondidas com trechos citados",
             ),
             (
                 "Questions you write in the notebook",
                 "Questões que você escreve no caderno",
             ),
-            (
-                "Cards from your highlights",
-                "Cartões gerados dos seus destaques",
-            ),
+            ("Spaced review by topic", "Revisão espaçada por assunto"),
         ],
     ];
     view! {
@@ -567,18 +618,23 @@ fn catalog(locale: Locale, programs: &[ProgramChoice]) -> Option<AnyView> {
 pub fn tracks_screen(locale: Locale, page: TracksPage) -> AnyView {
     let TracksPage {
         tracks,
+        personal,
+        topic_csrf,
         programs,
         request,
         csrf,
         kind,
     } = page;
     let kind = form_kind(Some(&kind));
-    let empty = tracks.is_empty();
+    let empty = tracks.is_empty() && personal.is_empty();
+    let personal = personal_list(locale, personal);
     let explore = catalog(locale, &programs);
     let form = if matches!(kind, "certification" | "concurso") {
         program_form(locale, kind, programs, request, csrf)
+    } else if kind == "any" {
+        personal_form(locale, request, topic_csrf)
     } else {
-        elsewhere(locale, kind)
+        language(locale)
     };
     view! {
         <article class="tracks page">
@@ -586,16 +642,17 @@ pub fn tracks_screen(locale: Locale, page: TracksPage) -> AnyView {
                 <div>
                     <h1>{locale.text("Tracks", "Trilhas")}</h1>
                     <p>{locale.text(
-                        "Certification or public-service exam: each track follows the format of its exam, with readiness and the next step.",
-                        "Certificação ou concurso: cada trilha segue o formato da sua prova, com a prontidão e o próximo passo.")}</p>
+                        "Prepare for an exam or build a personal track with your own documents.",
+                        "Prepare-se para uma prova ou crie uma trilha pessoal com seus documentos.")}</p>
                 </div>
                 <a class="button primary" href="#track-new">{locale.text("New track", "Nova trilha")}</a>
             </header>
+            {personal}
             {if empty {
                 view! { <p class="tracks-empty muted">{locale.text(
-                    "No tracks yet. Add the certification you are preparing for.",
-                    "Nenhuma trilha ainda. Adicione a certificação que você está preparando.")}</p> }.into_any()
-            } else {
+                    "No tracks yet. Choose a goal below.",
+                    "Nenhuma trilha ainda. Escolha um objetivo abaixo.")}</p> }.into_any()
+            } else if tracks.is_empty() { ().into_any() } else {
                 view! {
                     <section class="tracks-active" aria-labelledby="tracks-active-title">
                         <h2 id="tracks-active-title">{locale.text("In progress", "Em andamento")}</h2>
@@ -677,6 +734,7 @@ mod tests {
                 request: "r1".into(),
                 csrf: "c1".into(),
                 kind: String::new(),
+                ..TracksPage::default()
             },
         )
         .to_html();
@@ -728,6 +786,7 @@ mod tests {
         assert!(html.contains("href=\"/en-US/conversation\"") && !html.contains("<select"));
         let html = tracks_screen(Locale::English, page("any")).to_html();
         assert!(html.contains("href=\"/en-US/library\""));
+        assert!(html.contains("action=\"/en-US/topics\""));
         assert_eq!(form_kind(Some("unknown")), "certification");
     }
 

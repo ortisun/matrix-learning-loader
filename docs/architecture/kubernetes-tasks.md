@@ -7,13 +7,16 @@
 | `type` | Observation |
 |---|---|
 | `jsonpath` | `kubectl get RESOURCE -o jsonpath=PATH` equals, contains or matches (RE2) a value |
-| `exists`, `absent` | `kubectl get RESOURCE` succeeds or fails |
+| `exists`, `absent` | `kubectl get --ignore-not-found` succeeds and returns the resource name or no name |
 | `ready` | `kubectl rollout status` (Deployment, StatefulSet, DaemonSet) or `kubectl wait --for=condition=Ready` (Pod) within 90 s |
 | `can_i` | `kubectl auth can-i VERB RESOURCE --as=SUBJECT` returns the expected answer |
 | `exec` | a temporary Pod with a pinned `registry.k8s.io` or `docker.io/library` image runs a command with the expected exit status and optional output |
+| `service_stopped` | the named systemd service on the selected node reports an inactive state |
 | `node_file` | a file exists (optionally containing a string) or is absent on the control-plane or worker node |
 
 Steps apply a YAML stream, run `kubectl` arguments or run a root shell script on a node. Cluster-target flags such as `--kubeconfig`, `--context` and `--server` are rejected.
+
+Permission checks require an explicit decision. Command checks read the terminated container's exit code before deleting the probe Pod. Missing observations defer grading through the worker retry path. The second revision of the CKS service exercise checks the live service separately from the boot configuration. Requalify and review that revision and CKS mock A revision 2 before making either available.
 
 ## Verify a task
 

@@ -107,6 +107,8 @@ pub(super) async fn blueprints(
                     program_key: String::new(),
                     passing: None,
                     outcome: None,
+                    previous: Vec::new(),
+                    retake_csrf: None,
                 }),
             )
         })
@@ -121,6 +123,7 @@ fn profile(value: &str) -> Result<AccessProfile> {
 #[serde(deny_unknown_fields)]
 struct StartForm {
     blueprint: String,
+    previous: Option<String>,
     csrf: String,
 }
 
@@ -134,16 +137,26 @@ async fn start(
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let blueprint = editorial::canonical_id(&form.blueprint)?;
-    authoring::validate_form_key(&form.csrf, &start_csrf(token, &blueprint))?;
+    let previous = form
+        .previous
+        .as_deref()
+        .map(editorial::canonical_id)
+        .transpose()?;
+    let expected = match &previous {
+        Some(attempt) => super::examination::retake_csrf(token, &blueprint, attempt, true),
+        None => start_csrf(token, &blueprint),
+    };
+    authoring::validate_form_key(&form.csrf, &expected)?;
     if !terminal.is_some_and(|Extension(terminal)| terminal.browser_enabled()) {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
 
     let (status, attempt): (String, Option<String>) = sqlx::query_as(
-        "SELECT status,attempt_id::text FROM examination.start_practical_attempt($1,$2::uuid)",
+        "SELECT status,attempt_id::text FROM examination.start_practical_attempt($1,$2::uuid,$3::uuid)",
     )
     .bind(token)
     .bind(blueprint)
+    .bind(previous)
     .fetch_one(&pool)
     .await
     .map_err(catalog_admin::database_error)?;
