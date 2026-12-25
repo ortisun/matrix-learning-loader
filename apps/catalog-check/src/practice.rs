@@ -45,29 +45,11 @@ pub async fn import(path: &Path) -> Result<()> {
     import_with(&pool, path).await
 }
 
-/// The `*.json` files of a question directory, in name order.
-fn question_files(directory: &Path) -> Result<Vec<std::path::PathBuf>> {
-    let mut files = fs::read_dir(directory)?
-        .map(|entry| entry.map(|entry| entry.path()))
-        .collect::<std::io::Result<Vec<_>>>()?
-        .into_iter()
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-        })
-        .collect::<Vec<_>>();
-    files.sort();
-    if files.is_empty() {
-        return Err("expected question files in the directory".into());
-    }
-    Ok(files)
-}
-
 /// Import every question of a directory over one connection pool; the
 /// per-file rules are the same as `import`, and the first failure stops.
 pub async fn import_dir(directory: &Path) -> Result<()> {
     let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
-    let files = question_files(directory)?;
+    let files = crate::json_files(directory)?;
     for path in &files {
         import_with(&pool, path)
             .await
@@ -194,7 +176,7 @@ pub async fn approve(path: &Path, rationale: &str) -> Result<()> {
 /// against exactly the imported material, as `approve` does for one file.
 pub async fn approve_dir(directory: &Path, rationale: &str) -> Result<()> {
     let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
-    let files = question_files(directory)?;
+    let files = crate::json_files(directory)?;
     for path in &files {
         approve_with(&pool, path, rationale)
             .await
@@ -318,7 +300,7 @@ mod tests {
     fn aws_security_practice_can_be_answered_without_an_external_exam_paper() {
         let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../content/programs/aws/security-specialty/questions");
-        for path in question_files(&directory).unwrap() {
+        for path in crate::json_files(&directory).unwrap() {
             let draft = load(&path).unwrap();
             assert!(
                 draft.prompt.options.iter().all(|option| {

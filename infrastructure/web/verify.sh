@@ -215,7 +215,8 @@ import_lesson() {
     DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --lesson "$1"
 }
 lessons=(content/programs/cncf/cks/lessons/*.json)
-for lesson in "${lessons[@]}"; do import_lesson "$lesson"; done
+DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --lesson-dir content/programs/cncf/cks/lessons
 lesson=content/programs/cncf/cks/lessons/rbac.en-US.json
 import_lesson "$lesson"
 [[ $(db -c 'SELECT count(*) FROM content.published_lesson') == 0 ]]
@@ -228,12 +229,21 @@ SELECT 'cks','1.37','qa-reader','cluster-hardening-1',1,locale,'Synthetic readin
        ARRAY['https://kubernetes.io/docs/'] FROM unnest(ARRAY['en-US','pt-BR']) AS locale;
 SQL
 draft_id=$(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='rbac-scope' AND locale='en-US' ORDER BY revision DESC LIMIT 1")
-while read -r edition; do
-    if DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve "$edition" 'unauthorized fixture'; then
-        echo "Author could approve a lesson" >&2; exit 1
-    fi
-    DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" target/debug/catalog-check --approve "$edition" 'Synthetic browser acceptance fixture'
-done < <(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='qa-reader'")
+reader_editions=$(db -c "SELECT edition_id FROM content.lesson WHERE lesson_id='qa-reader' ORDER BY locale")
+if DATABASE_URL="postgres://author_test:$password@127.0.0.1:$dbport/postgres" \
+    target/debug/catalog-check --approve "$draft_id" 'unauthorized fixture'; then
+    echo "Author could approve a lesson" >&2; exit 1
+fi
+approve_readers() {
+    DATABASE_URL="postgres://reviewer_test:$password@127.0.0.1:$dbport/postgres" \
+        target/debug/catalog-check --approve-lessons 'Synthetic browser acceptance fixture'
+}
+# A duplicate at the end must roll back the entire review.
+if printf '%s\n%s\n' "$reader_editions" "$reader_editions" | approve_readers; then
+    echo "Duplicate approval accepted" >&2; exit 1
+fi
+[[ $(db -c "SELECT count(*) FROM content.approval") == 0 ]]
+approve_readers <<< "$reader_editions"
 [[ $(db -c "SELECT count(*) FROM content.approval WHERE reviewer='reviewer_test'") == 2 ]]
 # Curated deck fixture: imported by the author, approved by the reviewer.
 cat > "$tmp/deck.json" <<'JSON'

@@ -104,6 +104,20 @@ catalog() { DATABASE_URL="$app_url" target/debug/catalog-check "$@" >/dev/null; 
 review() { DATABASE_URL="$reviewer_url" target/debug/catalog-check "$@" >/dev/null; }
 rationale='Local development seed - not editorially reviewed'
 
+approve_lessons() {
+    local editions
+    editions=$(db -v program="$1" <<'SQL'
+SELECT l.edition_id FROM content.lesson l
+WHERE l.program_id=:'program' AND NOT EXISTS (
+  SELECT FROM content.approval a
+  WHERE (a.program_id,a.curriculum_version,a.lesson_id,a.locale,a.revision)
+      =(l.program_id,l.curriculum_version,l.lesson_id,l.locale,l.revision))
+ORDER BY l.lesson_id,l.locale,l.revision;
+SQL
+)
+    if [[ -n $editions ]]; then review --approve-lessons "$rationale" <<< "$editions"; fi
+}
+
 seed_blueprints() {
     local package=$1 blueprint
     for blueprint in "$package"/blueprints/*.json; do
@@ -126,11 +140,9 @@ seed_program() {
 INSERT INTO catalog.program(program_id,name) VALUES(:'program',:'name') ON CONFLICT DO NOTHING;
 SQL
     catalog --import "$package/coverage.json"
-    for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
+    if [[ -d $package/lessons ]]; then catalog --lesson-dir "$package/lessons"; fi
     if [[ -d $package/questions ]]; then catalog --practice-dir "$package/questions"; fi
-    while read -r edition; do
-        review --approve "$edition" "$rationale"
-    done < <(db -v program="$program" <<<"SELECT edition_id FROM content.lesson WHERE program_id=:'program' ORDER BY lesson_id,locale,revision;")
+    approve_lessons "$program"
     if [[ -d $package/questions ]]; then review --approve-practice-dir "$package/questions" "$rationale"; fi
     if [[ -d $package/flashcards ]]; then
         for deck in "$package"/flashcards/*.json; do
@@ -153,18 +165,8 @@ for package in content/programs/*/*; do
     [[ -f $package/coverage.json ]] || continue
     program=$(jq -er '.program' "$package/coverage.json")
     seeded "program:$program" || continue
-    for lesson in "$package"/lessons/*.json; do [[ -e $lesson ]] && catalog --lesson "$lesson"; done
-    while read -r edition; do
-        [[ -n $edition ]] && review --approve "$edition" "$rationale"
-    done < <(db -v program="$program" <<'SQL'
-SELECT l.edition_id FROM content.lesson l
-WHERE l.program_id=:'program' AND NOT EXISTS (
-  SELECT FROM content.approval a
-  WHERE (a.program_id,a.curriculum_version,a.lesson_id,a.locale,a.revision)
-      =(l.program_id,l.curriculum_version,l.lesson_id,l.locale,l.revision))
-ORDER BY l.lesson_id,l.locale,l.revision;
-SQL
-)
+    if [[ -d $package/lessons ]]; then catalog --lesson-dir "$package/lessons"; fi
+    approve_lessons "$program"
     if [[ -d $package/questions ]]; then
         catalog --practice-dir "$package/questions"
         review --approve-practice-dir "$package/questions" "$rationale"

@@ -8,6 +8,24 @@ mod scenario_package;
 use learning_domain::authoring::Inventory;
 use std::{env, error::Error, fs};
 
+/// The `*.json` files of a package directory, in name order.
+fn json_files(directory: &std::path::Path) -> Result<Vec<std::path::PathBuf>, Box<dyn Error>> {
+    let mut files = fs::read_dir(directory)?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<std::io::Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .collect::<Vec<_>>();
+    files.sort();
+    if files.is_empty() {
+        return Err("expected JSON files in the directory".into());
+    }
+    Ok(files)
+}
+
 async fn import_inventory(matrix: &Inventory, document: &str) -> Result<(), Box<dyn Error>> {
     let pool = sqlx::PgPool::connect(&env::var("DATABASE_URL")?).await?;
     let mut tx = pool.begin().await?;
@@ -164,6 +182,27 @@ async fn main() -> Result<(), Box<dyn Error>> {
         )
         .await;
     }
+    if first == "--lesson-dir" {
+        let directory = args.next().ok_or("expected a lesson directory")?;
+        if args.next().is_some() {
+            return Err("expected one lesson directory".into());
+        }
+        return lesson::import_dir(directory.as_ref()).await;
+    }
+    if first == "--approve-lessons" {
+        let rationale = args.next().ok_or("expected a review rationale")?;
+        if args.next().is_some() {
+            return Err("expected edition UUIDs on stdin".into());
+        }
+        let editions = std::io::stdin()
+            .lines()
+            .collect::<std::io::Result<Vec<_>>>()?;
+        return lesson::approve(
+            editions.iter().map(String::as_str),
+            rationale.to_str().ok_or("invalid rationale")?,
+        )
+        .await;
+    }
     if first == "--practice-dir" {
         let directory = args.next().ok_or("expected a question directory")?;
         if args.next().is_some() {
@@ -203,11 +242,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         if args.next().is_some() {
             return Err("unexpected approval arguments".into());
         }
-        return lesson::approve(
-            edition.to_str().ok_or("invalid edition")?,
-            rationale.to_str().ok_or("invalid rationale")?,
-        )
-        .await;
+        let edition = edition.to_str().ok_or("invalid edition")?;
+        lesson::approve([edition], rationale.to_str().ok_or("invalid rationale")?).await?;
+        println!("Recorded approval for edition {edition}");
+        return Ok(());
     }
     let import = first == "--import";
     let lesson = first == "--lesson";
