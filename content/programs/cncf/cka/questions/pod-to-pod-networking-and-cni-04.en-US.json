@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "pod-to-pod-networking-and-cni-04",
+    "stem": "The nodes' network has MTU 1500, and the plugin uses VXLAN over IPv4. The Pods were created with MTU 1500, and the firewall of each node discards all ICMP. Which behaviour do you expect between Pods on different nodes?",
+    "options": [
+      {
+        "id": "a",
+        "text": "No connection opens, because VXLAN requires MTU 9000."
+      },
+      {
+        "id": "b",
+        "text": "Everything works, because the node splits large packets by itself."
+      },
+      {
+        "id": "c",
+        "text": "Small requests get an answer and large transfers hang; the Pods should have MTU 1450."
+      },
+      {
+        "id": "d",
+        "text": "Only `ping` fails, and TCP works with any size."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The wrapping takes 50 bytes, so a Pod packet of 1500 does not fit. The sender would learn that from an ICMP message sent by its own node. Without the message it keeps sending packets that are thrown away. 1500 − 50 = 1450.",
+    "incorrect_feedback": "VXLAN works with any MTU, as long as the Pods leave room for the header. TCP packets from Linux carry the mark that forbids splitting them on the way. The opening packets of a connection are small and pass."
+  },
+  "references": [
+    "https://github.com/flannel-io/flannel/blob/master/Documentation/backends.md",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+  ]
+}

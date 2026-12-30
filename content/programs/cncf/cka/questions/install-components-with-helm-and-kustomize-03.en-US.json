@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "install-components-with-helm-and-kustomize-03",
+    "stem": "The values file asks for a limit of `1Gi`. `helm template` with it shows `1Gi`. `kubectl kustomize` of the overlay that uses that output shows `256Mi`, and so does the Pod. The overlay has a JSON patch with `op: add` on `resources/limits`, for every Deployment. What happened?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`add` on a member that exists replaces its value, so the patch overwrote the limits."
+      },
+      {
+        "id": "b",
+        "text": "The chart's default won over the values file."
+      },
+      {
+        "id": "c",
+        "text": "The API server filled in the default of a LimitRange."
+      },
+      {
+        "id": "d",
+        "text": "`add` was ignored, and the 256Mi came from the values of an earlier revision."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The first wrong layer is the overlay, and the patch is what it changes. To give a limit only to containers that have none, use a LimitRange.",
+    "incorrect_feedback": "The default did not win, because the rendered chart shows 1Gi. A LimitRange acts in the cluster, and the value was already wrong in the local build. The build reads files, and not the revisions of a release."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc6902",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/policy/limit-range/"
+  ]
+}

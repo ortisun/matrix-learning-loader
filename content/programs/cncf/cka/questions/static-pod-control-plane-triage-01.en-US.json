@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "static-pod-control-plane-triage-01",
+    "stem": "After an edit to `kube-apiserver.yaml`, `kubectl` gets `connection refused`. On the node the kubelet is active, `crictl pods` shows no recent API server Pod and `crictl ps -a` shows no container for it. Where do you read the cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "In `crictl logs` of the etcd container, because the API server depends on it."
+      },
+      {
+        "id": "b",
+        "text": "In `journalctl -u kubelet`, looking for the name of the manifest."
+      },
+      {
+        "id": "c",
+        "text": "In `journalctl -u containerd`, because the runtime failed to create the container."
+      },
+      {
+        "id": "d",
+        "text": "In `kubectl -n kube-system get events`, after restarting the kubelet."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "The kubelet is the last link that works. It reads the file, and if it cannot parse it, no request reaches the runtime. Its journal names the file and the line.",
+    "incorrect_feedback": "With etcd down there would still be an API server container, failing and being retried. The runtime has nothing to report, because nobody asked it for a container: there is not even a Pod sandbox. Events live behind the API that is down, and restarting the kubelet does not repair the file."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

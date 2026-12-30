@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "static-pod-control-plane-triage-01",
+    "stem": "Depois de uma edição em `kube-apiserver.yaml`, o `kubectl` recebe `connection refused`. No nó, o kubelet está ativo, `crictl pods` não mostra Pod recente do servidor de API e `crictl ps -a` não mostra contêiner dele. Onde você lê a causa?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Em `crictl logs` do contêiner do etcd, porque o servidor de API depende dele."
+      },
+      {
+        "id": "b",
+        "text": "Em `journalctl -u kubelet`, procurando o nome do manifesto."
+      },
+      {
+        "id": "c",
+        "text": "Em `journalctl -u containerd`, porque o runtime não conseguiu criar o contêiner."
+      },
+      {
+        "id": "d",
+        "text": "Em `kubectl -n kube-system get events`, depois de reiniciar o kubelet."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "O kubelet é o último elo que funciona. Ele lê o arquivo e, se não conseguir interpretá-lo, nenhum pedido chega ao runtime. O diário dele cita o arquivo e a linha.",
+    "incorrect_feedback": "Com o etcd fora, ainda haveria um contêiner do servidor de API, caindo e sendo tentado de novo. O runtime não tem o que contar, porque ninguém lhe pediu um contêiner: nem a sandbox do Pod existe. Os eventos ficam atrás da API que está fora, e reiniciar o kubelet não conserta o arquivo."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/debug/debug-cluster/crictl/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/static-pod/"
+  ]
+}

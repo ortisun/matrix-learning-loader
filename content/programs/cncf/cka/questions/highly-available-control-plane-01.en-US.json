@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "highly-available-control-plane-01",
+    "stem": "Three stacked control plane nodes are behind a load balancer that tests TCP port 6443. About one request in three times out. `etcdctl endpoint health --cluster` shows two healthy members and one down. What explains the failures?",
+    "options": [
+      {
+        "id": "a",
+        "text": "etcd lost its quorum, so part of the writes is refused."
+      },
+      {
+        "id": "b",
+        "text": "The API server next to the member that is down still accepts connections, and it only uses that member."
+      },
+      {
+        "id": "c",
+        "text": "The load balancer is spreading requests to the scheduler and the controller manager too."
+      },
+      {
+        "id": "d",
+        "text": "The two healthy members are electing a leader again and again."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "In the stacked layout each API server uses the etcd member of its own machine. The port is open, so the test passes. A test on `/readyz` takes that server out of the rotation.",
+    "incorrect_feedback": "Two of three members are a quorum, and a lost quorum would affect every write, and not a third of the requests. The scheduler and the controller manager do not serve the API. An election affects all the API servers at the same time."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/using-api/health-checks/"
+  ]
+}

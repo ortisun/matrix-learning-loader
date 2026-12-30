@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "static-pod-control-plane-triage-04",
+    "stem": "O servidor de API ficou dez minutos fora e voltou. `kubectl get nodes` funciona. Você cria um Deployment, e dois minutos depois ele ainda não tem ReplicaSet. Qual é a explicação mais provável?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O servidor de API perdeu as regras de RBAC e está negando de vez os pedidos do controller manager."
+      },
+      {
+        "id": "b",
+        "text": "O scheduler está fora, então ninguém escolheu um nó para os Pods."
+      },
+      {
+        "id": "c",
+        "text": "O controller manager saiu ao não conseguir renovar a lease e está cumprindo a espera entre reinícios."
+      },
+      {
+        "id": "d",
+        "text": "O kubelet ainda não releu os manifestos, o que acontece a cada cinco minutos."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "Sem a API, o controller manager não conseguiu renovar a lease, encerrou o próprio processo e continuou caindo a cada tentativa. A espera entre tentativas dobra até 300 segundos, então ele pode seguir parado depois que a API volta. `crictl ps -a` no nó mostra isso.",
+    "incorrect_feedback": "As regras de RBAC ficam no etcd e são carregadas de novo nos primeiros segundos. Só com o scheduler fora, o ReplicaSet e os Pods existiriam, e os Pods ficariam `Pending`. O kubelet relê os manifestos a cada 20 segundos, e cinco minutos é o teto da espera entre reinícios."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+  ]
+}

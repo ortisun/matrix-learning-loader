@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "highly-available-control-plane-03",
+    "stem": "`cp2` morreu há duas semanas. O `Node` dele foi apagado, e `cp4` entrou como control plane. `kubectl get nodes` mostra `cp1`, `cp3` e `cp4` como Ready. Quando `cp3` reinicia para um patch, a API para de aceitar escritas até ele voltar. O que tinha sido esquecido?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Remover o membro de `cp2` com `etcdctl member remove`."
+      },
+      {
+        "id": "b",
+        "text": "Enviar os certificados de novo com `kubeadm init phase upload-certs`."
+      },
+      {
+        "id": "c",
+        "text": "Promover `cp4`, que ainda é um learner."
+      },
+      {
+        "id": "d",
+        "text": "Mudar `--leader-elect-lease-duration`, porque o líder estava em `cp3`."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "O etcd ainda contava quatro membros, com quórum 3 e três vivos. Sem `cp3`, sobraram dois. O quórum conta membros, e não objetos `Node`.",
+    "incorrect_feedback": "O envio de certificados só importa para um join novo, e `cp4` já tinha entrado. O kubeadm promove o learner durante o join, e um learner não contaria para o quórum. Perder o líder do scheduler atrasa Pods novos por alguns segundos, e não bloqueia escritas."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/faq/",
+    "https://v1-37.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+  ]
+}

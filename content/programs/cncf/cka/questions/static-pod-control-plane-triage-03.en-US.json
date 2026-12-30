@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "static-pod-control-plane-triage-03",
+    "stem": "`kubectl` hangs or fails. On the node, the API server container is `Running` and `curl -k 'https://127.0.0.1:6443/readyz?verbose'` shows every line with `[+]` except `[-]etcd failed`. What is the next step?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Read the log of the newest etcd container and go after the cause it names."
+      },
+      {
+        "id": "b",
+        "text": "Move the API server manifest out and back in, to force a clean start."
+      },
+      {
+        "id": "c",
+        "text": "Restore the latest etcd snapshot, because the database is damaged."
+      },
+      {
+        "id": "d",
+        "text": "Add `exclude=etcd` to the API server's probes so that it becomes ready."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The API server is reporting a dependency. The etcd log says why it does not answer: a missing file, a full disk, an expired certificate. That is the link to repair.",
+    "incorrect_feedback": "Restarting the API server replaces the messenger, and the new one will have no etcd either. A restore rewinds the whole cluster, and nothing here shows damaged data: first find out why etcd is not answering. Excluding the check hides the report, and the server still has nowhere to read from."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/using-api/health-checks/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/debug/debug-cluster/crictl/"
+  ]
+}

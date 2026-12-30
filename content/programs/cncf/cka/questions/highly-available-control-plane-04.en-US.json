@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "highly-available-control-plane-04",
+    "stem": "All twelve workers turn `NotReady` within a minute. The applications keep answering. On `cp1`, `curl -k https://localhost:6443/readyz` returns `ok`, and `kubectl` with the usual kubeconfig times out. What do you do first?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Restart the kubelet on every worker, so that the nodes register again."
+      },
+      {
+        "id": "b",
+        "text": "Restore the last etcd snapshot, because the state of the nodes was lost."
+      },
+      {
+        "id": "c",
+        "text": "Check the load balancer behind `controlPlaneEndpoint`, and use `--server` with the address of `cp1` meanwhile."
+      },
+      {
+        "id": "d",
+        "text": "Drain the workers, to move the Pods before they are evicted."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The workers reach the API through the shared address. If only it is down, the control plane stays healthy and the workers cannot renew their sign of life.",
+    "incorrect_feedback": "The kubelets are working: they have nowhere to report to, and restarting them does not bring the address back. etcd answers, since `/readyz` is `ok`. There is nowhere to drain to, and with this many nodes missing the evictions are suspended."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/architecture/nodes/"
+  ]
+}

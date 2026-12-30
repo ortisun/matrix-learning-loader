@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "persistent-volumes-and-claims-01",
+    "stem": "A free PV has no class, 20Gi and `ReadWriteOnce`. A PVC without the `storageClassName` field asks for 20Gi, `ReadWriteOnce`. It becomes `Bound` to a volume named `pvc-51e0...`, and the PV stays `Available`. What made the difference?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The PV needed a `claimRef`; without it, a PV written by hand is never chosen."
+      },
+      {
+        "id": "b",
+        "text": "The PV needed more than 20Gi, because the filesystem takes part of the space."
+      },
+      {
+        "id": "c",
+        "text": "The controller prefers new disks to volumes that already hold data."
+      },
+      {
+        "id": "d",
+        "text": "The cluster has a default class, and admission wrote it on the PVC."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "With the class filled in, the PVC no longer matches a PV without a class, and the provisioner of that class created another disk. `storageClassName: \"\"` keeps the field out of reach of the default.",
+    "incorrect_feedback": "A PV without `claimRef` is chosen whenever it matches. An equal capacity is enough. The controller looks for an existing volume before it asks for a new one, and does not look at the data. What does `kubectl get pvc -o yaml` show that the file did not have?"
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/admission-controllers/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/storage/persistent-volumes/"
+  ]
+}

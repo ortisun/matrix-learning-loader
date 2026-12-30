@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "static-pod-control-plane-triage-04",
+    "stem": "The API server was down for ten minutes and is back. `kubectl get nodes` works. You create a Deployment, and two minutes later it still has no ReplicaSet. What is the most likely explanation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The API server lost the RBAC rules and is denying the controller's requests for good."
+      },
+      {
+        "id": "b",
+        "text": "The scheduler is down, so nobody has chosen a node for the Pods."
+      },
+      {
+        "id": "c",
+        "text": "The controller manager exited when it could not renew its lease and is waiting out its restart back-off."
+      },
+      {
+        "id": "d",
+        "text": "The kubelet has not reread the manifests, which happens every five minutes."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "Without the API the controller manager could not renew its lease, ended its own process and kept falling at each new attempt. The wait between attempts doubles up to 300 seconds, so it can stay down after the API returns. `crictl ps -a` on the node shows it.",
+    "incorrect_feedback": "RBAC rules are stored in etcd and are loaded again in the first seconds. With only the scheduler down, the ReplicaSet and the Pods would exist, and the Pods would be `Pending`. The kubelet rereads the manifests every 20 seconds, and five minutes is the ceiling of the restart back-off."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/"
+  ]
+}

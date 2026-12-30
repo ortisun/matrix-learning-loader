@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "pod-admission-and-scheduling-controls-03",
+    "stem": "Um cluster tem um plano de controle com taint e dois workers vazios. Cada worker roda uma réplica de `api`, e a terceira fica `Pending` com `2 node(s) didn't match pod topology spread constraints`. Qual é a menor mudança que mantém as réplicas equilibradas entre os workers?\n\n```yaml\ntopologySpreadConstraints:\n- maxSkew: 1\n  topologyKey: kubernetes.io/hostname\n  whenUnsatisfiable: DoNotSchedule\n  labelSelector: { matchLabels: { app: api } }\n```",
+    "options": [
+      {
+        "id": "a",
+        "text": "Acrescentar `minDomains: 2` à regra."
+      },
+      {
+        "id": "b",
+        "text": "Baixar o pedido de CPU de `api`."
+      },
+      {
+        "id": "c",
+        "text": "Trocar `whenUnsatisfiable` por `ScheduleAnyway` na regra."
+      },
+      {
+        "id": "d",
+        "text": "Acrescentar `nodeTaintsPolicy: Honor` à regra."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "Por padrão, o plano de controle conta como um domínio com zero Pods, e um segundo Pod em um worker dá 1 + 1 − 0 = 2. Com `Honor` ele sai da conta, a menor contagem vira 1, e o skew é 1.",
+    "incorrect_feedback": "`minDomains` só importa quando há menos domínios do que ele pede, e aqui há três. A recusa é de espalhamento, e não de CPU. `ScheduleAnyway` colocaria o Pod, mas o equilíbrio viraria uma preferência, que outras notas podem vencer."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+  ]
+}

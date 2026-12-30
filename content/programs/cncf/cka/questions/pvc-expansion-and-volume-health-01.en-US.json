@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "pvc-expansion-and-volume-health-01",
+    "stem": "A PVC was raised from 20Gi to 40Gi, and nothing happened. Somebody then edited the PV to 40Gi. Now the request, the PV and `status.capacity` say 40Gi, and `df` in the Pod shows 20G. What explains this?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The kubelet trusted the PV, and the disk behind it never grew."
+      },
+      {
+        "id": "b",
+        "text": "The Pod has to be restarted, because `df` keeps the size from the mount."
+      },
+      {
+        "id": "c",
+        "text": "The filesystem reserves half of the disk until the next check."
+      },
+      {
+        "id": "d",
+        "text": "The resizer grew the disk, and the kubelet is still waiting for its turn."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The kubelet compares the PV with the status, runs the filesystem tool and records the size of the PV. Nobody measured the disk, and with equal numbers no controller acts any more.",
+    "incorrect_feedback": "`df` asks the filesystem each time it runs. No filesystem sets aside half of a disk, and a waiting kubelet would have left the old number in `status.capacity`. Who, in this story, touched the disk itself?"
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/volume/util/operationexecutor/node_expander.go"
+  ]
+}

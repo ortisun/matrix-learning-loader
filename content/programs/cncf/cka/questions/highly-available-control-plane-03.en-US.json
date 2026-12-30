@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "highly-available-control-plane-03",
+    "stem": "`cp2` died two weeks ago. Its `Node` was deleted and `cp4` joined as a control plane. `kubectl get nodes` shows `cp1`, `cp3` and `cp4` as Ready. When `cp3` restarts for a patch, the API stops accepting writes until it returns. What had been forgotten?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Removing the member of `cp2` with `etcdctl member remove`."
+      },
+      {
+        "id": "b",
+        "text": "Uploading the certificates again with `kubeadm init phase upload-certs`."
+      },
+      {
+        "id": "c",
+        "text": "Promoting `cp4`, which is still a learner."
+      },
+      {
+        "id": "d",
+        "text": "Changing `--leader-elect-lease-duration`, because the leader was on `cp3`."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "etcd still counted four members, with quorum 3 and three alive. Without `cp3`, two were left. The quorum counts members, and not `Node` objects.",
+    "incorrect_feedback": "The upload of certificates only matters for a new join, and `cp4` had already joined. kubeadm promotes the learner during the join, and a learner would not count for the quorum. Losing the scheduler's leader delays new Pods for some seconds, and does not block writes."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/faq/",
+    "https://v1-37.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/"
+  ]
+}

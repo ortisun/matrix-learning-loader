@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "ephemeral-containers-and-shellless-debugging-01",
+    "stem": "You ran `kubectl debug -it api-0 --image=busybox:1.37 -- sh` on a running Pod. `netstat -ltn` shows the application's port, but `ps` lists only `sh` and `ps`. What do you do to see the application's process?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: the process has died, and the socket is left over."
+      },
+      {
+        "id": "b",
+        "text": "Add `--profile=sysadmin`, because the process is hidden by permissions."
+      },
+      {
+        "id": "c",
+        "text": "Open another ephemeral container with `--target=` and the name of the application's container."
+      },
+      {
+        "id": "d",
+        "text": "Use `kubectl exec -it api-0 -- ps` instead."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The network namespace is shared by the whole Pod, and the process namespace is not. `--target` starts the ephemeral container inside the process namespace of the chosen container.",
+    "incorrect_feedback": "A listening socket belongs to a live process; it does not outlive it. A profile changes permissions, and the lack here is of the namespace, so even a privileged container would list only its own processes. `exec` needs a `ps` in the application's image, which is what is missing in images without a shell."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+  ]
+}

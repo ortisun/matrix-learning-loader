@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "highly-available-control-plane-01",
+    "stem": "Três nós de control plane empilhados estão atrás de um balanceador que testa a porta TCP 6443. Perto de um pedido em cada três estoura o tempo. `etcdctl endpoint health --cluster` mostra dois membros saudáveis e um fora. O que explica as falhas?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O etcd perdeu o quórum, então parte das escritas é recusada."
+      },
+      {
+        "id": "b",
+        "text": "O servidor de API ao lado do membro que caiu continua aceitando conexões, e só usa aquele membro."
+      },
+      {
+        "id": "c",
+        "text": "O balanceador está mandando pedidos também para o scheduler e o controller manager."
+      },
+      {
+        "id": "d",
+        "text": "Os dois membros saudáveis elegem um líder repetidas vezes."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "No arranjo empilhado, cada servidor de API usa o membro do etcd da própria máquina. A porta está aberta, então o teste passa. Um teste em `/readyz` tira esse servidor do rodízio.",
+    "incorrect_feedback": "Dois de três membros formam quórum, e a perda do quórum afetaria todas as escritas, e não um terço dos pedidos. O scheduler e o controller manager não atendem a API. Uma eleição afeta todos os servidores de API ao mesmo tempo."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/using-api/health-checks/"
+  ]
+}

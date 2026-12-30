@@ -1,0 +1,39 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "self-healing-deployments-01",
+    "stem": "Two minutes ago the node that ran two of the three Pods of `web` lost power. `kubectl get rs` shows what is below, and no new Pod appears. The Pods use default settings. Why?\n\n```text\nNAME            DESIRED  CURRENT  READY\nweb-6c9f7d5b8   3        3        1\n```",
+    "options": [
+      {
+        "id": "a",
+        "text": "The ReplicaSet reached its back-off limit and stopped trying."
+      },
+      {
+        "id": "b",
+        "text": "The two Pods still exist in the API, until the 300 s toleration ends."
+      },
+      {
+        "id": "c",
+        "text": "The scheduler found no node with room, and the new Pods are waiting."
+      },
+      {
+        "id": "d",
+        "text": "The ReplicaSet waits for the kubelet of the lost node to confirm that the containers ended."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "A ReplicaSet counts Pods that exist and are not being deleted. About 50 s mark the node, 300 s of toleration run in each Pod, and only then does the count fall and the replacement start.",
+    "incorrect_feedback": "A ReplicaSet has no back-off limit; that is a field of the Job. With no room, there would be `Pending` Pods and `CURRENT` would count them, besides the old ones being deleted. The wait for confirmation is what a StatefulSet does: a ReplicaSet creates the new Pod as soon as the old one is marked for deletion."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/controllers/replicaset/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/architecture/nodes/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+  ]
+}

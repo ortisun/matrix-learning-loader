@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-lifecycle-upgrades-and-backups-2-etcd-backup-and-restore-04",
+    "stem": "Um agendamento noturno roda `cp /var/lib/etcd/member/snap/db /var/backups/etcd.db` no nó de control plane, com o etcd em execução. Em um ensaio, `etcdutl snapshot restore` responde `snapshot missing hash but --skip-hash-check=false`. Qual é a correção certa?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Acrescentar `--skip-hash-check` ao roteiro de restauração, já que o arquivo é legível."
+      },
+      {
+        "id": "b",
+        "text": "Acrescentar um `sha256sum` da cópia, para o `etcdutl` encontrar o hash."
+      },
+      {
+        "id": "c",
+        "text": "Trocar a cópia por `etcdctl snapshot save`, mandar o arquivo para fora do nó e ensaiar de novo."
+      },
+      {
+        "id": "d",
+        "text": "Manter o agendamento e rodá-lo nos três membros do etcd, para uma cópia confirmar a outra."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "O `snapshot save` pede ao servidor uma revisão consistente e acrescenta o hash que a restauração confere. Um arquivo no mesmo disco que ele protege se perde junto, então também precisa sair do nó.",
+    "incorrect_feedback": "`--skip-hash-check` esconde o problema: a cópia de um arquivo em uso pode não ter escritas que só estavam no write-ahead log. Uma soma à parte prova apenas que a cópia não mudou depois. Três cópias sem conferência continuam sem conferência."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/recovery/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

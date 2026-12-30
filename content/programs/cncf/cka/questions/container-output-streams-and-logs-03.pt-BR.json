@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "container-output-streams-and-logs-03",
+    "stem": "Um programa em Python é morto pelo kernel (`OOMKilled`, código 137). O log dele termina 40 segundos antes de `finishedAt`, embora ele imprima uma linha por segundo em stdout. O que explica o buraco, e o que você muda?",
+    "options": [
+      {
+        "id": "a",
+        "text": "As linhas estavam no buffer do processo e morreram com ele; defina `PYTHONUNBUFFERED=1`."
+      },
+      {
+        "id": "b",
+        "text": "O kubelet rotacionou o arquivo; aumente `containerLogMaxSize`."
+      },
+      {
+        "id": "c",
+        "text": "O runtime descarta linhas quando falta memória; aumente o limite de memória."
+      },
+      {
+        "id": "d",
+        "text": "stdout não é capturado; faça o programa imprimir em stderr."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "Com o stdout ligado a um pipe, o Python junta as linhas na memória. O SIGKILL não dá chance de entregá-las. Sem o buffer, cada linha chega ao arquivo na hora.",
+    "incorrect_feedback": "A rotação mantém as linhas mais novas no arquivo atual, então esconderia o começo, e não o fim. O runtime não descarta linhas por causa da memória do contêiner: elas nunca chegaram a ele. As duas saídas são capturadas; stderr só ajudaria por ser entregue linha a linha, e não porque stdout seja ignorado."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "statefulset-identity-and-ordered-recovery-02",
+    "stem": "A StatefulSet with the default policies got a bad image. `api-4` is in `ImagePullBackOff`, and `api-0` to `api-3` run the old version. You ran `kubectl rollout undo`, and ten minutes later `api-4` still has the bad image. What is missing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Raising `partition` to 5, so that the old version is allowed again"
+      },
+      {
+        "id": "b",
+        "text": "Deleting the Pod `api-4`"
+      },
+      {
+        "id": "c",
+        "text": "Deleting `api-4` together with its PVC, so that the replica starts clean"
+      },
+      {
+        "id": "d",
+        "text": "Waiting for `progressDeadlineSeconds`, after which the set goes back"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "With `OrderedReady` the controller waits for the broken Pod to become ready before replacing versions. Once deleted, the Pod is created again from the reverted template, with the same PVC.",
+    "incorrect_feedback": "The template is already the old one, so no partition is needed. A StatefulSet has no progress deadline, and the PVC holds the data of the replica. What is the controller waiting for, and can it ever happen?"
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/controller/statefulset/stateful_set_control.go"
+  ]
+}

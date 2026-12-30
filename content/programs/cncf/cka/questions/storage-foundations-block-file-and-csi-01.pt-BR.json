@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "storage-foundations-block-file-and-csi-01",
+    "stem": "Dois PersistentVolumes foram criados à mão para o mesmo disco ext4, e dois nós o montaram para escrita. Cada aplicação grava arquivos e chama `fsync` depois de cada um. Mais tarde, faltam arquivos gravados por um dos nós, e nenhuma gravação devolveu erro. O que explica a perda?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O `fsync` falhou em silêncio, e os arquivos que faltam nunca saíram da memória do nó."
+      },
+      {
+        "id": "b",
+        "text": "Cada kernel manteve a própria cópia do mapa do sistema de arquivos, e um escreveu por cima do outro."
+      },
+      {
+        "id": "c",
+        "text": "Os inodes acabaram, e o ext4 descartou os arquivos mais antigos para abrir espaço."
+      },
+      {
+        "id": "d",
+        "text": "O ext4 adia as gravações de um segundo nó até o primeiro desmontar o disco."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "O ext4 supõe um só dono. Os dois kernels escolheram inodes e blocos livres na própria cópia em memória, então escolheram os mesmos, e venceu o último a gravar o mapa.",
+    "incorrect_feedback": "O `fsync` funcionou: ele levou ao disco a versão de cada nó, e não lê o que o outro escreveu. Falta de inodes devolve `No space left on device`. O ext4 não coordena nós. Em um disco de bloco dividido, quem conhece as mudanças dos dois lados?"
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man5/ext4.5.html",
+    "https://man7.org/linux/man-pages/man2/fsync.2.html"
+  ]
+}

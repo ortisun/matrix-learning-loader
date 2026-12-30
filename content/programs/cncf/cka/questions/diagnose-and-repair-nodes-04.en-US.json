@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "diagnose-and-repair-nodes-04",
+    "stem": "A worker stopped answering twenty minutes ago. The Deployments have already been recreated elsewhere, but `db-0`, from a StatefulSet, is still `Terminating` on it. What do you do before any other action?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Force the deletion of `db-0`, because the 300 seconds of toleration have passed."
+      },
+      {
+        "id": "b",
+        "text": "Prove, through the console or the management panel, that the machine is switched off."
+      },
+      {
+        "id": "c",
+        "text": "Restart the controller manager, which should have created the new `db-0`."
+      },
+      {
+        "id": "d",
+        "text": "Raise the replicas of the StatefulSet to 2, so that another Pod takes over the volume."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "From the API, a dead machine and a silent kubelet look the same. If the old database is still writing, a second `db-0` could damage the data. With the proof, the `out-of-service` taint releases the Pod and the volume.",
+    "incorrect_feedback": "Forcing the deletion only removes the object, and the old container may still be running and writing. The controller is right to wait: a StatefulSet allows at most one Pod with each name. A second replica would be `db-1`, with a volume of its own, and would not take over the data of `db-0`."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/cluster-administration/node-shutdown/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+  ]
+}
