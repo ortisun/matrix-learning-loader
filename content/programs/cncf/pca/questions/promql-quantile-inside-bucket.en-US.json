@@ -1,0 +1,38 @@
+{
+  "program": "pca",
+  "curriculum_version": "pca-2026-12-06",
+  "objective": "promql",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "promql-quantile-inside-bucket",
+    "stem": "Every request takes exactly 300 ms. The histogram has the bounds 0.25, 0.5 and +Inf. histogram_quantile(0.95, ...) returns 0.4875. Why?",
+    "options": [
+      {
+        "id": "slowest",
+        "text": "5% of the requests took longer than 487 ms, and the rest finished in 300 ms or less, as expected"
+      },
+      {
+        "id": "interpolated",
+        "text": "Prometheus only knows that they fell between 0.25 and 0.5, and assumes they are spread evenly there"
+      },
+      {
+        "id": "average",
+        "text": "It is the average between 300 ms and the upper bound"
+      },
+      {
+        "id": "scrape",
+        "text": "The scrape happened before the requests finished"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "interpolated",
+    "correct_feedback": "Inside the bucket, the function advances 95% of the way: 0.25 + 0.95 × 0.25 = 0.4875. A bound close to the value you care about reduces the error.",
+    "incorrect_feedback": "No request took longer than 300 ms, so the number does not describe the slowest ones. It is not an average with 300 ms either: that value was lost when the request became a count in a bucket. The moment of the scrape changes the counts, and here all of them are in the same bucket. The error comes from interpolating in a wide range."
+  },
+  "references": [
+    "https://prometheus.io/docs/prometheus/latest/querying/functions/",
+    "https://prometheus.io/docs/practices/histograms/"
+  ]
+}

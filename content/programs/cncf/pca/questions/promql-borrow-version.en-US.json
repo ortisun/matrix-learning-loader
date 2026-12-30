@@ -1,0 +1,37 @@
+{
+  "program": "pca",
+  "curriculum_version": "pca-2026-12-06",
+  "objective": "promql",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "promql-borrow-version",
+    "stem": "app_info has one series per instance, with value 1 and the label version. http_requests_total has several series per instance, one for each code. Which query adds version to the request rates?",
+    "options": [
+      {
+        "id": "plain-on",
+        "text": "rate(http_requests_total[5m]) * on (instance) app_info"
+      },
+      {
+        "id": "reversed",
+        "text": "app_info * on (instance) group_left (version) rate(http_requests_total[5m])"
+      },
+      {
+        "id": "group-left",
+        "text": "rate(http_requests_total[5m]) * on (instance) group_left (version) app_info"
+      },
+      {
+        "id": "by-version",
+        "text": "sum by (version) (rate(http_requests_total[5m]))"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "group-left",
+    "correct_feedback": "The side with several series per instance is the left one, and group_left declares it. The label in parentheses is copied from the side that has one. Multiplying by 1 keeps the value.",
+    "incorrect_feedback": "Without group_left, several series on the left for one on the right is a matching error. With the order reversed, group_left points to app_info as the side with many, and the right side has repeated series for the same instance, also an error. sum by (version) cannot create a label that the counter does not have: everything falls into one group without version."
+  },
+  "references": [
+    "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+  ]
+}
