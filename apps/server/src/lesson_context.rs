@@ -48,9 +48,7 @@ async fn workspace(pool: &PgPool, token: &str, edition: &str) -> Option<LessonCo
             .await
             .ok()?;
     let questions: i64 = sqlx::query_scalar(
-        "SELECT count(DISTINCT p.item_id) FROM assessment.approved_prompt p
-           JOIN content.approved_edition e USING(program_id,curriculum_version,objective_id,locale)
-          WHERE e.edition_id=$1::uuid",
+        "SELECT count(*) FROM assessment.lesson_prompt WHERE edition_id=$1::uuid",
     )
     .bind(edition)
     .fetch_one(&mut *tx)

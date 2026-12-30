@@ -106,7 +106,7 @@ async fn open(
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
-    let (listed, _) = tracks::listing(&pool, token, lang).await?;
+    let listed = tracks::listing(&pool, token, lang).await?;
     let Some(track) = query
         .track
         .as_deref()
@@ -114,7 +114,7 @@ async fn open(
         .or_else(|| listed.iter().find(|track| track.focus))
         .or_else(|| listed.first())
     else {
-        return Ok(Redirect::to(&format!("/{code}/tracks")).into_response());
+        return Ok(Redirect::to(&format!("/{code}/courses")).into_response());
     };
     let horizon = query
         .horizon
@@ -169,7 +169,7 @@ async fn open(
                 coalesce(array_length(regexp_split_to_array(btrim(body),'\\s+'),1),0)
            FROM content.published_lesson
           WHERE program_id=$1 AND curriculum_version=$2 AND locale=$3
-          ORDER BY objective_id,lesson_id",
+          ORDER BY objective_id,reading_position NULLS LAST,lesson_id",
     )
     .bind(&program)
     .bind(version)

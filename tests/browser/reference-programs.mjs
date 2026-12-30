@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readdir, readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {chromium} from "playwright";
+import {openLesson} from "./courses.mjs";
 import {clickPost, fixtureSql, privateResponse} from "./examination.mjs";
 
 const base = process.env.TEST_BASE_URL;
@@ -30,7 +31,7 @@ async function checkProgram(program, locale, page, foreign) {
   const lessonFiles = await readdir(join(folder, "lessons"));
   const lesson = await json(join(folder, "lessons", lessonFiles.find(file => file.endsWith(`.${locale}.json`))));
   assert.equal((await page.goto(`${base}/${locale}/programs/${program.publicId}`)).status(), 200);
-  await page.getByRole("link", {name: lesson.title, exact: true}).click();
+  await openLesson(page, lesson.title);
   await page.getByRole("heading", {name: lesson.title, exact: true}).waitFor();
   for (const source of lesson.sources) {
     await page.getByRole("link", {name: source, exact: true}).first().waitFor();

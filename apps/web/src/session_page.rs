@@ -184,7 +184,7 @@ fn question_view(
                 <li data-state=state>
                     <input type="radio" id=id.clone() name="choice_id" value=option.id.clone() required disabled=answered/>
                     <label for=id data-key=(position < 9).then(|| key.clone())>
-                        <span aria-hidden="true">{key.clone()}</span>{rich_text(&option.text)}</label>
+                        <span aria-hidden="true">{key.clone()}</span><span class="option-text">{rich_text(&option.text)}</span></label>
                 </li>
             }
         })

@@ -11,6 +11,8 @@ pub(crate) struct CodeFile {
     pub language: Option<String>,
     pub file: Option<String>,
     pub text: String,
+    /// What the reader should conclude from the code.
+    pub caption: Option<String>,
 }
 
 /// A trailing `# (n)` or `// (n)` comment marks a line for the numbered list
@@ -133,7 +135,8 @@ fn yaml(line: &str) -> Tokens {
 
 fn shell(line: &str) -> Tokens {
     let mut tokens = Vec::new();
-    let mut command = true;
+    // An indented line continues the command above it.
+    let mut command = !line.starts_with(char::is_whitespace);
     let mut index = 0;
     let bytes = line.as_bytes();
     if let Some(rest) = line.strip_prefix("$ ") {
@@ -157,12 +160,13 @@ fn shell(line: &str) -> Tokens {
         if byte == b'"' || byte == b'\'' {
             let end = quoted_end(line, index);
             push(&mut tokens, Tone::Text, &line[index..end]);
+            // `NAME="value" command`: the assignment is not the command.
+            command = command && index > 0 && bytes[index - 1] == b'=';
             index = end;
-            command = false;
             continue;
         }
         let end = line[index..]
-            .find(|c: char| c.is_whitespace())
+            .find(|c: char| c.is_whitespace() || c == '"' || c == '\'')
             .map_or(line.len(), |offset| index + offset);
         let word = &line[index..end];
         let tone = if matches!(word, "|" | "||" | "&&" | ";" | "\\") {
@@ -209,7 +213,9 @@ fn json(line: &str) -> Tokens {
 pub(crate) fn tokens(language: Option<&str>, line: &str) -> Tokens {
     match language.map(str::to_ascii_lowercase).as_deref() {
         Some("yaml" | "yml") => yaml(line),
-        Some("bash" | "sh" | "shell" | "console" | "zsh") => shell(line),
+        Some("bash" | "sh" | "shell" | "zsh") => shell(line),
+        // In a terminal transcript only the lines with a prompt are commands.
+        Some("console") if line.starts_with("$ ") => shell(line),
         Some("json") => json(line),
         _ => {
             let mut plain = Vec::new();
@@ -266,6 +272,11 @@ fn copy_button(locale: Locale) -> AnyView {
     .into_any()
 }
 
+fn caption(file: &CodeFile) -> Option<AnyView> {
+    let parts = crate::lesson_text::inline(file.caption.as_deref()?);
+    Some(crate::lesson_text::render_inline(parts))
+}
+
 /// One code block, labelled with its file name or language.
 pub(crate) fn render_code(file: CodeFile, locale: Locale) -> AnyView {
     let label = file
@@ -275,10 +286,13 @@ pub(crate) fn render_code(file: CodeFile, locale: Locale) -> AnyView {
         .map(|label| {
             view! { <span class="code-label" class:code-file=file.file.is_some()>{label}</span> }
         });
+    // A `text` block is a sum, a layout or a sketch: nothing to name or copy.
+    let plain = file.file.is_none() && file.language.as_deref() == Some("text");
     view! {
         <figure class="lesson-code" data-language=file.language.clone()>
-            <div class="code-head">{label}{copy_button(locale)}</div>
+            {(!plain).then(|| view! { <div class="code-head">{label}{copy_button(locale)}</div> })}
             {pre(&file, locale)}
+            {caption(&file).map(|caption| view! { <figcaption class="lesson-caption">{caption}</figcaption> })}
         </figure>
     }
     .into_any()
@@ -309,6 +323,7 @@ pub(crate) fn render_group(files: Vec<CodeFile>, locale: Locale, key: usize) -> 
                     aria-labelledby=format!("code-{key}-tab-{index}")>
                     <p class="code-panel-file">{file.file.clone()}</p>
                     {pre(&file, locale)}
+                    {caption(&file).map(|caption| view! { <p class="lesson-caption">{caption}</p> })}
                 </div>
             }
         })
@@ -369,6 +384,27 @@ mod tests {
         assert_eq!(marker("value: (1)"), None);
         assert_eq!(marker("# (0)"), None);
         assert!(has_markers("a: b\nc: d # (2)"));
+    }
+
+    #[test]
+    fn output_and_continued_lines_are_not_commands() {
+        assert_eq!(
+            tones(super::tokens(Some("console"), "web-1   1/1   Running")),
+            vec![(Tone::Plain, "web-1   1/1   Running")]
+        );
+        assert_eq!(
+            tones(super::tokens(Some("console"), "$ ls")),
+            vec![(Tone::Comment, "$ "), (Tone::Key, "ls")]
+        );
+        assert_eq!(
+            tones(shell("  cause=\"4.2: fixes fees\" --overwrite")),
+            vec![
+                (Tone::Plain, "  cause="),
+                (Tone::Text, "\"4.2: fixes fees\""),
+                (Tone::Plain, " "),
+                (Tone::Flag, "--overwrite"),
+            ]
+        );
     }
 
     #[test]
@@ -447,6 +483,7 @@ mod tests {
             language: Some("yaml".into()),
             file: Some("policy.yaml".into()),
             text: "a: <b>\n\n  c: d # (1)".into(),
+            caption: None,
         };
         let html = render_code(file, Locale::Portuguese).to_html();
         assert!(html.contains("class=\"code-label code-file\">policy.yaml"));

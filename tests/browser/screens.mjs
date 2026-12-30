@@ -1,3 +1,5 @@
+import {leaveCourse, takeCourse} from "./courses.mjs";
+
 // Opt-in screenshots of the screens under visual review (TEST_SCREENS_DIR),
 // at the design's 1440 px width (the light theme applies whatever the system
 // preference). It leaves no state behind.
@@ -11,17 +13,11 @@ export async function captureScreens(author, dir) {
       await page.goto(new URL(path, base).href);
       await page.screenshot({path: `${dir}/${name}.png`, fullPage: true});
     };
-    await page.goto(new URL("/pt-BR/tracks", base).href);
-    const form = page.getByRole("region", {name: "Criar uma trilha"});
-    const choices = form.getByLabel("Certificação").locator("option");
-    for (let index = 0; index < Math.min(await choices.count(), 2); index += 1) {
-      await form.getByLabel("Certificação").selectOption(await choices.nth(index).getAttribute("value"));
-      await form.getByLabel("Data da prova").fill(new Date(Date.now() + (23 + index * 40) * 86400000).toISOString().slice(0, 10));
-      await form.getByLabel("Horas por semana").fill(String(8 + index * 4));
-      await form.getByRole("button", {name: "Criar trilha de certificação"}).click();
-      await page.locator(".track-card").nth(index).waitFor();
-    }
-    await page.screenshot({path: `${dir}/tracks.png`, fullPage: true});
+    await page.goto(new URL("/pt-BR/courses", base).href);
+    const course = await takeCourse(page, {days: 23, hours: 8});
+    await page.screenshot({path: `${dir}/course.png`, fullPage: true});
+    await shot("courses", "/pt-BR/courses");
+    await shot("tracks", "/pt-BR/tracks");
     await shot("agents", "/pt-BR/agents");
     await shot("questions", "/pt-BR/questions");
     const notebook = await page.locator(".qb-notebooks a").first().getAttribute("href");
@@ -37,11 +33,7 @@ export async function captureScreens(author, dir) {
     await shot("reviews", "/pt-BR/reviews");
     await shot("notebook-documents", "/pt-BR/notebook");
     await shot("highlights", "/pt-BR/highlights");
-    await page.goto(new URL("/pt-BR/tracks", base).href);
-    while (await page.locator(".track-card").count()) {
-      await page.locator(".track-card").first().getByRole("button", {name: "Arquivar"}).click();
-      await page.waitForLoadState();
-    }
+    await leaveCourse(page, course);
   } finally {
     await page.close();
   }

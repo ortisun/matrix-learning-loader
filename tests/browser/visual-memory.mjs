@@ -269,8 +269,8 @@ export async function verifyVisualMemory(owner, other, anonymousPage, base, less
     ], "a valid replacement must expose one new browser-local blob URL");
     await inspector.getByText(`${original.width} × ${original.height} px`, {exact: true}).waitFor();
     for (const [label, value] of [
-      ["Borda esquerda — X (px)", String(MASK.x)],
-      ["Borda superior — Y (px)", String(MASK.y)],
+      ["Borda esquerda, X (px)", String(MASK.x)],
+      ["Borda superior, Y (px)", String(MASK.y)],
       ["Largura da máscara (px)", String(MASK.width)],
       ["Altura da máscara (px)", String(MASK.height)],
     ]) await previewForm.getByLabel(label, {exact: true}).fill(value);
@@ -278,10 +278,10 @@ export async function verifyVisualMemory(owner, other, anonymousPage, base, less
     assert.deepEqual(await Promise.all(["x", "y", "width", "height"].map(attribute =>
       overlay.getAttribute(attribute))),
     [String(MASK.x), String(MASK.y), String(MASK.width), String(MASK.height)]);
-    await previewForm.getByLabel("Borda esquerda — X (px)", {exact: true}).fill("1");
+    await previewForm.getByLabel("Borda esquerda, X (px)", {exact: true}).fill("1");
     assert.equal(await overlay.getAttribute("x"), "1",
       "editing a rectangle field must update the mounted SVG preview");
-    await previewForm.getByLabel("Borda esquerda — X (px)", {exact: true}).fill(String(MASK.x));
+    await previewForm.getByLabel("Borda esquerda, X (px)", {exact: true}).fill(String(MASK.x));
     assert.equal(await overlay.getAttribute("x"), String(MASK.x));
     assert.deepEqual(authorPosts, [],
       "editing the local rectangle must not upload a request body before native submit");

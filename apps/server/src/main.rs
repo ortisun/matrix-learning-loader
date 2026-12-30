@@ -6,6 +6,7 @@ mod blueprint_studio;
 mod catalog_admin;
 mod connections;
 mod conversation;
+mod courses;
 mod dev_login;
 mod diagrams;
 mod documents;
@@ -35,6 +36,7 @@ mod library_generation;
 mod mcp_connections;
 mod memory;
 mod notebook;
+mod page_failure;
 mod personal_graph;
 mod practical;
 mod practical_blueprint_studio;
@@ -86,66 +88,18 @@ async fn page(
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let locale = locale(&code)?;
-    let programs = sqlx::query_as(
-        "SELECT public_id::text,name FROM catalog.public_program ORDER BY name,program_id",
-    )
-    .fetch_all(&pool)
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let (can_manage, can_review) = match session_token(&headers) {
-        Some(token) => tokio::try_join!(
-            catalog_admin::can_manage(&pool, token),
-            editorial::can_review(&pool, token)
-        )?,
-        None => (false, false),
-    };
-    let programs = links(programs);
     // Signed-in learners get Today, their session for the time they have;
     // visitors and sessions that cannot read it (for example during a strict
     // exam) get the catalog.
     if let Some(token) = session_token(&headers)
-        && let Some(mut today) = today::load(&pool, token, locale, query).await
+        && let Some(today) = today::load(&pool, token, locale, query).await
     {
-        today.programs = programs;
-        today.can_manage = can_manage;
-        today.can_review = can_review;
         return Ok(notebook::private(render(
             locale,
             Page::Today(Box::new(today)),
         )));
     }
-    Ok(render(
-        locale,
-        Page::Catalog {
-            programs,
-            can_manage,
-            can_review,
-        },
-    ))
-}
-
-async fn program(
-    State(pool): State<PgPool>,
-    Path((code, id)): Path<(String, String)>,
-) -> Result<Response, StatusCode> {
-    let locale = locale(&code)?;
-    let (program_id, title): (String, String) = sqlx::query_as(
-        "SELECT program_id,name FROM catalog.public_program WHERE public_id::text=$1",
-    )
-    .bind(id)
-    .fetch_optional(&pool)
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-    .ok_or(StatusCode::NOT_FOUND)?;
-    let lessons = sqlx::query_as("SELECT edition_id::text,title FROM content.published_lesson WHERE program_id=$1 AND locale=$2 ORDER BY title,edition_id")
-        .bind(program_id).bind(locale.code()).fetch_all(&pool).await.map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    Ok(render(
-        locale,
-        Page::Program {
-            title,
-            lessons: links(lessons),
-        },
-    ))
+    courses::catalog(&pool, &headers, locale).await
 }
 
 /// `?question=` names the lesson question to show, set after an answer so the
@@ -214,7 +168,8 @@ fn render(locale: Locale, page: Page) -> Response {
             r#"<script type="module" src="/conversation.js"></script>"#.to_owned()
         }
         Page::Conversations(_) => String::new(),
-        Page::ExamIndex(_)
+        Page::Unavailable { .. }
+        | Page::ExamIndex(_)
         | Page::ExamSession(_)
         | Page::ExamAccess { .. }
         | Page::MistakeIndex(_)
@@ -223,6 +178,8 @@ fn render(locale: Locale, page: Page) -> Response {
         | Page::LearnerDashboard(_)
         | Page::Topic(_)
         | Page::Tracks(_)
+        | Page::Courses(_)
+        | Page::Course(_)
         | Page::QuestionPractice(_)
         | Page::QuestionNotebook(_)
         | Page::EssayList(_)
@@ -281,7 +238,8 @@ fn render(locale: Locale, page: Page) -> Response {
         }
     };
     let content = learning_web::render(locale, page);
-    Html(format!(r#"<!doctype html><html lang="{}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Matrix Learning Loader</title><link rel="stylesheet" href="/style.css">{scripts}</head><body>{content}</body></html>"#, locale.code())).into_response()
+    let title = learning_web::document_title(&content);
+    Html(format!(r#"<!doctype html><html lang="{}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">{scripts}</head><body>{content}</body></html>"#, locale.code())).into_response()
 }
 
 fn session_token(headers: &HeaderMap) -> Option<&str> {
@@ -294,6 +252,31 @@ fn session_token(headers: &HeaderMap) -> Option<&str> {
     let token = tokens.next()?;
     (tokens.next().is_none() && token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()))
         .then_some(token)
+}
+
+/// The interface typeface, Atkinson Hyperlegible (SIL OFL 1.1), served by the
+/// application so no page depends on a font host.
+async fn font(Path(file): Path<String>) -> Response {
+    let bytes: &'static [u8] = match file.as_str() {
+        "atkinson-next.woff2" => {
+            include_bytes!("../../web/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2")
+        }
+        "atkinson-next-italic.woff2" => {
+            include_bytes!("../../web/fonts/atkinson-hyperlegible-next-latin-wght-italic.woff2")
+        }
+        "atkinson-mono.woff2" => {
+            include_bytes!("../../web/fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2")
+        }
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, "font/woff2"),
+            (header::CACHE_CONTROL, "public, max-age=604800"),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 async fn session(State(pool): State<PgPool>, headers: HeaderMap) -> Response {
@@ -378,12 +361,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             })),
         )
         .route(
-            "/{locale}/programs/{id}",
-            get(program).layer(axum::middleware::map_response(|response: Response| async {
-                notebook::private(response)
-            })),
-        )
-        .route(
             "/{locale}/admin/programs",
             get(catalog_admin::open)
                 .post(catalog_admin::create)
@@ -417,7 +394,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(lesson_assets::router())
         .merge(question_assets::router())
         .merge(generated_diagrams::router())
-        .merge(tracks::router())
+        .merge(courses::router())
         .merge(topics::router())
         .merge(session::router())
         .merge(knowledge_map::router())
@@ -602,20 +579,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
         .route_layer(axum::middleware::from_fn(
             library_generation::protect_referrers,
-        ))
+        ));
+    let sign_in_page = dev_login::enabled(
+        &std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".into()),
+    );
+    let router = if sign_in_page {
+        router.route_layer(axum::middleware::from_fn(dev_login::ask_to_sign_in))
+    } else {
+        router
+    };
+    let router = router
         // Keep product routes above the examination gate. This surface only
         // serves the redirect, session identity, and public application assets.
         .route("/", get(|| async { Redirect::temporary("/en-US") }))
         .route("/api/session", get(session))
-        .merge(
-            if dev_login::enabled(
-                &std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".into()),
-            ) {
-                dev_login::router()
-            } else {
-                Router::new()
-            },
-        )
+        .merge(if sign_in_page {
+            dev_login::router()
+        } else {
+            Router::new()
+        })
         .route(
             "/conversation.js",
             get(|| async {
@@ -652,6 +634,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
             }),
         )
+        .route("/fonts/{file}", get(font))
+        .route(
+            "/icon.svg",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "image/svg+xml")],
+                    include_str!("../../web/icon.svg"),
+                )
+            }),
+        )
         .route(
             "/bootstrap.js",
             get(|| async {
@@ -662,6 +654,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         )
         .nest_service("/pkg", ServeDir::new("target/site/pkg"))
+        // Outermost, so it also answers addresses without a route.
+        .layer(axum::middleware::from_fn(page_failure::explain))
         .with_state(pool);
     let telemetry = http_telemetry::HttpTelemetry::from_environment()?;
     let router = if let Some(telemetry) = &telemetry {

@@ -52,7 +52,7 @@ pub fn LibraryScreen(locale: Locale, library: LibraryView) -> impl IntoView {
                         "Busque em aulas aprovadas e em suas notas privadas trechos que correspondam a uma pergunta específica.",
                     )}</p>
                     <p>
-                        <a href=format!("/{}/tracks?kind=any#track-new",locale.code())>
+                        <a href=format!("/{}/courses#own-course",locale.code())>
                             {locale.text("Study your own files", "Estudar meus arquivos")}
                         </a>" · "
                         <a class="library-memory-link" href=format!("/{}/library/memory", locale.code())>

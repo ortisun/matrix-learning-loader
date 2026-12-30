@@ -570,11 +570,11 @@ pub fn knowledge_map_screen(locale: Locale, page: KnowledgeMapPage) -> AnyView {
                 .all(|other| other.mastery.is_some_and(|mastery| mastery >= MASTERED));
             let memory = topic.memory();
             let mastery = if topic.started {
-                topic.mastery.map_or_else(|| "—".to_owned(), |mastery| format!("{mastery}%"))
+                topic.mastery.map_or_else(|| "–".to_owned(), |mastery| format!("{mastery}%"))
             } else {
                 locale.text("New", "Novo").to_owned()
             };
-            let recall = topic.recall.map_or_else(|| "—".to_owned(), |recall| format!("{}%", percent(recall)));
+            let recall = topic.recall.map_or_else(|| "–".to_owned(), |recall| format!("{}%", percent(recall)));
             let lessons = (topic.lessons > 0).then(|| match locale {
                 Locale::English => format!("{} of {} lessons completed", topic.completed, topic.lessons),
                 Locale::Portuguese => format!("{} de {} aulas concluídas", topic.completed, topic.lessons),

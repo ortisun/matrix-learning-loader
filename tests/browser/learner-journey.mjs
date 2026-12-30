@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync, writeFileSync} from "node:fs";
 import {chromium} from "playwright";
+import {openLesson} from "./courses.mjs";
 import {verifyEditors} from "./editors.mjs";
 import {tick, typeCommand, waitForOutputLine, workerUntil} from "./lab-terminal.mjs";
 
@@ -15,8 +16,8 @@ const cards = [
   {question: "O que deve acontecer antes de preparar um binário baixado?", answer: "Conferir o resumo completo com uma referência confiável."},
   {question: "Qual evidência faltou na entrega do laboratório?", answer: "O resumo SHA-256 verificado, registrado no arquivo checksum."},
 ];
-const routes = Object.fromEntries(["catalog", "dashboard", "study-plan", "reviews", "reviews/history"]
-  .map(name => [name, new URL(name === "catalog" ? "/pt-BR" : `/pt-BR/${name}`, base).href]));
+const routes = Object.fromEntries(["courses", "dashboard", "study-plan", "reviews", "reviews/history"]
+  .map(name => [name, new URL(`/pt-BR/${name}`, base).href]));
 const pathOf = value => new URL(value, base).pathname;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const lastSegment = value => pathOf(value).split("/").at(-1);
@@ -44,14 +45,10 @@ async function signIn(browser, token) {
 }
 
 async function lessonFromCatalog(page) {
-  assert.equal((await page.goto(routes.catalog)).status(), 200);
-  const program = findLink(page, programTitle);
-  if (!(await program.isVisible())) await page.locator("button[aria-expanded]").click();
-  await program.click();
-  const lesson = findLink(page, lessonTitle);
-  const edition = lastSegment(await lesson.getAttribute("href"));
+  assert.equal((await page.goto(routes.courses)).status(), 200);
+  await findLink(page, programTitle).first().click();
+  const edition = lastSegment(await openLesson(page, lessonTitle));
   assert.equal(edition, process.env.TEST_JOURNEY_EDITION);
-  await lesson.click();
   await page.getByRole("heading", {name: lessonTitle, exact: true}).waitFor();
   await page.getByText(/O SHA-256 produz 256 bits/).waitFor();
   const figure = page.locator(".lesson-copy figure.lesson-flow");

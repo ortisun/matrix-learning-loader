@@ -269,7 +269,6 @@ pub fn CurriculumScreen(locale: Locale, form: CurriculumForm) -> AnyView {
                 <span>{locale.text("Curriculum", "Currículo")}</span>
             </nav>
             <header class="authoring-heading compact">
-                <p class="authoring-eyebrow">{locale.text("Course structure", "Estrutura do curso")}</p>
                 <h1>{locale.text("Curriculum", "Currículo")}</h1>
                 <p>{locale.text(
                     "Define the objective inventory used to anchor lesson drafts.",
@@ -408,7 +407,7 @@ pub fn LessonScreen(locale: Locale, form: LessonForm) -> AnyView {
                         let selected = choice.objective == objective;
                         let value = choice.objective.clone();
                         view! { <option value=value selected=selected>
-                            {format!("{} — {}", choice.objective, choice.competency)}
+                            {format!("{}: {}", choice.objective, choice.competency)}
                         </option> }
                     }).collect_view()}</optgroup>
                 }).collect_view()}
@@ -471,7 +470,6 @@ pub fn LessonScreen(locale: Locale, form: LessonForm) -> AnyView {
                 <span>{if fixed_identity { locale.text("New revision", "Nova revisão") } else { locale.text("New lesson", "Nova aula") }}</span>
             </nav>
             <header class="authoring-heading compact">
-                <p class="authoring-eyebrow">{locale.text("Lesson authoring", "Autoria da aula")}</p>
                 <h1>{if fixed_identity { locale.text("New revision", "Nova revisão") } else { locale.text("New lesson", "Nova aula") }}</h1>
                 <p>{format!("{}: {curriculum}", locale.text("Curriculum", "Currículo"))}</p>
             </header>

@@ -130,7 +130,6 @@ fn index_screen(
     view! {
         <article class="library-sheet memory-sheet">
             <header class="library-heading memory-heading">
-                <p class="memory-kicker">{locale.text("Learner controlled", "Sob controle do estudante")}</p>
                 <h1>{locale.text("Agent memory", "Memória do agente")}</h1>
                 <p>{locale.text(
                     "Keep a small, temporary collection of cited claims for later drafting. Nothing here is sent to a model automatically.",
@@ -313,7 +312,6 @@ fn save_screen(
         <article class="library-sheet memory-sheet">
             <header class="library-heading memory-heading compact">
                 <a class="generation-back" href=receipt_href>{locale.text("Back to draft", "Voltar ao rascunho")}</a>
-                <p class="memory-kicker">{locale.text("Cited episodic memory", "Memória episódica citada")}</p>
                 <h1>{locale.text("Remember this claim", "Guardar na memória")}</h1>
                 <p>{locale.text(
                     "Save this exact claim and its verified quotation for a limited period you choose.",

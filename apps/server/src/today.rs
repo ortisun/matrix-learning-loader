@@ -1,16 +1,16 @@
-//! Today (the design's "Hoje"): gathers the learner's real work as session
-//! candidates (cards due, the lesson in progress, each track's next lesson,
+//! Today: gathers the learner's real work as session
+//! candidates (cards due, the lesson in progress, each course's next lesson,
 //! questions of their topics, recent mistakes, the laboratory of the topic),
 //! lets `learning_domain::session_plan` fit them into the chosen time, and
-//! adds what is fading from memory, the tracks and the next exams.
+//! adds what is fading from memory, the coming exams and the courses in progress.
 
-use super::{home, memory, notebook, tracks};
+use super::{courses, home, memory, notebook, tracks};
 use learning_domain::session_plan::{
     self, CARD_SECONDS, Candidate, Energy, Kind, QUESTION_SECONDS, Size,
 };
 use learning_web::{
     Locale,
-    today_page::{self, Block, Choice, Fading, TimedMock, TodayPage, TrackProgress, UpcomingExam},
+    today_page::{self, Block, Choice, Fading, TimedMock, TodayPage, UpcomingExam},
 };
 use serde::Deserialize;
 use sqlx::{PgPool, Row};
@@ -111,7 +111,6 @@ pub(super) async fn load(
     let home = home::load(pool, token, locale).await?;
     let tracks = tracks::listing(pool, token, locale)
         .await
-        .map(|(tracks, _)| tracks)
         .unwrap_or_default();
     let focus = query.focus.filter(|focus| {
         tracks.iter().any(|track| &track.program == focus)
@@ -232,13 +231,11 @@ pub(super) async fn load(
         .iter()
         .map(|(edition, ..)| edition.clone())
         .collect();
-    // Words of each lesson and the questions of its objective.
+    // Words of each lesson and its questions.
     let facts: Vec<(String, i32, i64)> = sqlx::query_as(
         "SELECT e.edition_id::text,
                 coalesce(array_length(regexp_split_to_array(btrim(e.body),'\\s+'),1),0),
-                (SELECT count(*) FROM assessment.approved_prompt p
-                  WHERE (p.program_id,p.curriculum_version,p.objective_id,p.locale)
-                       =(e.program_id,e.curriculum_version,e.objective_id,e.locale))
+                (SELECT count(*) FROM assessment.lesson_prompt p WHERE p.edition_id=e.edition_id)
            FROM content.approved_edition e WHERE e.edition_id::text = ANY($1)",
     )
     .bind(&editions)
@@ -380,7 +377,7 @@ pub(super) async fn load(
                 )
             )
         } else {
-            text("The next lesson of the track.", "A próxima aula da trilha.")
+            text("The next lesson of the course.", "A próxima aula do curso.")
         };
         if let Some(days) = days_of(track) {
             reason.push_str(&format!(
@@ -569,25 +566,6 @@ pub(super) async fn load(
         })
         .collect();
 
-    let mut progress: Vec<TrackProgress> = tracks
-        .iter()
-        .map(|track| TrackProgress {
-            title: track.title.clone(),
-            href: track.next.as_ref().map_or_else(
-                || format!("/{code}/tracks"),
-                |next| format!("/{code}/lessons/{}", next.edition),
-            ),
-            percent: track.readiness.unwrap_or_else(|| {
-                u8::try_from(
-                    (100 * track.completed)
-                        .checked_div(track.lessons)
-                        .unwrap_or(0),
-                )
-                .unwrap_or(100)
-            }),
-        })
-        .collect();
-    // Programs studied without a track of their own still show their progress.
     let mut focuses: Vec<Choice> = tracks
         .iter()
         .map(|track| Choice {
@@ -599,19 +577,6 @@ pub(super) async fn load(
         if tracks.iter().any(|track| track.program == studied.program) {
             continue;
         }
-        progress.push(TrackProgress {
-            title: studied.name.clone(),
-            href: studied.last.as_ref().map_or_else(
-                || format!("/{code}/programs/{}", studied.program),
-                |last| format!("/{code}/lessons/{}", last.edition),
-            ),
-            percent: u8::try_from(
-                (100 * studied.completed)
-                    .checked_div(studied.lessons)
-                    .unwrap_or(0),
-            )
-            .unwrap_or(100),
-        });
         focuses.push(Choice {
             key: studied.program.clone(),
             label: studied.name.clone(),
@@ -625,11 +590,23 @@ pub(super) async fn load(
                 title: track.title.clone(),
                 days_left: days,
                 readiness: track.readiness,
-                href: format!("/{code}/tracks"),
+                href: format!("/{code}/programs/{}", track.program),
             })
         })
         .collect();
     exams.sort_by_key(|exam| exam.days_left);
+    let mut courses = courses::load(pool, Some(token), locale, None)
+        .await
+        .map(|(courses, _)| courses)
+        .unwrap_or_default();
+    // Courses the learner opened without setting a goal count too.
+    courses.retain(|course| {
+        course.taking()
+            || home
+                .tracks
+                .iter()
+                .any(|studied| studied.program == course.program)
+    });
     Some(TodayPage {
         today: learning_web::home_page::parse_date(&home.today),
         minutes,
@@ -648,11 +625,8 @@ pub(super) async fn load(
                 forgetting,
             })
             .collect(),
-        tracks: progress,
         exams,
-        programs: Vec::new(),
-        can_manage: false,
-        can_review: false,
+        courses,
     })
 }
 

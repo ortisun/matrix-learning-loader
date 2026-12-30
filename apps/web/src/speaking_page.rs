@@ -3,7 +3,7 @@
 //! suggestions. The upload form works without script; `/speaking.js` adds
 //! in-browser recording when the browser supports it.
 
-use crate::Locale;
+use crate::{Link, Locale, courses_page::course_trail};
 use learning_domain::speech::{Analysis, LONG_PAUSE_SECONDS, PACE_RANGE, Piece, Suggestion};
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,7 @@ pub struct RecordingSummary {
 pub struct SpeakingPage {
     /// Whether transcription is configured on this server.
     pub enabled: bool,
+    pub course: Option<Link>,
     pub recordings: Vec<RecordingSummary>,
     pub request: String,
     pub csrf: String,
@@ -118,6 +119,7 @@ pub fn speaking_screen(locale: Locale, page: SpeakingPage) -> AnyView {
     let code = locale.code();
     let SpeakingPage {
         enabled,
+        course,
         recordings,
         request,
         csrf,
@@ -166,8 +168,9 @@ pub fn speaking_screen(locale: Locale, page: SpeakingPage) -> AnyView {
     };
     view! {
         <article class="speaking page">
-            <header class="page-heading">
-                <h1>{locale.text("Speaking and diction", "Oratória e dicção")}</h1>
+            {course_trail(locale, course)}
+            <header class="page-title">
+                <h1>{locale.text("Recorded exercises", "Exercícios gravados")}</h1>
                 <p>{locale.text(
                     "Record a short talk and see your pace, pauses and filler words, with what to work on next.",
                     "Grave uma fala curta e veja seu ritmo, suas pausas e seus vícios de linguagem, com o que treinar em seguida.")}</p>
@@ -428,6 +431,7 @@ mod tests {
             Locale::Portuguese,
             SpeakingPage {
                 enabled: true,
+                course: None,
                 recordings: vec![RecordingSummary {
                     recording: "r1".into(),
                     title: "NetworkPolicy".into(),

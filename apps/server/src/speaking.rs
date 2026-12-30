@@ -10,7 +10,10 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
-use learning_domain::speech::{Word, analyze, transcript};
+use learning_domain::{
+    course::LivePractice,
+    speech::{Word, analyze, transcript},
+};
 use learning_web::{
     Page,
     speaking_page::{RecordingPage, RecordingSummary, SpeakingPage},
@@ -137,6 +140,7 @@ async fn list(
         lang,
         Page::Speaking(Box::new(SpeakingPage {
             enabled: transcription.0,
+            course: super::courses::practice_course(&pool, LivePractice::Speaking).await,
             recordings: listing.recordings,
             request: Uuid::new_v4().to_string(),
             csrf: upload_csrf(token),

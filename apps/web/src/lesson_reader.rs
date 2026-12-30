@@ -160,6 +160,17 @@ fn mount_code(document: &Document) {
                 return;
             };
             let text = code.text_content().unwrap_or_default();
+            // A block without a file name is pasted in a terminal.
+            let named = target
+                .query_selector(".code-panel, .code-file")
+                .ok()
+                .flatten();
+            let language = target.get_attribute("data-language").unwrap_or_default();
+            let text = if named.is_none() && crate::lesson_copy::is_terminal(&language) {
+                crate::lesson_copy::commands(&text)
+            } else {
+                text
+            };
             let promise = window.navigator().clipboard().write_text(&text);
             wasm_bindgen_futures::spawn_local(async move {
                 if wasm_bindgen_futures::JsFuture::from(promise).await.is_err() {

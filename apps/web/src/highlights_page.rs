@@ -602,7 +602,7 @@ pub fn export_markdown(locale: Locale, highlights: Vec<Highlight>) -> String {
                 ));
             }
             out.push_str(&format!(
-                "\n— {} · {}\n",
+                "\n{} · {}\n",
                 kind_label(locale, highlight),
                 highlight.created_at
             ));
@@ -702,7 +702,7 @@ mod tests {
             markdown.contains("## Lesson e1\n\n*CKA*\n\n> line one\n> line two\n\nNote: why\n")
         );
         assert!(markdown.contains("## Lesson e2"));
-        assert!(markdown.contains("— Command and syntax · 2026-12-01"));
+        assert!(markdown.contains("\nCommand and syntax · 2026-12-01"));
     }
 }
 

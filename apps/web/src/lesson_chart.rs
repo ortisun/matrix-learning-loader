@@ -160,16 +160,19 @@ pub fn figure(locale: Locale, chart: Chart) -> AnyView {
     let unit = chart.unit.clone();
     view! {
         <figure class="lesson-chart" data-chart=kind>
-            <figcaption>{caption.clone()}</figcaption>
+            <figcaption>{crate::lesson_text::rich_text(&caption)}</figcaption>
             {drawing}
-            <table class="visually-hidden">
-                <caption>{caption}</caption>
-                <thead><tr><th scope="col">{locale.text("Label", "Rótulo")}</th>
-                    <th scope="col">{unit.clone().unwrap_or_else(|| locale.text("Value", "Valor").to_owned())}</th></tr></thead>
-                <tbody>{chart.rows.into_iter().map(|(label, value)| view! {
-                    <tr><th scope="row">{label}</th><td>{number(locale, value)}</td></tr>
-                }).collect_view()}</tbody>
-            </table>
+            // A table ignores a 1px width, so the wrapper hides it.
+            <div class="visually-hidden">
+                <table>
+                    <caption>{caption}</caption>
+                    <thead><tr><th scope="col">{locale.text("Label", "Rótulo")}</th>
+                        <th scope="col">{unit.clone().unwrap_or_else(|| locale.text("Value", "Valor").to_owned())}</th></tr></thead>
+                    <tbody>{chart.rows.into_iter().map(|(label, value)| view! {
+                        <tr><th scope="row">{label}</th><td>{number(locale, value)}</td></tr>
+                    }).collect_view()}</tbody>
+                </table>
+            </div>
         </figure>
     }
     .into_any()
@@ -187,9 +190,7 @@ mod tests {
             parse("bar\ntitle: Pesos\nunit: %\nTroubleshooting, 30\nStorage, 10,5").unwrap(),
         )
         .to_html();
-        assert!(
-            bar.contains("data-chart=\"bar\"") && bar.contains("<figcaption>Pesos</figcaption>")
-        );
+        assert!(bar.contains("data-chart=\"bar\"") && bar.contains("<figcaption>Pesos<"));
         assert!(bar.contains("width:100.0%") && bar.contains("width:35.0%"));
         assert!(bar.contains("10,5%"));
         assert!(bar.contains("<th scope=\"row\">Storage</th><td>10,5</td>"));

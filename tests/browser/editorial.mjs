@@ -88,7 +88,7 @@ export async function verifyEditorial(administrator, reviewer, learner, anonymou
     privateResponse(await post(administrator, listingUrl, blockedListing), 409);
     assert.equal((await anonymousPage.request.get(publicProgram)).status(), 404);
 
-    privateResponse(await editor.goto(new URL("/pt-BR", base).href));
+    privateResponse(await editor.goto(new URL("/pt-BR/courses", base).href));
     await editor.getByRole("link", {name: "Revisão editorial", exact: true}).click();
     assert.equal(editor.url(), queueUrl);
     await editor.getByRole("heading", {name: "Revisão editorial", exact: true}).waitFor();
@@ -134,7 +134,7 @@ export async function verifyEditorial(administrator, reviewer, learner, anonymou
     await submit(admin, listingUrl, "Publicar no catálogo");
     privateResponse(await post(administrator, listingUrl, firstListing), 303);
     assert.equal((await anonymousPage.goto(publicProgram)).status(), 200);
-    assert.equal(await anonymousPage.locator(`a[href="/pt-BR/lessons/${firstEdition}"]`).count(), 1);
+    assert.equal(await anonymousPage.locator(`.syllabus a[href="/pt-BR/lessons/${firstEdition}"]`).count(), 1);
     assert.equal(await anonymousPage.locator(`a[href="/pt-BR/lessons/${secondEdition}"]`).count(), 0);
     assert.equal((await anonymousPage.request.get(publicLesson(secondEdition))).status(), 401);
     assert.equal((await learner.request.get(publicLesson(secondEdition))).status(), 404);
@@ -158,7 +158,7 @@ export async function verifyEditorial(administrator, reviewer, learner, anonymou
     privateResponse(await editor.goto(secondReview));
     assert.equal(await editor.getByRole("button", {name: "Aprovar revisão", exact: true}).count(), 0);
     assert.equal((await anonymousPage.goto(publicProgram)).status(), 200);
-    assert.equal(await anonymousPage.locator(`a[href="/pt-BR/lessons/${secondEdition}"]`).count(), 1);
+    assert.equal(await anonymousPage.locator(`.syllabus a[href="/pt-BR/lessons/${secondEdition}"]`).count(), 1);
     assert.equal(await anonymousPage.locator(`a[href="/pt-BR/lessons/${firstEdition}"]`).count(), 0);
     assert.deepEqual(await publicSearch(), [publicLesson(secondEdition)]);
     for (const [edition, title] of [[firstEdition, firstTitle], [secondEdition, secondTitle]]) {

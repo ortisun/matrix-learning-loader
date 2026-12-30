@@ -188,7 +188,7 @@ pub fn Attempt(locale: Locale, practice: PracticeAttempt) -> impl IntoView {
                     };
                     view! { <li>
                         <span>{crate::lesson_text::rich_text(&option.text)}</span>
-                        {label.map(|text| view! { <strong>" — "{text}</strong> })}
+                        {label.map(|text| view! { <strong>": "{text}</strong> })}
                     </li> }
                 }).collect_view()}</ul>
                 {(incorrect).then(|| mistake_csrf.map(|csrf| view! {

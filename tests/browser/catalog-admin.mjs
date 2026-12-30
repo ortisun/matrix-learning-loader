@@ -25,7 +25,7 @@ export async function verifyCatalogAdmin(browser, administrator, secondSession, 
   const page = await administrator.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto(catalog);
+  await page.goto(`${catalog}/courses`);
   await page.getByRole("link", {name: "Gerenciar programas"}).click();
   assert.equal(page.url(), endpoint);
   await page.getByRole("heading", {name: "Programas", exact: true, level: 1}).waitFor();

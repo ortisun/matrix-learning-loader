@@ -85,12 +85,12 @@ fn ImageAndMaskFields(
             )}</p>
             <div class="visual-coordinate-grid" aria-describedby="coordinate-help">
                 <div class="visual-field compact">
-                    <label for="x">{locale.text("Left edge — X (px)", "Borda esquerda — X (px)")}</label>
+                    <label for="x">{locale.text("Left edge, X (px)", "Borda esquerda, X (px)")}</label>
                     <input type="number" id="x" name="x" min="0" step="1" inputmode="numeric"
                         value=initial_x required/>
                 </div>
                 <div class="visual-field compact">
-                    <label for="y">{locale.text("Top edge — Y (px)", "Borda superior — Y (px)")}</label>
+                    <label for="y">{locale.text("Top edge, Y (px)", "Borda superior, Y (px)")}</label>
                     <input type="number" id="y" name="y" min="0" step="1" inputmode="numeric"
                         value=initial_y required/>
                 </div>

@@ -139,7 +139,7 @@ pub fn screen(locale: Locale, page: TopicPage) -> AnyView {
     let feedback=match notice{
         Some("invalid")=>Some(locale.text("Could not read the file. Check its format, text and size. PDFs require pdftotext on the server.","Não foi possível ler o arquivo. Confira o formato, o texto e o tamanho. PDFs exigem pdftotext no servidor.")),
         Some("changed")=>Some(locale.text("The note changed. Ask again to review the new text.","A nota mudou. Pergunte novamente para conferir o novo texto.")),
-        Some("saved")=>Some(locale.text("Card saved to this track.","Cartão salvo nesta trilha.")),
+        Some("saved")=>Some(locale.text("Card saved to this course.","Cartão salvo neste curso.")),
         _=>None,
     };
     let answer = question
@@ -149,7 +149,7 @@ pub fn screen(locale: Locale, page: TopicPage) -> AnyView {
         <article class="page topic-stack topic">
             <header class="page-heading">
                 <div>
-                    <a href=format!("/{code}/tracks")>{locale.text("Personal tracks","Trilhas pessoais")}</a>
+                    <a href=format!("/{code}/courses#own-course")>{locale.text("Your own courses","Seus cursos próprios")}</a>
                     <h1>{track.title}</h1><p>{track.goal}</p>
                 </div>
             </header>
@@ -209,11 +209,11 @@ pub fn screen(locale: Locale, page: TopicPage) -> AnyView {
                 </aside>
             </div>
             <details>
-                <summary>{locale.text("Manage track","Gerenciar trilha")}</summary>
+                <summary>{locale.text("Manage course","Gerenciar curso")}</summary>
                 <form method="post" action=format!("{base}/archive") class="topic-stack">
-                    <p>{locale.text("Hide this track from the list. Notes and reviews will stay available.","Oculte a trilha da lista. As notas e revisões continuarão disponíveis.")}</p>
+                    <p>{locale.text("Hide this course from the list. Notes and reviews will stay available.","Oculte o curso da lista. As notas e revisões continuarão disponíveis.")}</p>
                     <input type="hidden" name="csrf" value=archive_csrf/>
-                    <button>{locale.text("Archive track","Arquivar trilha")}</button>
+                    <button>{locale.text("Archive course","Arquivar curso")}</button>
                 </form>
             </details>
         </article>

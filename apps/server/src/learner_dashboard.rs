@@ -74,7 +74,7 @@ pub(super) async fn open(
     // Without a scope in the address, open on the learner's focus track (or
     // first track) when it has evidence; `?scope=` keeps every program.
     if filters.scope.is_none()
-        && let Ok((tracks, _)) = super::tracks::listing(&pool, token, lang).await
+        && let Ok(tracks) = super::tracks::listing(&pool, token, lang).await
     {
         let mut ordered: Vec<_> = tracks.iter().collect();
         ordered.sort_by_key(|track| !track.focus);

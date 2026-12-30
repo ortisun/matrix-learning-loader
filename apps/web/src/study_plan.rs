@@ -361,7 +361,7 @@ fn plan_form(
                     {data.options.iter().map(|option| {
                         let value = format!("{}:{}", option.program_id, option.version);
                         let selected = scope == value;
-                        let label = format!("{} — {}", option.title, option.version);
+                        let label = format!("{}: {}", option.title, option.version);
                         view! { <option value=value selected=selected>{label}</option> }
                     }).collect_view()}
                 </select>

@@ -366,7 +366,6 @@ fn author_index_screen(
 
             <header class="scenario-heading">
                 <div>
-                    <p class="scenario-eyebrow">{locale.text("Scenario studio", "Estúdio de cenários")}</p>
                     <h1>{locale.text("Lab scenarios", "Cenários de laboratório")}</h1>
                 </div>
                 <p>{locale.text(
@@ -538,7 +537,7 @@ fn create_screen(
                                 </option>
                                 {objectives.into_iter().map(|(id, label)| {
                                     let selected = objective == id;
-                                    let text = format!("{id} — {label}");
+                                    let text = format!("{id}: {label}");
                                     view! { <option value=id selected=selected>{text}</option> }
                                 }).collect_view()}
                             </select>
@@ -705,7 +704,6 @@ fn review_queue_screen(locale: Locale, rows: Vec<Row>) -> AnyView {
             </nav>
             <header class="scenario-heading">
                 <div>
-                    <p class="scenario-eyebrow">{locale.text("Independent review", "Revisão independente")}</p>
                     <h1>{locale.text("Scenario review", "Revisão de cenários")}</h1>
                 </div>
                 <p>{locale.text(

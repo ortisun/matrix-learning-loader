@@ -293,7 +293,7 @@ fn decks_view(locale: Locale, base: &str, decks: Vec<LessonDeck>, key: String) -
                 };
                 view! {
                     <li>
-                        <span><b>{deck.title}</b><small>{format!("{} {}", deck.cards, locale.text("cards", "cartões"))}</small></span>
+                        <span><b>{deck.title}</b><small>{format!("{} {}", deck.cards, if deck.cards == 1 { locale.text("card", "cartão") } else { locale.text("cards", "cartões") })}</small></span>
                         {status}
                     </li>
                 }
@@ -427,7 +427,7 @@ fn quiz_view(
                     view! {
                         <li data-state=state>
                             <input type="radio" id=id.clone() name="choice_id" value=option.id.clone() required/>
-                            <label for=id><span aria-hidden="true">{letter}</span>{crate::lesson_text::rich_text(&option.text)}</label>
+                            <label for=id><span aria-hidden="true">{letter}</span><span class="option-text">{crate::lesson_text::rich_text(&option.text)}</span></label>
                         </li>
                     }
                 })
@@ -549,8 +549,28 @@ const ICON_TERMINAL: &str = "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-
 fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) -> AnyView {
     let (started, total) = outline.started();
     let (completed, _) = outline.completed();
-    let percent = (completed * 100).checked_div(total).unwrap_or(0);
     let current = outline.lesson.clone();
+    let cells = outline
+        .modules
+        .iter()
+        .map(|module| {
+            let row = module
+                .lessons
+                .iter()
+                .map(|item| {
+                    let state = if item.lesson == current {
+                        "here"
+                    } else if item.completed {
+                        "done"
+                    } else {
+                        "open"
+                    };
+                    view! { <i data-state=state></i> }
+                })
+                .collect_view();
+            view! { <span class="matrix-row">{row}</span> }
+        })
+        .collect_view();
     let base = format!("/{}/lessons", locale.code());
     let modules = outline
         .modules
@@ -634,7 +654,7 @@ fn outline_view(locale: Locale, outline: Outline, toc: Vec<(String, String)>) ->
                 <p class="outline-eyebrow" id="lesson-outline-title">{locale.text("Course contents", "Conteúdo do curso")}</p>
                 <a class="outline-program" href=format!("/{}/programs/{}", locale.code(), outline.program)>{outline.program_name}</a>
                 <div class="outline-progress">
-                    <span class="outline-bar" aria-hidden="true"><span style=format!("width:{percent}%")></span></span>
+                    <span class="matrix matrix-row" aria-hidden="true">{cells}</span>
                     <span>{format!("{completed} {} {total} {} · {started} {}", locale.text("of", "de"),
                         locale.text("completed", "concluídas"), locale.text("started", "iniciadas"))}</span>
                 </div>
@@ -856,18 +876,6 @@ pub fn LessonScreen(
     }
     .into_any();
 
-    let eyebrow = place.zip(module.clone()).map(|(place, module)| {
-        format!(
-            "{} {} · {} · {} {} {} {}",
-            locale.text("Module", "Módulo"),
-            place.module,
-            module,
-            locale.text("Lesson", "Aula"),
-            place.lesson,
-            locale.text("of", "de"),
-            place.lessons
-        )
-    });
     let objectives = (!front.objectives.is_empty()).then(|| {
         view! {
             <section class="lesson-objectives" aria-labelledby="lesson-objectives-title">
@@ -881,7 +889,6 @@ pub fn LessonScreen(
     });
     let hero = view! {
         <header class="lesson-hero">
-            {eyebrow.map(|eyebrow| view! { <p class="lesson-eyebrow">{eyebrow}</p> })}
             <h1>{title}</h1>
             {front.lead.map(|lead| view! { <p class="lesson-lead">{lesson_text::render_inline(lead)}</p> })}
             <ul class="lesson-meta">
@@ -1298,8 +1305,9 @@ mod tests {
                 sources=vec!["https://www.rfc-editor.org/rfc/rfc1034".into(), "http://insecure.example".into()]/>
         }
         .to_html();
-        // Header: eyebrow, lead, counts and objectives.
-        assert!(html.contains("Module 2 · Services and networking · Lesson 2 of 3"));
+        // Header: lead, counts and objectives.
+        assert!(html.contains("<span>Services and networking</span>"));
+        assert!(html.contains("<i data-state=\"here\"></i>"));
         assert!(html.contains("class=\"lesson-lead\">Every Service gets a name."));
         assert!(html.contains("2 labs"));
         assert!(html.contains("6 questions"));

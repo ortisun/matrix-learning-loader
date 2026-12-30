@@ -216,7 +216,7 @@ async fn index(
     });
     let tracked = super::tracks::listing(&pool, token, lang)
         .await
-        .map(|(tracks, _)| tracks.into_iter().map(|track| track.title).collect())
+        .map(|tracks| tracks.into_iter().map(|track| track.title).collect())
         .unwrap_or_default();
     Ok(render(
         lang,

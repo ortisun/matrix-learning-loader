@@ -4,7 +4,7 @@
 //! `/conversation.js` adds in-browser recording, read-aloud with the
 //! browser's speech synthesis and a refresh while a turn is answered.
 
-use crate::Locale;
+use crate::{Link, Locale, courses_page::course_trail};
 use learning_domain::conversation::{
     Correction, MAX_TURNS, PartnerReply, SCENARIOS, Scenario, Summary, scenario,
 };
@@ -25,6 +25,9 @@ pub struct SessionSummary {
 pub struct ConversationsPage {
     /// Whether a conversation model is configured on this server.
     pub enabled: bool,
+    /// The language practised, one course each.
+    pub language: String,
+    pub course: Option<Link>,
     pub sessions: Vec<SessionSummary>,
     pub request: String,
     pub csrf: String,
@@ -167,46 +170,40 @@ pub fn conversations_screen(locale: Locale, page: ConversationsPage) -> AnyView 
     let code = locale.code();
     let ConversationsPage {
         enabled,
+        language: practised,
+        course,
         sessions,
         request,
         csrf,
     } = page;
-    let groups = ["en-US", "pt-BR"].map(|target| {
-        let heading = match target {
-            "pt-BR" => locale.text("Practise Portuguese", "Praticar português"),
-            _ => locale.text("Practise English", "Praticar inglês"),
-        };
-        let cards = SCENARIOS
-            .iter()
-            .filter(|scenario| scenario.target == target)
-            .map(|scenario| {
-                let form = enabled.then(|| {
-                    view! {
-                        <form method="post" action=format!("/{code}/conversation")>
-                            <input type="hidden" name="csrf" value=csrf.clone()/>
-                            <input type="hidden" name="request" value=request.clone()/>
-                            <input type="hidden" name="scenario" value=scenario.id/>
-                            <button type="submit" class="primary">{locale.text("Start", "Começar")}</button>
-                        </form>
-                    }
-                });
+    let scenarios = SCENARIOS
+        .iter()
+        .filter(|scenario| scenario.target == practised)
+        .map(|scenario| {
+            let form = enabled.then(|| {
+                let title = scenario_title(locale, scenario);
                 view! {
-                    <li class="card talk-scenario">
-                        <h3>{scenario_title(locale, scenario)}</h3>
-                        <p><span class="pill">{scenario.level}</span>" "
-                            <span lang=scenario.target>{format!("“{}”", scenario.opening)}</span></p>
-                        {form}
-                    </li>
+                    <form method="post" action=format!("/{code}/conversation")>
+                        <input type="hidden" name="csrf" value=csrf.clone()/>
+                        <input type="hidden" name="request" value=request.clone()/>
+                        <input type="hidden" name="scenario" value=scenario.id/>
+                        <button type="submit" class="primary" aria-label=format!("{}: {title}", locale.text("Start", "Começar"))>
+                            {locale.text("Start", "Começar")}</button>
+                    </form>
                 }
-            })
-            .collect_view();
-        view! {
-            <section class="talk-group">
-                <h2>{heading}</h2>
-                <ul class="talk-scenarios">{cards}</ul>
-            </section>
-        }
-    });
+            });
+            view! {
+                <li class="talk-scenario">
+                    <div>
+                        <h3>{scenario_title(locale, scenario)}</h3>
+                        <p lang=scenario.target>{format!("“{}”", scenario.opening)}</p>
+                    </div>
+                    <span class="talk-level">{format!("{} {}", locale.text("level", "nível"), scenario.level)}</span>
+                    {form}
+                </li>
+            }
+        })
+        .collect_view();
     let notice = (!enabled).then(|| {
         view! { <p class="muted">{locale.text(
         "The conversation partner is not configured on this server.",
@@ -214,14 +211,18 @@ pub fn conversations_screen(locale: Locale, page: ConversationsPage) -> AnyView 
     });
     view! {
         <article class="conversation page">
-            <header class="page-heading">
-                <h1>{locale.text("Conversation partner", "Parceiro de conversação")}</h1>
+            {course_trail(locale, course)}
+            <header class="page-title">
+                <h1>{locale.text("Conversations", "Conversas")}</h1>
                 <p>{locale.text(
-                    "Role-play a work situation in English or Portuguese. Answer by voice or by typing; the partner replies, translates and corrects one thing at a time.",
-                    "Encene uma situação de trabalho em inglês ou português. Responda por voz ou digitando; o parceiro responde, traduz e corrige uma coisa de cada vez.")}</p>
+                    "Pick a situation from work. Answer by voice or by typing. The partner replies, translates and corrects one thing at a time.",
+                    "Escolha uma situação de trabalho. Responda por voz ou digitando. O parceiro responde, traduz e corrige uma coisa de cada vez.")}</p>
             </header>
             {notice}
-            {groups.into_iter().collect_view()}
+            <section class="talk-group" aria-labelledby="talk-scenarios-title">
+                <h2 id="talk-scenarios-title">{locale.text("Situations", "Situações")}</h2>
+                <ul class="talk-scenarios">{scenarios}</ul>
+            </section>
             <section class="talk-history" aria-labelledby="talk-history-title">
                 <h2 id="talk-history-title">{locale.text("Your conversations", "Suas conversas")}</h2>
                 {if sessions.is_empty() {
@@ -405,7 +406,7 @@ pub fn conversation_screen(locale: Locale, page: ConversationPage) -> AnyView {
                     <div><dt>{locale.text("Turns", "Falas")}</dt><dd>{summary.turns}</dd></div>
                     <div><dt>{locale.text("Words you said", "Palavras ditas")}</dt><dd>{summary.words}</dd></div>
                     <div><dt>{locale.text("Words per minute", "Palavras por minuto")}</dt>
-                        <dd>{summary.words_per_minute.map(|value| value.to_string()).unwrap_or_else(|| "—".to_owned())}</dd></div>
+                        <dd>{summary.words_per_minute.map(|value| value.to_string()).unwrap_or_else(|| "–".to_owned())}</dd></div>
                     <div><dt>{locale.text("Corrections", "Correções")}</dt><dd>{summary.corrections.len()}</dd></div>
                 </dl>
                 {(!summary.vocabulary.is_empty()).then(|| view! {
@@ -502,13 +503,22 @@ mod tests {
             Locale::Portuguese,
             ConversationsPage {
                 enabled: true,
+                language: "en-US".into(),
+                course: Some(Link {
+                    id: "p9".into(),
+                    title: "Inglês para tecnologia".into(),
+                }),
                 sessions: vec![],
                 request: "q".into(),
                 csrf: "c".into(),
             },
         )
         .to_html();
-        assert!(html.contains("Praticar inglês") && html.contains("Praticar português"));
+        assert!(html.contains("href=\"/pt-BR/programs/p9\">Inglês para tecnologia"));
+        assert!(
+            !html.contains("reuniao-planejamento"),
+            "one language per course"
+        );
         assert!(html.contains("Reunião de planejamento de sprint"));
         assert!(html.contains("name=\"scenario\" value=\"sprint-planning\""));
         let off = conversations_screen(Locale::English, ConversationsPage::default()).to_html();
