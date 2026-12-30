@@ -63,6 +63,104 @@ pub async fn import_dir(directory: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Store which questions belong to each lesson, from the package's
+/// `lesson-questions.json`: `{"lesson id": ["question id", ...]}`.
+pub async fn link_lessons(package: &Path) -> Result<()> {
+    let coverage: serde_json::Value =
+        serde_json::from_slice(&fs::read(package.join("coverage.json"))?)?;
+    let links = fs::read_to_string(package.join("lesson-questions.json"))?;
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let status: String =
+        sqlx::query_scalar("SELECT assessment.store_lesson_items($1,$2,$3::jsonb)")
+            .bind(coverage["program"].as_str())
+            .bind(coverage["version"].as_str())
+            .bind(links)
+            .fetch_one(&pool)
+            .await?;
+    match status.as_str() {
+        "stored" => {}
+        "unknown" => {
+            return Err("a lesson or question is missing, or they have different topics".into());
+        }
+        _ => return Err("invalid lesson questions".into()),
+    }
+    println!("Linked questions to lessons in {}", package.display());
+    Ok(())
+}
+
+/// Store the reading order of a package's lessons, from `lesson-order.json`:
+/// `["lesson id", ...]`.
+pub async fn order_lessons(package: &Path) -> Result<()> {
+    let coverage: serde_json::Value =
+        serde_json::from_slice(&fs::read(package.join("coverage.json"))?)?;
+    let order = fs::read_to_string(package.join("lesson-order.json"))?;
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let status: String = sqlx::query_scalar("SELECT content.store_lesson_order($1,$2,$3::jsonb)")
+        .bind(coverage["program"].as_str())
+        .bind(coverage["version"].as_str())
+        .bind(order)
+        .fetch_one(&pool)
+        .await?;
+    match status.as_str() {
+        "stored" => {}
+        "unknown" => return Err("the order names a lesson that is not stored".into()),
+        _ => return Err("invalid lesson order".into()),
+    }
+    println!("Ordered lessons in {}", package.display());
+    Ok(())
+}
+
+/// Store the lessons another lesson replaces, from `retired-lessons.json`:
+/// `{"old lesson id": "new lesson id"}`.
+pub async fn retire_lessons(package: &Path) -> Result<()> {
+    let coverage: serde_json::Value =
+        serde_json::from_slice(&fs::read(package.join("coverage.json"))?)?;
+    let retired = fs::read_to_string(package.join("retired-lessons.json"))?;
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let status: String =
+        sqlx::query_scalar("SELECT content.store_retired_lessons($1,$2,$3::jsonb)")
+            .bind(coverage["program"].as_str())
+            .bind(coverage["version"].as_str())
+            .bind(retired)
+            .fetch_one(&pool)
+            .await?;
+    match status.as_str() {
+        "stored" => {}
+        "unknown" => {
+            return Err(
+                "a retired lesson is not stored, or its replacement is not approved".into(),
+            );
+        }
+        _ => return Err("invalid retired lessons".into()),
+    }
+    println!("Retired lessons in {}", package.display());
+    Ok(())
+}
+
+/// Store which lessons a laboratory practises, from `lesson-labs.json`:
+/// `{"lesson id": ["laboratory id", ...]}`.
+pub async fn link_labs(package: &Path) -> Result<()> {
+    let coverage: serde_json::Value =
+        serde_json::from_slice(&fs::read(package.join("coverage.json"))?)?;
+    let links = fs::read_to_string(package.join("lesson-labs.json"))?;
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    let status: String = sqlx::query_scalar("SELECT simulation.store_lesson_labs($1,$2,$3::jsonb)")
+        .bind(coverage["program"].as_str())
+        .bind(coverage["version"].as_str())
+        .bind(links)
+        .fetch_one(&pool)
+        .await?;
+    match status.as_str() {
+        "stored" => {}
+        "unknown" => {
+            return Err("a lesson or laboratory is missing, or they have different topics".into());
+        }
+        _ => return Err("invalid lesson laboratories".into()),
+    }
+    println!("Linked laboratories to lessons in {}", package.display());
+    Ok(())
+}
+
 /// The figures a stem references, read from the package's `assets/`
 /// directory next to `questions/` and checked before anything is stored.
 fn figures(path: &Path, stem: &str) -> Result<Vec<(String, &'static str, Vec<u8>)>> {
