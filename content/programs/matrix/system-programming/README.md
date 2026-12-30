@@ -6,7 +6,7 @@ A greenhouse sensor sends the line `17,23` and waits for an `OK`. The course fol
 
 ## Lesson guide
 
-Each lesson opens with something that went wrong and builds the program that explains it. Predict what a program will print before running it, then change one condition and predict again. When the result differs from the prediction, look for the earliest operation that could explain it.
+Each lesson says what it is about, presents a case from the greenhouse and the reason for choosing it, and builds the program that explains it. The first lesson introduces the project: the sensors, the collector that stores their readings, and the panel that shows them. Predict what a program will print before running it, then change one condition and predict again. When the result differs from the prediction, look for the earliest operation that could explain it.
 
 | Lesson | Question to take into it | Evidence to produce afterwards |
 |---|---|---|
@@ -16,22 +16,22 @@ Each lesson opens with something that went wrong and builds the program that exp
 | [Libraries: copied, shared and opened at run time](lessons/m1-03-libraries-r2.en-US.json) | Which copy of a library does a program use, and when is it chosen? | Replace a library under a program that is already built. |
 | [Descriptors and partial writes](lessons/m1-04-descriptors-r2.en-US.json) | How much did a short write store? | Finish a line that the kernel accepted in parts. |
 | [Paths, permissions and names for the same file](lessons/m1-05-paths-r2.en-US.json) | Which file does an open descriptor follow after a rename? | Compare the inode before and after a replacement. |
-| [A stop request in the middle of a line](lessons/m2-01-signals-r2.en-US.json) | Can a stop request arrive between the check and the sleep? | Stop a collector without cutting a line. |
-| [Child processes and who holds the pipe](lessons/m2-02-processes-r2.en-US.json) | Who still holds the write end of the pipe? | Name the process that keeps a reader waiting. |
-| [One slot between two threads](lessons/m2-03-threads-r2.en-US.json) | Where does an update disappear? | Defend the condition in the `while` around the wait. |
-| [A queue with counted places](lessons/m2-04-semaphores-r2.en-US.json) | Which places are free, and which are full? | Account for every permission when the program stops. |
-| [Processes that meet by name](lessons/m2-05-ipc-r2.en-US.json) | What happens to a lock when its owner dies? | Choose a channel and say what it loses. |
-| [Where the collector answers](lessons/m3-01-enderecos-r2.en-US.json) | Which of the machine’s addresses is the collector on? | Explain a connection that is refused. |
-| [One reading per datagram](lessons/m3-02-datagramas-r2.en-US.json) | Where do readings go when nobody receives them? | Tell a lost reading from a repeated one. |
-| [Lines in a stream of bytes](lessons/m3-03-fluxo-r2.en-US.json) | Why do the same lines arrive cut in different places? | Recover the same lines from any size of read. |
-| [Many sensors, one slow: waiting for several, and not for long](lessons/m3-04-prazos-r2.en-US.json) | How long may one slow sensor hold up the others? | Set a deadline that new bytes do not push back. |
-| [The 40 ms that TCP adds: socket options and how to measure](lessons/m3-05-opcoes-r2.en-US.json) | Where do the extra 40 ms come from? | Measure before and after changing one option. |
-| [From struct to message: bytes another machine understands](lessons/m4-01-wire-r2.en-US.json) | What does another machine read in these four bytes? | Refuse a length the message cannot have. |
-| [Sending again without counting twice](lessons/m4-02-retries-r2.en-US.json) | Was a reading without an answer stored? | Repeat a request without counting it twice. |
-| [One wrong bit, one perfect line: integrity and authorship](lessons/m4-03-integrity-r2.en-US.json) | Which errors get past the check? | Tell accidental damage from a forged tag. |
-| [Who sent that OK: TLS, certificates and names](lessons/m4-04-tls-r2.en-US.json) | Who sent that `OK`? | Refuse a wrong name, an unknown authority and an expired certificate. |
-| [What OK promises: killing the service at every step](lessons/m4-05-review-r2.en-US.json) | What does `OK` promise after a crash? | Kill the service at every step and compare answers with rows. |
-| [The complete collector: everything you built, in one process](lessons/m4-06-collector-r2.en-US.json) | Do the parts still keep their promises together? | Run the final collector through crashes, bad clients and damaged files. |
+| [Signals: stopping the collector without spoiling a line](lessons/m2-01-signals-r2.en-US.json) | Can a stop request arrive between the check and the sleep? | Stop a collector without cutting a line. |
+| [Processes and pipes: creating a child and reading its result](lessons/m2-02-processes-r2.en-US.json) | Who still holds the write end of the pipe? | Name the process that keeps a reader waiting. |
+| [Threads: mutex and condition variable](lessons/m2-03-threads-r2.en-US.json) | Where does an update disappear? | Defend the condition in the `while` around the wait. |
+| [Semaphores: a queue with a fixed number of places](lessons/m2-04-semaphores-r2.en-US.json) | Which places are free, and which are full? | Account for every permission when the program stops. |
+| [Communication between processes: FIFO, UNIX socket and shared memory](lessons/m2-05-ipc-r2.en-US.json) | What happens to a lock when its owner dies? | Choose a channel and say what it loses. |
+| [Addresses and ports: a collector that answers over the network](lessons/m3-01-enderecos-r2.en-US.json) | Which of the machine’s addresses is the collector on? | Explain a connection that is refused. |
+| [UDP: one reading per datagram](lessons/m3-02-datagramas-r2.en-US.json) | Where do readings go when nobody receives them? | Tell a lost reading from a repeated one. |
+| [TCP: separating lines in a stream of bytes](lessons/m3-03-fluxo-r2.en-US.json) | Why do the same lines arrive cut in different places? | Recover the same lines from any size of read. |
+| [poll, epoll and deadlines: serving many sensors at once](lessons/m3-04-prazos-r2.en-US.json) | How long may one slow sensor hold up the others? | Set a deadline that new bytes do not push back. |
+| [Socket options: measuring and reducing the TCP delay](lessons/m3-05-opcoes-r2.en-US.json) | Where do the extra 40 ms come from? | Measure before and after changing one option. |
+| [Binary format: from struct to message](lessons/m4-01-wire-r2.en-US.json) | What does another machine read in these four bytes? | Refuse a length the message cannot have. |
+| [Retries: sending again without counting twice](lessons/m4-02-retries-r2.en-US.json) | Was a reading without an answer stored? | Repeat a request without counting it twice. |
+| [Integrity and authorship: CRC, HMAC and signature](lessons/m4-03-integrity-r2.en-US.json) | Which errors get past the check? | Tell accidental damage from a forged tag. |
+| [TLS: certificates, names and an encrypted channel](lessons/m4-04-tls-r2.en-US.json) | Who sent that `OK`? | Refuse a wrong name, an unknown authority and an expired certificate. |
+| [Testing crashes: what OK promises](lessons/m4-05-review-r2.en-US.json) | What does `OK` promise after a crash? | Kill the service at every step and compare answers with rows. |
+| [The complete collector](lessons/m4-06-collector-r2.en-US.json) | Do the parts still keep their promises together? | Run the final collector through crashes, bad clients and damaged files. |
 
 The first eleven lessons form one sequence, from reading a program to choosing a channel between processes. The next five cover networks, and the last six cover reliable services.
 
