@@ -1,0 +1,38 @@
+{
+  "program": "cnpe",
+  "curriculum_version": "cnpe-2025-current-r1",
+  "objective": "platform-apis-self-service",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "platform-apis-self-service-3-waiting-01",
+    "stem": "A pipeline changes the size of an existing `Queue` object and runs `kubectl wait --for=condition=Ready`. It returns at once, and the next step meets the old size. The controller writes `Ready` when each job ends, and no generation. What happened?",
+    "options": [
+      {
+        "id": "cache",
+        "text": "`kubectl wait` read the condition from a local cache"
+      },
+      {
+        "id": "stale",
+        "text": "The condition was still the answer to the previous size"
+      },
+      {
+        "id": "timeout",
+        "text": "The wait gave up at once, since no `--timeout` was given"
+      },
+      {
+        "id": "spec",
+        "text": "The API had stored the new size only in the status"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "stale",
+    "correct_feedback": "The object kept `Ready=True` from the last job. With no `observedGeneration`, `kubectl wait` has nothing that tells it the answer is old.",
+    "incorrect_feedback": "The command asks the API and keeps no copy between runs. Its default time limit is 30 seconds, and reaching it is an error. A new size goes into the `spec`."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/staging/src/k8s.io/kubectl/pkg/cmd/wait/condition.go",
+    "https://github.com/kubernetes/community/blob/main/contributors/devel/sig-architecture/api-conventions.md"
+  ]
+}
