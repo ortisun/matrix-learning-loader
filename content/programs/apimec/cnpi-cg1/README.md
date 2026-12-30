@@ -1,4 +1,4 @@
-# CNPI CG1 — Conteúdo Global 1
+# CNPI CG1: Conteúdo Global 1
 
 Pacote autoral bilíngue para a fase fundamentalista. O Manual de Candidatura APIMEC/FGV consultado em 6 de dezembro de 2026 é a fonte curricular; a data de verificação não é apresentada como data de publicação.
 
