@@ -1,4 +1,4 @@
-# CNPI CB — Conteúdo Brasileiro
+# CNPI CB: Conteúdo Brasileiro
 
 Pacote autoral bilíngue para o exame comum CB. O currículo foi conferido em 6 de dezembro de 2026 contra o Manual de Candidatura APIMEC/FGV indicado em `coverage.json`; o hash registra os bytes consultados, não uma suposta data de publicação.
 
