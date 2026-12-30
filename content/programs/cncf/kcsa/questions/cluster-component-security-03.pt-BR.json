@@ -1,0 +1,38 @@
+{
+  "program": "kcsa",
+  "curriculum_version": "kcsa-f5ab45e",
+  "objective": "cluster-component-security-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-component-security-03",
+    "stem": "De outra máquina e sem credencial, você consulta quatro endereços de um nó de control plane. Qual resultado mostra um componente que precisa de correção?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`https://node:6443/livez` devolve 200."
+      },
+      {
+        "id": "b",
+        "text": "`https://node:6443/api/v1/secrets` devolve 403 e cita `system:anonymous`."
+      },
+      {
+        "id": "c",
+        "text": "`https://node:10257/healthz` recusa a conexão."
+      },
+      {
+        "id": "d",
+        "text": "`https://node:10250/pods` devolve 200 com uma lista de Pods."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "O kubelet respondeu a quem não se identificou. A API dele mostra e controla os contêineres do nó sem passar pelo API server. Fecha-se com a autenticação anônima desligada e a autorização em `Webhook`, e a mesma consulta deve então devolver 401.",
+    "incorrect_feedback": "Os três primeiros são o comportamento esperado: os endereços de saúde ficam abertos a anônimos por uma regra padrão, a lista de Secrets é negada na autorização e o controller manager escuta só em `127.0.0.1`. O problema é um kubelet que lista Pods para quem não se identificou."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/authentication/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

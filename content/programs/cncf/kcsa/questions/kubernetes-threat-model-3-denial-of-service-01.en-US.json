@@ -1,0 +1,38 @@
+{
+  "program": "kcsa",
+  "curriculum_version": "kcsa-f5ab45e",
+  "objective": "kubernetes-threat-model-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "kubernetes-threat-model-3-denial-of-service-01",
+    "stem": "A Pod has `limits: { memory: 256Mi, ephemeral-storage: 1Gi, cpu: 500m }`. A defect makes it write temporary files without stopping. What happens when it goes past 1Gi?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The write fails with `disk full` and the program goes on."
+      },
+      {
+        "id": "b",
+        "text": "The kernel kills the process with code 137 and the container restarts in the same Pod."
+      },
+      {
+        "id": "c",
+        "text": "The kubelet notices at its next measurement and evicts the Pod."
+      },
+      {
+        "id": "d",
+        "text": "The program is slowed down until it deletes files."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "Ephemeral storage is measured by the kubelet from time to time. Past the limit, the Pod is evicted with the reason `Evicted`, and its controller, if there is one, creates another.",
+    "incorrect_feedback": "Code 137 is the ending of memory, and slowing down is the ending of CPU. No quota on the disk stops the write itself, so the program can go past the limit before the measurement."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/"
+  ]
+}

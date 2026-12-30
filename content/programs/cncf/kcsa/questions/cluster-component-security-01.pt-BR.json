@@ -1,0 +1,38 @@
+{
+  "program": "kcsa",
+  "curriculum_version": "kcsa-f5ab45e",
+  "objective": "cluster-component-security-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-component-security-01",
+    "stem": "Uma pessoa terceirizada usava um certificado de cliente com `CN=lee` e `O=release`, válido por mais 11 meses. O time apagou o único ClusterRoleBinding que citava o grupo `release` e o objeto CertificateSigningRequest dessa pessoa. O que o API server faz hoje com um pedido que apresenta esse certificado?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Recusa o certificado, porque o CertificateSigningRequest que o gerou não existe mais no cluster."
+      },
+      {
+        "id": "b",
+        "text": "Recusa o certificado, porque nenhum binding do cluster cita mais o grupo `release`."
+      },
+      {
+        "id": "c",
+        "text": "Aceita a identidade e nega o pedido, até que um binding volte a citar `release`."
+      },
+      {
+        "id": "d",
+        "text": "Trata quem chamou como `system:anonymous`, porque o grupo `release` deixou de existir."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "O certificado continua válido: tem a assinatura da CA do cluster e não venceu. A autenticação passa, a autorização não acha regra e a resposta é 403. Um binding novo para `release` dentro desses 11 meses devolveria o poder à credencial antiga.",
+    "incorrect_feedback": "A autenticação confere a assinatura e as datas, e nenhuma das duas depende do objeto CertificateSigningRequest nem de bindings. Usuários e grupos também não são objetos, então não há o que deixar de existir. Sem regra, o pedido é negado com 403, e a identidade segue reconhecida até o vencimento."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/authentication/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+  ]
+}

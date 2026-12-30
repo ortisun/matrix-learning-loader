@@ -1,0 +1,38 @@
+{
+  "program": "kcsa",
+  "curriculum_version": "kcsa-f5ab45e",
+  "objective": "cluster-component-security-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-component-security-3-node-04",
+    "stem": "A worker was compromised. It ran two Pods: `web`, which mounts the Secret `tls`, and `agent`, whose ServiceAccount can `get` Secrets in all namespaces. Which credentials do you treat as exposed?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Only `tls`, because the Node authorizer limits the node to the objects of its Pods."
+      },
+      {
+        "id": "b",
+        "text": "Every Secret in the cluster, because the token of `agent` was on the node."
+      },
+      {
+        "id": "c",
+        "text": "Only the kubelet's certificate, because Secrets are encrypted in etcd."
+      },
+      {
+        "id": "d",
+        "text": "None, provided that the Node object is deleted right away."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "The Node authorizer limits the kubelet's own identity. The token of `agent` is another identity, it was within reach of whoever had root on the node, and it could read every Secret.",
+    "incorrect_feedback": "Look at every identity that was on the node, and not only the kubelet's. The token of `agent` widens the reach to the whole cluster. Encryption in etcd does not protect what the API hands over to an authorized account, and deleting the Node object does not undo reads already made."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/node/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/security/rbac-good-practices/"
+  ]
+}
