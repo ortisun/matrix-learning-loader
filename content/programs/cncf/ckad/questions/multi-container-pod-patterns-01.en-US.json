@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "multi-container-pod-patterns-01",
+    "stem": "A CronJob makes a backup and uses a second container that sends metrics without stopping. The backup ends in two minutes, but the Jobs stay in `Running`, and with `concurrencyPolicy: Forbid` no other backup happens. What is the smallest change that solves it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Replace `Forbid` with `Replace`, so that each Job ends the previous one."
+      },
+      {
+        "id": "b",
+        "text": "Put `restartPolicy: Never` in the Pod, so that it ends with the backup."
+      },
+      {
+        "id": "c",
+        "text": "Move the metrics container to `initContainers`, with `restartPolicy: Always`."
+      },
+      {
+        "id": "d",
+        "text": "Move the metrics container to `initContainers`, with no other line added."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "It then becomes a sidecar: it runs next to the backup and doesn't keep the Pod from ending. When the backup finishes, Kubernetes ends the sidecar, and the Job completes.",
+    "incorrect_feedback": "`Replace` would delete Jobs that already made the backup and would never record a success. `restartPolicy: Never` doesn't end a container that is still running. And an ordinary init container has to finish before the backup starts, so the Pod would sit in `Init`."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+  ]
+}

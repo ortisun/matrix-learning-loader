@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-8",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "security-contexts-and-capabilities-02",
+    "stem": "A container runs with `runAsUser: 10001` and `capabilities: {drop: [\"ALL\"], add: [\"CHOWN\"]}`. On starting, the program fails with `chown: Operation not permitted`. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "For an ordinary user, `add` doesn't give the power: `CapEff` is still zero."
+      },
+      {
+        "id": "b",
+        "text": "`drop: [\"ALL\"]` is applied after `add`, and removes `CHOWN` as well."
+      },
+      {
+        "id": "c",
+        "text": "The name needs the prefix, `CAP_CHOWN`, and without it the field is ignored."
+      },
+      {
+        "id": "d",
+        "text": "The capability `CHOWN` only holds if the Pod also has an `fsGroup`."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "`add` increases what the process could gain, and only something that starts as root begins with those powers. The best repair is taking the `chown` out of the program and using `fsGroup`.",
+    "incorrect_feedback": "`add` holds on top of `drop: [\"ALL\"]`: a root with both is left with only `CHOWN`. In the manifest, the names come without the prefix. And `fsGroup` prepares volumes, with no relation to capabilities."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}
