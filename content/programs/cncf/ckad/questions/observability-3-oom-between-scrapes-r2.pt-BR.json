@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "observability-3",
+  "revision": 2,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "observability-3-oom-between-scrapes",
+    "stem": "kubectl top pod nunca mostrou batch-0 acima de 90Mi, e mesmo assim o container foi encerrado com OOMKilled, com limite de 256Mi. Qual é a explicação provável?",
+    "options": [
+      {
+        "id": "spike",
+        "text": "A memória subiu de repente entre duas medidas, e o top só mostra a última"
+      },
+      {
+        "id": "bug",
+        "text": "O metrics-server mostra a memória a menos, sem contar a cache de arquivos"
+      },
+      {
+        "id": "node",
+        "text": "O nó ficou sem memória, e o kubelet encerrou um container ao acaso para se recuperar"
+      },
+      {
+        "id": "request",
+        "text": "O encerramento por memória usa o pedido, que é menor que o limite"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "spike",
+    "correct_feedback": "O metrics-server guarda uma medida recente, sem história. Um pico curto pode chegar ao limite entre duas medidas. A prova está em lastState.terminated.reason, e não no kubectl top.",
+    "incorrect_feedback": "A medida já deixa de fora, de propósito, a cache de arquivos inativa. Falta de memória no nó apareceria como remoção de Pods ou como condição do nó. E o que encerra o container é o limite dele, não o pedido."
+  },
+  "references": [
+    "https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/"
+  ]
+}

@@ -3,6 +3,7 @@ import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
 import {once} from "node:events";
 import {createInterface} from "node:readline";
+import {lessonLink} from "./courses.mjs";
 
 const LOCALE = "pt-BR";
 const CURRICULUM = "1.37";
@@ -223,10 +224,7 @@ export async function verifyScenarioStudio(
 
     const learnerProgramUrl = new URL(`/${LOCALE}/programs/${program}`, base).href;
     privateResponse(await learner.goto(learnerProgramUrl));
-    const lessonUrl = new URL(await learner.getByRole("link", {
-      name: LESSON_TITLE,
-      exact: true,
-    }).getAttribute("href"), base).href;
+    const lessonUrl = new URL(await lessonLink(learner, LESSON_TITLE).getAttribute("href"), base).href;
     const labsUrl = `${cleanUrl(lessonUrl)}/labs`;
     privateResponse(await learner.goto(labsUrl));
     let learnerHtml = await learner.content();

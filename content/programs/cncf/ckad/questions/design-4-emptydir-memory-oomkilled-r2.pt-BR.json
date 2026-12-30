@@ -1,0 +1,39 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 2,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "design-4-emptydir-memory-oomkilled",
+    "stem": "Um container com limite de memória de 256Mi grava 220Mi de arquivos temporários em um emptyDir com `medium: Memory`. O programa em si usa cerca de 60Mi. Logo depois, o container é encerrado com OOMKilled. O que explica?",
+    "options": [
+      {
+        "id": "tmpfs-charged",
+        "text": "Arquivos em tmpfs contam como memória do container, e o total passa do limite"
+      },
+      {
+        "id": "sizelimit-default",
+        "text": "Um emptyDir em memória sem sizeLimit tem teto de 64Mi e encerra quem grava mais"
+      },
+      {
+        "id": "evicted",
+        "text": "O kubelet retira Pods cujo emptyDir passa da cota de armazenamento efêmero do nó"
+      },
+      {
+        "id": "swap",
+        "text": "O nó está sem swap, e o kernel se recusa a manter arquivos em memória"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "tmpfs-charged",
+    "correct_feedback": "As páginas gravadas em um tmpfs são cobradas do container que gravou. 220Mi de arquivos mais 60Mi do programa passam de 256Mi, e o kernel encerra o container.",
+    "incorrect_feedback": "Não existe um teto fixo de 64Mi: sem sizeLimit, o tamanho vem do limite de memória do Pod ou da memória do nó. O uso de tmpfs conta como memória, não como armazenamento efêmero, e uma retirada não mostraria OOMKilled. E tmpfs não precisa de swap."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/storage/volume-types/",
+    "https://kubernetes.io/docs/concepts/storage/ephemeral-storage/",
+    "https://docs.kernel.org/filesystems/tmpfs.html"
+  ]
+}

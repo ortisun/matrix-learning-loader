@@ -10,13 +10,16 @@ Lesson bodies are plain text with a small markup. The renderer interprets only t
 | `**bold**`, `*italic*`, `` `code` `` | Inline emphasis and code. Bold, italic and link labels may contain code (`` **`exec` first** ``); headings and callout titles accept the same inline markup |
 | `[label](https://…)` | External link, HTTPS only, opens in a new tab |
 | `> [!KIND] Optional title` followed by `> text` lines | Callout. `KIND` is `NOTE`, `TIP`, `WARNING`, `EXAM` (shown as "Exam tip"), `CAREER` or `DEEP-DIVE`; the body may contain paragraphs, lists and code |
+| `> text` lines that name no callout | Quotation: the words of a standard, a task or a report |
+| `> [!PAUSE] Question` followed by `> answer` lines | A question shown in full, with its answer closed until the reader opens it |
+| `: caption` on the line right after a code block, table, chart or simulation | Caption, one line, inline markup allowed. Each file of a tab group has its own. Figures and flows keep the caption in their own syntax |
 | `> [!OBJECTIVES]` followed by `> - outcome` lines | Learning outcomes, shown in the lesson header as "By the end you will be able to" |
 | `\| a \| b \|` header, `\|---\|---\|` separator, then rows | Table |
-| `![Alt text](asset:name.svg "Caption")` on its own line | Figure, numbered by lesson on the learner page ("Figure 3.4.1 — Caption") |
+| `![Alt text](asset:name.svg "Caption")` on its own line | Figure, numbered by lesson on the learner page. The caption accepts inline markup |
 | Fenced block with a language such as ` ```yaml ` | Code block labelled with the language, with line numbers, colouring for YAML, shell and JSON, and a copy button |
 | Fence with a language and a file name, such as ` ```yaml policy.yaml ` | Code block labelled with the file name. Consecutive named blocks become one block with a tab per file |
 | `# (1)` or `// (1)` at the end of a code line | Numbered marker on that line. An ordered list right after the block explains the markers in order |
-| Fenced ` ```flow ` block: caption line, then 2–8 `Step \| detail` lines | Step diagram |
+| Fenced ` ```flow ` block: an optional title line, then 2–8 `Step \| detail` lines. The first line is a title only when it has no `\|`. Title, steps and details accept inline markup | Step diagram |
 | Fenced ` ```simulation ` block: `rolling-update`, then `replicas`, `max-surge`, `max-unavailable` and `readiness` (`passes` or `fails`) as `key: value` lines | Interactive Deployment rolling-update simulation ([ADR 0014](../adr/0014-interactive-simulations.md)) |
 | Fenced ` ```chart ` block: `bar`, `line` or `pie`, optional `title:` and `unit:` lines, then one `label, value` row per line | A chart drawn from the table, with its numbers kept in a table for screen readers |
 
@@ -61,6 +64,33 @@ spec:
 ````
 
 Markers, line numbers and the copy button are drawn by the page, so the copied text is exactly the code without the marker comments. Use markers only where the explanation helps; a list after a block without markers stays an ordinary list.
+
+In a `bash`, `sh` or `console` block without a file name, the copy button copies only what the reader types: it leaves out comments, prompts and outputs, because an interactive zsh runs a `#` as a command. A `#` inside quotes or a here-document stays. A named file is copied whole.
+
+## Formulas
+
+A `formula` fence typesets mathematics as MathML. Each line of the fence is one line of the derivation. Use it whenever a fraction, a sum or an exponent carries the idea; keep `text` for tables of numbers, layouts and sketches. The caption line follows the fence as usual.
+
+````text
+```formula
+P &= sum_{t=1}^{n} {F_t}/{(1 + y)^t}
+"mudança"/"preço" &≈ −{1}/{1 + y} · {@new{sum_{t} t · PV_t}}/{P} · h
+```
+: The highlighted sum is the balance point of the ruler.
+````
+
+| Notation | Result |
+| --- | --- |
+| `{a}/{b}` | A stacked fraction. A plain `/` stays on the line |
+| `x^2`, `x^{t+1}`, `x_t`, `x_{t+1}` | Superscript and subscript |
+| `sum_{t=1}^{n}`, `prod_{…}^{…}` | Sum and product with limits above and below |
+| `sqrt{…}` | Square root |
+| `"words"` | Upright text. A name of two or more letters is upright too; a single letter is a variable |
+| `40 "ms"` | A number and its unit: the space before the quoted word is kept |
+| `&=` | Lines the rows up at the sign |
+| `@new{…}`, `@bad{…}`, `@old{…}` | The green, orange and grey of the lesson's figures |
+
+Unbalanced braces make the block show as code, and `every_package_lesson_renders_without_leftover_markup` fails.
 
 ## Simulations
 

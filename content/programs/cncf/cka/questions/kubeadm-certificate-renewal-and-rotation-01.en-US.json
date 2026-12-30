@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "kubeadm-certificate-renewal-and-rotation-01",
+    "stem": "After `kubeadm certs renew all` on the only control plane, `openssl s_client` shows the new date on port 6443. Nothing was restarted. What do you still do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing: if the API server presents the new one, all the components have loaded theirs."
+      },
+      {
+        "id": "b",
+        "text": "Restart the four static Pods through their manifests and replace the copies of `admin.conf`."
+      },
+      {
+        "id": "c",
+        "text": "Delete the four Pods with `kubectl delete pod`, so that the kubelet creates them again."
+      },
+      {
+        "id": "d",
+        "text": "Restart the kubelet, which delivers the new certificates to the Pods."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "The API server reads its file again, and the scheduler and the controller manager keep in memory what they read at start. The copies are other files, which `renew` does not know about.",
+    "incorrect_feedback": "The test on 6443 speaks only of the API server's own certificate. For a static Pod, `kubectl delete pod` removes the reflection in the API and leaves the container. The kubelet mounts the files and delivers nothing: restarting it does not restart the containers."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-certs/"
+  ]
+}

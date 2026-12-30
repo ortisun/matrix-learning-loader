@@ -206,7 +206,7 @@ fn weekly_chart(locale: Locale, weeks: &[Week]) -> AnyView {
                         <th scope="row">{week.week.clone()}</th>
                         <td>{hours(week.seconds)}</td>
                         <td>{week.tasks}</td>
-                        <td>{percent(week.accuracy_bps).map_or("—".to_owned(), |value| format!("{value}%"))}</td>
+                        <td>{percent(week.accuracy_bps).map_or("–".to_owned(), |value| format!("{value}%"))}</td>
                     </tr>
                 }).collect_view()}</tbody>
             </table>
@@ -270,7 +270,7 @@ pub fn statistics_view(locale: Locale, statistics: Statistics, export: String) -
             {tile(locale.text("Tasks solved", "Tarefas resolvidas"), tasks.current.solved.to_string(),
                 format!("{solved_delta:+} {}", locale.text("vs. previous period", "vs. período anterior")))}
             {tile(locale.text("Accuracy", "Taxa de acerto"),
-                accuracy.map_or("—".to_owned(), |value| format!("{value}%")), accuracy_delta)}
+                accuracy.map_or("–".to_owned(), |value| format!("{value}%")), accuracy_delta)}
             {tile(locale.text("Practice exams", "Simulados concluídos"), (exams.theory + exams.practical).to_string(),
                 format!("{} {} · {} {}", exams.practical, locale.text("practical", "práticos"),
                     exams.theory, locale.text("theoretical", "teóricos")))}
@@ -288,7 +288,7 @@ pub fn statistics_view(locale: Locale, statistics: Statistics, export: String) -
                 <h3 id="stat-readiness">{locale.text("Readiness forecast", "Previsão de aprovação")}</h3>
                 <div class="stat-readiness-head">
                     <p class="stat-big stat-ring" style=format!("--value:{}", readiness.percent.unwrap_or(0))>
-                        {readiness.percent.map_or("—".to_owned(), |value| format!("{value}%"))}</p>
+                        {readiness.percent.map_or("–".to_owned(), |value| format!("{value}%"))}</p>
                     <p class="stat-note">{format!("{} {} {} {}",
                     locale.text("Objectives assessed:", "Objetivos avaliados:"), readiness.assessed,
                     locale.text("of", "de"), readiness.total)}</p>
@@ -328,9 +328,9 @@ pub fn statistics_view(locale: Locale, statistics: Statistics, export: String) -
                     view! {
                         <tr>
                             <th scope="row">{row.title}</th>
-                            <td>{row.weight.map_or("—".to_owned(), |weight| format!("{weight}%"))}</td>
+                            <td>{row.weight.map_or("–".to_owned(), |weight| format!("{weight}%"))}</td>
                             <td>{row.tasks}</td>
-                            <td>{percent(row.accuracy_bps).map_or("—".to_owned(), |value| format!("{value}%"))}</td>
+                            <td>{percent(row.accuracy_bps).map_or("–".to_owned(), |value| format!("{value}%"))}</td>
                             <td>{sparkline(&row.weeks)}</td>
                             <td><span class="stat-status" data-status=class>{status_label(locale, status)}</span></td>
                         </tr>
@@ -373,9 +373,9 @@ pub fn statistics_view(locale: Locale, statistics: Statistics, export: String) -
             </ol>
             <dl class="stat-review-facts">
                 <div><dt>{locale.text("Retention", "Retenção")}</dt>
-                    <dd>{retention.map_or("—".to_owned(), |value| format!("{value}%"))}</dd></div>
+                    <dd>{retention.map_or("–".to_owned(), |value| format!("{value}%"))}</dd></div>
                 <div><dt>{locale.text("Average interval", "Intervalo médio")}</dt>
-                    <dd>{reviews.average_interval_tenths.map_or("—".to_owned(), |tenths| format!("{}.{} {}",
+                    <dd>{reviews.average_interval_tenths.map_or("–".to_owned(), |tenths| format!("{}.{} {}",
                         tenths / 10, tenths % 10, locale.text("days", "dias")))}</dd></div>
                 <div><dt>{locale.text("Mature cards", "Cartões maduros")}</dt><dd>{reviews.mature}</dd></div>
             </dl>

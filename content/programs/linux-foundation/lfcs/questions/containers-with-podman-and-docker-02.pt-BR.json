@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "containers-with-podman-and-docker-02",
+    "stem": "No Podman sem root, um programa que roda como 999 no contêiner não consegue gravar em `/data`.\n\n```\n$ grep student /etc/subuid\nstudent:100000:65536\n$ ls -ldn ~/data\ndrwxr-xr-x 2 1000 1000 4096 ... /home/student/data\n$ podman run -v ~/data:/data ... \nmkdir: can't create '/data/db': Permission denied\n```\n\nQual solução dá a permissão só a quem precisa?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`sudo chown 999 ~/data`, o mesmo número que o programa usa"
+      },
+      {
+        "id": "b",
+        "text": "`podman unshare chown 999 ~/data`, que grava 100998 no disco"
+      },
+      {
+        "id": "c",
+        "text": "`chmod 777 ~/data`, porque o contêiner já está isolado do resto"
+      },
+      {
+        "id": "d",
+        "text": "`podman run --user 0`, para o programa virar root da máquina"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "Dentro do espaço de contas do Podman, 999 corresponde a 100000 + 999 - 1 = 100998 na máquina. É com esse número que o kernel confere.",
+    "incorrect_feedback": "O 999 da máquina é outra conta, sem relação com o contêiner. O modo 777 abre a pasta a todos. Sem root, o usuário 0 de dentro é a sua conta, e não o root da máquina, e o programa mudaria de conta."
+  },
+  "references": [
+    "https://github.com/containers/podman/blob/v5.7.0/docs/source/markdown/options/volume.md",
+    "https://docs.podman.io/en/v5.7.0/markdown/podman-run.1.html"
+  ]
+}

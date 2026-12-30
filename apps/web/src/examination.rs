@@ -300,7 +300,7 @@ fn exam_card(locale: Locale, card: Card) -> AnyView {
             <div class="exam-best" data-passed=passed.map(|passed| passed.to_string())>
                 <div class="meter-label">
                     <span>{score_label}</span>
-                    <strong>{best.map_or_else(|| "—".to_owned(), |best| format!("{best}%"))}</strong>
+                    <strong>{best.map_or_else(|| "–".to_owned(), |best| format!("{best}%"))}</strong>
                 </div>
                 <span class="exam-meter" aria-hidden="true">
                     <span style=format!("width:{}%", best.unwrap_or(0))></span>
@@ -545,14 +545,14 @@ pub fn ExamIndexScreen(locale: Locale, index: ExamIndex) -> AnyView {
                                                 Locale::English => format!("Below {passing}%"),
                                                 Locale::Portuguese => format!("Abaixo de {passing}%"),
                                             },
-                                            _ => "—".to_owned(),
+                                            _ => "–".to_owned(),
                                         };
                                         view! {
                                             <tr>
                                                 <td>{exam_date(locale, &date)}</td>
                                                 <th scope="row">{title}<small>{program}</small></th>
-                                                <td>{percent.map_or_else(|| "—".to_owned(), |percent| format!("{percent}%"))}</td>
-                                                <td>{minutes.map_or_else(|| "—".to_owned(), |minutes| format!("{minutes} min"))}</td>
+                                                <td>{percent.map_or_else(|| "–".to_owned(), |percent| format!("{percent}%"))}</td>
+                                                <td>{minutes.map_or_else(|| "–".to_owned(), |minutes| format!("{minutes} min"))}</td>
                                                 <td data-passed=percent.zip(passing).map(|(percent, passing)| (percent >= passing).to_string())>{result}</td>
                                                 <td><a href=href>{locale.text("Review result", "Ver correção")}</a></td>
                                             </tr>

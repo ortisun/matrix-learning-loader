@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-foundations-block-file-and-csi-01",
+    "stem": "Two PersistentVolumes were created by hand for the same ext4 disk, and two nodes mounted it for writing. Each application saves files and calls `fsync` after each one. Later, files saved by one of the nodes are missing, and no write returned an error. What explains the loss?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`fsync` failed silently, so the missing files never left the memory of the node."
+      },
+      {
+        "id": "b",
+        "text": "Each kernel kept its own copy of the filesystem's map, and one overwrote what the other had written."
+      },
+      {
+        "id": "c",
+        "text": "The disk ran out of inodes, and ext4 discarded the oldest files to make room."
+      },
+      {
+        "id": "d",
+        "text": "ext4 delays writes from a second node until the first one unmounts the disk."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "ext4 assumes one owner. Both kernels chose free inodes and blocks from their own copy in memory, so they chose the same ones, and the last to write the map won.",
+    "incorrect_feedback": "`fsync` worked: it pushed each node's version to the disk, and it does not read what the other node wrote. Running out of inodes returns `No space left on device`. ext4 does not coordinate nodes at all. Who, in a shared block disk, knows about the changes of both sides?"
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man5/ext4.5.html",
+    "https://man7.org/linux/man-pages/man2/fsync.2.html"
+  ]
+}

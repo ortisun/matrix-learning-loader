@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "rolling-updates-with-deployments-03",
+    "stem": "A program handles SIGTERM correctly on the developer's machine. In the cluster, each Pod takes 30 seconds to leave, and the handler never writes to the log. The image starts with a script that ends in `python app.py`. What do you correct?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Add a `preStop` that sends a SIGTERM to the whole Pod."
+      },
+      {
+        "id": "b",
+        "text": "Reduce `terminationGracePeriodSeconds`, so that the signal arrives sooner."
+      },
+      {
+        "id": "c",
+        "text": "Change the Deployment's strategy to `Recreate`, which waits for the end."
+      },
+      {
+        "id": "d",
+        "text": "End the script with `exec python app.py`, so that the signal arrives."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "The signal goes to the first process, which is the shell, and it doesn't pass it on. With `exec`, the program takes the shell's place and receives the SIGTERM.",
+    "incorrect_feedback": "The `preStop` runs before the signal, and the Pod already gets a SIGTERM: it only reaches the wrong process. A shorter limit merely brings the SIGKILL forward. And `Recreate` changes the order of the replacement, not who receives the signal."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

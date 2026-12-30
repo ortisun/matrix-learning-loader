@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "users-groups",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "local-users-and-groups-01",
+    "stem": "The account `web1` was added to the group `certs` to read `/etc/certs/site.key` (owner root, group certs, mode 640). The service `site`, running as `web1` for three days, still gets `Permission denied`.\n\n```\n$ id web1\nuid=990(web1) gid=990(web1) groups=990(web1),985(certs)\n$ grep Groups /proc/1412/status\nGroups: 990\n```\n\nProcess 1412 is the service. What solves it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Repeating `usermod -aG certs web1`, because the first run didn't write the group to the records"
+      },
+      {
+        "id": "b",
+        "text": "Changing the mode of the key to 644, because supplementary groups don't apply to services"
+      },
+      {
+        "id": "c",
+        "text": "Restarting the service `site`, so that the new process receives the current list of groups"
+      },
+      {
+        "id": "d",
+        "text": "Changing the owner of the key to `web1`, because the kernel only compares the file's owner with the process"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The records are already right, and the process has the list copied when it was born. A new process of the service receives the groups as they are read now.",
+    "incorrect_feedback": "`id web1` proves that the group was written. The kernel uses the supplementary groups of any process, services included. Mode 644 hands the private key to everybody, and changing the owner works around the cause for no reason."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man7/credentials.7.html",
+    "https://manpages.ubuntu.com/manpages/resolute/en/man8/usermod.8.html"
+  ]
+}

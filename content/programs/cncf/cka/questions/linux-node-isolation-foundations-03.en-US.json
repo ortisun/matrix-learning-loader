@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "linux-node-isolation-foundations-03",
+    "stem": "Two containers of the same Pod, `api` and `agent`, with default settings. `agent` has to read a metric that `api` serves only on `127.0.0.1:9000`, and send a signal to the process of `api`. What works?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The reading works; the signal needs `shareProcessNamespace: true` in the Pod."
+      },
+      {
+        "id": "b",
+        "text": "The signal works; the reading needs a Service, because `127.0.0.1` is of each container."
+      },
+      {
+        "id": "c",
+        "text": "Both work, because everything in a Pod is shared."
+      },
+      {
+        "id": "d",
+        "text": "Neither works without `hostNetwork: true` and `hostPID: true`."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The containers of a Pod share the network, and `lo` with it. Each one has its own numbering of processes, so `agent` does not see the PID of `api` until the Pod shares it.",
+    "incorrect_feedback": "`127.0.0.1` belongs to the network of the Pod, not to each container. Processes and mounts are separate by default. The `host*` fields put the Pod in the node's namespaces, which is far more than is needed."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/namespaces.7.html",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/"
+  ]
+}

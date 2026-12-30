@@ -1,0 +1,37 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "users-groups",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "ldap-users-and-groups-01",
+    "stem": "```\n$ id clerk1\nuid=12001(clerk1) gid=12000(stock) groups=12000(stock)\n$ su - clerk1\nPassword:\nsu: Authentication failure\n$ grep -E 'uri|tls' /etc/sssd/sssd.conf\nldap_uri = ldap://ldap.example.com\nldap_id_use_start_tls = false\n```\n\nThe password is accepted by `ldapwhoami`, and the server has no certificate. Why does the login fail?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`sss` is missing in `nsswitch.conf`, and PAM doesn't find the account"
+      },
+      {
+        "id": "b",
+        "text": "The cache of `sssd` is old and keeps the account's earlier password"
+      },
+      {
+        "id": "c",
+        "text": "`sssd` doesn't send passwords without TLS, and the server doesn't offer it"
+      },
+      {
+        "id": "d",
+        "text": "The account has no home directory on this machine, and `su` requires it to exist already"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The manual says that `sssd` doesn't authenticate over an unencrypted channel. The option `false` releases only the identity, which is why `id` answers.",
+    "incorrect_feedback": "`id` only answers because `sss` is in the list. With the server up, the password is checked by the server, not by the cache. A missing home gives a warning, not an authentication failure."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man5/sssd-ldap.5.html"
+  ]
+}

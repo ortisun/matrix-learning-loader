@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "pod-admission-and-scheduling-controls-03",
+    "stem": "A cluster has one tainted control plane and two empty workers. Each worker runs one replica of `api`, and the third stays `Pending` with `2 node(s) didn't match pod topology spread constraints`. What is the smallest change that keeps the replicas balanced between the workers?\n\n```yaml\ntopologySpreadConstraints:\n- maxSkew: 1\n  topologyKey: kubernetes.io/hostname\n  whenUnsatisfiable: DoNotSchedule\n  labelSelector: { matchLabels: { app: api } }\n```",
+    "options": [
+      {
+        "id": "a",
+        "text": "Add `minDomains: 2` to the constraint."
+      },
+      {
+        "id": "b",
+        "text": "Lower the CPU request of `api`."
+      },
+      {
+        "id": "c",
+        "text": "Change `whenUnsatisfiable` to `ScheduleAnyway` in the constraint."
+      },
+      {
+        "id": "d",
+        "text": "Add `nodeTaintsPolicy: Honor` to the constraint."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "By default the control plane counts as a domain with zero Pods, so a second Pod on a worker gives 1 + 1 − 0 = 2. With `Honor` it leaves the count, the smallest becomes 1, and the skew is 1.",
+    "incorrect_feedback": "`minDomains` only matters when there are fewer domains than it asks for, and here there are three. The refusal is about spreading, and not about CPU. `ScheduleAnyway` would place the Pod, but the balance would become a preference that other scores can beat."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "node-disk-memory-pid-foundations-01",
+    "stem": "Somebody ran `rm` on a 30 GiB log on a node. `du` fell by 30 GiB, and `df` did not move. The application cannot be restarted today. How do you get the space back?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Run `sync` and wait for the kernel to write the deletion to the disk."
+      },
+      {
+        "id": "b",
+        "text": "Create an empty file with the same name, so that the old one is replaced."
+      },
+      {
+        "id": "c",
+        "text": "Find the entry `(deleted)` in `/proc/PID/fd` and empty it there."
+      },
+      {
+        "id": "d",
+        "text": "Restart the kubelet, so that it measures the directories again."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The process still has the file open, and the descriptor is the only link left to the blocks. `: > /proc/PID/fd/N` empties it.",
+    "incorrect_feedback": "The deletion of the name has already happened, and `sync` does not close files. A new file with the same name gets another inode. The kubelet only measures, and it does not hold this file."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man2/unlink.2.html",
+    "https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html"
+  ]
+}

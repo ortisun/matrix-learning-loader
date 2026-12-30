@@ -1,0 +1,38 @@
+{
+  "program": "kca",
+  "curriculum_version": "kca-f5ab45e",
+  "objective": "writing-policies-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "writing-policies-01",
+    "stem": "A policy checks `object.spec.containers.all(c, c.securityContext.runAsNonRoot == true)`. A Pod with a single container and no `securityContext` arrives. `failurePolicy` is `Ignore`. What happens?",
+    "options": [
+      {
+        "id": "pass",
+        "text": "It is accepted, because the absent field counts as `true`"
+      },
+      {
+        "id": "false",
+        "text": "It is refused, because the absent field counts as `false`"
+      },
+      {
+        "id": "error",
+        "text": "It is accepted, because the evaluation ends in an error"
+      },
+      {
+        "id": "skip",
+        "text": "It is accepted, because the policy does not select it"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "error",
+    "correct_feedback": "Reading a field that does not exist is an error in CEL, not `false`. `Ignore` lets the request through when there is an error, so exactly the Pods that declare nothing get in. `c.?securityContext.?runAsNonRoot.orValue(false)` gives an answer instead of an error.",
+    "incorrect_feedback": "CEL invents no value for an absent field: neither `true` nor `false` appears unless you write it in `orValue`. The policy does select this Pod, because the selection only looks at the type and the operation, and the error comes afterwards, in the expression."
+  },
+  "references": [
+    "https://kyverno.io/docs/policy-types/validating-policy/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

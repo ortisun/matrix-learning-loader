@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "scheduled-jobs-03",
+    "stem": "A script created `/run/sync.pid` at the beginning, deleted it at the end, and left if the file already existed. After a `kill -9` on the script, it never ran again. Someone replaces that with `flock -n /run/sync.lock` on the cron line. Why does the problem not come back?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The kernel releases the lock when the process that held it ends"
+      },
+      {
+        "id": "b",
+        "text": "`flock` deletes `/run/sync.lock` when it receives the signal `SIGKILL`"
+      },
+      {
+        "id": "c",
+        "text": "Cron checks the PID written in the file before each run of the job"
+      },
+      {
+        "id": "d",
+        "text": "The lock of `flock` expires after one minute, the interval of cron"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The lock exists on the open file, and not on the name on disk. Once the process is dead, its descriptors are closed, and the lock is gone.",
+    "incorrect_feedback": "`SIGKILL` gives no program a chance to clean anything. Who still acts after the death of a process, and closes its files?"
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man1/flock.1.html",
+    "https://man7.org/linux/man-pages/man2/flock.2.html"
+  ]
+}

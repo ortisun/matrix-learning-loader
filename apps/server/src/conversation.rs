@@ -3,21 +3,22 @@
 //! a flashcard. The conversation-partner worker transcribes and answers.
 
 use super::{
-    authoring, catalog_admin, editorial, locale, notebook, render, session_token,
+    authoring, catalog_admin, courses, editorial, locale, notebook, render, session_token,
     speaking::{SpeechTranscription, audio_type},
 };
 use axum::{
     Extension, Form, Router,
-    extract::{DefaultBodyLimit, Multipart, Path, State},
+    extract::{DefaultBodyLimit, Multipart, Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
-use learning_domain::conversation::{
-    PartnerReply, TurnRecord, correction_card, scenario, summarize,
+use learning_domain::{
+    conversation::{PartnerReply, TurnRecord, correction_card, scenario, summarize},
+    course::LivePractice,
 };
 use learning_web::{
-    Page,
+    Locale, Page,
     conversation_page::{ConversationPage, ConversationsPage, SessionSummary, TurnView},
 };
 use serde::Deserialize;
@@ -106,14 +107,28 @@ struct Listing {
     sessions: Vec<SessionSummary>,
 }
 
+#[derive(Deserialize)]
+struct ListQuery {
+    language: Option<String>,
+}
+
 async fn list(
     State(pool): State<PgPool>,
     model: Option<Extension<ConversationModel>>,
     Path(code): Path<String>,
+    Query(query): Query<ListQuery>,
     headers: HeaderMap,
 ) -> Result<Response> {
     let lang = locale(&code)?;
     let token = session_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    // Each language is its own course; without one in the address, the
+    // language that is not the learner's own.
+    let target = match query.language.as_deref() {
+        Some("en-US") => "en-US",
+        Some("pt-BR") => "pt-BR",
+        _ if lang == Locale::English => "pt-BR",
+        _ => "en-US",
+    };
     let raw: String = sqlx::query_scalar("SELECT workspace.conversations($1)::text")
         .bind(token)
         .fetch_one(&pool)
@@ -128,7 +143,13 @@ async fn list(
         lang,
         Page::Conversations(Box::new(ConversationsPage {
             enabled: model.is_some(),
-            sessions: listing.sessions,
+            language: target.to_owned(),
+            course: courses::practice_course(&pool, LivePractice::Conversation { target }).await,
+            sessions: listing
+                .sessions
+                .into_iter()
+                .filter(|session| session.target_locale == target)
+                .collect(),
             request: Uuid::new_v4().to_string(),
             csrf: start_csrf(token),
         })),

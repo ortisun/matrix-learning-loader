@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "storage",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "partitions-and-filesystems-03",
+    "stem": "A server went down during a write. The data volume is XFS, and someone tried the repair before anything else:\n\n```\n$ sudo xfs_repair /dev/sdb1\n...\nERROR: The filesystem has valuable metadata changes in a log\nwhich needs to be replayed.\n$ echo $?\n2\n```\n\nThe disk shows no read errors. What should be done?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Mount and unmount the volume, and only then decide if anything is left to repair"
+      },
+      {
+        "id": "b",
+        "text": "Repeat with `xfs_repair -L`, the option that completes the pending changes"
+      },
+      {
+        "id": "c",
+        "text": "Run `fsck -y /dev/sdb1`, which reads the journal of any file system"
+      },
+      {
+        "id": "d",
+        "text": "Copy the journal to another disk and repeat the repair with `-l`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "Only the kernel applies the XFS journal, and it does so when mounting. After most crashes that already solves it. Once unmounted, `xfs_repair -n` says whether anything is left.",
+    "incorrect_feedback": "`-L` discards the pending changes, and is for when mounting is impossible. `fsck` calls `fsck.xfs`, which does nothing. `-l` names an external journal that already existed, created with the file system."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/xfs_repair.8.html",
+    "https://man7.org/linux/man-pages/man5/xfs.5.html"
+  ]
+}

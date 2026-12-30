@@ -481,7 +481,7 @@ pub fn describe(locale: Locale, update: &RollingUpdate, step: &RollingStep) -> (
     }
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "troubleshooting-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "node-disk-memory-pid-foundations-03",
+    "stem": "Em um Pod, as probes do tipo `exec`, que rodam um script, falham com `Resource temporarily unavailable`. O `ps` mostra dois processos, a memória está em 30% do limite, e o nó tem `podPidsLimit: 512`. O que você confere primeiro?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A cota de CPU do contêiner, em `cpu.max` e `nr_throttled`."
+      },
+      {
+        "id": "b",
+        "text": "O número de arquivos abertos, porque cada probe abre um socket novo."
+      },
+      {
+        "id": "c",
+        "text": "O `pid_max` do nó, que dois processos não conseguem esgotar."
+      },
+      {
+        "id": "d",
+        "text": "`pids.current` no cgroup do Pod, que também conta threads."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "Cada thread ocupa um PID. Se `pids.current` for 512, o script não consegue chamar nenhum programa, mesmo com só duas linhas no `ps`.",
+    "incorrect_feedback": "Falta de CPU atrasa um processo e não impede que ele seja criado. Uma probe `exec` não abre socket, e a mensagem para arquivos abertos é outra. O limite que vale para este Pod é menor que o do nó."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/policy/pid-limiting/",
+    "https://man7.org/linux/man-pages/man2/fork.2.html"
+  ]
+}

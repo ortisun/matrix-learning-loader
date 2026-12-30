@@ -1,0 +1,38 @@
+{
+  "program": "kcsa",
+  "curriculum_version": "kcsa-f5ab45e",
+  "objective": "cluster-component-security-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-component-security-02",
+    "stem": "A review finds that the on-call team works daily with a kubeconfig whose certificate has `O=system:masters`. Why is this worse than using a group bound to `cluster-admin`?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Because RBAC is not consulted, so removing bindings cannot take the access away."
+      },
+      {
+        "id": "b",
+        "text": "Because `system:masters` can read Secrets in every namespace, and `cluster-admin` only in its own."
+      },
+      {
+        "id": "c",
+        "text": "Because certificates with `system:masters` have no expiry date, unlike all the others."
+      },
+      {
+        "id": "d",
+        "text": "Because the audit log does not record the requests of those who are in `system:masters`."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The API server authorizes that group in its code, before any RBAC rule. Access through a group bound to `cluster-admin` ends when the binding is deleted. Access through `system:masters` lasts until the certificate expires or the CA is replaced, so it is kept for emergencies.",
+    "incorrect_feedback": "Both have full power over the API, Secrets included, and both kinds of certificate have an expiry date. Requests from the group are recorded by the audit log like any other. The difference is that no change to RBAC reaches `system:masters`."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/security/rbac-good-practices/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/admission-controllers/"
+  ]
+}

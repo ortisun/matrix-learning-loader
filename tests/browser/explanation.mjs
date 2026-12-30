@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
+import {leaveCourse, takeCourse} from "./courses.mjs";
 
 // ADR 0033: from a topic on the knowledge map the learner asks for the lesson
 // explained as a diagram; the worker answers from the lesson as data, the
@@ -15,12 +16,7 @@ export async function verifyExplanation(author, reader) {
     stdio: "pipe",
   });
 
-  await author.goto(new URL("/pt-BR/tracks", base).href);
-  const form = author.getByRole("region", {name: "Criar uma trilha"});
-  const certification = form.getByLabel("Certificação").locator("option", {hasNotText: "Cebraspe"}).first();
-  await form.getByLabel("Certificação").selectOption(await certification.getAttribute("value"));
-  await form.getByRole("button", {name: "Criar trilha de certificação"}).click();
-  await author.locator(".track-card").first().waitFor();
+  const course = await takeCourse(author);
 
   // Find a topic whose panel offers the explanation forms (one with a lesson).
   await author.goto(new URL("/pt-BR/map", base).href);
@@ -55,10 +51,9 @@ export async function verifyExplanation(author, reader) {
   assert.equal(await author.locator("script").count(), 0, "the page stays server-rendered");
   assert.equal(await author.locator(".explain-others button").count(), 2, "the other two styles are offered");
 
-  const foreign = await reader.goto(address);
+  // An empty 404 is an error page of the browser, so the answer is read directly.
+  const foreign = await reader.request.get(address);
   assert.equal(foreign.status(), 404, "explanations are private");
 
-  await author.goto(new URL("/pt-BR/tracks", base).href);
-  await author.locator(".track-card").first().getByRole("button", {name: "Arquivar"}).click();
-  await author.getByText("Nenhuma trilha ainda.", {exact: false}).waitFor();
+  await leaveCourse(author, course);
 }

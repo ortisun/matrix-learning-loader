@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "networking-6",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "operate-and-use-coredns-03",
+    "stem": "After a system update on `node02`, the CoreDNS Pod on it crashes with `plugin/loop: Loop (127.0.0.1:41022 -> :53) detected for zone \".\"`. The file `/etc/resolv.conf` of the node has `nameserver 127.0.0.53`. Which repair solves the cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Remove the plugin `loop` from the Corefile."
+      },
+      {
+        "id": "b",
+        "text": "Set `dnsPolicy: ClusterFirst` in the CoreDNS Deployment, so that it uses the cluster."
+      },
+      {
+        "id": "c",
+        "text": "Point the kubelet's `resolvConf` to the file of the real servers."
+      },
+      {
+        "id": "d",
+        "text": "Raise the memory limit of the CoreDNS Deployment."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The kubelet copied into the Pod a file that points to a local address, and inside the Pod that address is CoreDNS itself. With systemd-resolved, the real servers are in `/run/systemd/resolve/resolv.conf`.",
+    "incorrect_feedback": "Without `loop`, the questions would go round with no error message. With `ClusterFirst`, CoreDNS would ask the Service `kube-dns`, which is itself. Memory would only delay the end of the loop."
+  },
+  "references": [
+    "https://github.com/coredns/coredns/blob/v1.14.6/plugin/loop/README.md",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/"
+  ]
+}

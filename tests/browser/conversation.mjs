@@ -19,9 +19,9 @@ export async function verifyConversation(author, reader) {
   });
 
   await author.goto(new URL("/pt-BR/conversation", base).href);
-  await author.getByRole("heading", {name: "Parceiro de conversação", exact: true}).waitFor();
-  assert.equal(await author.locator('[data-nav="conversation"][aria-current="page"]').count(), 1);
-  await author.getByRole("heading", {name: "Praticar inglês"}).waitFor();
+  await author.getByRole("heading", {level: 1, name: "Conversas", exact: true}).waitFor();
+  assert.equal(await author.locator('[data-nav="study"][aria-current="true"]').count(), 1);
+  await author.getByRole("heading", {name: "Situações"}).waitFor();
   await author.locator(".talk-scenario", {hasText: "Entrevista para uma vaga de engenheiro de nuvem"})
     .getByRole("button", {name: "Começar"}).click();
   await author.getByRole("heading", {name: "Entrevista para uma vaga de engenheiro de nuvem"}).waitFor();

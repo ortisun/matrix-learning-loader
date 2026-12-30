@@ -139,7 +139,7 @@ async fn archive(
     sqlx::query("UPDATE workspace.personal_topic SET archived_at=now() WHERE topic_id=$1::uuid AND archived_at IS NULL")
         .bind(id).execute(&mut *tx).await.map_err(db)?;
     tx.commit().await.map_err(db)?;
-    Ok(Redirect::to(&format!("/{code}/tracks")).into_response())
+    Ok(Redirect::to(&format!("/{code}/courses#own-course")).into_response())
 }
 
 async fn open(

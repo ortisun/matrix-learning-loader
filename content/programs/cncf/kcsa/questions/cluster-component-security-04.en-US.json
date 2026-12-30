@@ -1,0 +1,38 @@
+{
+  "program": "kcsa",
+  "curriculum_version": "kcsa-f5ab45e",
+  "objective": "cluster-component-security-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-component-security-04",
+    "stem": "A backup job copied `ca.crt`, `ca.key`, `sa.pub` and `sa.key` from a control plane node to storage that the whole company can read. The copy was deleted the next day. What should happen to the keys?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nothing else: the copy is gone and the CA's certificate is public."
+      },
+      {
+        "id": "b",
+        "text": "Replace the CA and the ServiceAccount signing key, and issue again what they signed."
+      },
+      {
+        "id": "c",
+        "text": "Replace only `ca.crt` and `sa.pub`, because they are what clients use to check signatures."
+      },
+      {
+        "id": "d",
+        "text": "Delete every ClusterRoleBinding, because an identity made with the keys would have no permission without them."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "With `ca.key` anyone signs a certificate with any name and group, and with `sa.key` a token for any ServiceAccount. Nobody can prove that the files were not read, so the keys are treated as compromised and replaced, in a planned order, together with everything they signed.",
+    "incorrect_feedback": "Deleting the copy does not undo a reading. The `.crt` and `.pub` files are public, and it is the `.key` files that sign. Removing bindings does not help either: a certificate for `system:masters` signed with the leaked key would not depend on them."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/setup/best-practices/certificates/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/authentication/"
+  ]
+}

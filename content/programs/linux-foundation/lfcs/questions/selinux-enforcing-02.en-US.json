@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "selinux-enforcing-02",
+    "stem": "After changing the port of `httpd` to 9090, it doesn't start. `httpd -t` says `Syntax OK`, and `ss -ltn` shows the port free.\n\n```\navc: denied { name_bind } for comm=\"httpd\" src=9090\n  scontext=system_u:system_r:httpd_t:s0\n  tcontext=system_u:object_r:websm_port_t:s0\n  tclass=tcp_socket permissive=0\n```\n\nWhat is the correct reading?",
+    "options": [
+      {
+        "id": "a",
+        "text": "9090 already has another type in the policy. To use it, `semanage port -m -t http_port_t -p tcp 9090`"
+      },
+      {
+        "id": "b",
+        "text": "9090 has no type at all. To open it, one is created with `semanage port -a -t websm_port_t -p tcp 9090`"
+      },
+      {
+        "id": "c",
+        "text": "`httpd` tried to connect to another service on 9090. `httpd_can_network_connect` has to be turned on"
+      },
+      {
+        "id": "d",
+        "text": "The label of the configuration file is wrong. `restorecon -Rv /etc/httpd` is missing"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "`name_bind` is listening, and the target `websm_port_t` is the port's current type. Since it is already in the table, the command is `-m`.",
+    "incorrect_feedback": "A port with no type of its own wouldn't appear as `websm_port_t`. Connecting to another port would be `name_connect`. The target of the refusal is a socket, not a file."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/semanage-port.8.html",
+    "https://man7.org/linux/man-pages/man8/ausearch.8.html"
+  ]
+}

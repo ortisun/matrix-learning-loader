@@ -194,7 +194,7 @@ fn recall_block(locale: Locale, recall: RecallStats) -> AnyView {
 
 fn daily_points(locale: Locale, scores: &Scores) -> String {
     if scores.attempts <= 0 {
-        return "—".into();
+        return "–".into();
     }
     if scores.possible <= 0 || scores.earned < 0 {
         return locale.text("Unavailable", "Indisponível").into();
@@ -355,8 +355,8 @@ fn objective_score(locale: Locale, scores: Scores) -> AnyView {
         .into_any()
     } else if scores.possible == 0 {
         view! { <span class="dashboard-objective-missing">{locale.text(
-            "Score unavailable — no possible points",
-            "Pontuação indisponível — sem pontos possíveis",
+            "Score unavailable: no possible points",
+            "Pontuação indisponível: sem pontos possíveis",
         )}</span> }
         .into_any()
     } else if scores.possible < 0 || scores.earned < 0 {

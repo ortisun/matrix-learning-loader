@@ -1,0 +1,38 @@
+{
+  "program": "kca",
+  "curriculum_version": "kca-f5ab45e",
+  "objective": "writing-policies-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "writing-policies-4-generation-01",
+    "stem": "A policy with `synchronize` copies a ConfigMap to 30 namespaces. To renew the content, somebody runs `kubectl delete` and then `kubectl create` with the same name. What happens to the copies?",
+    "options": [
+      {
+        "id": "same",
+        "text": "They keep the old content until the next scan"
+      },
+      {
+        "id": "refresh",
+        "text": "They receive the new content within seconds"
+      },
+      {
+        "id": "error",
+        "text": "They stay, and the new source is refused"
+      },
+      {
+        "id": "gone",
+        "text": "They are deleted, and do not come back"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "gone",
+    "correct_feedback": "Deleting the source deletes the copies. The recreated ConfigMap has another UID, which no copy mentions, and the trigger of the policy is namespaces. Editing the source in place keeps the connection.",
+    "incorrect_feedback": "No scan refreshes the copies: a watcher reacts to each event, and the first event was the deletion. The new content would only spread if the same object had been edited. Nothing refuses the new ConfigMap, because it is an ordinary object."
+  },
+  "references": [
+    "https://kyverno.io/docs/policy-types/generating-policy/",
+    "https://github.com/kyverno/kyverno/blob/v1.20.0/pkg/background/gpol/dynamic_watcher.go"
+  ]
+}

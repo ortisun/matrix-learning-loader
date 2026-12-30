@@ -75,10 +75,9 @@ pub(super) async fn list(
     let (page, offset) = practice_page(query.page)?;
     let mut rows = sqlx::query(
         "SELECT p.item_id,p.revision,p.stem,gen_random_uuid()::text AS request
-           FROM assessment.approved_prompt p JOIN content.approved_edition e
-                USING(program_id,curriculum_version,objective_id,locale)
-          WHERE e.edition_id=$1::uuid
-          ORDER BY p.item_id,p.revision DESC LIMIT $2 OFFSET $3",
+           FROM assessment.lesson_prompt p
+          WHERE p.edition_id=$1::uuid
+          ORDER BY p.position,p.item_id LIMIT $2 OFFSET $3",
     )
     .bind(&edition)
     .bind(i64::from(PRACTICE_PAGE_SIZE + 1))
@@ -317,7 +316,8 @@ pub(super) async fn record_choice(
 
 pub(super) const LESSON_QUESTION_LIMIT: i32 = 20;
 
-/// Approved questions for a lesson's objective and language, each with the
+/// Approved questions of a lesson in its language (`assessment.lesson_prompt`:
+/// its own list, or the topic's when it has none), each with the
 /// learner's latest result on that revision and a fresh form request.
 pub(super) async fn lesson_questions(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
@@ -333,10 +333,9 @@ pub(super) async fn lesson_questions(
                   WHERE r.item_id=p.item_id AND r.revision=p.revision AND r.locale=p.locale
                     AND r.program_id=p.program_id AND r.curriculum_version=p.curriculum_version
                   ORDER BY r.responded_at DESC LIMIT 1) AS result
-           FROM assessment.approved_prompt p JOIN content.approved_edition e
-                USING(program_id,curriculum_version,objective_id,locale)
-          WHERE e.edition_id=$1::uuid
-          ORDER BY p.item_id LIMIT $2",
+           FROM assessment.lesson_prompt p
+          WHERE p.edition_id=$1::uuid
+          ORDER BY p.position,p.item_id LIMIT $2",
     )
     .bind(edition)
     .bind(LESSON_QUESTION_LIMIT)

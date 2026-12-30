@@ -1,0 +1,37 @@
+{
+  "program": "pca",
+  "curriculum_version": "pca-2026-12-06",
+  "objective": "promql",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "promql-ratio-always-one",
+    "stem": "A panel divides sum by (code) (rate(http_requests_total{code=~\"5..\"}[5m])) by sum by (code) (rate(http_requests_total[5m])). It shows 1 whenever there is an error. Why?",
+    "options": [
+      {
+        "id": "regex",
+        "text": "The regular expression 5.. also matches the 200 codes"
+      },
+      {
+        "id": "self-division",
+        "text": "Both sides keep code, so the errors of each code are divided by themselves"
+      },
+      {
+        "id": "rate",
+        "text": "rate must be applied after the division, because it needs to see the finished ratio"
+      },
+      {
+        "id": "traffic",
+        "text": "All the requests in the period really failed"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "self-division",
+    "correct_feedback": "Matching pairs series with the same labels. The code=\"500\" on the left meets the code=\"500\" on the right, which is the same number. Removing code from both sides gives the fraction of the total.",
+    "incorrect_feedback": "Regular expressions are anchored, and 5.. only matches three characters that start with 5. rate has to be applied to each counter before any sum. And the 1 appears even with a single error among thousands of requests, so it is not real traffic. The cause is the label code, kept on both sides."
+  },
+  "references": [
+    "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+  ]
+}

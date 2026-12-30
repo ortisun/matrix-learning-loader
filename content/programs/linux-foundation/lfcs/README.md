@@ -1,22 +1,24 @@
 # LFCS study package
 
-Official curriculum verified on **2026-12-06**. LFCS competencies and exam format were checked on the official certification page on that date.
+Official curriculum and exam pages read on **2026-12-30** (the coverage file keeps the curriculum version of 2026-12-06, which has not changed).
 
-Coverage: 5 domains, 34 named official competencies, bilingual lessons, two original scenario questions per domain, one timed theory blueprint per locale, and a 120-minute human-graded performance rehearsal aligned with official weights.
+Coverage: 5 domains and 34 named official competencies, in 42 lessons in Portuguese and English. `lesson-order.json` holds the reading order. Each lesson has four questions of its own (`lesson-questions.json`). The last lesson is a two-hour rehearsal of 17 tasks with its own marking script.
 
-Limits: this is draft study material, not independently approved or published. The theory blueprint complements but does not substitute for the performance rehearsal. The bank has two questions per domain, below the long-term 60-question-per-objective authoring target. Recheck the official curriculum and exam policies before scheduling.
+How the lessons were tested: every command shown with an output ran on two local virtual machines, `lab` (Ubuntu 26.04) and `alma` (AlmaLinux 10), restarts included, and the outputs in the text are the ones obtained. The first lesson teaches how to create the same machines with Lima. A block marked `sh` was not executed.
+
+Limits: this is study material, not independently approved. The six lessons of the first edition are kept as retired (`retired-lessons.json`) and send the reader to the lesson that replaced them. The theory blueprint complements the rehearsal and does not replace it. Check the official pages again before scheduling the exam.
 
 ## Linux terminal practice / Prática no terminal Linux
 
-Use the practical labs from the corresponding lessons. Each attempt opens an isolated Alpine shell as an unprivileged learner. Read the supplied files under `/input` and work in `/work`. Submit to freeze the files and inspect the points by criterion. A new attempt starts with fresh storage. These original exercises cover a subset of the course. The service task prepares configuration for review without running a service manager.
+The three laboratories practise one lesson, [files, text and permissions](lessons/), and open from it (`lesson-labs.json`). Each attempt opens an isolated Alpine shell as an unprivileged learner. Read the supplied files under `/input` and work in `/work`. Submit to freeze the files and inspect the points by criterion. A new attempt starts with fresh storage. The other lessons use the virtual machines, because they need systemd, disks, a kernel or a second computer.
 
-Abra os laboratórios nas aulas correspondentes. Cada tentativa oferece um terminal Alpine isolado com usuário sem privilégios. Leia os arquivos em `/input` e trabalhe em `/work`. Ao enviar, o sistema congela os arquivos e mostra os pontos por critério. Cada nova tentativa começa com armazenamento limpo. Os exercícios originais cobrem parte do curso. A tarefa de serviço prepara a configuração para revisão sem iniciar o gerenciador de serviços.
+Os três laboratórios praticam uma aula, a de arquivos, texto e permissões, e abrem a partir dela. Cada tentativa oferece um terminal Alpine isolado, com um usuário sem privilégios. Leia os arquivos em `/input` e trabalhe em `/work`. Ao enviar, o sistema congela os arquivos e mostra os pontos por critério. Cada nova tentativa começa com armazenamento limpo. As outras aulas usam as máquinas virtuais, porque precisam do systemd, de discos, de um kernel ou de um segundo computador.
 
-| Lesson / Aula | Lab / Laboratório | Evidence / Evidência |
-| --- | --- | --- |
-| Essential Commands / Comandos essenciais | [Triage / Triagem](labs/lfcs-log-triage.json) | Filtered lines, distinct nodes and event count / Linhas filtradas, nós distintos e total de eventos |
-| Operations and Deployment / Operações e implantação | [Configuration / Configuração](labs/lfcs-service-config.json) | Rollback copy, edited settings and endpoint / Cópia para reversão, ajustes e endereço com porta |
-| Storage / Armazenamento | [Backup](labs/lfcs-private-backup.json) | Contents, Linux mode and checksum / Conteúdo, modo Linux e resumo |
+| Lab / Laboratório | Evidence / Evidência |
+| --- | --- |
+| [Triage / Triagem](labs/lfcs-log-triage.json) | Filtered lines, distinct nodes and event count / Linhas filtradas, nós distintos e total de eventos |
+| [Configuration / Configuração](labs/lfcs-service-config.json) | Rollback copy, edited settings and endpoint / Cópia para reversão, ajustes e endereço com porta |
+| [Backup](labs/lfcs-private-backup.json) | Contents, Linux mode and checksum / Conteúdo, modo Linux e resumo |
 
 ### Review after submission / Revisão após o envio
 

@@ -1,0 +1,37 @@
+{
+  "program": "pca",
+  "curriculum_version": "pca-2026-12-06",
+  "objective": "promql",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "promql-increase-fraction",
+    "stem": "orders_total only goes up by whole numbers. increase(orders_total[1m]) returns 4.0 when three orders came in, and 1.33 when there was one. Scrapes happen every 15 seconds. What explains it?",
+    "options": [
+      {
+        "id": "lost",
+        "text": "One scrape failed, and Prometheus estimated its value"
+      },
+      {
+        "id": "extrapolated",
+        "text": "The samples cover part of the window, and the increase is extrapolated to the whole of it"
+      },
+      {
+        "id": "float",
+        "text": "Counters are stored with rounding errors"
+      },
+      {
+        "id": "reset",
+        "text": "The counter restarted during the window, and the value from before the reset was added to the result"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "extrapolated",
+    "correct_feedback": "Four samples 15 seconds apart cover 45 of the 60 seconds. The observed increase is scaled by 60/45: 3 becomes 4, and 1 becomes 1.33.",
+    "incorrect_feedback": "The factor is the same in both cases, 60/45, which comes from the distance between the first and last sample and the edges of the window. A failed scrape would change the factor, and nothing suggests one here. The stored values are exact whole numbers. A reset adds the value after the restart, and would not produce a constant proportion."
+  },
+  "references": [
+    "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+  ]
+}

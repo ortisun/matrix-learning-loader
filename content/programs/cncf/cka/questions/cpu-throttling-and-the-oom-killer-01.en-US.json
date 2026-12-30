@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cpu-throttling-and-the-oom-killer-01",
+    "stem": "A container was `OOMKilled` twice. On the node, the Pod's cgroup shows what is below. Which repair goes after the cause?\n\n```text\nmemory.max    1073741824\nmemory.peak    429916160\nmemory.events  oom 0, oom_kill 2\n```",
+    "options": [
+      {
+        "id": "a",
+        "text": "Raise the memory limit of the container to 2Gi."
+      },
+      {
+        "id": "b",
+        "text": "Correct whoever uses far more memory than they requested."
+      },
+      {
+        "id": "c",
+        "text": "Lower the CPU limit, so that the program allocates more slowly."
+      },
+      {
+        "id": "d",
+        "text": "Set `singleProcessOOMKill`, so that the container survives."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "`oom 0` says the Pod never hit its own limit, and the peak of 410 MiB confirms it. The limit of a group above, or the machine, ran out, and the kernel chose by usage and adjustment. Honest requests keep the scheduler from filling the node like that.",
+    "incorrect_feedback": "The limit of 1 GiB was never reached, so a larger one changes nothing. CPU quota does not control memory. Killing a single process would only change how much is lost at each shortage, for every Pod of the node."
+  },
+  "references": [
+    "https://docs.kernel.org/admin-guide/cgroup-v2.html",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+  ]
+}

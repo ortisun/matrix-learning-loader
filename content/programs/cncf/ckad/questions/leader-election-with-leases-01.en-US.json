@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-2",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "leader-election-with-leases-01",
+    "stem": "An application with three replicas elects a leader through a Lease. The three Pods are `1/1 Running`, but the work stopped two hours ago, and `renewTime` is two hours old. Where is the most likely cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "In the Lease controller, which no longer picks one of the three Pods as leader."
+      },
+      {
+        "id": "b",
+        "text": "In the access to the Lease: no copy manages to write to it."
+      },
+      {
+        "id": "c",
+        "text": "In the work of the leader, which is alive and renewing but hangs before the end."
+      },
+      {
+        "id": "d",
+        "text": "In the `readinessProbe`, which should have removed the idle Pods."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "If nobody has renewed for two hours, with a limit of seconds, nobody is managing to step in. A deleted RoleBinding or a different ServiceAccount gives exactly this, and the log of the copies shows 403.",
+    "incorrect_feedback": "No controller picks leaders: the program does. A live leader would have a recent `renewTime`. And the readiness check says whether the Pod can receive requests, not whether somebody is working."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/architecture/leases/"
+  ]
+}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {openLesson} from "./courses.mjs";
 
 const ITEM_ID = "zz-browser-studio";
 
@@ -209,7 +210,7 @@ export async function verifyQuestionStudio(administrator, reviewer, learner, ano
       correct_feedback: "A alteração do gabarito exige outra revisão."}, maxRedirects: 0}), 409);
 
     assert.equal((await student.goto(new URL(`/pt-BR/programs/${programId}`, base).href)).status(), 200);
-    await student.getByRole("link", {name: "Synthetic reading fixture", exact: true}).click();
+    await openLesson(student, "Synthetic reading fixture");
     const practiceUrl = student.url() + "/assessments";
     const unavailable = await student.goto(practiceUrl);
     privateResponse(unavailable);

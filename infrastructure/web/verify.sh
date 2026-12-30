@@ -67,6 +67,9 @@ db < tests/sql/browser-review.sql
 db < tests/sql/browser-listing.sql
 db < tests/sql/question-authoring.sql
 db < tests/sql/question-review.sql
+db < tests/sql/lesson-questions.sql
+db < tests/sql/lesson-order.sql
+db < tests/sql/lesson-labs.sql
 db < tests/sql/timed-examination.sql
 db < tests/sql/terminal-submission-gate.sql
 db < tests/sql/terminal-retention.sql
@@ -282,6 +285,12 @@ kind: NetworkPolicy
 
 1. The resource kind.
 
+```console
+$ kubectl get pods # every Pod
+NAME  READY
+web   1/1
+```
+
 ```simulation
 rolling-update
 replicas: 4
@@ -320,7 +329,9 @@ GRANT EXECUTE ON FUNCTION assessment.essay_list(text,text), assessment.read_essa
 GRANT EXECUTE ON FUNCTION assessment.valid_single_choice_options(jsonb),
     assessment.valid_authoritative_references(text[]),
     assessment.store_practice_draft(text,text,text,text,integer,text,jsonb),
-    assessment.attach_item_figure(text,text,text,text,integer,text,text,text,bytea) TO author_test;
+    assessment.attach_item_figure(text,text,text,text,integer,text,text,text,bytea),
+    assessment.store_lesson_items(text,text,jsonb),content.store_lesson_order(text,text,jsonb),
+    content.store_retired_lessons(text,text,jsonb),simulation.store_lesson_labs(text,text,jsonb) TO author_test;
 GRANT EXECUTE ON FUNCTION assessment.author_questions(text,uuid),assessment.author_question(text,uuid,uuid),
     assessment.author_store_question(text,uuid,text,text,text,integer,text,jsonb),
     assessment.reviewer_questions(text),assessment.reviewer_question(text,uuid,uuid),
@@ -366,7 +377,7 @@ GRANT EXECUTE ON FUNCTION workspace.save_highlight(text,uuid,text,text,text,text
     workspace.change_highlight(text,uuid,text,text,text,text), workspace.lesson_highlights(text,uuid),
     workspace.highlight_library(text,text[],uuid,text,boolean,boolean,text,integer),
     workspace.read_highlight(text,uuid) TO web_test;
-GRANT EXECUTE ON FUNCTION workspace.home_dashboard(text,text) TO web_test;
+GRANT EXECUTE ON FUNCTION workspace.home_dashboard(text,text),workspace.courses(text,text,uuid) TO web_test;
 GRANT EXECUTE ON FUNCTION memory.card_decks(text,text) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.save_track(text,uuid,uuid,text,date,integer),
     workspace.archive_track(text,uuid),
@@ -413,7 +424,7 @@ GRANT USAGE ON SCHEMA examination TO exam_deadline_test;
 GRANT EXECUTE ON FUNCTION examination.claim_expired_attempt(),
     examination.finish_expired_attempt(uuid,jsonb),examination.defer_expired_attempt(uuid,text)
     TO exam_deadline_test;
-GRANT SELECT ON assessment.approved_prompt,assessment.my_prompt,assessment.my_result TO web_test;
+GRANT SELECT ON assessment.approved_prompt,assessment.lesson_prompt,assessment.my_prompt,assessment.my_result TO web_test;
 GRANT EXECUTE ON FUNCTION assessment.start_attempt(uuid,uuid,text,integer),
     assessment.lock_grading_inputs(uuid),assessment.record_response(uuid,jsonb,jsonb) TO web_test;
 GRANT EXECUTE ON FUNCTION workspace.capture_mistake(text,text,uuid,integer),

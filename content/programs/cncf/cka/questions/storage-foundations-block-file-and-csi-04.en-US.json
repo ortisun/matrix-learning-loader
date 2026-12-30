@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-foundations-block-file-and-csi-04",
+    "stem": "A container with a memory limit of 256Mi uses about 100Mi. It mounts an `emptyDir` with `medium: Memory` and no `sizeLimit`, and writes temporary files there. After some hours it ends as `OOMKilled`. Which change addresses the cause?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Request more ephemeral storage, because the files fill the disk of the node."
+      },
+      {
+        "id": "b",
+        "text": "Move the files to `/tmp` inside the image, which does not count in any limit."
+      },
+      {
+        "id": "c",
+        "text": "Set `sizeLimit: 64Mi` on the volume and handle the error of a full directory."
+      },
+      {
+        "id": "d",
+        "text": "Set `volumeMode: Block`, so that the files bypass the page cache."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "Files in a tmpfs are charged to the memory of the container that writes them. With 64Mi of volume plus 100Mi of program, the total stays below 256Mi, and a full volume becomes an ordinary error.",
+    "incorrect_feedback": "A memory volume does not touch the node's disk, so ephemeral storage is not involved. `/tmp` in the container's layer goes to the disk and does count, as ephemeral storage. `volumeMode` belongs to persistent volumes. Where are the bytes of those files, and on whose account?"
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/storage/volume-types/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/storage/storage-limits/"
+  ]
+}

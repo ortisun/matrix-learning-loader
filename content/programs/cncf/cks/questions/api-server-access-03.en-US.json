@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-3",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "api-server-access-03",
+    "stem": "You removed `--kubernetes-service-node-port=30443` from the manifest and the API server restarted, but the API still answers on port 30443 of the nodes. What is missing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Restarting kube-proxy, which keeps the port until it next starts"
+      },
+      {
+        "id": "b",
+        "text": "Setting `--kubernetes-service-node-port=0`, because without the option the last number stays"
+      },
+      {
+        "id": "c",
+        "text": "Restarting each node's kubelet, which is what opens ports of type NodePort"
+      },
+      {
+        "id": "d",
+        "text": "Deleting the Service `kubernetes`, which the API server creates again as `ClusterIP`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "The option only counts when the API server creates the Service. The one that already existed stayed `NodePort`. Once deleted, it comes back within seconds, without the port.",
+    "incorrect_feedback": "kube-proxy follows the Service, and the Service still asks for the port. The option's default is already 0, so writing it changes nothing. And the kubelet has nothing to do with Services."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/",
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/controlplane/controller/kubernetesservice/controller.go"
+  ]
+}

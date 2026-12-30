@@ -10,8 +10,8 @@ export async function verifySpeaking(author, reader) {
   if (!worker) return;
   const base = new URL(author.url()).origin;
   await author.goto(new URL("/pt-BR/speaking", base).href);
-  await author.getByRole("heading", {name: "Oratória e dicção", exact: true}).waitFor();
-  assert.equal(await author.locator('[data-nav="speaking"][aria-current="page"]').count(), 1);
+  await author.getByRole("heading", {level: 1, name: "Exercícios gravados", exact: true}).waitFor();
+  assert.equal(await author.locator('[data-nav="study"][aria-current="true"]').count(), 1);
   assert.equal(await author.locator('script[src="/speaking.js"]').count(), 1, "only the recorder script loads");
 
   await author.getByLabel("O que você vai apresentar?").fill("NetworkPolicy em 30 segundos");

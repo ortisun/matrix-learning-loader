@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "node-metadata-protection-01",
+    "stem": "In the namespace `apps`, a NetworkPolicy with `podSelector: {}` allows egress to `0.0.0.0/0`, except `169.254.169.254/32`. An ordinary Pod no longer reaches the metadata, but `node-agent`, in the same namespace, does. What explains this?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`podSelector: {}` selects no Pod, and the ordinary Pod was stopped by another rule"
+      },
+      {
+        "id": "b",
+        "text": "`node-agent` already existed when the policy was created, and it only covers new Pods"
+      },
+      {
+        "id": "c",
+        "text": "`except` only applies to connections on port 443, and the agent uses port 80"
+      },
+      {
+        "id": "d",
+        "text": "`node-agent` uses `hostNetwork: true`, and the plugin treats its traffic as the node's"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "A Pod on the node's network has no address of its own. The behaviour of policies for it is undefined, and the most common one is for the plugin to ignore it. Refuse `hostNetwork` at admission.",
+    "incorrect_feedback": "The empty selector takes every Pod in the namespace. A policy covers the Pods that already exist too. And `except` takes the address out on every port, unless the rule lists ports."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/services-networking/network-policies/"
+  ]
+}

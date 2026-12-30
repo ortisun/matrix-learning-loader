@@ -75,7 +75,10 @@ pub(super) async fn enforce(
     if route == super::mcp_connections::REVOKE && posting {
         return next.run(request).await;
     }
-    let public_catalog = matches!(route, "/{locale}" | "/{locale}/programs/{id}");
+    let public_catalog = matches!(
+        route,
+        "/{locale}" | "/{locale}/courses" | "/{locale}/tracks" | "/{locale}/programs/{id}"
+    );
     let Some(token) = session_token(request.headers()).map(str::to_owned) else {
         return if public_catalog {
             next.run(request).await

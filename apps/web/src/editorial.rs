@@ -81,7 +81,6 @@ pub fn ReviewQueueScreen(locale: Locale, queue: ReviewQueue) -> AnyView {
                 <span>{locale.text("Editorial review", "Revisão editorial")}</span>
             </nav>
             <header class="editorial-heading">
-                <p class="editorial-eyebrow">{locale.text("Independent review", "Revisão independente")}</p>
                 <h1>{locale.text("Editorial review", "Revisão editorial")}</h1>
                 <p>{locale.text(
                     "Inspect each saved edition and its official references before approving it.",

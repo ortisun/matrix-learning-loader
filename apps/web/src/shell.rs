@@ -1,7 +1,8 @@
-//! Application shell from the design system: a top bar with the brand, the
-//! seven areas (Today, Map, Study, Practice, Notebook, Progress, Tutors), the
-//! language switch and "Start session", and under it the tabs of the current
-//! area. Timed exams and lab attempts use a focus layout without navigation.
+//! Application shell (DESIGN.md, ADR 0035): the brand, the five areas (Today,
+//! Courses, Tracks, Notebook, Tutors), the language switch and under them the
+//! tabs of the current area. Languages, speaking and exams have no area
+//! of their own: they belong to a course. Timed exams and lab attempts use a
+//! focus layout without navigation.
 //!
 //! A skip link precedes the bar so keyboard users reach the page first.
 
@@ -23,12 +24,11 @@ pub fn layout_of(page: &Page) -> Layout {
     }
 }
 
-/// Navigation key of the page: a tab of an area, or `home` and `lessons`,
-/// which select an area without a tab of their own.
+/// Navigation key of the page: a tab of an area, or a section such as
+/// `lessons` that selects an area without a tab of its own.
 pub fn section_of(page: &Page) -> &'static str {
     match page {
-        Page::Catalog { .. } => "home",
-        Page::Program { .. } | Page::Lesson { .. } => "lessons",
+        Page::Lesson { .. } => "lessons",
         Page::LabList { .. }
         | Page::PracticeList(_)
         | Page::PracticeAttempt(_)
@@ -73,7 +73,11 @@ pub fn section_of(page: &Page) -> &'static str {
         #[cfg(feature = "ssr")]
         Page::LearnerDashboard(_) => "stats",
         #[cfg(feature = "ssr")]
-        Page::Tracks(_) | Page::Topic(_) => "tracks",
+        Page::Tracks(_) => "tracks",
+        #[cfg(feature = "ssr")]
+        Page::Courses(_) => "courses",
+        #[cfg(feature = "ssr")]
+        Page::Course(_) | Page::Topic(_) => "lessons",
         #[cfg(feature = "ssr")]
         Page::QuestionPractice(_) | Page::QuestionNotebook(_) => "questions",
         #[cfg(feature = "ssr")]
@@ -119,66 +123,48 @@ struct Area {
     also: &'static [&'static str],
 }
 
-const AREAS: [Area; 7] = [
+const AREAS: [Area; 5] = [
     Area {
         key: "home",
         path: "",
         english: "Today",
         portuguese: "Hoje",
-        tabs: &[],
-        also: &["home"],
-    },
-    Area {
-        key: "map",
-        path: "/map",
-        english: "Map",
-        portuguese: "Mapa",
         tabs: &[
-            tab("map", "/map", "Knowledge map", "Mapa do conhecimento"),
-            tab("tracks", "/tracks", "My tracks", "Minhas trilhas"),
+            tab("home", "", "Session", "Sessão"),
+            tab("plan", "/study-plan", "Study plan", "Plano de estudos"),
+            tab("reviews", "/reviews", "Spaced review", "Revisão espaçada"),
+            tab("stats", "/dashboard", "Statistics", "Estatísticas"),
+            tab("readiness", "/readiness", "Readiness", "Prontidão"),
         ],
         also: &[],
     },
     Area {
         key: "study",
-        path: "/study-plan",
-        english: "Study",
-        portuguese: "Estudar",
+        path: "/courses",
+        english: "Courses",
+        portuguese: "Cursos",
         tabs: &[
-            tab("plan", "/study-plan", "Study plan", "Plano de estudos"),
-            tab("library", "/library", "Library", "Biblioteca"),
-            tab("conversation", "/conversation", "Languages", "Idiomas"),
-            tab(
-                "speaking",
-                "/speaking",
-                "Speaking and diction",
-                "Oratória e dicção",
-            ),
-        ],
-        also: &["lessons"],
-    },
-    Area {
-        key: "practice",
-        path: "/exams",
-        english: "Practice",
-        portuguese: "Praticar",
-        tabs: &[
+            tab("courses", "/courses", "All courses", "Todos os cursos"),
+            tab("questions", "/questions", "Questions", "Questões"),
             tab("exams", "/exams", "Mock exams", "Simulados"),
-            tab(
-                "questions",
-                "/questions",
-                "Question bank",
-                "Banco de questões",
-            ),
-            tab("essays", "/essays", "Essay questions", "Discursivas"),
+            tab("essays", "/essays", "Essays", "Discursivas"),
             tab(
                 "mistakes",
                 "/mistakes",
                 "Error notebook",
                 "Caderno de erros",
             ),
+            tab("map", "/map", "Knowledge map", "Mapa do conhecimento"),
         ],
-        also: &[],
+        also: &["lessons", "conversation", "speaking"],
+    },
+    Area {
+        key: "tracks",
+        path: "/tracks",
+        english: "Tracks",
+        portuguese: "Trilhas",
+        tabs: &[],
+        also: &["tracks"],
     },
     Area {
         key: "notebook",
@@ -186,31 +172,10 @@ const AREAS: [Area; 7] = [
         english: "Notebook",
         portuguese: "Caderno",
         tabs: &[
-            tab("notebook", "/notebook", "Notebook", "Caderno"),
-            tab(
-                "graph",
-                "/notebook/graph",
-                "Connections graph",
-                "Grafo de conexões",
-            ),
-            tab(
-                "highlights",
-                "/highlights",
-                "Highlights and notes",
-                "Destaques e notas",
-            ),
-            tab("reviews", "/reviews", "Spaced review", "Revisão espaçada"),
-        ],
-        also: &[],
-    },
-    Area {
-        key: "progress",
-        path: "/dashboard",
-        english: "Progress",
-        portuguese: "Progresso",
-        tabs: &[
-            tab("stats", "/dashboard", "Statistics", "Estatísticas"),
-            tab("readiness", "/readiness", "Readiness", "Prontidão"),
+            tab("notebook", "/notebook", "Notes", "Notas"),
+            tab("highlights", "/highlights", "Highlights", "Destaques"),
+            tab("library", "/library", "Library", "Biblioteca"),
+            tab("graph", "/notebook/graph", "Connections", "Conexões"),
         ],
         also: &[],
     },
@@ -261,8 +226,8 @@ fn languages(locale: Locale, path: &str) -> impl IntoView + use<> {
     }
 }
 
-/// The top bar: brand, areas, language and "Start session", then the tabs of
-/// the current area. A focus layout keeps only the brand and the language.
+/// The top bar: brand, areas and language, then the tabs of the current area.
+/// A focus layout keeps only the brand and the language.
 pub fn top_bar(
     locale: Locale,
     section: &'static str,
@@ -313,10 +278,6 @@ pub fn top_bar(
                 <nav class="app-nav" aria-label=locale.text("Main", "Navegação principal")>{areas}</nav>
                 <div class="app-tools">
                     {languages(locale, path)}
-                    <a class="button primary app-session" href=format!("/{code}#today-session")>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"></path></svg>
-                        <span>{locale.text("Start session", "Começar sessão")}</span>
-                    </a>
                 </div>
             </div>
             {tabs}
@@ -342,11 +303,8 @@ mod tests {
             html.contains("data-nav=\"notebook\" aria-current=\"true\">Caderno</a>"),
             "{html}"
         );
-        assert!(
-            html.contains("data-nav=\"highlights\" aria-current=\"page\">Destaques e notas</a>")
-        );
+        assert!(html.contains("data-nav=\"highlights\" aria-current=\"page\">Destaques</a>"));
         assert!(html.contains("href=\"/pt-BR/notebook/graph\" data-nav=\"graph\""));
-        assert!(html.contains("Revisão espaçada"));
         assert_eq!(html.matches("aria-current=\"true\"").count(), 1);
         assert_eq!(
             html.matches("aria-current=\"page\"").count(),
@@ -355,28 +313,25 @@ mod tests {
         );
         assert!(html.contains("href=\"/en-US/highlights\""));
         let english = top_bar(Locale::English, "", Layout::Full, "").to_html();
-        assert!(english.contains("href=\"/en-US/dashboard\" data-nav=\"progress\""));
-        assert!(english.contains("Start session"));
+        assert!(english.contains("href=\"/en-US/courses\" data-nav=\"study\""));
         assert!(!english.contains("app-subnav"));
         assert!(!english.contains("aria-current=\"true\""));
     }
 
     #[test]
-    fn lessons_belong_to_study_and_exams_hide_the_navigation() {
-        let catalog = Page::Catalog {
-            programs: vec![],
-            can_manage: false,
-            can_review: false,
-        };
-        assert_eq!(layout_of(&catalog), Layout::Full);
-        assert_eq!(section_of(&catalog), "home");
-        let lesson = top_bar(Locale::Portuguese, "lessons", Layout::Full, "").to_html();
-        assert!(lesson.contains("data-nav=\"study\" aria-current=\"true\">Estudar</a>"));
-        assert!(lesson.contains("Plano de estudos"));
-        assert!(!lesson.contains("aria-current=\"page\">Plano"));
+    fn languages_and_speaking_live_under_courses_without_a_menu() {
+        for section in ["lessons", "conversation", "speaking"] {
+            let html = top_bar(Locale::Portuguese, section, Layout::Full, "").to_html();
+            assert!(html.contains("data-nav=\"study\" aria-current=\"true\">Cursos</a>"));
+            assert!(!html.contains("/conversation") && !html.contains("/speaking"));
+        }
+    }
+
+    #[test]
+    fn timed_work_hides_the_navigation() {
+        assert_eq!(layout_of(&Page::Tracks(vec![])), Layout::Full);
         let focus = top_bar(Locale::Portuguese, "", Layout::Focus, "").to_html();
         assert!(!focus.contains("app-nav"));
-        assert!(!focus.contains("Começar sessão"));
         assert!(focus.contains("skip-link"));
     }
 
@@ -385,6 +340,7 @@ mod tests {
         for section in [
             "home",
             "lessons",
+            "courses",
             "plan",
             "library",
             "conversation",
@@ -394,6 +350,7 @@ mod tests {
             "questions",
             "essays",
             "mistakes",
+            "map",
             "notebook",
             "graph",
             "highlights",

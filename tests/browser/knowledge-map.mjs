@@ -1,22 +1,16 @@
 import assert from "node:assert/strict";
+import {leaveCourse, takeCourse} from "./courses.mjs";
 
-// The knowledge map (design "Mapa do conhecimento") shows a track's topics by
-// exam domain. A learner without a track is sent to create one. Choosing a
+// The knowledge map (design "Mapa do conhecimento") shows a course's topics by
+// exam domain. A learner without a course is sent to choose one. Choosing a
 // topic opens its panel with what to do now, and the memory forecast for the
-// exam day is offered once the track has an exam date. Every choice is a link.
+// exam day is offered once the course has an exam date. Every choice is a link.
 export async function verifyKnowledgeMap(author) {
   const base = new URL(author.url()).origin;
   await author.goto(new URL("/pt-BR/map", base).href);
-  await author.waitForURL(/\/pt-BR\/tracks$/);
+  await author.waitForURL(/\/pt-BR\/courses$/);
 
-  const form = author.getByRole("region", {name: "Criar uma trilha"});
-  const certification = form.getByLabel("Certificação").locator("option", {hasNotText: "Cebraspe"}).first();
-  await form.getByLabel("Certificação").selectOption(await certification.getAttribute("value"));
-  const exam = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  await form.getByLabel("Data da prova").fill(exam);
-  await form.getByRole("button", {name: "Criar trilha de certificação"}).click();
-  await author.locator(".track-card").first().waitFor();
-
+  const course = await takeCourse(author, {days: 30});
   await author.goto(new URL("/pt-BR/map", base).href);
   await author.getByRole("heading", {level: 1, name: /^Mapa do conhecimento · /}).waitFor();
   assert.equal(await author.locator("script").count(), 0, "the map stays server-rendered");
@@ -56,7 +50,5 @@ export async function verifyKnowledgeMap(author) {
   await author.getByRole("heading", {level: 1, name: /^Knowledge map · /}).waitFor();
   assert.equal(await author.getByRole("heading", {name: "What to do now"}).count(), 1);
 
-  await author.goto(new URL("/pt-BR/tracks", base).href);
-  await author.locator(".track-card").first().getByRole("button", {name: "Arquivar"}).click();
-  await author.getByText("Nenhuma trilha ainda.", {exact: false}).waitFor();
+  await leaveCourse(author, course);
 }

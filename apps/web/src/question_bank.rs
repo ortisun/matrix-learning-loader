@@ -228,7 +228,7 @@ fn calibration_panel(
                 "When you mark “in doubt”, you get right",
                 "Quando você marca “com dúvida”, acerta"
             ),
-            level.accuracy_bps.map_or("—".to_owned(), percent),
+            level.accuracy_bps.map_or("–".to_owned(), percent),
             locale.text("Above", "Acima de"),
             locale.text(
                 "answering raises the expected net score.",
@@ -268,7 +268,7 @@ fn calibration_panel(
                         <li data-advice=format!("{:?}", level.advice).to_lowercase()>
                             <span>{confidence_label(locale, level.confidence)}</span>
                             <span class="meter" data-tone=tone aria-hidden="true"><span style=format!("width:{width}%")></span></span>
-                            <strong>{level.accuracy_bps.map_or("—".to_owned(), percent)}</strong>
+                            <strong>{level.accuracy_bps.map_or("–".to_owned(), percent)}</strong>
                             <small>{format!("{} · {} {}", advice, level.answered, locale.text("answered", "respondidas"))}</small>
                         </li>
                     }
@@ -300,7 +300,7 @@ fn coverage_panel(locale: Locale, disciplines: &[Discipline]) -> AnyView {
                         view! {
                             <li data-band=band>
                                 <span>{topic.title.clone()}</span>
-                                <strong>{accuracy.unwrap_or_else(|| "—".to_owned())}</strong>
+                                <strong>{accuracy.unwrap_or_else(|| "–".to_owned())}</strong>
                                 <small>{format!("{} {} · {} {}", answered + topic.blank,
                                     locale.text("answered", "respondidas"), topic.items,
                                     locale.text("in the bank", "no banco"))}</small>
@@ -364,7 +364,7 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
                         let selected = value == chosen;
                         view! {
                             <option value=value selected=selected>
-                                {format!("{} — {} ({} {})", choice.title, choice.version, choice.items,
+                                {format!("{}: {} ({} {})", choice.title, choice.version, choice.items,
                                     locale.text("questions", "questões"))}
                             </option>
                         }
@@ -389,7 +389,7 @@ pub fn question_bank_screen(locale: Locale, page: QuestionBankPage) -> AnyView {
                         {disciplines.iter().map(|discipline| view! {
                             <optgroup label=discipline.title.clone()>
                                 <option value=format!("domain:{}", discipline.domain)>
-                                    {format!("{} — {}", discipline.title, locale.text("all topics", "todos os assuntos"))}
+                                    {format!("{}: {}", discipline.title, locale.text("all topics", "todos os assuntos"))}
                                 </option>
                                 {discipline.topics.iter().map(|topic| view! {
                                     <option value=format!("objective:{}", topic.objective)>{topic.title.clone()}</option>
@@ -608,7 +608,7 @@ pub fn notebook_screen(locale: Locale, page: NotebookPage) -> AnyView {
         <article class="question-notebook page">
             <header class="page-heading">
                 <p class="eyebrow"><a href=format!("/{code}/questions?program={}:{}", page.program, page.version)>
-                    {format!("{} — {}", page.program_title, page.version)}</a></p>
+                    {format!("{}: {}", page.program_title, page.version)}</a></p>
                 <h1>{format!("{} {}", locale.text("Notebook:", "Caderno:"), page.title)}</h1>
                 <p>{format!("{} {} {} {total}", locale.text("Question", "Questão"), item.ordinal, locale.text("of", "de"))}</p>
             </header>

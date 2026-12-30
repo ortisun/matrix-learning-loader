@@ -148,11 +148,11 @@ fn signal_view(locale: Locale, signal: EvaluatedSignal) -> AnyView {
                 </div>
                 <div>
                     <dt>{locale.text("Signal score", "Pontuação do sinal")}</dt>
-                    <dd>{score.map(|value| format!("{value}/100")).unwrap_or_else(|| "—".to_owned())}</dd>
+                    <dd>{score.map(|value| format!("{value}/100")).unwrap_or_else(|| "–".to_owned())}</dd>
                 </div>
                 <div>
                     <dt>{locale.text("Index contribution", "Contribuição ao índice")}</dt>
-                    <dd>{contribution.map(|value| format!("{value} {}", locale.text("points", "pontos"))).unwrap_or_else(|| "—".to_owned())}</dd>
+                    <dd>{contribution.map(|value| format!("{value} {}", locale.text("points", "pontos"))).unwrap_or_else(|| "–".to_owned())}</dd>
                 </div>
             </dl>
             {observed_range.map(|range| view! {
@@ -511,7 +511,7 @@ pub fn ReadinessScreen(locale: Locale, readiness: Readiness) -> AnyView {
                     {targets.into_iter().map(|target| {
                         let value = format!("{}:{}", target.program_id, target.version);
                         let is_selected = selected_scope.as_deref() == Some(value.as_str());
-                        let label = format!("{} — {}", target.title, target.version);
+                        let label = format!("{}: {}", target.title, target.version);
                         view! { <option value=value selected=is_selected>{label}</option> }
                     }).collect_view()}
                 </select>

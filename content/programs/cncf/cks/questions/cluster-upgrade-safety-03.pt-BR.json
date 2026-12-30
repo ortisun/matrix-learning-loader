@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "cluster-hardening-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "cluster-upgrade-safety-03",
+    "stem": "Um comunicado corrige uma falha no `containerd-shim-runc-v2`. Em um nó, você atualizou o pacote do containerd e reiniciou o serviço. O que ainda pode estar rodando com a falha, e como resolver?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O kubelet, que carrega o shim como biblioteca; basta reiniciar o kubelet"
+      },
+      {
+        "id": "b",
+        "text": "Nada, porque reiniciar o containerd recria o shim de cada Pod do nó"
+      },
+      {
+        "id": "c",
+        "text": "O API server, que inicia os shims; rode `kubeadm upgrade apply` com o mesmo patch"
+      },
+      {
+        "id": "d",
+        "text": "Os shims dos Pods que já existiam; faça drain e reinicie a máquina"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "Cada Pod tem o próprio shim, que sobrevive ao restart do containerd. O drain não tira os Pods de DaemonSet nem os estáticos, e por isso o reinício da máquina fecha a conta.",
+    "incorrect_feedback": "O shim é um processo separado, e não uma biblioteca do kubelet. Ele continua no ar de propósito quando o containerd reinicia, para não derrubar os containers. E quem inicia os shims é o containerd, peça do nó que o kubeadm não atualiza."
+  },
+  "references": [
+    "https://github.com/opencontainers/runc/security/advisories/GHSA-xr7r-f8xq-vfvv",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/"
+  ]
+}

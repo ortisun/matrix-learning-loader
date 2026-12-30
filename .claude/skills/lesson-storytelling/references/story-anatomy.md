@@ -1,5 +1,8 @@
 # Anatomy of a story
 
+> Superseded with the older arc: new lessons follow the discovery form in [SKILL.md](../SKILL.md) and carry no invented characters. Kept for lessons still in the older form.
+
+
 The first story of the CKA pilot (`rolling-updates-and-rollbacks-r3.pt-BR.json`, *A sexta-feira da tag que não existia*), with each beat marked. Use it as the pattern, not as text to copy.
 
 | Beat | Text in the pilot | Why it is there |

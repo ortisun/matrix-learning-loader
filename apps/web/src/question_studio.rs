@@ -185,7 +185,6 @@ pub fn BankScreen(locale: Locale, bank: Bank) -> AnyView {
                 <span>{locale.text("Question bank", "Banco de questões")}</span>
             </nav>
             <header class="question-heading">
-                <p class="question-eyebrow">{locale.text("Assessment authoring", "Autoria de avaliações")}</p>
                 <h1>{locale.text("Question bank", "Banco de questões")}</h1>
                 <p>{program.name}</p>
             </header>
@@ -296,7 +295,7 @@ pub fn QuestionFormScreen(locale: Locale, form: QuestionForm) -> AnyView {
                             let selected = choice.objective == objective;
                             let value = choice.objective.clone();
                             view! { <option value=value selected=selected>
-                                {format!("{} — {}", choice.objective, choice.competency)}
+                                {format!("{}: {}", choice.objective, choice.competency)}
                             </option> }
                         }).collect_view()}</optgroup>
                     }).collect_view()}
@@ -473,7 +472,6 @@ pub fn QuestionReviewQueueScreen(locale: Locale, queue: ReviewQueue) -> AnyView 
                 <span>{locale.text("Question review", "Revisão de questões")}</span>
             </nav>
             <header class="question-heading">
-                <p class="question-eyebrow">{locale.text("Independent review", "Revisão independente")}</p>
                 <h1>{locale.text("Question review", "Revisão de questões")}</h1>
                 <p>{locale.text(
                     "Inspect the complete private answer material before approving a question.",

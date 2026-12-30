@@ -18,35 +18,49 @@ try {
   const lessonPage = await first.newPage();
   page.on("pageerror", error => errors.push(error.message));
   lessonPage.on("pageerror", error => errors.push(error.message));
-  for (const [locale, heading] of [["en-US", "Learning programs"], ["pt-BR", "Programas de estudo"]]) {
+  for (const [locale, heading] of [["en-US", "Courses"], ["pt-BR", "Cursos"]]) {
+    // Without a session the home is the list of courses, and so is its tab.
     const raw = await page.request.get(base + "/" + locale);
     assert.equal(raw.status(), 200);
-    assert((await raw.text()).includes("<h1>" + heading + "</h1>"));
+    const html = await raw.text();
+    assert(html.includes("<h1>" + heading + "</h1>"));
+    assert(html.includes("<title>" + heading + " · Matrix Learning Loader</title>"));
     await page.goto(base + "/" + locale);
     await page.waitForLoadState("networkidle");
     assert.equal(await page.locator("html").getAttribute("lang"), locale);
     // Light is the default theme whatever the system preference.
+    const canvas = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const light = await canvas();
     await page.emulateMedia({colorScheme: "dark"});
-    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(251, 250, 247)");
+    assert.equal(await canvas(), light);
     await page.emulateMedia({colorScheme: null});
-    const button = page.getByRole("button");
     // The skip link comes first and takes keyboard users past the top bar.
     await page.keyboard.press("Tab");
     assert(await page.locator(".skip-link").evaluate(element => element === document.activeElement));
     assert(await page.locator(".skip-link").isVisible(), "the focused skip link is visible");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
-    assert(await button.evaluate(element => element === document.activeElement));
-    await page.keyboard.press("Enter");
-    await page.getByText("Certified Kubernetes Security Specialist", { exact: true }).waitFor();
-    assert.equal(await button.getAttribute("aria-expanded"), "true");
-    await page.keyboard.press("Space");
-    assert.equal(await button.getAttribute("aria-expanded"), "false");
-    await button.click();
+    assert(await page.locator("main a").first().evaluate(element => element === document.activeElement));
     await page.getByRole("link", {name: "Certified Kubernetes Security Specialist"}).click();
-    const lessonUrl = new URL(await page.getByRole("link", {name: "Synthetic reading fixture"})
-      .getAttribute("href"), base).href;
+    await page.getByRole("heading", {level: 1, name: "Certified Kubernetes Security Specialist"}).waitFor();
+    assert.equal(await page.locator("main form").count(), 0, "a visitor has no goal to set");
+    // Only the first module with lessons left is open; the others open by keyboard.
+    const modules = page.locator(".syllabus-module details");
+    assert.equal(await page.locator(".syllabus-module details[open]").count(), 1);
+    const closed = page.locator(".syllabus-module details:not([open])").first();
+    if (await closed.count()) {
+      const open = await modules.evaluateAll(all => all.findIndex(details => !details.open));
+      await closed.locator("summary").press("Enter");
+      assert(await modules.nth(open).evaluate(details => details.open));
+    }
+    const lessonUrl = new URL(await page.locator(".syllabus a", {hasText: "Synthetic reading fixture"})
+      .first().getAttribute("href"), base).href;
     assert.equal((await page.request.get(lessonUrl)).status(), 401);
+    // An address without a page explains itself and leads back to the product.
+    const missing = lessonUrl.replace(/[^/]+$/, "00000000-0000-4000-8000-000000000000");
+    assert.equal((await lessonPage.goto(missing)).status(), 404);
+    assert.equal(await lessonPage.locator("main h1").innerText(), lessonUrl.includes("/pt-BR/") ? "Página não encontrada" : "Page not found");
+    assert.match(await lessonPage.locator("main .exam-primary-link").getAttribute("href"), /^\/(pt-BR|en-US)$/);
     assert.equal((await lessonPage.goto(lessonUrl)).status(), 200);
     await lessonPage.waitForLoadState("networkidle");
     await lessonPage.getByRole("heading", {name: "Synthetic reading fixture"}).waitFor();
@@ -184,7 +198,7 @@ try {
   }
   if (semanticEnabled) await (await import("./search-semantic.mjs")).verifySemantic(author, reader, page, base);
   await (await import("./memory.mjs")).verifyMemory(author,reader,noteUrl.slice(0,-5));
-  await (await import("./tracks.mjs")).verifyTracks(author, reader);
+  await (await import("./courses.mjs")).verifyCourses(author, reader);
   await (await import("./knowledge-map.mjs")).verifyKnowledgeMap(author);
   await (await import("./explanation.mjs")).verifyExplanation(author, reader);
   await (await import("./questions.mjs")).verifyQuestions(author, reader);
@@ -291,7 +305,7 @@ try {
 
 // A signed-in learner's home is Today: the session for the time they have,
 // built from their own work (the lesson they just studied), with a swap for
-// each block, and their tracks. Every choice is a link.
+// each block, and their courses. Every choice is a link.
 async function verifyHome(context, base, locale) {
   const english = locale === "en-US";
   const home = await context.newPage();
@@ -301,8 +315,8 @@ async function verifyHome(context, base, locale) {
     const response = await home.goto(base + "/" + locale);
     assert.equal(response.status(), 200);
     assert.match(response.headers()["cache-control"] ?? "", /no-store/);
-    await home.getByRole("heading", {level: 1, name: english ? "How much time do you have now?" : "Quanto tempo você tem agora?"}).waitFor();
-    assert.equal(await home.locator('.today-length[aria-current="true"]').textContent(), english ? "25 mina pomodoro" : "25 minum pomodoro");
+    await home.getByRole("heading", {level: 1, name: english ? "Today" : "Hoje"}).waitFor();
+    assert.equal(await home.locator('.today-length[aria-current="true"]').textContent(), "25 min");
     const session = home.getByRole("region", {name: english ? /^Your session of/ : /^Sua sessão de/});
     const title = `${english ? "Continue the lesson" : "Continuar a aula"} · Synthetic reading fixture`;
     await session.getByRole("link", {name: title, exact: true}).waitFor();
@@ -311,11 +325,12 @@ async function verifyHome(context, base, locale) {
     await home.waitForURL(/skip=lesson%3A|skip=lesson:/);
     assert.equal(await session.getByRole("link", {name: title, exact: true}).count(), 0);
     // Ten minutes are only the essentials.
-    await home.getByRole("link", {name: english ? /^10 min/ : /^10 min/}).click();
+    await home.getByRole("link", {name: "10 min", exact: true}).click();
     await home.waitForURL(/minutes=10/);
     assert(await session.locator(".today-block").count() <= 1);
-    const tracks = home.getByRole("region", {name: english ? "Your tracks" : "Suas trilhas"});
-    assert.match(await tracks.textContent(), /Certified Kubernetes Security Specialist/);
+    const courses = home.getByRole("region", {name: english ? "Your courses" : "Seus cursos"});
+    // Opening a lesson is enough for its course to be one of theirs.
+    await courses.getByRole("link", {name: "Certified Kubernetes Security Specialist", exact: true}).waitFor();
     assert.equal(await home.locator("nav.app-nav a[aria-current]").getAttribute("data-nav"), "home");
     assert.deepEqual(errors, []);
   } finally {
@@ -519,7 +534,8 @@ async function verifyCompletion(page, lessonUrl, locale) {
 }
 
 // Named code fences become file tabs; the copy button copies the visible file
-// without line numbers or markers, and the marker list follows the block.
+// without line numbers or markers, and the marker list follows the block. A
+// terminal block is copied as the commands alone.
 async function verifyCodeBlocks(context, lessonPage, base) {
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin: new URL(base).origin});
   const page = await context.newPage();
@@ -535,16 +551,19 @@ async function verifyCodeBlocks(context, lessonPage, base) {
     assert.deepEqual(await tabs.allTextContents(), ["allow.yaml", "deny.yaml"]);
     assert.equal(await page.getByRole("img", {name: "Marker 1"}).count(), 1);
     assert.equal(await page.getByRole("list", {name: "Markers"}).getByRole("listitem").count(), 1);
-    const copy = page.getByRole("button", {name: "Copy"});
-    await copy.click();
-    await page.getByRole("button", {name: "Copied"}).waitFor();
+    const group = page.locator(".code-group");
+    await group.getByRole("button", {name: "Copy"}).click();
+    await group.getByRole("button", {name: "Copied"}).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "kind: NetworkPolicy\nmetadata:\n  name: allow");
     await tabs.nth(1).click();
     assert.equal(await tabs.nth(1).getAttribute("aria-selected"), "true");
     assert(await page.getByRole("tabpanel").filter({hasText: "kind: NetworkPolicy"}).isVisible());
     assert.equal(await page.locator(".code-panel:not([hidden])").count(), 1);
-    await page.getByRole("button", {name: /^Cop(y|ied)$/}).click();
+    await group.getByRole("button", {name: /^Cop(y|ied)$/}).click();
     await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "kind: NetworkPolicy");
+    // A transcript is copied as what the reader types: no prompt, output or comment.
+    await page.locator('.lesson-code[data-language="console"]').getByRole("button", {name: "Copy"}).click();
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "kubectl get pods");
     await (await import("./screens.mjs")).captureScreen(page, "simulation", page.url());
     await verifySimulation(page);
     await verifyNetworkSimulation(page);

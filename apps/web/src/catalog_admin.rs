@@ -59,7 +59,6 @@ pub fn Programs(locale: Locale, index: Index) -> impl IntoView {
             </nav>
 
             <header class="admin-heading">
-                <p class="admin-eyebrow">{locale.text("Catalog administration", "Administração do catálogo")}</p>
                 <h1>{locale.text("Programs", "Programas")}</h1>
                 <p>{locale.text(
                     "Register courses as drafts, then keep track of what is visible in the catalog.",

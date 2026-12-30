@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "deployment-1",
+  "revision": 2,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "deployment-1-canary-keepalive-skew",
+    "stem": "Um canary tem 1 Pod ao lado de 9 estáveis, atrás do mesmo Service, mas as medidas dele mostram cerca de 40% dos pedidos. O único cliente é outro serviço, com 5 conexões mantidas abertas. Por quê?",
+    "options": [
+      {
+        "id": "per-conn",
+        "text": "A divisão é por conexão, e 2 das 5 conexões abertas chegaram ao canary"
+      },
+      {
+        "id": "weight",
+        "text": "O Service dá um peso maior aos Pods mais novos, até que eles se aqueçam"
+      },
+      {
+        "id": "readiness",
+        "text": "As verificações tiram os Pods estáveis da lista quando a carga aumenta"
+      },
+      {
+        "id": "hash",
+        "text": "O Service calcula pelo IP do cliente, e manda um cliente só ao Pod mais novo"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "per-conn",
+    "correct_feedback": "O kube-proxy escolhe o Pod uma vez por conexão. Com só 5 conexões, a divisão pode ficar longe de 9 para 1. Para dividir por pedido, use pesos em uma rota HTTP.",
+    "incorrect_feedback": "Um Service não tem pesos nem aquecimento. Se os estáveis tivessem saído da lista, a parte seria outra, e eles apareceriam como não prontos. E, sem afinidade, o IP do cliente não decide o destino."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/networking/virtual-ips/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/"
+  ]
+}

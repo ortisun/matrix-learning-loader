@@ -79,6 +79,12 @@ Run `infrastructure/web/verify-catalog-concurrency.sh` to verify what happens wh
 
 The content studio links each program to its curriculum versions and saved lesson editions. Migration `0023_content_authoring.sql` adds the scoped read and write functions used by that screen. Copy the corresponding `GRANT EXECUTE` statements from `verify.sh` to the web login. Keep the invoker storage functions and raw authoring tables outside the web login's grants. The authorized browser path records one event per new inventory or lesson edition.
 
+## Courses, lesson order and lesson questions
+
+Apply migrations `0133_courses.sql` to `0139_lesson_labs.sql`, in order, before starting the application that needs them. Then grant the web login `EXECUTE` on `workspace.courses(text,text,uuid)` and `SELECT` on `assessment.lesson_prompt`. The course page, the course list on Today and the questions at the end of a lesson read only these two.
+
+The four files that a content package may carry are written by the author login. Give it `EXECUTE` on `assessment.store_lesson_items(text,text,jsonb)`, `simulation.store_lesson_labs(text,text,jsonb)`, `content.store_lesson_order(text,text,jsonb)` and `content.store_retired_lessons(text,text,jsonb)`. Keep `assessment.lesson_item`, `simulation.lesson_lab_link`, `content.lesson_order` and `content.retired_lesson` outside both logins' grants. The [import guide](../../docs/content-authoring/import.md) shows the commands, and [ADR 0035](../../docs/adr/0035-courses-tracks-and-lesson-questions.md) records the decision.
+
 ## Editorial review and listing
 
 Apply migrations `0024_browser_review.sql` and `0025_browser_listing.sql` and grant the web login the six editorial and listing functions shown in `verify.sh`. Grant the human reviewer role through a separate operator connection.

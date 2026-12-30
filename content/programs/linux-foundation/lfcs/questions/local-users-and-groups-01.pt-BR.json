@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "users-groups",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "local-users-and-groups-01",
+    "stem": "A conta `web1` foi somada ao grupo `certs` para ler `/etc/certs/site.key` (dono root, grupo certs, modo 640). O serviço `site`, que roda como `web1` há três dias, continua com `Permission denied`.\n\n```\n$ id web1\nuid=990(web1) gid=990(web1) groups=990(web1),985(certs)\n$ grep Groups /proc/1412/status\nGroups: 990\n```\n\nO processo 1412 é o do serviço. O que resolve?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Repetir `usermod -aG certs web1`, porque a primeira execução não gravou o grupo no cadastro"
+      },
+      {
+        "id": "b",
+        "text": "Mudar o modo da chave para 644, porque os grupos suplementares não valem para serviços"
+      },
+      {
+        "id": "c",
+        "text": "Reiniciar o serviço `site`, para que o processo novo receba a lista atual de grupos"
+      },
+      {
+        "id": "d",
+        "text": "Trocar o dono da chave para `web1`, porque o kernel compara só o dono do arquivo com o processo"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "O cadastro já está certo, e o processo tem a lista copiada quando nasceu. Um processo novo do serviço recebe os grupos lidos agora.",
+    "incorrect_feedback": "`id web1` prova que o grupo foi gravado. O kernel usa os grupos suplementares de qualquer processo, inclusive serviços. O modo 644 entrega a chave privada a todos, e trocar o dono contorna a causa sem necessidade."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man7/credentials.7.html",
+    "https://manpages.ubuntu.com/manpages/resolute/en/man8/usermod.8.html"
+  ]
+}

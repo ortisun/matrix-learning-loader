@@ -38,6 +38,8 @@ pub(crate) enum Block {
         text: String,
     },
     Paragraph(Vec<Inline>),
+    /// Lines that start with `>` and name no callout: somebody else's words.
+    Quote(Vec<Block>),
     List {
         ordered: bool,
         /// The number of an ordered list's first item, so numbered statements
@@ -61,23 +63,26 @@ pub(crate) enum Block {
         /// Position among the lesson's top-level figures, from 1.
         number: Option<usize>,
     },
-    Code {
-        language: Option<String>,
-        file: Option<String>,
-        text: String,
-    },
+    Code(CodeFile),
     /// Consecutive named code blocks, shown as tabs.
     CodeGroup(Vec<CodeFile>),
     /// The ordered list that explains a code block's markers.
     CodeNotes(Vec<Vec<Inline>>),
     Flow {
-        caption: String,
+        caption: Option<String>,
         steps: Vec<(String, String)>,
     },
     /// An interactive simulation (ADR 0014).
     Simulation(crate::lesson_simulation::Simulation),
     /// A chart drawn from a small table (`learning_domain::chart`).
     Chart(learning_domain::chart::Chart),
+    /// Typeset mathematics, as MathML (`lesson_formula`).
+    Formula(String),
+    /// A table, formula, chart or simulation with the caption line that follows it.
+    Captioned {
+        caption: String,
+        block: Box<Block>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +94,8 @@ pub(crate) enum CalloutKind {
     Career,
     DeepDive,
     Objectives,
+    /// A question to answer before reading on; its body stays closed.
+    Pause,
 }
 
 impl CalloutKind {
@@ -101,6 +108,7 @@ impl CalloutKind {
             "CAREER" => Self::Career,
             "DEEP-DIVE" => Self::DeepDive,
             "OBJECTIVES" => Self::Objectives,
+            "PAUSE" => Self::Pause,
             _ => return None,
         })
     }
@@ -114,6 +122,7 @@ impl CalloutKind {
             Self::Career => "career",
             Self::DeepDive => "deep-dive",
             Self::Objectives => "objectives",
+            Self::Pause => "pause",
         }
     }
 
@@ -126,6 +135,7 @@ impl CalloutKind {
             Self::Career => locale.text("On the job", "Na carreira"),
             Self::DeepDive => locale.text("Deep dive", "Aprofundamento"),
             Self::Objectives => objectives_label(locale),
+            Self::Pause => locale.text("Pause and think", "Pare e pense"),
         }
     }
 }
@@ -293,9 +303,20 @@ fn opening_fence(line: &str) -> Option<(Option<String>, Option<String>)> {
         .then(|| (language.map(str::to_owned), file.map(str::to_owned)))
 }
 
+/// The caption line written right after a code block, table, chart or
+/// simulation: `: The floor held, so the shop still answers.`
+fn caption_line<'a>(lines: &[&'a str], index: &mut usize) -> Option<&'a str> {
+    let caption = lines.get(*index)?.trim_end().strip_prefix(": ")?.trim();
+    if caption.is_empty() {
+        return None;
+    }
+    *index += 1;
+    Some(caption)
+}
+
 fn marked(block: &Block) -> bool {
     match block {
-        Block::Code { text, .. } => lesson_code::has_markers(text),
+        Block::Code(file) => lesson_code::has_markers(&file.text),
         Block::CodeGroup(files) => files
             .iter()
             .any(|file| lesson_code::has_markers(&file.text)),
@@ -308,47 +329,15 @@ fn arrange(blocks: Vec<Block>) -> Vec<Block> {
     let mut output: Vec<Block> = Vec::new();
     for block in blocks {
         let block = match (output.last_mut(), block) {
-            (
-                Some(Block::CodeGroup(files)),
-                Block::Code {
-                    language,
-                    file: Some(file),
-                    text,
-                },
-            ) => {
-                files.push(CodeFile {
-                    language,
-                    file: Some(file),
-                    text,
-                });
+            (Some(Block::CodeGroup(files)), Block::Code(file)) if file.file.is_some() => {
+                files.push(file);
                 continue;
             }
-            (
-                Some(last @ Block::Code { file: Some(_), .. }),
-                Block::Code {
-                    language,
-                    file: Some(file),
-                    text,
-                },
-            ) => {
-                if let Block::Code {
-                    language: first_language,
-                    file: first_file,
-                    text: first_text,
-                } = std::mem::replace(last, Block::CodeGroup(Vec::new()))
-                {
-                    *last = Block::CodeGroup(vec![
-                        CodeFile {
-                            language: first_language,
-                            file: first_file,
-                            text: first_text,
-                        },
-                        CodeFile {
-                            language,
-                            file: Some(file),
-                            text,
-                        },
-                    ]);
+            (Some(last @ Block::Code(CodeFile { file: Some(_), .. })), Block::Code(file))
+                if file.file.is_some() =>
+            {
+                if let Block::Code(first) = std::mem::replace(last, Block::CodeGroup(Vec::new())) {
+                    *last = Block::CodeGroup(vec![first, file]);
                 }
                 continue;
             }
@@ -440,22 +429,24 @@ fn question_figure(line: &str) -> Option<Block> {
 }
 
 fn flow(text: &str) -> Option<Block> {
-    let mut lines = text.lines();
-    let caption = lines.next()?.trim();
-    if caption.is_empty() {
+    let first = text.lines().next()?.trim();
+    if first.is_empty() {
         return None;
     }
-    let steps = lines
+    // A flow without a title starts at its first step.
+    let caption = (!first.contains('|')).then(|| first.to_owned());
+    let steps = text
+        .lines()
+        .skip(usize::from(caption.is_some()))
         .map(|line| {
             let (title, detail) = line.split_once('|')?;
             let (title, detail) = (title.trim(), detail.trim());
             (!title.is_empty() && !detail.is_empty()).then(|| (title.to_owned(), detail.to_owned()))
         })
         .collect::<Option<Vec<_>>>()?;
-    (2..=8).contains(&steps.len()).then(|| Block::Flow {
-        caption: caption.to_owned(),
-        steps,
-    })
+    (2..=8)
+        .contains(&steps.len())
+        .then_some(Block::Flow { caption, steps })
 }
 
 /// Older lessons use a short standalone line as a section title.
@@ -506,35 +497,30 @@ fn blocks(
                 end += 1;
             }
             let text = lines[start..end.min(lines.len())].join("\n");
-            output.push(match language.as_deref() {
-                Some("flow") => flow(&text).unwrap_or(Block::Code {
-                    language: None,
-                    file: None,
-                    text,
-                }),
-                Some("chart") => match learning_domain::chart::parse(&text) {
-                    Ok(chart) => Block::Chart(chart),
-                    Err(_) => Block::Code {
-                        language,
-                        file,
-                        text,
-                    },
+            index = end + 1;
+            let special = match language.as_deref() {
+                Some("flow") => flow(&text),
+                Some("formula") => crate::lesson_formula::mathml(&text).map(Block::Formula),
+                Some("chart") => learning_domain::chart::parse(&text).ok().map(Block::Chart),
+                Some("simulation") => {
+                    crate::lesson_simulation::parse_simulation(&text).map(Block::Simulation)
+                }
+                _ => None,
+            };
+            let caption = caption_line(lines, &mut index).map(str::to_owned);
+            output.push(match (special, caption) {
+                (Some(block), Some(caption)) => Block::Captioned {
+                    caption,
+                    block: Box::new(block),
                 },
-                Some("simulation") => match crate::lesson_simulation::parse_simulation(&text) {
-                    Some(simulation) => Block::Simulation(simulation),
-                    None => Block::Code {
-                        language,
-                        file,
-                        text,
-                    },
-                },
-                _ => Block::Code {
-                    language,
+                (Some(block), None) => block,
+                (None, caption) => Block::Code(CodeFile {
+                    language: language.filter(|language| language != "flow"),
                     file,
                     text,
-                },
+                    caption,
+                }),
             });
-            index = end + 1;
             continue;
         }
         if trimmed.is_empty() {
@@ -567,20 +553,18 @@ fn blocks(
                     CalloutKind::parse(kind).map(|kind| (kind, title.trim()))
                 })
             {
-                let mut body = Vec::new();
                 index += 1;
-                while index < lines.len() {
-                    let Some(rest) = lines[index].trim_end().strip_prefix('>') else {
-                        break;
-                    };
-                    body.push(rest.strip_prefix(' ').unwrap_or(rest));
-                    index += 1;
-                }
+                let body = quoted(lines, &mut index);
                 output.push(Block::Callout {
                     kind,
                     title: (!title.is_empty()).then(|| title.to_owned()),
                     body: blocks(&body, slugs, false, figure_of),
                 });
+                continue;
+            }
+            if trimmed.starts_with("> ") {
+                let body = quoted(lines, &mut index);
+                output.push(Block::Quote(blocks(&body, slugs, false, figure_of)));
                 continue;
             }
             if let Some(head) = table_cells(trimmed)
@@ -592,9 +576,16 @@ fn blocks(
                     rows.push(cells.iter().map(|cell| inline(cell)).collect());
                     index += 1;
                 }
-                output.push(Block::Table {
+                let table = Block::Table {
                     head: head.iter().map(|cell| inline(cell)).collect(),
                     rows,
+                };
+                output.push(match caption_line(lines, &mut index) {
+                    Some(caption) => Block::Captioned {
+                        caption: caption.to_owned(),
+                        block: Box::new(table),
+                    },
+                    None => table,
                 });
                 continue;
             }
@@ -627,6 +618,19 @@ fn blocks(
     }
     flush(&mut paragraph, &mut output, slugs);
     arrange(output)
+}
+
+/// The lines from `index` on that start with `>`, without that mark.
+fn quoted<'a>(lines: &[&'a str], index: &mut usize) -> Vec<&'a str> {
+    let mut body = Vec::new();
+    while let Some(rest) = lines
+        .get(*index)
+        .and_then(|line| line.trim_end().strip_prefix('>'))
+    {
+        body.push(rest.strip_prefix(' ').unwrap_or(rest));
+        *index += 1;
+    }
+    body
 }
 
 /// One inline token at the start of `rest`, with the text that follows it.
@@ -794,6 +798,12 @@ fn render_block(block: Block, render: &Render) -> AnyView {
             view! { <h3 id=id>{render_inline(inline(&text))}</h3> }.into_any()
         }
         Block::Paragraph(parts) => view! { <p>{render_inline(parts)}</p> }.into_any(),
+        Block::Quote(body) => view! {
+            <blockquote class="lesson-quote">
+                {body.into_iter().map(|block| render_block(block, render)).collect_view()}
+            </blockquote>
+        }
+        .into_any(),
         Block::List {
             ordered: true,
             start,
@@ -810,6 +820,23 @@ fn render_block(block: Block, render: &Render) -> AnyView {
             <ol class="code-notes" aria-label=locale.text("Markers", "Marcadores")>
                 {items.into_iter().map(|item| view! { <li><span>{render_inline(item)}</span></li> }).collect_view()}
             </ol>
+        }
+        .into_any(),
+        Block::Callout {
+            kind: CalloutKind::Pause,
+            title,
+            body,
+        } => view! {
+            <aside class="lesson-callout pause">
+                <p class="lesson-callout-label">
+                    <span>{CalloutKind::Pause.label(locale)}</span>
+                    {title.map(|title| view! { <strong>{render_inline(inline(&title))}</strong> })}
+                </p>
+                <details>
+                    <summary>{locale.text("Show the answer", "Ver a resposta")}</summary>
+                    {body.into_iter().map(|block| render_block(block, render)).collect_view()}
+                </details>
+            </aside>
         }
         .into_any(),
         Block::Callout { kind, title, body } => view! {
@@ -842,21 +869,26 @@ fn render_block(block: Block, render: &Render) -> AnyView {
                 view! {
                     <figcaption>
                         {label.map(|label| view! { <strong>{label}</strong> })}
-                        {caption.map(|caption| if labelled { format!(" — {caption}") } else { caption })}
+                        {caption.map(|caption| view! { {labelled.then_some(" · ")}{rich_text(&caption)} })}
                     </figcaption>
                 }
             });
             view! {
                 <figure class="lesson-figure">
-                    <img src=format!("{}/{asset}", render.assets) alt=alt loading="lazy" decoding="async"/>
+                    <img src=format!("{}/{asset}", render.assets) alt=alt decoding="async"/>
                     {caption}
                 </figure>
             }
             .into_any()
         }
-        Block::Code { language, file, text } => {
-            lesson_code::render_code(CodeFile { language, file, text }, locale)
+        Block::Code(file) => lesson_code::render_code(file, locale),
+        Block::Captioned { caption, block } => view! {
+            <figure class="lesson-captioned">
+                {render_block(*block, render)}
+                <figcaption class="lesson-caption">{render_inline(inline(&caption))}</figcaption>
+            </figure>
         }
+        .into_any(),
         Block::CodeGroup(files) => {
             let key = render.groups.get() + 1;
             render.groups.set(key);
@@ -865,16 +897,19 @@ fn render_block(block: Block, render: &Render) -> AnyView {
         Block::Simulation(crate::lesson_simulation::Simulation::Rolling(update)) => {
             simulation_figure(locale, update)
         }
+        Block::Formula(math) => {
+            view! { <div class="lesson-formula" tabindex="0" inner_html=math></div> }.into_any()
+        }
         Block::Chart(chart) => crate::lesson_chart::figure(locale, chart),
         Block::Simulation(crate::lesson_simulation::Simulation::Network(network)) => {
             network_figure(locale, network)
         }
         Block::Flow { caption, steps } => view! {
             <figure class="lesson-flow">
-                <figcaption>{caption}</figcaption>
+                {caption.map(|caption| view! { <figcaption>{rich_text(&caption)}</figcaption> })}
                 <ol class="lesson-flow-steps">
                     {steps.into_iter().map(|(title, detail)| view! {
-                        <li><strong>{title}</strong><span>{detail}</span></li>
+                        <li><strong>{rich_text(&title)}</strong><span>{rich_text(&detail)}</span></li>
                     }).collect_view()}
                 </ol>
             </figure>
@@ -1027,7 +1062,7 @@ mod tests {
             matches!(&document.blocks[6], Block::Figure { asset, caption: Some(_), .. } if asset == "dns-path.svg")
         );
         assert!(
-            matches!(&document.blocks[7], Block::Code { language: Some(language), .. } if language == "bash")
+            matches!(&document.blocks[7], Block::Code(CodeFile { language: Some(language), .. }) if language == "bash")
         );
         assert!(matches!(
             &document.blocks[8],
@@ -1107,14 +1142,14 @@ mod tests {
         assert!(matches!(&document.blocks[1], Block::CodeNotes(items) if items.len() == 1));
         assert!(matches!(
             &document.blocks[2],
-            Block::Code { file: None, .. }
+            Block::Code(CodeFile { file: None, .. })
         ));
         assert!(
             matches!(&document.blocks[3], Block::List { ordered: true, .. }),
             "no markers, no notes"
         );
         assert!(
-            matches!(&document.blocks[4], Block::Code { file: Some(file), .. } if file == "one.yaml")
+            matches!(&document.blocks[4], Block::Code(CodeFile { file: Some(file), .. }) if file == "one.yaml")
         );
         assert!(matches!(
             &document.blocks[5],
@@ -1150,7 +1185,10 @@ mod tests {
         .to_html();
         assert!(html.contains("role=\"tablist\" aria-label=\"Arquivos\""));
         assert!(html.contains("id=\"code-1-tab-1\" aria-controls=\"code-1-1\""));
-        assert!(html.contains("<strong>Figura 3.4.1</strong> — How it flows"));
+        assert!(
+            html.replace("<!>", "")
+                .contains("<strong>Figura 3.4.1</strong> · How it flows")
+        );
     }
 
     #[test]
@@ -1198,6 +1236,39 @@ mod tests {
 
     #[cfg(feature = "ssr")]
     #[test]
+    fn figure_and_flow_captions_render_inline_code() {
+        let html = super::render_lesson_text(
+            "```flow\nAsk `kubectl`\nThe `API` | reads `etcd`\nEnd | done\n```\n\n![Alt](asset:a.svg \"Stop at `-k`.\")",
+            crate::Locale::English,
+            "e",
+        )
+        .to_html();
+        for expected in [
+            "Ask <code>kubectl</code></figcaption>",
+            "<strong>The <code>API</code></strong>",
+            "reads <code>etcd</code>",
+            "Stop at <code>-k</code>.",
+        ] {
+            assert!(
+                html.replace("<!>", "").contains(expected),
+                "{expected}: {html}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_flow_without_a_title_keeps_its_first_step() {
+        let html = super::render_lesson_text(
+            "```flow\nAsk | who is it\nDecide | may it\n```",
+            crate::Locale::English,
+            "e",
+        )
+        .to_html();
+        assert_eq!(html.matches("<li>").count(), 2, "{html}");
+        assert!(!html.contains("figcaption"), "{html}");
+    }
+
+    #[test]
     fn a_marker_note_keeps_inline_code_in_one_line_of_text() {
         // The note is a two-column grid (number, text): its text must be one
         // grid item, or each code span lands in a cell of its own.
@@ -1222,7 +1293,7 @@ mod tests {
         )
         .to_html();
         assert_eq!(html.matches("class=\"lesson-chart\"").count(), 1);
-        assert!(html.contains("<figcaption>Weights</figcaption>"));
+        assert!(html.contains("<figcaption>Weights<"));
         assert!(
             html.contains("donut"),
             "an invalid chart shows as its source"
@@ -1269,7 +1340,12 @@ mod tests {
                     let simulations = document
                         .blocks
                         .iter()
-                        .filter(|block| matches!(block, Block::Simulation(_)))
+                        .filter(|block| match block {
+                            Block::Captioned { block, .. } => {
+                                matches!(**block, Block::Simulation(_))
+                            }
+                            block => matches!(block, Block::Simulation(_)),
+                        })
                         .count();
                     assert_eq!(
                         simulations,
@@ -1280,6 +1356,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn quoted_lines_become_a_quotation() {
+        let html = stem_blocks(
+            "The rule says:\n\n> **Pulled.** Agents pull.\n\nThen text.",
+            crate::Locale::Portuguese,
+        )
+        .to_html();
+        assert!(html.contains("<blockquote"), "{html}");
+        assert!(!html.contains("&gt;"), "{html}");
     }
 
     #[test]
@@ -1304,7 +1391,11 @@ mod tests {
             html.contains("<p>I. O caixa é ativo."),
             "a statement is not a heading: {html}"
         );
-        assert!(html.contains(">Preço da ação</figcaption>"), "{html}");
+        assert!(
+            html.replace("<!>", "")
+                .contains(">Preço da ação</figcaption>"),
+            "{html}"
+        );
         assert!(
             html.contains("src=\"/question-assets/cfc-2025-1-q12.png\""),
             "{html}"
@@ -1335,6 +1426,45 @@ mod tests {
         assert_eq!(lesson_code::code_text(&html).as_deref(), Some("plain"));
         assert_eq!(reading_minutes(0), 1);
         assert_eq!(reading_minutes(441), 3);
+    }
+
+    #[test]
+    fn captions_follow_code_tables_and_simulations() {
+        let body = "```bash\nkubectl get pods\n```\n: Three `v1` Pods still serve.\n\n| a |\n|---|\n| b |\n: One row.\n\n```yaml a.yaml\nx: 1 # (1)\n```\n: First file.\n```yaml b.yaml\ny: 2\n```\n\n1. The marked line.\n\n```bash\ntrue\n```\n\n: not a caption";
+        let document = parse(body);
+        assert!(
+            matches!(&document.blocks[0], Block::Code(CodeFile { caption: Some(caption), .. }) if caption == "Three `v1` Pods still serve.")
+        );
+        assert!(
+            matches!(&document.blocks[1], Block::Captioned { block, .. } if matches!(**block, Block::Table { .. }))
+        );
+        assert!(matches!(&document.blocks[2], Block::CodeGroup(files)
+            if files.len() == 2 && files[0].caption.is_some() && files[1].caption.is_none()));
+        assert!(matches!(&document.blocks[3], Block::CodeNotes(_)));
+        assert!(matches!(
+            &document.blocks[4],
+            Block::Code(CodeFile { caption: None, .. })
+        ));
+        assert!(matches!(&document.blocks[5], Block::Paragraph(_)));
+        let html = render_lesson_text(body, crate::Locale::English, "e1").to_html();
+        assert!(
+            html.contains("<figcaption class=\"lesson-caption\">Three <code>v1</code> Pods"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn a_pause_keeps_its_answer_closed() {
+        let html = render_lesson_text(
+            "> [!PAUSE] How many Pods?\n> Five: `4 + 1`.",
+            crate::Locale::Portuguese,
+            "e1",
+        )
+        .to_html();
+        let question = html.find("How many Pods?").unwrap();
+        let closed = html.find("<details>").unwrap();
+        assert!(question < closed && closed < html.find("Five").unwrap());
+        assert!(html.contains("Pare e pense") && html.contains("Ver a resposta"));
     }
 }
 
@@ -1392,6 +1522,9 @@ mod package_lessons {
                 serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
             let body = json["body"].as_str().unwrap_or_default();
             let html = super::render_lesson_text(body, crate::Locale::English, "e").to_html();
+            if html.contains("data-language=\"formula\"") {
+                leftovers.push(format!("{} has a broken formula", path.display()));
+            }
             let text = prose(&html);
             for marker in ["`", "**", "](", "[!", "```"] {
                 if text.contains(marker) {

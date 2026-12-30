@@ -40,6 +40,19 @@ pub(super) async fn readiness_profile(
     Some(profile)
 }
 
+/// The readiness index in percent, or `None` without a profile or evidence.
+pub(super) async fn readiness_percent(
+    pool: &PgPool,
+    token: &str,
+    program: &str,
+    version: &str,
+) -> Option<u8> {
+    let index = readiness_profile(pool, token, program, version)
+        .await?
+        .index_bps?;
+    Some(((u32::from(index) + 50) / 100) as u8)
+}
+
 async fn readiness(
     pool: &PgPool,
     token: &str,

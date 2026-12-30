@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "users-groups",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "access-control-lists-01",
+    "stem": "`/srv/a.log` belongs to `app:app`.\n\n```\n# file: srv/a.log\nuser::rw-\nuser:ops:rw-    #effective:r--\ngroup::r--\nmask::r--\nother::---\n```\n\n`ops` needs to write, and the group `app` must still only read. Which command does it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`chmod g+w /srv/a.log`, which is the only way to change the mask, followed by `setfacl -m g::r`"
+      },
+      {
+        "id": "b",
+        "text": "`setfacl -m m::rw /srv/a.log`"
+      },
+      {
+        "id": "c",
+        "text": "`setfacl -m u:ops:rwx,g:app:rw /srv/a.log`"
+      },
+      {
+        "id": "d",
+        "text": "`usermod -aG app ops`, because members of the group don't go through the mask"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "The mask was limiting `ops`. With `rw-` in it, the line of `ops` applies in full. The line `group::r--` still holds the group.",
+    "incorrect_feedback": "`chmod g+w` raises the mask too, but it isn't the only way, and the second command changes nothing. Naming `g:app:rw` gives writing to the group. Members of the group go through the mask and would only read."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man5/acl.5.html",
+    "https://manpages.ubuntu.com/manpages/resolute/en/man1/setfacl.1.html"
+  ]
+}

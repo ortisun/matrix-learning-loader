@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "volumes-for-applications-03",
+    "stem": "Dois Pods de um Deployment gravam no mesmo arquivo de um PVC `ReadWriteOnce`, e o conteúdo se corrompe. Um colega diz que isso é impossível, porque o disco só aceita uma escrita por vez. Onde está o engano?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`ReadWriteOnce` limita o disco a um nó, e os dois Pods estavam no mesmo nó."
+      },
+      {
+        "id": "b",
+        "text": "`ReadWriteOnce` só vale até o Pod ficar pronto, e depois o acesso é liberado."
+      },
+      {
+        "id": "c",
+        "text": "Um Deployment ignora o modo de acesso, que só é respeitado por StatefulSets."
+      },
+      {
+        "id": "d",
+        "text": "O modo foi trocado para `ReadWriteMany` quando o segundo Pod montou o disco."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "O modo conta nós. Pods no mesmo nó montam o volume juntos, e nada coordena a escrita. Para limitar a um Pod existe `ReadWriteOncePod`, em drivers CSI. Também é preciso evitar que dois Pods coexistam, com uma réplica e `Recreate`.",
+    "incorrect_feedback": "O modo de acesso vale enquanto o volume está montado, e não muda com a prontidão do Pod. Ele é aplicado pelo cluster a qualquer Pod, seja qual for o controlador. E o cluster nunca troca sozinho o modo de um PVC."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

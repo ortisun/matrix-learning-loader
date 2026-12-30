@@ -48,6 +48,6 @@ Run `infrastructure/dev/verify-instance.sh` to test port and resource selection 
 - Starts the three drawing editors in containers on their own origin, so sketches and diagrams open in the notebook and lessons: Excalidraw on `127.0.0.1:3340`, Draw.io on `127.0.0.1:3341` and the BPMN 2.0 modeler on `127.0.0.1:3342` (`MATRIX_DEV_EXCALIDRAW_PORT`, `MATRIX_DEV_DRAWIO_PORT` and `MATRIX_DEV_BPMN_PORT` change them). The first start builds the Excalidraw and BPMN images. Ctrl+C removes the containers.
 - Starts the server, terminal broker and gateway, laboratory and qualification workers, examination deadline worker and a same-origin proxy. With `MATRIX_AI_API_KEY` set, it also registers the pinned OpenAI snapshot for laboratory drafts, marked as not evaluated, and starts its worker.
 
-The sign-in page exists only when the server runs with `MATRIX_DEV_LOGIN=1` on a loopback address. It sets the normal `__Host-matrix` session cookie, which browsers accept on `http://localhost`. Use `localhost`, not `127.0.0.1`, so the terminal origin matches.
+The sign-in page exists only when the server runs with `MATRIX_DEV_LOGIN=1` on a loopback address. It sets the normal `__Host-matrix` session cookie, which browsers accept on `http://localhost`. Use `localhost`, not `127.0.0.1`, so the terminal origin matches. Opening any page without a session leads to the sign-in page, which returns to that page afterwards. Requests that do not ask for HTML still receive a 401.
 
 Logs are in `infrastructure/dev/.state/logs/`. Change the public port with `MATRIX_DEV_PORT`.

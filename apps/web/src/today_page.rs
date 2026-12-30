@@ -1,10 +1,13 @@
-//! Today (the design's "Hoje"): how much time the learner has now, their
-//! energy and focus, the session built from that (reviews, a lesson, a lab,
-//! practice) with a swap for each block, and three cards: what is fading
-//! from memory, the tracks and the next exams. Links only, no script: every
-//! choice is a query parameter of the home address.
+//! Today: one session to start, built for the time the learner has (reviews, a
+//! lesson, a lab, practice) with a swap for each block; beside it what is
+//! fading from memory and the coming exams, and below it the courses they are
+//! taking. Links only, no script: every choice is a query parameter of the
+//! home address.
 
-use crate::{Link, Locale};
+use crate::{
+    Locale,
+    courses_page::{Course, taking_row},
+};
 use leptos::prelude::*;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -34,13 +37,6 @@ pub struct Fading {
     pub title: String,
     pub href: String,
     pub forgetting: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TrackProgress {
-    pub title: String,
-    pub href: String,
-    pub percent: u8,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -74,20 +70,12 @@ pub struct TodayPage {
     pub start: Option<String>,
     pub timed_mock: Option<TimedMock>,
     pub fading: Vec<Fading>,
-    pub tracks: Vec<TrackProgress>,
     pub exams: Vec<UpcomingExam>,
-    /// Every listed program, to start a new one.
-    pub programs: Vec<Link>,
-    pub can_manage: bool,
-    pub can_review: bool,
+    /// The courses the learner is taking.
+    pub courses: Vec<Course>,
 }
 
-const LENGTHS: [(u16, &str, &str, &str); 4] = [
-    (10, "10 min", "just the essentials", "só o essencial"),
-    (25, "25 min", "a pomodoro", "um pomodoro"),
-    (45, "45 min", "lesson + practice", "aula + prática"),
-    (90, "1h30", "deep session", "sessão profunda"),
-];
+const LENGTHS: [u16; 4] = [10, 25, 45, 90];
 
 const ENERGIES: [(&str, &str, &str); 3] = [
     ("tired", "Tired", "Cansado"),
@@ -130,69 +118,127 @@ fn duration(minutes: u16) -> String {
     }
 }
 
+/// The lengths a session can have, as one row of choices.
+fn lengths(locale: Locale, page: &TodayPage) -> AnyView {
+    let choices = LENGTHS
+        .iter()
+        .map(|&minutes| {
+            view! {
+                <li><a class="today-length" href=address(locale, minutes, &page.energy, page.focus.as_deref(), &[])
+                    aria-current=(page.minutes == minutes).then_some("true")>{duration(minutes)}</a></li>
+            }
+        })
+        .collect_view();
+    view! {
+        <nav aria-label=locale.text("Session length", "Duração da sessão")>
+            <ul class="choices">{choices}</ul>
+        </nav>
+    }
+    .into_any()
+}
+
+fn adjustments(locale: Locale, page: &TodayPage) -> AnyView {
+    let focus = page.focus.as_deref();
+    let energies = ENERGIES
+        .iter()
+        .map(|&(key, english, portuguese)| {
+            view! {
+                <li><a href=address(locale, page.minutes, key, focus, &[])
+                    aria-current=(page.energy == key).then_some("true")>{locale.text(english, portuguese)}</a></li>
+            }
+        })
+        .collect_view();
+    let courses = std::iter::once((None, locale.text("All", "Todos").to_owned()))
+        .chain(
+            page.focuses
+                .iter()
+                .map(|choice| (Some(choice.key.clone()), choice.label.clone())),
+        )
+        .map(|(key, label)| {
+            view! {
+                <li><a href=address(locale, page.minutes, &page.energy, key.as_deref(), &[])
+                    aria-current=(key.as_deref() == focus).then_some("true")>{label}</a></li>
+            }
+        })
+        .collect_view();
+    view! {
+        <div class="today-adjust">
+            <nav aria-labelledby="today-energy">
+                <h3 id="today-energy">{locale.text("Energy", "Energia")}</h3>
+                <ul class="choices">{energies}</ul>
+            </nav>
+            {(page.focuses.len() > 1).then(|| view! {
+                <nav aria-labelledby="today-focus">
+                    <h3 id="today-focus">{locale.text("Course", "Curso")}</h3>
+                    <ul class="choices">{courses}</ul>
+                </nav>
+            })}
+        </div>
+    }
+    .into_any()
+}
+
 fn session(locale: Locale, page: &TodayPage) -> AnyView {
     let total: u16 = page.blocks.iter().map(|block| block.minutes).sum();
     let alternative = page.timed_mock.clone().map(|exam| {
         let guidance = if page.blocks.iter().any(|block| block.kind == "review") {
-            locale.text("After reviewing your cards, you can use the rest of your session for a timed mock exam.",
-                "Depois de revisar os cartões, você pode usar o restante da sessão para um simulado cronometrado.")
+            locale.text(
+                "After reviewing your cards, you can use the rest of the time for a timed mock exam.",
+                "Depois de revisar os cartões, você pode usar o resto do tempo para um simulado cronometrado.",
+            )
         } else {
-            locale.text("You can use this time for a timed mock exam.",
-                "Você pode usar este tempo para um simulado cronometrado.")
+            locale.text(
+                "You can use this time for a timed mock exam.",
+                "Você pode usar este tempo para um simulado cronometrado.",
+            )
         };
         view! {
-            <div class="today-why">
-                <p>{guidance}</p>
-                <a class="button" href=exam.href>{format!("{} · {} · {}", locale.text("Timed mock exam", "Simulado cronometrado"),
-                    duration(exam.minutes),exam.title)}</a>
-            </div>
+            <p class="today-mock">{guidance}" "
+                <a href=exam.href>{format!("{} · {} · {}", locale.text("Timed mock exam", "Simulado cronometrado"),
+                    duration(exam.minutes), exam.title)}</a></p>
         }
     });
     if page.blocks.is_empty() {
-        if alternative.is_some() {
-            return view! {
-                <section class="today-session card" id="today-session" aria-labelledby="today-session-title">
-                    <h2 id="today-session-title">{locale.text("Timed practice","Prática com tempo marcado")}</h2>
-                    {alternative}
-                </section>
-            }.into_any();
-        }
+        let (title, body) = if alternative.is_some() {
+            (
+                locale.text("Timed practice", "Prática com tempo marcado"),
+                None,
+            )
+        } else {
+            (
+                locale.text("Nothing to study yet", "Ainda não há o que estudar"),
+                Some(locale.text(
+                    "Take a course and Today plans its lessons, reviews and practice for the time you have.",
+                    "Escolha um curso e esta página monta aulas, revisões e prática para o tempo que você tiver.",
+                )),
+            )
+        };
         return view! {
-            <section class="today-session card" id="today-session" aria-labelledby="today-session-title">
-                <h2 id="today-session-title">{locale.text("Nothing to study yet", "Ainda não há o que estudar")}</h2>
-                <p class="today-lead">{locale.text(
-                    "Add a track to get lessons, reviews and practice planned for your time.",
-                    "Adicione uma trilha para receber aulas, revisões e prática planejadas para o seu tempo.")}</p>
-                <a class="button primary large" href=format!("/{}/tracks", locale.code())>
-                    {locale.text("Choose a track", "Escolher uma trilha")}</a>
+            <section class="today-session" id="today-session" aria-labelledby="today-session-title">
+                <h2 id="today-session-title">{title}</h2>
+                {body.map(|body| view! {
+                    <p>{body}</p>
+                    <a class="button primary large" href=format!("/{}/courses", locale.code())>
+                        {locale.text("Choose a course", "Escolher um curso")}</a>
+                })}
+                {alternative}
             </section>
         }
         .into_any();
     }
-    let bar = page
-        .blocks
-        .iter()
-        .map(|block| {
-            view! { <span data-kind=block.kind.clone() style=format!("flex-grow:{}", block.minutes)></span> }
-        })
-        .collect_view();
     let rows = page
         .blocks
         .iter()
         .map(|block| {
             view! {
                 <li class="today-block" data-kind=block.kind.clone()>
-                    <div class="today-block-time">
-                        <b>{duration(block.minutes)}</b>
-                        <span><i aria-hidden="true"></i>{kind_label(locale, &block.kind)}</span>
-                    </div>
+                    <span class="today-minutes">{duration(block.minutes)}</span>
                     <div class="today-block-body">
-                        <a href=block.href.clone()>{block.title.clone()}</a>
-                        <p>{block.reason.clone()}</p>
+                        <h3><a href=block.href.clone()>{block.title.clone()}</a></h3>
+                        <p>{format!("{}. {}", kind_label(locale, &block.kind), block.reason)}</p>
                     </div>
-                    <a class="button today-swap" href=block.swap.clone()
+                    <a class="today-swap" href=block.swap.clone()
                         aria-label=format!("{}: {}", locale.text("Swap", "Trocar"), block.title)>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"></path></svg>
                         {locale.text("Swap", "Trocar")}</a>
                 </li>
             }
@@ -203,218 +249,142 @@ fn session(locale: Locale, page: &TodayPage) -> AnyView {
         .clone()
         .unwrap_or_else(|| page.blocks[0].href.clone());
     view! {
-        <section class="today-session card" id="today-session" aria-labelledby="today-session-title">
-            <h2 id="today-session-title">{format!("{} {}", locale.text("Your session of", "Sua sessão de"), duration(total))}</h2>
-            <p class="today-lead">{locale.text(
-                "Built from what is about to fade from your memory, your recent mistakes and your exam dates. Swap anything you like.",
-                "Montamos com o que está para vencer na sua memória, seus erros recentes e a data das provas. Troque o que quiser.")}</p>
-            <a class="button primary large today-start" href=start>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
-                {locale.text("Start session", "Começar sessão")}</a>
-            <div class="today-bar" aria-hidden="true">{bar}</div>
+        <section class="today-session" id="today-session" aria-labelledby="today-session-title">
+            <div class="today-session-head">
+                <h2 id="today-session-title">{format!("{} {}", locale.text("Your session of", "Sua sessão de"), duration(total))}</h2>
+                {lengths(locale, page)}
+            </div>
             <ol class="today-blocks">{rows}</ol>
+            <a class="button primary large today-start" href=start>{locale.text("Start session", "Começar sessão")}</a>
             {alternative}
-            <p class="today-why"><strong>{locale.text("Why this order:", "Por que esta ordem:")}</strong>" "
-                {locale.text(
-                    "retrieving from memory first, new content in the middle and practice last, while the lesson is still fresh.",
-                    "recuperar da memória primeiro, conteúdo novo no meio e prática por último, quando a aula ainda está fresca.")}</p>
+            <details class="today-tune">
+                <summary>{locale.text("Adjust the session", "Ajustar a sessão")}</summary>
+                {adjustments(locale, page)}
+                <p>{locale.text(
+                    "Reviews come first because recalling is easier before new content arrives. Practice comes last, while the lesson is fresh.",
+                    "A revisão vem primeiro porque lembrar é mais fácil antes de chegar conteúdo novo. A prática vem por último, com a aula ainda fresca.")}</p>
+            </details>
         </section>
     }
     .into_any()
 }
 
-fn fading_card(locale: Locale, fading: &[Fading]) -> AnyView {
-    let forgetting = fading.iter().filter(|topic| topic.forgetting).count();
-    let cooling = fading.len() - forgetting;
-    let summary = if fading.is_empty() {
-        locale
-            .text(
-                "Nothing is fading from your memory today.",
-                "Nada está sendo esquecido hoje.",
-            )
-            .to_owned()
-    } else {
-        format!(
-            "{forgetting} {} {cooling} {}",
-            locale.text(
-                "lessons are being forgotten and",
-                "aulas estão sendo esquecidas e"
-            ),
-            locale.text(
-                "are cooling. A few minutes of review fix them.",
-                "estão esfriando. Alguns minutos de revisão resolvem."
-            )
-        )
-    };
+fn fading(locale: Locale, fading: &[Fading]) -> AnyView {
     let rows = fading
         .iter()
         .map(|topic| {
-            let state = if topic.forgetting { "forgetting" } else { "cooling" };
+            let state = if topic.forgetting {
+                "forgetting"
+            } else {
+                "cooling"
+            };
             view! {
                 <li data-state=state>
-                    <i aria-hidden="true"></i>
                     <a href=topic.href.clone()>{topic.title.clone()}</a>
-                    <span>{if topic.forgetting { locale.text("forgetting", "esquecendo") } else { locale.text("cooling", "esfriando") }}</span>
+                    <span>{if topic.forgetting {
+                        locale.text("overdue", "atrasada")
+                    } else {
+                        locale.text("due soon", "vence em breve")
+                    }}</span>
                 </li>
             }
         })
         .collect_view();
     view! {
-        <section class="today-card card" aria-labelledby="today-map-title">
-            <div class="today-card-head">
-                <h2 id="today-map-title">{locale.text("Your memory today", "Seu mapa hoje")}</h2>
-                <a href=format!("/{}/reviews", locale.code())>{locale.text("Review", "Revisar")}</a>
-            </div>
-            <p>{summary}</p>
-            <ul class="today-fading">{rows}</ul>
-        </section>
-    }
-    .into_any()
-}
-
-fn tracks_card(locale: Locale, tracks: &[TrackProgress]) -> AnyView {
-    let rows = tracks
-        .iter()
-        .map(|track| {
-            view! {
-                <li>
-                    <a href=track.href.clone()>{track.title.clone()}</a>
-                    <span class="meter" aria-hidden="true"><span style=format!("width:{}%", track.percent)></span></span>
-                    <b>{format!("{}%", track.percent)}</b>
-                </li>
-            }
-        })
-        .collect_view();
-    view! {
-        <section class="today-card card" aria-labelledby="today-tracks-title">
-            <div class="today-card-head">
-                <h2 id="today-tracks-title">{locale.text("Your tracks", "Suas trilhas")}</h2>
-                <a href=format!("/{}/tracks", locale.code())>{locale.text("See all", "Ver todas")}</a>
-            </div>
-            {if tracks.is_empty() {
-                view! { <p>{locale.text("No track yet.", "Nenhuma trilha ainda.")}</p> }.into_any()
+        <section class="today-memory" aria-labelledby="today-map-title">
+            <h2 id="today-map-title">{locale.text("Fading from memory", "Saindo da memória")}</h2>
+            {if fading.is_empty() {
+                view! { <p>{locale.text(
+                    "No lesson has cards due. Cards you create in lessons show up here when it is time to recall them.",
+                    "Nenhuma aula tem cartões vencendo. Os cartões que você cria nas aulas aparecem aqui na hora de lembrar.")}</p> }.into_any()
             } else {
-                view! { <ul class="today-tracks">{rows}</ul> }.into_any()
+                view! {
+                    <ul class="today-fading">{rows}</ul>
+                    <p><a href=format!("/{}/reviews", locale.code())>{locale.text("Review the cards", "Revisar os cartões")}</a></p>
+                }.into_any()
             }}
         </section>
     }
     .into_any()
 }
 
-fn exams_card(locale: Locale, exams: &[UpcomingExam]) -> AnyView {
+fn exams(locale: Locale, exams: &[UpcomingExam]) -> Option<AnyView> {
+    if exams.is_empty() {
+        return None;
+    }
     let rows = exams
         .iter()
         .map(|exam| {
-            let detail = match exam.readiness {
-                Some(percent) => format!("{} {percent}% {}", locale.text("You are", "Você está"), locale.text("ready.", "pronto.")),
-                None => locale.text("Readiness appears after enough practice.", "A prontidão aparece depois de prática suficiente.").to_owned(),
+            let when = match exam.days_left {
+                0 => locale.text("today", "hoje").to_owned(),
+                1 => locale.text("tomorrow", "amanhã").to_owned(),
+                days => format!(
+                    "{} {days} {}",
+                    locale.text("in", "em"),
+                    locale.text("days", "dias")
+                ),
+            };
+            let when = match exam.readiness {
+                Some(percent) => format!(
+                    "{when}, {} {percent}%",
+                    locale.text("readiness", "prontidão")
+                ),
+                None => when,
             };
             view! {
                 <li>
-                    <span class="today-days"><b>{exam.days_left}</b><small>{if exam.days_left == 1 { locale.text("day", "dia") } else { locale.text("days", "dias") }}</small></span>
-                    <span><a href=exam.href.clone()>{exam.title.clone()}</a><small>{detail}</small></span>
+                    <a href=exam.href.clone()>{exam.title.clone()}</a>
+                    <span>{when}</span>
                 </li>
             }
         })
         .collect_view();
-    view! {
-        <section class="today-card card" aria-labelledby="today-exams-title">
-            <div class="today-card-head">
-                <h2 id="today-exams-title">{locale.text("Next exams", "Próximas provas")}</h2>
-                <a href=format!("/{}/dashboard", locale.code())>{locale.text("Your progress", "Seu progresso")}</a>
-            </div>
-            {if exams.is_empty() {
-                view! { <p>{locale.text("Set an exam date on a track to count down to it.",
-                    "Defina a data da prova numa trilha para acompanhar a contagem.")}</p> }.into_any()
-            } else {
-                view! { <ul class="today-exams">{rows}</ul> }.into_any()
-            }}
-        </section>
-    }
-    .into_any()
+    Some(
+        view! {
+            <section class="today-exam-dates" aria-labelledby="today-exams-title">
+                <h2 id="today-exams-title">{locale.text("Coming dates", "Próximas datas")}</h2>
+                <ul class="today-exams">{rows}</ul>
+            </section>
+        }
+        .into_any(),
+    )
 }
 
 pub fn today_screen(locale: Locale, page: TodayPage) -> AnyView {
-    let focus = page.focus.as_deref();
-    let lengths = LENGTHS
-        .iter()
-        .map(|&(minutes, label, english, portuguese)| {
-            let current = page.minutes == minutes;
-            view! {
-                <li><a class="today-length" href=address(locale, minutes, &page.energy, focus, &[])
-                    aria-current=current.then_some("true")>
-                    <b>{label}</b><span>{locale.text(english, portuguese)}</span>
-                </a></li>
-            }
-        })
-        .collect_view();
-    let energies = ENERGIES
-        .iter()
-        .map(|&(key, english, portuguese)| {
-            view! {
-                <a class="chip" href=address(locale, page.minutes, key, focus, &[])
-                    aria-current=(page.energy == key).then_some("true")>{locale.text(english, portuguese)}</a>
-            }
-        })
-        .collect_view();
-    let focuses = std::iter::once((None, locale.text("All", "Tudo").to_owned()))
-        .chain(page.focuses.iter().map(|choice| (Some(choice.key.clone()), choice.label.clone())))
-        .map(|(key, label)| {
-            let current = key.as_deref() == focus;
-            view! {
-                <a class="chip" href=address(locale, page.minutes, &page.energy, key.as_deref(), &[])
-                    aria-current=current.then_some("true")>{label}</a>
-            }
-        })
-        .collect_view();
+    let code = locale.code();
     let date = page
         .today
         .map(|days| crate::home_page::long_date(locale, days));
     view! {
         <div class="page today">
-            <header class="today-head">
-                {date.map(|date| view! { <p class="today-date">{date}</p> })}
-                <h1>{locale.text("How much time do you have now?", "Quanto tempo você tem agora?")}</h1>
+            <header class="page-title">
+                <h1>{locale.text("Today", "Hoje")}</h1>
+                {date.map(|date| view! { <p>{date}</p> })}
             </header>
-            <nav aria-label=locale.text("Session length", "Duração da sessão")>
-                <ul class="today-lengths">{lengths}</ul>
-            </nav>
-            <div class="today-filters">
-                <div role="group" aria-label=locale.text("Energy", "Energia")>
-                    <span>{locale.text("Energy", "Energia")}</span>{energies}
-                </div>
-                {(!page.focuses.is_empty()).then(|| view! {
-                    <div role="group" aria-label=locale.text("Focus", "Foco")>
-                        <span>{locale.text("Focus", "Foco")}</span>{focuses}
-                    </div>
-                })}
+            <div class="today-body">
+                {session(locale, &page)}
+                <aside class="today-side">
+                    {exams(locale, &page.exams)}
+                    {fading(locale, &page.fading)}
+                </aside>
             </div>
-            {session(locale, &page)}
-            <div class="today-cards">
-                {fading_card(locale, &page.fading)}
-                {tracks_card(locale, &page.tracks)}
-                {exams_card(locale, &page.exams)}
-            </div>
-            <section class="today-programs" aria-labelledby="today-programs-title">
-                <div class="today-card-head">
-                    <h2 id="today-programs-title">{locale.text("Programs", "Programas")}</h2>
-                    {page.can_manage.then(|| view! {
-                        <a href=format!("/{}/admin/programs", locale.code())>{locale.text("Manage programs", "Gerenciar programas")}</a>
-                    })}
-                    {page.can_review.then(|| view! {
-                        <a href=format!("/{}/review", locale.code())>{locale.text("Editorial review", "Revisão editorial")}</a>
-                    })}
-                </div>
-                <ul>{page.programs.iter().map(|program| view! {
-                    <li><a href=format!("/{}/programs/{}", locale.code(), program.id)>{program.title.clone()}</a></li>
-                }).collect_view()}</ul>
+            <section class="shelf today-courses" aria-labelledby="today-courses-title">
+                <h2 id="today-courses-title">{locale.text("Your courses", "Seus cursos")}</h2>
+                {if page.courses.is_empty() {
+                    view! { <p class="empty">{locale.text(
+                        "You are not taking a course yet.",
+                        "Você ainda não está fazendo nenhum curso.")}</p> }.into_any()
+                } else {
+                    view! { <ul class="course-index">{page.courses.iter().map(|course| taking_row(locale, course)).collect_view()}</ul> }.into_any()
+                }}
+                <p><a href=format!("/{code}/courses")>{locale.text("See every course", "Ver todos os cursos")}</a></p>
             </section>
         </div>
     }
     .into_any()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "ssr"))]
 mod tests {
     use super::*;
 
@@ -424,10 +394,16 @@ mod tests {
             minutes: 25,
             energy: "normal".into(),
             focus: None,
-            focuses: vec![Choice {
-                key: "cka".into(),
-                label: "CKA".into(),
-            }],
+            focuses: vec![
+                Choice {
+                    key: "cka".into(),
+                    label: "CKA".into(),
+                },
+                Choice {
+                    key: "cks".into(),
+                    label: "CKS".into(),
+                },
+            ],
             blocks: vec![
                 Block {
                     kind: "review".into(),
@@ -460,23 +436,13 @@ mod tests {
                 href: "/pt-BR/lessons/e2".into(),
                 forgetting: true,
             }],
-            tracks: vec![TrackProgress {
-                title: "CKA".into(),
-                href: "/pt-BR/lessons/e1".into(),
-                percent: 40,
-            }],
             exams: vec![UpcomingExam {
                 title: "CKA".into(),
                 days_left: 23,
                 readiness: Some(78),
-                href: "/pt-BR/tracks".into(),
+                href: "/pt-BR/programs/p1".into(),
             }],
-            programs: vec![Link {
-                id: "p1".into(),
-                title: "CKS".into(),
-            }],
-            can_manage: false,
-            can_review: true,
+            courses: vec![crate::courses_page::tests::cka()],
         }
     }
 
@@ -509,7 +475,7 @@ mod tests {
     fn today_offers_lengths_energy_focus_and_a_session_with_swaps() {
         let html = today_screen(Locale::Portuguese, page()).to_html();
         assert!(!html.contains("<script"));
-        assert!(html.contains("Quanto tempo você tem agora?"));
+        assert!(html.contains("<h1>Hoje</h1>"));
         assert!(html.contains("href=\"/pt-BR?minutes=45&amp;energy=normal#today-session\""));
         assert!(
             html.contains("aria-current=\"true\" class=\"today-length\"")
@@ -525,19 +491,15 @@ mod tests {
         assert!(html.contains(
             "href=\"/pt-BR/session?plan=r~review~10~5\" class=\"button primary large today-start\""
         ));
-        assert!(html.contains("style=\"flex-grow:10;\""));
         assert!(html.contains("Continue 3.4 NetworkPolicy"));
         assert!(html.contains("skip=lesson:e1"));
-        assert!(html.contains("Por que esta ordem:"));
-        assert!(html.contains("esquecendo") && html.contains("CoreDNS"));
-        assert!(html.contains(">40%<"));
-        assert!(html.contains("<b>23</b>") && html.contains("Você está 78% pronto."));
-        assert!(html.contains("href=\"/pt-BR/programs/p1\""));
-        assert!(html.contains("Revisão editorial") && !html.contains("Gerenciar programas"));
+        assert!(html.contains("atrasada") && html.contains("CoreDNS"));
+        assert!(html.contains("em 23 dias, prontidão 78%"));
+        assert!(html.contains("href=\"/pt-BR/programs/p1\"") && html.contains("Continuar 1.2"));
     }
 
     #[test]
-    fn an_empty_session_points_to_the_tracks() {
+    fn an_empty_session_points_to_the_courses() {
         let html = today_screen(
             Locale::English,
             TodayPage {
@@ -547,7 +509,7 @@ mod tests {
         )
         .to_html();
         assert!(html.contains("Nothing to study yet"));
-        assert!(html.contains("href=\"/en-US/tracks\""));
+        assert!(html.contains("href=\"/en-US/courses\""));
         assert_eq!(duration(60), "1 h");
         assert_eq!(duration(90), "1h30");
         assert_eq!(duration(95), "1h35");

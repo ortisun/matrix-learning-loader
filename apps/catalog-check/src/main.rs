@@ -210,6 +210,34 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
         return practice::import_dir(directory.as_ref()).await;
     }
+    if first == "--lesson-questions" {
+        let package = args.next().ok_or("expected a package directory")?;
+        if args.next().is_some() {
+            return Err("expected one package directory".into());
+        }
+        return practice::link_lessons(package.as_ref()).await;
+    }
+    if first == "--lesson-order" {
+        let package = args.next().ok_or("expected a package directory")?;
+        if args.next().is_some() {
+            return Err("expected one package directory".into());
+        }
+        return practice::order_lessons(package.as_ref()).await;
+    }
+    if first == "--retired-lessons" {
+        let package = args.next().ok_or("expected a package directory")?;
+        if args.next().is_some() {
+            return Err("expected one package directory".into());
+        }
+        return practice::retire_lessons(package.as_ref()).await;
+    }
+    if first == "--lesson-labs" {
+        let package = args.next().ok_or("expected a package directory")?;
+        if args.next().is_some() {
+            return Err("expected one package directory".into());
+        }
+        return practice::link_labs(package.as_ref()).await;
+    }
     if first == "--approve-practice-dir" {
         let directory = args
             .next()

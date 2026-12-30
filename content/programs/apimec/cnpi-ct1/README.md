@@ -1,4 +1,4 @@
-# CNPI CT1 — Conteúdo Técnico 1
+# CNPI CT1: Conteúdo Técnico 1
 
 Pacote autoral bilíngue para a fase de análise técnica. A cobertura segue os dez blocos detalhados do Manual de Candidatura APIMEC/FGV consultado em 6 de dezembro de 2026.
 

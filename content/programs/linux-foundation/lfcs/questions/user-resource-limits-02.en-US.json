@@ -1,0 +1,37 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "users-groups",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "user-resource-limits-02",
+    "stem": "Two services, `web` and `worker`, use the account `app`, each with `LimitNPROC=100`. `web` keeps 90 processes. `worker` needs 20 and fails with `fork: Resource temporarily unavailable` when it creates the 11th. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A service's limit includes open files, and `worker` went past 100 adding the two together"
+      },
+      {
+        "id": "b",
+        "text": "systemd divides `LimitNPROC` by the number of services active with the same account"
+      },
+      {
+        "id": "c",
+        "text": "The `nproc` count is per UID, and the account `app` reached 100 processes"
+      },
+      {
+        "id": "d",
+        "text": "`worker` inherited the table of limits of `web`, which was born earlier with the same account"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The kernel compares the limit with all the processes of that UID on the machine. 90 plus 10 already make 100. `TasksMax=` would count each service separately.",
+    "incorrect_feedback": "`nproc` doesn't count files. systemd doesn't divide values between units. Limits are inherited from parent to child, and one service is not the child of the other."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man2/getrlimit.2.html"
+  ]
+}

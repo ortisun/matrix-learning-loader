@@ -1,0 +1,37 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-3",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "multi-container-pod-patterns-01",
+    "stem": "Um CronJob faz uma cópia de segurança e usa um segundo container que envia métricas sem parar. A cópia termina em dois minutos, mas os Jobs ficam em `Running`, e com `concurrencyPolicy: Forbid` nenhuma outra cópia acontece. Qual é a menor mudança que resolve?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Trocar `Forbid` por `Replace`, para que cada Job encerre o anterior."
+      },
+      {
+        "id": "b",
+        "text": "Pôr `restartPolicy: Never` no Pod, para que ele acabe com a cópia."
+      },
+      {
+        "id": "c",
+        "text": "Mover o container de métricas para `initContainers`, com `restartPolicy: Always`."
+      },
+      {
+        "id": "d",
+        "text": "Mover o container de métricas para `initContainers`, sem mais nenhuma linha."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "Assim ele vira um sidecar: roda ao lado da cópia e não impede o Pod de terminar. Quando a cópia acaba, o Kubernetes encerra o sidecar, e o Job completa.",
+    "incorrect_feedback": "`Replace` apagaria Jobs que já fizeram a cópia e nunca registraria um sucesso. `restartPolicy: Never` não encerra um container que continua rodando. E um init container comum precisa terminar antes de a cópia começar, então o Pod ficaria parado em `Init`."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/"
+  ]
+}

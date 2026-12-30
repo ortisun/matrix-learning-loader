@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-7",
+  "revision": 2,
+  "locale": "en-US",
+  "prompt": {
+    "id": "environment-7-403-subject-namespace",
+    "stem": "A RoleBinding in the namespace `shop` grants read access to ConfigMaps. Its only subject is `kind: ServiceAccount`, `name: reader`, with no `namespace`. Pods in the namespace `web`, which run as `web/reader`, get 403 when they read ConfigMaps in `shop`. What is wrong?",
+    "options": [
+      {
+        "id": "delay",
+        "text": "RBAC changes take effect only after the Pods are restarted"
+      },
+      {
+        "id": "apigroup",
+        "text": "The subject needs `apiGroup: rbac.authorization.k8s.io`, as Users and Groups do"
+      },
+      {
+        "id": "ns",
+        "text": "With no namespace, the subject means `shop/reader`, and not `web/reader`"
+      },
+      {
+        "id": "role",
+        "text": "A RoleBinding can only name ServiceAccounts of its own namespace"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "ns",
+    "correct_feedback": "In a RoleBinding, a ServiceAccount subject with no `namespace` is looked up in the namespace of the binding, `shop`. The Pods use another account with the same name. Add `namespace: web` to the subject. `kubectl get rolebinding -n shop -o wide` shows the SERVICEACCOUNTS column.",
+    "incorrect_feedback": "RBAC changes count from the next request, with no restart. A ServiceAccount subject takes no `apiGroup`, and the API refuses one. A RoleBinding may name accounts of any namespace, as long as the subject says which."
+  },
+  "references": [
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/registry/rbac/validation/rule.go"
+  ]
+}

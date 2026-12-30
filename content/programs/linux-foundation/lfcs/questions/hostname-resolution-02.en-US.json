@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "networking",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "hostname-resolution-02",
+    "stem": "The resolved of a machine runs with `Cache=yes`. At 10:00 you test `new.example.com` on it, which does not exist yet. At 10:01 the record is created, and `dig @ns1.example.com new.example.com` shows it. At 10:02, `getent ahosts new.example.com` still finds nothing. The zone's SOA has a TTL of 900 and ends in 600. What is happening?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The program needs a restart, because it read `/etc/resolv.conf` before the change"
+      },
+      {
+        "id": "b",
+        "text": "The record has a TTL of 900, so it only becomes visible to clients at 10:15"
+      },
+      {
+        "id": "c",
+        "text": "`getent` reads only `/etc/hosts`, and the new name was never added to that file"
+      },
+      {
+        "id": "d",
+        "text": "The machine keeps the negative answer, and may repeat it until 10:10"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "With `Cache=yes`, a \"does not exist\" is cached for the smaller of the SOA's TTL and its last number: 600 seconds from 10:00. `resolvectl flush-caches` clears it here.",
+    "incorrect_feedback": "`getent` is a new process each time. A record is visible to whoever has nothing cached as soon as it exists. `getent ahosts` follows the queue in `nsswitch.conf`, with DNS in it."
+  },
+  "references": [
+    "https://www.rfc-editor.org/rfc/rfc2308.html",
+    "https://manpages.ubuntu.com/manpages/resolute/en/man1/resolvectl.1.html"
+  ]
+}

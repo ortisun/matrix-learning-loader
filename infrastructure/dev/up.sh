@@ -156,6 +156,9 @@ SQL
     if [[ -d $package/questions ]]; then catalog --practice-dir "$package/questions"; fi
     approve_lessons "$program"
     if [[ -d $package/questions ]]; then review --approve-practice-dir "$package/questions" "$rationale"; fi
+    if [[ -f $package/lesson-questions.json ]]; then catalog --lesson-questions "$package"; fi
+    if [[ -f $package/lesson-order.json ]]; then catalog --lesson-order "$package"; fi
+    if [[ -f $package/retired-lessons.json ]]; then catalog --retired-lessons "$package"; fi
     if [[ -d $package/flashcards ]]; then
         for deck in "$package"/flashcards/*.json; do
             [[ -e $deck ]] || continue
@@ -183,6 +186,9 @@ else
             catalog --practice-dir "$package/questions"
             review --approve-practice-dir "$package/questions" "$rationale"
         fi
+        if [[ -f $package/lesson-questions.json ]]; then catalog --lesson-questions "$package"; fi
+        if [[ -f $package/lesson-order.json ]]; then catalog --lesson-order "$package"; fi
+        if [[ -f $package/retired-lessons.json ]]; then catalog --retired-lessons "$package"; fi
         seed_blueprints "$package"
         for deck in "$package"/flashcards/*.json; do
             [[ -e $deck ]] || continue
@@ -192,15 +198,15 @@ else
     done
 fi
 # Seed new programs after refreshing existing ones so a first start imports each package once.
-seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist'
-seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator'
-seed_program content/programs/cncf/ckad 'Certified Kubernetes Application Developer'
-seed_program content/programs/apimec/cnpi-cb 'CNPI APIMEC — CB · Conteúdo Brasileiro'
-seed_program content/programs/apimec/cnpi-cg1 'CNPI APIMEC — CG1 · Conteúdo Global 1'
-seed_program content/programs/apimec/cnpi-ct1 'CNPI APIMEC — CT1 · Conteúdo Técnico 1'
-seed_program content/programs/apimec/cnpi-cr 'CNPI APIMEC — CR · Reciclagem Fundamentalista'
-seed_program content/programs/apimec/cnpi-cr-t 'CNPI APIMEC — CR-T · Reciclagem Técnica'
-seed_program content/programs/apimec/cnpi-cr-p 'CNPI APIMEC — CR-P · Reciclagem Plena'
+seed_program content/programs/cncf/cks 'Certified Kubernetes Security Specialist (CKS)'
+seed_program content/programs/cncf/cka 'Certified Kubernetes Administrator (CKA)'
+seed_program content/programs/cncf/ckad 'Certified Kubernetes Application Developer (CKAD)'
+seed_program content/programs/apimec/cnpi-cb 'CNPI CB: Conteúdo Brasileiro'
+seed_program content/programs/apimec/cnpi-cg1 'CNPI CG1: Conteúdo Global 1'
+seed_program content/programs/apimec/cnpi-ct1 'CNPI CT1: Conteúdo Técnico 1'
+seed_program content/programs/apimec/cnpi-cr 'CNPI CR: Reciclagem Fundamentalista'
+seed_program content/programs/apimec/cnpi-cr-t 'CNPI CR-T: Reciclagem Técnica'
+seed_program content/programs/apimec/cnpi-cr-p 'CNPI CR-P: Reciclagem Plena'
 seed_program content/programs/cncf/kcna 'Kubernetes and Cloud Native Associate (KCNA)'
 seed_program content/programs/cncf/kcsa 'Kubernetes and Cloud Native Security Associate (KCSA)'
 seed_program content/programs/cncf/pca 'Prometheus Certified Associate (PCA)'
@@ -214,6 +220,10 @@ seed_program content/programs/cncf/cba 'Certified Backstage Associate (CBA)'
 seed_program content/programs/cncf/cnpa 'Certified Cloud Native Platform Engineering Associate (CNPA)'
 seed_program content/programs/cncf/cnpe 'Certified Cloud Native Platform Engineer (CNPE)'
 seed_program content/programs/linux-foundation/lfcs 'Linux Foundation Certified System Administrator (LFCS)'
+seed_program content/programs/matrix/system-programming 'System Programming · C, POSIX, TCP/IP e TLS'
+seed_program content/programs/matrix/english-for-tech 'Inglês para o trabalho em tecnologia'
+seed_program content/programs/matrix/portuguese-at-work 'Português no trabalho'
+seed_program content/programs/matrix/public-speaking 'Oratória e dicção'
 seed_program content/programs/cncf/ckne 'Certified Kubernetes Network Engineer (CKNE)'
 seed_program content/programs/aws/cloud-practitioner 'AWS Certified Cloud Practitioner'
 seed_program content/programs/aws/security-specialty 'AWS Certified Security – Specialty'
@@ -278,10 +288,20 @@ SQL
 fi
 
 # Linux command practice and timed exams use the same approved tasks.
-if ! seeded labs:lfcs:v1; then
+if ! seeded labs:lfcs:v2; then
     for lab in content/programs/linux-foundation/lfcs/labs/*.json; do
         db -v spec="$(jq -c . "$lab")" <<'SQL'
 BEGIN;
+-- An earlier version of the same task leaves the lessons and the exams.
+UPDATE examination.practical_blueprint AS exam SET available=false
+FROM simulation.scenario AS old
+WHERE exam.scenario_id=old.id AND exam.available AND old.program_id='lfcs'
+  AND old.specification->>'id'=(:'spec'::jsonb)->>'id'
+  AND (old.specification->>'version')::integer < ((:'spec'::jsonb)->>'version')::integer;
+UPDATE simulation.scenario AS old SET approved=false
+WHERE old.approved AND old.program_id='lfcs'
+  AND old.specification->>'id'=(:'spec'::jsonb)->>'id'
+  AND (old.specification->>'version')::integer < ((:'spec'::jsonb)->>'version')::integer;
 INSERT INTO simulation.scenario(program_id,curriculum_version,objective_id,specification,ttl_seconds,approved)
 SELECT 'lfcs','lfcs-2026-12-06',(:'spec'::jsonb)->>'objective',:'spec'::jsonb,1800,true
 WHERE NOT EXISTS (SELECT FROM simulation.scenario WHERE program_id='lfcs' AND specification=:'spec'::jsonb);
@@ -295,11 +315,11 @@ JOIN simulation.scenario AS scenario USING(program_id,curriculum_version,objecti
 WHERE edition.program_id='lfcs' AND scenario.specification=:'spec'::jsonb
   AND NOT EXISTS (SELECT FROM examination.practical_blueprint b JOIN content.lesson l USING(edition_id)
                   WHERE b.scenario_id=scenario.id AND l.locale=edition.locale)
-ORDER BY edition.locale,edition.revision DESC,edition.edition_id;
+ORDER BY edition.locale,(edition.lesson_id='files-text-and-permissions') DESC,edition.revision DESC,edition.edition_id;
 COMMIT;
 SQL
     done
-    mark labs:lfcs:v1
+    mark labs:lfcs:v2
 fi
 
 # Kubernetes task laboratories on kind (ADR 0018). Each published task file is
@@ -335,6 +355,11 @@ SQL
     done
     mark labs:kubernetes-tasks:v3
 fi
+
+# Which lesson each laboratory practises, once the laboratories exist.
+for package in content/programs/*/*; do
+    if [[ -f $package/lesson-labs.json ]]; then catalog --lesson-labs "$package"; fi
+done
 
 # Optional: laboratory drafts through OpenAI (ADR 0012) when a key is present.
 openai_snapshot=${LABORATORY_OPENAI_SNAPSHOT:-gpt-5.5-2026-04-23}

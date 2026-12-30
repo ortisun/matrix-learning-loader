@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "raft-consensus-and-etcd-foundations-04",
+    "stem": "Every write fails with `mvcc: database space exceeded`. After a compaction, the members look like this. What comes next?\n\n```text\nMEMBER  DB SIZE  IN USE  ERRORS\ncp1     2.1 GB   180 MB  NOSPACE\ncp2     2.1 GB   180 MB\ncp3     2.1 GB   180 MB\n```",
+    "options": [
+      {
+        "id": "a",
+        "text": "`etcdctl alarm disarm`, because only 180 MB are in use."
+      },
+      {
+        "id": "b",
+        "text": "`etcdctl defrag` on each member, the leader last, and then `alarm disarm`."
+      },
+      {
+        "id": "c",
+        "text": "`etcdctl compact` again, until DB SIZE falls."
+      },
+      {
+        "id": "d",
+        "text": "Delete Secrets with `kubectl`, because the data does not fit."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "The quota measures the file, and the file is still at the limit. Defragmenting writes it again without the free pages, on one member at a time.",
+    "incorrect_feedback": "Disarming now lets the alarm return as soon as a write is judged against the file. Compaction frees pages inside the file and never shrinks it. The data takes 180 MB, so there is no excess to delete."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/maintenance/"
+  ]
+}

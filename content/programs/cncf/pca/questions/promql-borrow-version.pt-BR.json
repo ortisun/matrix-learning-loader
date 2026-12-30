@@ -1,0 +1,37 @@
+{
+  "program": "pca",
+  "curriculum_version": "pca-2026-12-06",
+  "objective": "promql",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "promql-borrow-version",
+    "stem": "app_info tem uma série por instância, com valor 1 e o label version. http_requests_total tem várias séries por instância, uma para cada code. Que consulta acrescenta version às taxas de requisições?",
+    "options": [
+      {
+        "id": "plain-on",
+        "text": "rate(http_requests_total[5m]) * on (instance) app_info"
+      },
+      {
+        "id": "reversed",
+        "text": "app_info * on (instance) group_left (version) rate(http_requests_total[5m])"
+      },
+      {
+        "id": "group-left",
+        "text": "rate(http_requests_total[5m]) * on (instance) group_left (version) app_info"
+      },
+      {
+        "id": "by-version",
+        "text": "sum by (version) (rate(http_requests_total[5m]))"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "group-left",
+    "correct_feedback": "O lado com várias séries por instância é o esquerdo, e group_left declara isso. O label entre parênteses é copiado do lado que tem uma. Multiplicar por 1 mantém o valor.",
+    "incorrect_feedback": "Sem group_left, várias séries à esquerda para uma à direita é um erro de combinação. Com a ordem trocada, group_left aponta app_info como o lado de muitas, e o lado direito tem séries repetidas para a mesma instância, também um erro. sum by (version) não cria um label que o contador não tem: tudo cai em um só grupo, sem version."
+  },
+  "references": [
+    "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+  ]
+}

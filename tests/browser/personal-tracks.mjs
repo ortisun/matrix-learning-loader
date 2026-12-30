@@ -28,14 +28,14 @@ try {
     await author.locator("#topic-file").setInputFiles({name,mimeType,buffer});
     await author.getByRole("button", {name:"Importar fonte"}).click();
   };
-  assert.equal((await author.goto(base+"/pt-BR/tracks?kind=any")).status(),200);
+  assert.equal((await author.goto(base+"/pt-BR/courses")).status(),200);
   await author.locator("#topic-title").fill(title);
   await author.locator("#topic-goal").fill("Entender corais e recifes");
-  await author.getByRole("button",{name:"Criar trilha pessoal"}).click();
+  await author.getByRole("button",{name:"Criar curso"}).click();
   const topic = author.url();
   assert.match(topic,/\/topics\/[a-f0-9-]+$/);
   assert.equal((await other.request.get(topic)).status(),404);
-  assert(!(await (await other.request.get(base+"/pt-BR/tracks")).text()).includes(title));
+  assert(!(await (await other.request.get(base+"/pt-BR/courses")).text()).includes(title));
   assert.match((await author.request.get(topic)).headers()["cache-control"],/no-store/);
   await upload("inválido.pdf","application/pdf", Buffer.from("No PDF"));
   await author.getByText(/Não foi possível ler/).waitFor();
@@ -61,7 +61,7 @@ try {
   await author.getByRole("link",{name:/Corais marinhos · v2 ·/}).first().waitFor();
   const current=await form.evaluate(f=>Object.fromEntries(new FormData(f)));
   await form.getByRole("button").click();
-  await author.getByText("Cartão salvo nesta trilha.").waitFor();
+  await author.getByText("Cartão salvo neste curso.").waitFor();
   assert.equal((await save(current)).status(),200);
   assert.equal(await author.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await author.getByRole("link",{name:"Revisar cartões",exact:true}).click();
@@ -69,9 +69,9 @@ try {
   await author.locator(".review-answer summary").click();
   assert.match(await author.locator(".review-answer").textContent(), /colônias de corais/);
   await author.locator('[data-rating="3"]').click();
-  await author.goto(base+"/pt-BR/tracks");
+  await author.goto(base+"/pt-BR/courses");
   const summary=author.locator(".topic-summary").filter({hasText:title});
-  assert.match(await summary.textContent(),/1 fonte · 1 cartão · 0 para revisar/);
+  assert.match((await summary.textContent()).trim(),/1 fonte · 1 cartão$/, "nothing is due after the review");
   await summary.getByRole("link").click();
   assert.equal(await author.locator("#topic-source").count(),0);
   await upload("marés.md","text/markdown",Buffer.from("# Marés\nA lua influencia as marés."));
@@ -103,18 +103,18 @@ try {
     assert.match(await quote.textContent(), /Oceanografia estuda oceanos/);
   }
   await author.locator(".topic details summary").click();
-  await author.getByRole("button",{name:"Arquivar trilha"}).click();
+  await author.getByRole("button",{name:"Arquivar curso"}).click();
   assert.equal(await summary.count(),0);
   assert.equal((await author.request.get(topic)).status(),404);
   assert.equal((await author.request.get(base+"/pt-BR/notebook/"+payload.note)).status(),200);
-  await author.goto(base+"/en-US/tracks?kind=any");
+  await author.goto(base+"/en-US/courses");
   await author.locator("#topic-title").fill("Ocean science");
   await author.locator("#topic-goal").fill("Understand coral growth");
-  await author.getByRole("button",{name:"Create personal track"}).click();
+  await author.getByRole("button",{name:"Create course"}).click();
   await author.locator("#topic-note").selectOption(payload.note);
   await author.getByRole("button",{name:"Link note"}).click();
   await author.getByRole("link",{name:"Corais marinhos · v2",exact:true}).waitFor();
-  // This learner owns the tides note, but it belongs to the first track only.
+  // This learner owns the tides note, but it belongs to the first course only.
   const search = await author.locator('form[action$="/ask"]').evaluate(f=>Object.fromEntries(new FormData(f)));
   const unlinked = await author.request.post(author.url()+"/ask", {form:{...search,question:"marés",source:tides}});
   assert.equal(unlinked.status(),404);
@@ -122,8 +122,8 @@ try {
   await author.getByRole("button",{name:"Find answer"}).click();
   assert.match(await quote.textContent(), /colônias de corais/);
   await author.locator(".topic details summary").click();
-  await author.getByRole("button",{name:"Archive track"}).click();
-  console.log("Personal tracks, private sources, citations, stale evidence and scheduled review passed.");
+  await author.getByRole("button",{name:"Archive course"}).click();
+  console.log("Personal courses, private sources, citations, stale evidence and scheduled review passed.");
 } finally {
   await browser.close();
 }

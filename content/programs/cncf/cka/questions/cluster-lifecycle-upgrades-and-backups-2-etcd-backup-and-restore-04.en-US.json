@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-lifecycle-upgrades-and-backups-2-etcd-backup-and-restore-04",
+    "stem": "A nightly job runs `cp /var/lib/etcd/member/snap/db /var/backups/etcd.db` on the control plane node while etcd is running. In a rehearsal, `etcdutl snapshot restore` answers `snapshot missing hash but --skip-hash-check=false`. What is the right correction?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Add `--skip-hash-check` to the restore procedure, since the file is readable."
+      },
+      {
+        "id": "b",
+        "text": "Add a `sha256sum` of the copy, so that `etcdutl` finds the hash."
+      },
+      {
+        "id": "c",
+        "text": "Replace the copy with `etcdctl snapshot save`, send the file off the node, and rehearse again."
+      },
+      {
+        "id": "d",
+        "text": "Keep the job and run it on all three etcd members, so that one copy confirms the other."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "`snapshot save` asks the server for one consistent revision and appends the hash that the restore checks. A file on the same disk that it protects is lost with it, so it must also leave the node.",
+    "incorrect_feedback": "`--skip-hash-check` hides the problem: a copy of a file in use may lack writes that were only in the write-ahead log. A separate checksum proves only that the copy did not change later. Three unverified copies are still unverified."
+  },
+  "references": [
+    "https://etcd.io/docs/v3.7/op-guide/recovery/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+  ]
+}

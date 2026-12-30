@@ -12,6 +12,7 @@ pub mod catalog_admin;
 #[cfg(feature = "ssr")]
 pub mod connections_page;
 pub mod conversation_page;
+pub mod courses_page;
 #[cfg(feature = "ssr")]
 pub mod editorial;
 #[cfg(feature = "ssr")]
@@ -43,6 +44,9 @@ mod lab_policy;
 pub mod learner_dashboard;
 mod lesson_chart;
 mod lesson_code;
+#[cfg(any(test, all(feature = "hydrate", target_arch = "wasm32")))]
+mod lesson_copy;
+mod lesson_formula;
 pub mod lesson_page;
 #[cfg(all(feature = "hydrate", target_arch = "wasm32"))]
 mod lesson_reader;
@@ -94,6 +98,8 @@ pub mod today_page;
 #[cfg(feature = "ssr")]
 pub mod topic_page;
 pub mod tracks_page;
+#[cfg(feature = "ssr")]
+mod unavailable;
 #[cfg(any(test, all(feature = "hydrate", target_arch = "wasm32")))]
 mod visual_preview;
 #[cfg(feature = "ssr")]
@@ -149,7 +155,7 @@ impl Locale {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Link {
     pub id: String,
     pub title: String,
@@ -251,12 +257,6 @@ pub struct LabStatus {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub enum Page {
-    Catalog {
-        programs: Vec<Link>,
-        can_manage: bool,
-        #[serde(default)]
-        can_review: bool,
-    },
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     ExamIndex(examination::ExamIndex),
@@ -264,6 +264,14 @@ pub enum Page {
     #[serde(skip)]
     ExamSession(Box<examination::SessionView>),
     PracticalExam(Box<practical_examination::PracticalExam>),
+    /// An address that did not open. It has no language prefix. A missing page
+    /// stays missing; any other failure is worth another try.
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Unavailable {
+        address: String,
+        missing: bool,
+    },
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     ExamAccess {
@@ -284,7 +292,13 @@ pub enum Page {
     LearnerDashboard(Box<learner_dashboard::Dashboard>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
-    Tracks(Box<tracks_page::TracksPage>),
+    Tracks(Vec<courses_page::Course>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Courses(Box<courses_page::CoursesPage>),
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    Course(Box<courses_page::CoursePage>),
     #[cfg(feature = "ssr")]
     #[serde(skip)]
     Topic(Box<topic_page::TopicPage>),
@@ -494,10 +508,6 @@ pub enum Page {
         #[serde(default)]
         drawing: Option<String>,
     },
-    Program {
-        title: String,
-        lessons: Vec<Link>,
-    },
     Note {
         edition: String,
         #[serde(default)]
@@ -528,8 +538,6 @@ pub enum Page {
 
 #[component]
 fn Home(locale: Locale, page: Page) -> impl IntoView {
-    let (expanded, set_expanded) = signal(false);
-    let listing = format!("/{}", locale.code());
     let layout = shell::layout_of(&page);
     let section = shell::section_of(&page);
     let language_path = match &page {
@@ -542,6 +550,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             None => format!("/exams/{}", session.id),
         },
         Page::PracticalExam(exam) => format!("/exams/practical/{}", exam.id),
+        #[cfg(feature = "ssr")]
+        Page::Unavailable { address, .. } => address.clone(),
         #[cfg(feature = "ssr")]
         Page::ExamAccess { attempt, .. } => attempt
             .as_ref()
@@ -558,6 +568,10 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         Page::LearnerDashboard(dashboard) => format!("/dashboard{}", dashboard.query),
         #[cfg(feature = "ssr")]
         Page::Tracks(_) => "/tracks".to_owned(),
+        #[cfg(feature = "ssr")]
+        Page::Courses(_) => "/courses".to_owned(),
+        #[cfg(feature = "ssr")]
+        Page::Course(page) => format!("/programs/{}", page.course.program),
         #[cfg(feature = "ssr")]
         Page::Topic(page) => format!("/topics/{}", page.track.id),
         #[cfg(feature = "ssr")]
@@ -719,6 +733,8 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             <practical_examination::PracticalExamScreen locale exam=*exam/>
         }.into_any(),
         #[cfg(feature = "ssr")]
+        Page::Unavailable { address, missing } => view! { <unavailable::UnavailableScreen locale address missing/> }.into_any(),
+        #[cfg(feature = "ssr")]
         Page::ExamAccess { reason, attempt } => view! { <examination::ExamAccessScreen locale reason attempt/> }.into_any(),
         #[cfg(feature = "ssr")]
         Page::MistakeIndex(index) => view! { <error_notebook::MistakeIndexScreen locale index/> }.into_any(),
@@ -731,7 +747,11 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
             <learner_dashboard::DashboardScreen locale dashboard=*dashboard/>
         }.into_any(),
         #[cfg(feature = "ssr")]
-        Page::Tracks(page) => tracks_page::tracks_screen(locale, *page),
+        Page::Tracks(courses) => tracks_page::tracks_screen(locale, courses),
+        #[cfg(feature = "ssr")]
+        Page::Courses(page) => courses_page::courses_screen(locale, *page),
+        #[cfg(feature = "ssr")]
+        Page::Course(page) => courses_page::course_screen(locale, *page),
         #[cfg(feature = "ssr")]
         Page::Topic(page) => topic_page::screen(locale, *page),
         #[cfg(feature = "ssr")]
@@ -900,55 +920,6 @@ fn Home(locale: Locale, page: Page) -> impl IntoView {
         #[cfg(feature = "ssr")]
         Page::ReviewQueue {card,due_count,new_count,review_count,next_due,reveal,decks,deck,techniques} =>
             review_page::review_screen(locale, review_page::Session { card, due_count, new_count, review_count, next_due, reveal, decks, deck, techniques }),
-        Page::Catalog { programs, can_manage, can_review } => view! {
-            <h1>{locale.text("Learning programs", "Programas de estudo")}</h1>
-            <section>
-                <h2>{locale.text("Catalog", "Catálogo")}</h2>
-                <button aria-expanded=move || expanded.get().to_string() aria-controls="program-details"
-                    on:click=move |_| set_expanded.update(|value| *value = !*value)>
-                    {locale.text("Explore programs", "Explorar programas")}
-                </button>
-                <div id="program-details" hidden=move || !expanded.get()>
-                    {if programs.is_empty() {
-                        view! { <p>{locale.text("No programs listed yet.", "Nenhum programa disponível.")}</p> }.into_any()
-                    } else {
-                        view! { <ul>{programs.into_iter().map(|p| view! {
-                            <li><a href=format!("/{}/programs/{}", locale.code(), p.id)>{p.title}</a></li>
-                        }).collect_view()}</ul> }.into_any()
-                    }}
-                </div>
-            </section><a href=format!("/{}/reviews",locale.code())>{locale.text("Daily reviews","Revisões diárias")}</a>
-            <p><a href=format!("/{}/exams", locale.code())>{locale.text("Timed practice", "Simulados")}</a></p>
-            <p><a href=format!("/{}/mistakes", locale.code())>{locale.text("Error notebook", "Caderno de erros")}</a></p>
-            <p><a href=format!("/{}/highlights", locale.code())>{locale.text("My highlights", "Minhas marcações")}</a></p>
-            <p><a href=format!("/{}/dashboard", locale.code())>{locale.text("Performance", "Desempenho")}</a></p>
-            <p><a href=format!("/{}/study-plan", locale.code())>{locale.text("Study plan", "Plano de estudos")}</a></p>
-            <p><a href=format!("/{}/library", locale.code())>{locale.text("Knowledge library", "Biblioteca de conhecimento")}</a></p>
-            <p><a href=format!("/{}/knowledge-map", locale.code())>{locale.text("Knowledge map", "Mapa de conhecimento")}</a></p>
-            {can_manage.then(|| view! {
-                <p><a href=format!("/{}/admin/programs", locale.code())>
-                    {locale.text("Manage programs", "Gerenciar programas")}
-                </a></p>
-            })}
-            {can_review.then(|| view! {
-                <p><a href=format!("/{}/review", locale.code())>
-                    {locale.text("Editorial review", "Revisão editorial")}
-                </a></p>
-            })}
-        }.into_any(),
-        Page::Program { title, lessons } => view! {
-            <a href=listing>{locale.text("All programs","Todos os programas")}</a>
-            <h1>{title}</h1>
-            <section><h2>{locale.text("Lessons","Aulas")}</h2>
-            {if lessons.is_empty() {
-                view! { <p>{locale.text("No published lessons in this language yet.","Ainda não há aulas publicadas neste idioma.")}</p> }.into_any()
-            } else {
-                view! { <ul>{lessons.into_iter().map(|lesson| view! {
-                    <li><a href=format!("/{}/lessons/{}",locale.code(),lesson.id)>{lesson.title}</a></li>
-                }).collect_view()}</ul> }.into_any()
-            }}
-            </section>
-        }.into_any(),
         Page::Diagram {edition,title,provider,editor,csrf,revision,document,conflict,drawing} => {
             let code = locale.code();
             let (back, back_label, action) = match &drawing {
@@ -1058,9 +1029,45 @@ pub fn render(locale: Locale, page: Page) -> String {
     view! { <Home locale page/> }.to_html()
 }
 
+/// The browser tab names the screen with the page's own heading, already
+/// escaped, so the two cannot disagree.
+pub fn document_title(content: &str) -> String {
+    const PRODUCT: &str = "Matrix Learning Loader";
+    let heading = content
+        .split_once("<h1")
+        .and_then(|(_, rest)| rest.split_once('>'))
+        .and_then(|(_, rest)| rest.split_once("</h1>"))
+        .map(|(heading, _)| heading)
+        .unwrap_or_default();
+    let text: String = heading
+        .split('<')
+        .enumerate()
+        .map(|(index, part)| match index {
+            0 => part,
+            _ => part.split_once('>').map_or("", |(_, text)| text),
+        })
+        .collect();
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() {
+        PRODUCT.to_owned()
+    } else {
+        format!("{text} · {PRODUCT}")
+    }
+}
+
 #[cfg(all(test, feature = "ssr"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tab_repeats_the_heading_of_the_page() {
+        let page = "<main><h1 class=\"a\">Fila <code>x</code> &lt;b&gt;<!></h1><h1>Outra</h1>";
+        assert_eq!(
+            document_title(page),
+            "Fila x &lt;b&gt; · Matrix Learning Loader"
+        );
+        assert_eq!(document_title("<main></main>"), "Matrix Learning Loader");
+    }
 
     #[test]
     fn lesson_preserves_fenced_example_indentation_and_escapes_content() {

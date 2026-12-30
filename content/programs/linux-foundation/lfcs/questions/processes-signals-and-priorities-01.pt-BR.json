@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "processes-signals-and-priorities-01",
+    "stem": "Um processo não termina depois de `kill -9 4120`. `ps -o pid,ppid,state,wchan:24,comm -p 4120` mostra `4120 1 D percpu_rwsem_wait touch`, e ele grava em `/data`. Uma ferramenta de cópia congelou `/data` com `fsfreeze -f` e caiu antes de descongelar. O que faz o processo terminar?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Repetir `kill -9` como root, porque o primeiro foi negado sem aviso"
+      },
+      {
+        "id": "b",
+        "text": "Encerrar o pai, processo 1, que ainda não recolheu o código de saída"
+      },
+      {
+        "id": "c",
+        "text": "Rodar `fsfreeze -u /data`, que acaba com a espera dele no kernel"
+      },
+      {
+        "id": "d",
+        "text": "Enviar `SIGCONT`, para que ele volte a andar e leia enfim o `SIGKILL`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "Em `D`, o processo espera dentro do kernel que o sistema de arquivos volte a aceitar gravações. Quando a espera acaba, ele encontra o sinal pendente.",
+    "incorrect_feedback": "A letra `D` diz que ele não está parado (`T`) nem morto (`Z`). O sinal já chegou. O que precisa acontecer para que ele saia do kernel e o encontre?"
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/signal.7.html",
+    "https://man7.org/linux/man-pages/man8/fsfreeze.8.html"
+  ]
+}

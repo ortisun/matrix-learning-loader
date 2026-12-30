@@ -297,6 +297,167 @@ mod tests {
         }
     }
 
+    /// `retired-lessons.json` of a package: old lesson to the one that replaces it.
+    fn retired_lessons(package: &Path) -> std::collections::BTreeMap<String, String> {
+        fs::read_to_string(package.join("retired-lessons.json"))
+            .map(|text| serde_json::from_str(&text).unwrap())
+            .unwrap_or_default()
+    }
+
+    /// `lesson-order.json` lists every lesson of the course, so none of them
+    /// falls to the end. Lessons another one replaced are out of the course,
+    /// and out of the list.
+    #[test]
+    fn lesson_order_covers_the_course() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        let mut packages = 0;
+        for vendor in fs::read_dir(root).unwrap() {
+            for package in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let package = package.unwrap().path();
+                let Ok(order) = fs::read_to_string(package.join("lesson-order.json")) else {
+                    continue;
+                };
+                packages += 1;
+                let order: Vec<String> = serde_json::from_str(&order).unwrap();
+                let listed: HashSet<_> = order.iter().cloned().collect();
+                assert_eq!(listed.len(), order.len(), "{}", package.display());
+                let mut topics: std::collections::BTreeMap<String, HashSet<String>> =
+                    Default::default();
+                for entry in fs::read_dir(package.join("lessons")).unwrap() {
+                    let text = fs::read_to_string(entry.unwrap().path()).unwrap();
+                    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    topics
+                        .entry(json["objective"].as_str().unwrap().to_owned())
+                        .or_default()
+                        .insert(json["lesson"].as_str().unwrap().to_owned());
+                }
+                let known: HashSet<_> = topics.values().flatten().cloned().collect();
+                let retired = retired_lessons(&package);
+                for (old, new) in &retired {
+                    assert!(
+                        known.contains(old)
+                            && known.contains(new)
+                            && !retired.contains_key(new)
+                            && !listed.contains(old),
+                        "{}: {old} cannot be replaced by {new}",
+                        package.display()
+                    );
+                }
+                for lessons in topics.values_mut() {
+                    lessons.retain(|lesson| !retired.contains_key(lesson));
+                }
+                assert!(
+                    listed.is_subset(&known),
+                    "{}: unknown lesson",
+                    package.display()
+                );
+                for (topic, lessons) in &topics {
+                    assert!(
+                        lessons.is_subset(&listed),
+                        "{}: {topic} is missing {:?}",
+                        package.display(),
+                        lessons.difference(&listed).collect::<Vec<_>>()
+                    );
+                }
+            }
+        }
+        assert!(packages > 0);
+    }
+
+    /// `lesson-questions.json` names lessons and questions of the same topic.
+    #[test]
+    fn lesson_questions_name_items_of_the_lesson_topic() {
+        type Links = std::collections::BTreeMap<String, Vec<String>>;
+        let topics = |directory: std::path::PathBuf, id: &str| -> HashSet<(String, String)> {
+            fs::read_dir(directory)
+                .into_iter()
+                .flatten()
+                .map(|entry| {
+                    let text = fs::read_to_string(entry.unwrap().path()).unwrap();
+                    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    let name = json.pointer(id).unwrap().as_str().unwrap();
+                    (
+                        name.to_owned(),
+                        json["objective"].as_str().unwrap().to_owned(),
+                    )
+                })
+                .collect()
+        };
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        let mut packages = 0;
+        for vendor in fs::read_dir(root).unwrap() {
+            for package in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let package = package.unwrap().path();
+                let Ok(links) = fs::read_to_string(package.join("lesson-questions.json")) else {
+                    continue;
+                };
+                packages += 1;
+                let links: Links = serde_json::from_str(&links).unwrap();
+                let lessons = topics(package.join("lessons"), "/lesson");
+                let items = topics(package.join("questions"), "/prompt/id");
+                for (lesson, listed) in links {
+                    for item in &listed {
+                        assert!(
+                            lessons.iter().any(|(id, topic)| *id == lesson
+                                && items.contains(&(item.clone(), topic.clone()))),
+                            "{}: {lesson} lists {item}",
+                            package.display()
+                        );
+                    }
+                    let unique: HashSet<_> = listed.iter().collect();
+                    assert_eq!(unique.len(), listed.len(), "{lesson} repeats a question");
+                }
+            }
+        }
+        assert!(packages > 0);
+    }
+
+    /// `lesson-labs.json` names lessons and laboratories of the same topic.
+    #[test]
+    fn lesson_labs_name_laboratories_of_the_lesson_topic() {
+        type Links = std::collections::BTreeMap<String, Vec<String>>;
+        let topics = |directory: std::path::PathBuf, id: &str| -> HashSet<(String, String)> {
+            fs::read_dir(directory)
+                .unwrap()
+                .filter_map(|entry| {
+                    let text = fs::read_to_string(entry.unwrap().path()).unwrap();
+                    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    Some((
+                        json[id].as_str()?.to_owned(),
+                        json["objective"].as_str()?.to_owned(),
+                    ))
+                })
+                .collect()
+        };
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
+        let mut packages = 0;
+        for vendor in fs::read_dir(root).unwrap() {
+            for package in fs::read_dir(vendor.unwrap().path()).unwrap() {
+                let package = package.unwrap().path();
+                let Ok(links) = fs::read_to_string(package.join("lesson-labs.json")) else {
+                    continue;
+                };
+                packages += 1;
+                let links: Links = serde_json::from_str(&links).unwrap();
+                let lessons = topics(package.join("lessons"), "lesson");
+                let labs = topics(package.join("labs"), "id");
+                let retired = retired_lessons(&package);
+                for (lesson, listed) in links {
+                    assert!(!retired.contains_key(&lesson), "{lesson} is retired");
+                    for lab in listed {
+                        assert!(
+                            lessons.iter().any(|(id, topic)| *id == lesson
+                                && labs.contains(&(lab.clone(), topic.clone()))),
+                            "{}: {lesson} lists {lab}",
+                            package.display()
+                        );
+                    }
+                }
+            }
+        }
+        assert!(packages > 0);
+    }
+
     #[test]
     fn every_package_lesson_is_valid() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
@@ -681,8 +842,9 @@ mod figure_tests {
     }
 }
 
-/// The teaching arc of `docs/content-authoring/lesson-narrative.md`: what the
-/// subject is, real-life stories, then what the exam asks.
+/// The two lesson forms: the one lessons are moving to, in
+/// `docs/content-authoring/lesson-discovery.md`, and the earlier fixed arc of
+/// `docs/content-authoring/lesson-narrative.md`.
 #[cfg(test)]
 mod narrative {
     use super::LessonDraft;
@@ -690,12 +852,15 @@ mod narrative {
 
     /// A package's `narrative.json` lists the lessons rewritten to the arc,
     /// `{"lessons": ["id", ...]}`, or `{"all": true}` once every lesson is.
+    /// Lessons in `discovery` follow the newer form instead.
     #[derive(serde::Deserialize)]
     struct Rewritten {
         #[serde(default)]
         all: bool,
         #[serde(default)]
         lessons: Vec<String>,
+        #[serde(default)]
+        discovery: Vec<String>,
     }
 
     struct Headings {
@@ -807,12 +972,96 @@ mod narrative {
         Ok(())
     }
 
+    /// A lesson that is discovered rather than announced: it opens on a case,
+    /// names things after showing them, asks before answering and captions
+    /// everything it shows.
+    pub(super) fn check_discovery(lesson: &LessonDraft) -> Result<(), String> {
+        let expected = headings(&lesson.locale);
+        let body = &lesson.body;
+        let lead = body.split("\n## ").next().unwrap_or_default().trim_start();
+        if lead.is_empty() || lead.starts_with(['#', '>']) {
+            return Err("the body must open with a lead paragraph".into());
+        }
+        if body.contains('\u{2014}') {
+            return Err("write the sentence without an em dash".into());
+        }
+        if body.contains("> [!OBJECTIVES]") {
+            return Err("open on the case, not on a list of objectives".into());
+        }
+        let outline = outline(body);
+        let mut sections = outline.iter().filter(|(level, _)| *level == 2);
+        let (_, first) = sections.next().ok_or("the lesson has no sections")?;
+        if expected.what.iter().any(|prefix| first.starts_with(prefix)) {
+            return Err(format!("`{first}` opens with a definition"));
+        }
+        for (_, heading) in &outline {
+            let template = [
+                expected.real_life,
+                expected.exam,
+                expected.fundamentals,
+                expected.check,
+                expected.summary,
+            ];
+            if template.contains(heading) {
+                return Err(format!("`{heading}` names a template, not the content"));
+            }
+        }
+        if body.matches("> [!PAUSE] ").count() < 4 {
+            return Err("ask at least four questions before their answers".into());
+        }
+        let visuals = ["](asset:", "\n```simulation", "\n```chart"];
+        if visuals
+            .iter()
+            .map(|v| body.matches(v).count())
+            .sum::<usize>()
+            < 2
+        {
+            return Err("show the idea in at least two figures, charts or simulations".into());
+        }
+        if body.split_whitespace().count() < 3_500 {
+            return Err("below the depth floor of 3,500 words".into());
+        }
+        let lines: Vec<&str> = body.lines().collect();
+        let mut fence: Option<&str> = None;
+        for (index, line) in lines.iter().enumerate() {
+            let next = lines.get(index + 1).copied().unwrap_or_default();
+            if let Some(asset) = line.strip_prefix("![")
+                && !asset.contains(" \"")
+            {
+                return Err(format!("figure without a caption: {line}"));
+            }
+            match fence {
+                None if line.starts_with("```") => fence = Some(line),
+                Some(opening) if line.trim_end() == "```" => {
+                    fence = None;
+                    // A flow's first line is its caption, and a command
+                    // shares the caption of the output right below it.
+                    if !opening.starts_with("```flow")
+                        && !next.starts_with(": ")
+                        && !next.starts_with("```")
+                    {
+                        return Err(format!("line {}: block without a caption", index + 1));
+                    }
+                }
+                None if line.starts_with('|')
+                    && !next.starts_with('|')
+                    && !next.starts_with(": ") =>
+                {
+                    return Err(format!("line {}: table without a caption", index + 1));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn rewritten_lessons_follow_the_arc_in_both_locales() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/programs");
         // Newest revision per (program, lesson, locale).
         let mut newest: BTreeMap<(String, String, String), LessonDraft> = BTreeMap::new();
         let mut listed = Vec::new();
+        let mut discovery = std::collections::BTreeSet::new();
         for vendor in fs::read_dir(&root).unwrap() {
             for program in fs::read_dir(vendor.unwrap().path()).unwrap() {
                 let program = program.unwrap().path();
@@ -826,7 +1075,9 @@ mod narrative {
                     let lesson: LessonDraft =
                         serde_json::from_str(&fs::read_to_string(&path).unwrap())
                             .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-                    if !rewritten.all && !rewritten.lessons.contains(&lesson.lesson) {
+                    if rewritten.discovery.contains(&lesson.lesson) {
+                        discovery.insert((lesson.program.clone(), lesson.lesson.clone()));
+                    } else if !rewritten.all && !rewritten.lessons.contains(&lesson.lesson) {
                         continue;
                     }
                     let key = (
@@ -845,13 +1096,19 @@ mod narrative {
                     rewritten
                         .lessons
                         .into_iter()
+                        .chain(rewritten.discovery)
                         .map(|lesson| (program.clone(), lesson)),
                 );
             }
         }
         let mut failures = Vec::new();
         for ((program, lesson, locale), edition) in &newest {
-            if let Err(reason) = check(edition) {
+            let form = if discovery.contains(&(program.clone(), lesson.clone())) {
+                check_discovery(edition)
+            } else {
+                check(edition)
+            };
+            if let Err(reason) = form {
                 failures.push(format!(
                     "{program}/{lesson} r{} {locale}: {reason}",
                     edition.revision
@@ -903,5 +1160,45 @@ mod narrative {
             ..lesson
         };
         assert!(check(&lesson).unwrap_err().contains("two stories"));
+    }
+
+    #[test]
+    fn the_discovery_check_wants_a_case_questions_and_captions() {
+        let good = "Two Pods broke and nobody noticed.\n\n## The mistake\n\n```bash\ntrue\n```\n```console\nok\n```\n: It worked.\n\n![Stacks](asset:a.svg \"The floor held.\")\n\n![Line](asset:b.svg \"It stopped.\")\n\n| a |\n|---|\n| b |\n: One row.\n\n> [!PAUSE] How many?\n> Five.";
+        let good = &format!(
+            "{good}{}\n\n{}",
+            "\n\n> [!PAUSE] And then?\n> Five.".repeat(3),
+            "word ".repeat(3_500)
+        );
+        let lesson = |body: String| LessonDraft {
+            program: "cka".into(),
+            curriculum_version: "1.37".into(),
+            objective: "workloads-1".into(),
+            lesson: "x".into(),
+            revision: 1,
+            locale: "en-US".into(),
+            title: "X".into(),
+            body,
+            sources: vec![],
+        };
+        assert_eq!(check_discovery(&lesson(good.into())), Ok(()));
+        for (from, to, reason) in [
+            ("## The mistake", "## What a rollout is", "definition"),
+            ("## The mistake", "## Summary", "template"),
+            ("\n: It worked.", "", "block without a caption"),
+            ("\n: One row.", "", "table without a caption"),
+            (" \"The floor held.\"", "", "figure without a caption"),
+            ("[!PAUSE]", "[!NOTE]", "question"),
+            ("(asset:b.svg", "(https://b", "two figures"),
+            ("word word word", "word", "depth floor"),
+        ] {
+            let error = check_discovery(&lesson(if from.starts_with("word") {
+                good.replace(from, to)
+            } else {
+                good.replacen(from, to, 1)
+            }))
+            .unwrap_err();
+            assert!(error.contains(reason), "{from}: {error}");
+        }
     }
 }

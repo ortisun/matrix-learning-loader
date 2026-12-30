@@ -1,0 +1,37 @@
+{
+  "program": "pca",
+  "curriculum_version": "pca-2026-12-06",
+  "objective": "observability-concepts",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "observability-concepts-short-job",
+    "stem": "A cleanup job of the whole service runs every night for 20 seconds, on any node of the cluster. Prometheus scrapes every minute. How should the team find out that it stopped working?",
+    "options": [
+      {
+        "id": "faster",
+        "text": "Scrape every 5 seconds, so that the job is always caught running, and alert when its series does not show up"
+      },
+      {
+        "id": "up",
+        "text": "Alert on up == 0 for the job"
+      },
+      {
+        "id": "push-time",
+        "text": "Have the job push the time of its last success to the Pushgateway, and alert when that time gets old"
+      },
+      {
+        "id": "all-push",
+        "text": "Have every service push its metrics, for consistency"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "push-time",
+    "correct_feedback": "The job ends before the scrape. The Pushgateway holds the last result for Prometheus to scrape, and an alert on its age covers both a failure and a job that never ran.",
+    "incorrect_feedback": "Scraping every 5 seconds multiplies the cost of everything and still loses the final result, which is written as the job ends. up would be missing or 0 for almost the whole day, with the job healthy. Long-running services should go on being scraped: pushing them loses up and leaves old values behind."
+  },
+  "references": [
+    "https://prometheus.io/docs/practices/pushing/"
+  ]
+}

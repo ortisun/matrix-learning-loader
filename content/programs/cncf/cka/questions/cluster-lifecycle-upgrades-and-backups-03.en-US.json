@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "architecture-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-lifecycle-upgrades-and-backups-03",
+    "stem": "You upgraded `node01` and are draining `node02`. The drain repeats `Cannot evict pod as it would violate the pod's disruption budget`. The budget has `minAvailable: 2` for a Deployment of three replicas. One replica is `Pending`, and `kubectl get nodes` shows `Ready,SchedulingDisabled` for both nodes. What is the best next step?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Run the drain again with `--disable-eviction`, since the budget is blocking maintenance."
+      },
+      {
+        "id": "b",
+        "text": "Lower `minAvailable` to 1 and restore it after the upgrade."
+      },
+      {
+        "id": "c",
+        "text": "Run the drain again with `--force`, which skips the budget."
+      },
+      {
+        "id": "d",
+        "text": "Run `kubectl uncordon node01` and let the drain try again."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "The upgraded node was never reopened, so the replica that left has nowhere to go. With `node01` open it gets scheduled, becomes ready, and the budget allows the next eviction.",
+    "incorrect_feedback": "The budget is doing its job: two healthy replicas, minimum two. `--disable-eviction` and a lower `minAvailable` would take the application below what was promised, with an empty node waiting. `--force` is about Pods without a controller and does not skip budgets."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "volumes-for-applications-03",
+    "stem": "Two Pods of a Deployment write to the same file in a `ReadWriteOnce` PVC, and the content gets corrupted. A colleague says that is impossible, because the disk only accepts one writer at a time. Where is the mistake?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`ReadWriteOnce` limits the disk to one node, and both Pods were on the same node."
+      },
+      {
+        "id": "b",
+        "text": "`ReadWriteOnce` only holds until the Pod is ready, and then access is opened."
+      },
+      {
+        "id": "c",
+        "text": "A Deployment ignores the access mode, which is only respected by StatefulSets."
+      },
+      {
+        "id": "d",
+        "text": "The mode was changed to `ReadWriteMany` when the second Pod mounted the disk."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "The mode counts nodes. Pods on the same node mount the volume together, and nothing coordinates the writing. To limit it to one Pod there is `ReadWriteOncePod`, in CSI drivers. You also have to keep two Pods from existing together, with one replica and `Recreate`.",
+    "incorrect_feedback": "The access mode holds while the volume is mounted, and doesn't change with the Pod's readiness. The cluster applies it to any Pod, whatever the controller. And the cluster never changes the mode of a PVC by itself."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+  ]
+}

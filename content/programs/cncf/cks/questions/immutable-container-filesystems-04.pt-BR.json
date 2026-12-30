@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "immutable-container-filesystems-04",
+    "stem": "Um container roda como usuário 0, com readOnlyRootFilesystem: true e sem volumes. Quem audita consegue acrescentar uma linha a /etc/hosts dentro dele. Qual explicação está certa, e que controle fecha esse arquivo?",
+    "options": [
+      {
+        "id": "a",
+        "text": "O campo não teve efeito neste container, e só recriar o Pod faz com que ele valha para o arquivo"
+      },
+      {
+        "id": "b",
+        "text": "O kubelet monta esse arquivo com escrita, à parte da raiz, e rodar com um usuário comum basta para recusá-la"
+      },
+      {
+        "id": "c",
+        "text": "O arquivo pertence à imagem, e passa a ser somente leitura quando a imagem é citada pelo digest"
+      },
+      {
+        "id": "d",
+        "text": "O runtime abre os arquivos de /etc a todos os usuários, e uma política de admissão precisa fechá-los"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "/etc/hosts é uma montagem à parte, feita pelo kubelet com escrita, e o campo da raiz não a alcança. O dono é o usuário 0, então runAsNonRoot com um runAsUser comum basta para que a escrita seja recusada.",
+    "incorrect_feedback": "O campo está funcionando: a escrita em / é recusada. O arquivo não vem da imagem, então o digest não muda nada. As permissões só deixam o dono escrever, e a admissão não altera arquivos."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kubelet_pods.go",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}

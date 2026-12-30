@@ -1,0 +1,37 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "workloads-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "self-healing-deployments-02",
+    "stem": "`shop` has 6 replicas in 3 zones, all of them in one zone, because the others were cordoned at the time of the rollout. The nodes have been uncordoned. The goal is to survive the loss of a zone, with replacements even while the zone is out. What do you do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Raise it to 12 replicas, so that the new ones fill the empty zones."
+      },
+      {
+        "id": "b",
+        "text": "Set `tolerationSeconds: 10`, so that the Pods leave the full zone."
+      },
+      {
+        "id": "c",
+        "text": "Add a spread constraint by zone with `ScheduleAnyway`, which starts a rollout, and check where the Pods are."
+      },
+      {
+        "id": "d",
+        "text": "Add a spread constraint by zone with `maxSkew: 1` and `DoNotSchedule`, and wait for the scheduler to move the Pods."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The change in the template recreates the Pods, and the rule guides the choice of node. As a preference, it does not leave replacements `Pending` when a zone is missing.",
+    "incorrect_feedback": "New replicas do not move the old six, which would still fall together. The toleration only acts when a node is lost. `DoNotSchedule` also spreads the Pods at the rollout, but can leave replacements `Pending` during the outage, and the scheduler never moves a Pod that is running."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+  ]
+}

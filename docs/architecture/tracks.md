@@ -1,29 +1,40 @@
-# Learner tracks
+# Courses and tracks
 
-A track is a goal the learner declares: a certification program and curriculum version, an optional exam date and optional weekly hours ([ADR 0020](../adr/0020-learner-tracks.md)). `/{locale}/tracks` lists the active tracks and has a form to add or update one; saving the same program again updates its track.
+Everything a learner studies is a course, and a track groups courses under one goal ([ADR 0035](../adr/0035-courses-tracks-and-lesson-questions.md)).
+
+| Piece | Owner |
+|---|---|
+| Subjects, tracks and live practice of a course | `learning_domain::course` |
+| Catalog, one course, the learner's lessons done | `workspace.courses(session, locale, program)`, read by `apps/server/src/courses.rs` |
+| `/{locale}/courses` and `/{locale}/programs/{id}` | `apps/web/src/courses_page.rs` |
+| `/{locale}/tracks` | `apps/web/src/tracks_page.rs` |
+
+A new package needs a subject in `SUBJECTS`; a test fails without one. Conversation and speaking practice open from their course and lead back to it.
+
+Deployment: apply migration 0133 and grant the web login `EXECUTE` on `workspace.courses(text,text,uuid)`.
+
+## The goal for a course
+
+An enrolment is a goal the learner declares for one course: a certification program and curriculum version, an optional exam date and optional weekly hours ([ADR 0020](../adr/0020-learner-tracks.md)). Saving the same course again updates its goal. The table keeps the older name, `learner_track`.
 
 | Piece | Owner |
 |---|---|
 | `workspace.learner_track` | Tracks; private, reached only through the functions below |
-| `workspace.save_track`, `archive_track`, `learner_tracks` | Session-checked writes and the page listing (exam facts, lessons, next lesson, plan focus, available programs) |
+| `workspace.save_track`, `archive_track`, `learner_tracks` | Session-checked writes, and the goals with their next lesson for Today and the map |
 | Readiness per track | `home::readiness_profile`, the same evaluation as the home page |
 | Exam facts | The optional `exam` block of the stored inventory (`learning_domain::authoring::ExamFacts`) |
 
-The page follows the design's "Trilhas". The active tracks come first. Below them, "Create a track" offers four kinds of goal as links (`?kind=certification|concurso|language|any#track-new`), so the form works without a script:
+The course page holds the goal: "Your goal" has the exam date and the weekly hours, posts to `/{locale}/programs/{id}/enrolment` and leaves through `/{locale}/programs/{id}/leave`. A visitor sees the lessons without it.
 
-- Certification and public-service exam ("concurso") each show their own list of programs, with the exam date and weekly hours. A program's kind is the one `save_track` gives its track: a true-or-false exam makes a concurso. `learner_tracks` returns that kind with each program.
-- Language links to the conversation and speaking areas.
-- Any subject creates a private goal with a title and a learning outcome. It also links to the knowledge library.
+`/{locale}/courses` lists the courses in progress first, then every subject. `/{locale}/tracks` lists each track that has at least two published courses, in study order, with the lesson matrix of each course. It marks the first course with lessons left once the learner has started one of them. Both pages are links and forms, so they work without a script.
 
-After the form come a table of how each kind is taught, assessed and remembered, and "Explore the catalog", which lists every program grouped into certifications and concursos, each linking to its outline.
-
-The study plan keeps one program. The page marks the track whose program is the plan's focus and links to the plan to change it; tracks never write the plan.
+The study plan keeps one program. An enrolment never writes the plan.
 
 Deployment: apply migrations 0108 and 0123 (which adds each program's kind to `learner_tracks`) and grant the web login `EXECUTE` on the three functions.
 
 ## Personal subjects
 
-[ADR 0034](../adr/0034-personal-topics.md) covers storage and privacy. Open `/{locale}/tracks?kind=any#track-new` or follow **Study your own files** from the library. Name the subject and describe the goal. A personal track can link up to 20 notes. The picker offers recent notes. Imports create a note and attach it in one transaction.
+[ADR 0034](../adr/0034-personal-topics.md) covers storage and privacy. Open **Create a course** at `/{locale}/courses#own-course`. Name the subject and describe the goal. A personal track can link up to 20 notes. The picker offers recent notes. Imports create a note and attach it in one transaction.
 
 Supported formats are UTF-8 text, Markdown, the notebook's chart CSV and PDFs with extractable text. Install Poppler's `pdftotext` on the server PATH for PDFs. PDF input is capped at 2 MiB. Each imported text is capped at 64 KiB. Extraction allows two concurrent processes and four seconds per document. Scans require OCR before upload.
 

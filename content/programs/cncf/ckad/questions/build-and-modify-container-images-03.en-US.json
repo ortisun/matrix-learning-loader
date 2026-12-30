@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "build-and-modify-container-images-03",
+    "stem": "After adding `USER 10001` to the Dockerfile, the Pod with `runAsNonRoot: true` starts, and the program crashes with `Permission denied` when it creates `/app/cache.db`. The folder `/app` was created by `WORKDIR /app`. Which change solves it with the least privilege?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Replacing `COPY . .` with `COPY --chown=10001 . .`, which changes the owner of what is in `/app`."
+      },
+      {
+        "id": "b",
+        "text": "Removing `runAsNonRoot` from the Pod, so that the program can write again."
+      },
+      {
+        "id": "c",
+        "text": "Replacing `USER 10001` with `USER app`, with the user created in the image."
+      },
+      {
+        "id": "d",
+        "text": "Creating `/app/data` in the image, giving that folder to 10001 and writing the file there."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "Creating a file means writing to the folder, and the folder belongs to root. A data folder owned by 10001 solves it and keeps the code out of the process's reach. A volume mounted there would do as well.",
+    "incorrect_feedback": "`--chown` changes the copied files and leaves `/app`, which already existed, with root. Without `runAsNonRoot`, the image's `USER 10001` still applies and the write fails just the same. With `USER app`, the kubelet refuses the container, because it can't check a name."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}

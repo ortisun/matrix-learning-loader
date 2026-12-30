@@ -1,0 +1,38 @@
+{
+  "program": "kcsa",
+  "curriculum_version": "kcsa-f5ab45e",
+  "objective": "cluster-component-security-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "cluster-component-security-01",
+    "stem": "A contractor used a client certificate with `CN=lee` and `O=release`, valid for 11 more months. The team deleted the only ClusterRoleBinding that mentioned the group `release` and the contractor's CertificateSigningRequest object. What does the API server do with a request that presents this certificate today?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It rejects the certificate, because the CertificateSigningRequest it came from no longer exists."
+      },
+      {
+        "id": "b",
+        "text": "It rejects the certificate, because no binding in the cluster mentions the group `release` any more."
+      },
+      {
+        "id": "c",
+        "text": "It accepts the identity and denies the request, until a binding names `release` again."
+      },
+      {
+        "id": "d",
+        "text": "It treats the caller as `system:anonymous`, because the group `release` no longer exists there."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The certificate is still valid: it has the signature of the cluster's CA and has not expired. Authentication succeeds, authorization finds no rule and the answer is 403. A new binding for `release` within those 11 months would give the old credential its power back.",
+    "incorrect_feedback": "Authentication checks the signature and the dates, and neither depends on the CertificateSigningRequest object or on bindings. Users and groups are not objects either, so there is nothing to 'no longer exist'. Without a rule the request is denied with 403, and the identity goes on being recognized until expiry."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/authentication/",
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/"
+  ]
+}

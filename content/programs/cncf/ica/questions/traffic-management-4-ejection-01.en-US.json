@@ -1,0 +1,38 @@
+{
+  "program": "ica",
+  "curriculum_version": "ica-f5ab45e",
+  "objective": "traffic-management-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "traffic-management-4-ejection-01",
+    "stem": "A service has 4 replicas. Its DestinationRule has only `outlierDetection: { consecutive5xxErrors: 3 }`. One replica fails every request. With Istio 1.31, what happens?",
+    "options": [
+      {
+        "id": "a",
+        "text": "It is never ejected, because 25% is above the default limit of 10%"
+      },
+      {
+        "id": "b",
+        "text": "It is ejected for 30 s after three errors in a row"
+      },
+      {
+        "id": "c",
+        "text": "It is ejected, and Kubernetes restarts it"
+      },
+      {
+        "id": "d",
+        "text": "It is ejected only after the 10 s interval"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "Before ejecting, Envoy checks what share of the group would be out: 1/4 = 25%. Set `maxEjectionPercent` to at least 25.",
+    "incorrect_feedback": "30 s is the default ejection time, and it applies only if the ejection is allowed. Ejection changes one proxy's list and never restarts a Pod. Ejection by consecutive errors does not wait for the interval."
+  },
+  "references": [
+    "https://istio.io/v1.31/docs/reference/config/networking/destination-rule/",
+    "https://github.com/envoyproxy/envoy/blob/v1.39.0/source/common/upstream/outlier_detection_impl.cc"
+  ]
+}

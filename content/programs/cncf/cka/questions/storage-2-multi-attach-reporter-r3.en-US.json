@@ -1,0 +1,38 @@
+{
+  "program": "cka",
+  "curriculum_version": "1.37",
+  "objective": "storage-2",
+  "revision": 3,
+  "locale": "en-US",
+  "prompt": {
+    "id": "storage-2-multi-attach-reporter",
+    "stem": "A ReadWriteOnce block volume is still attached to one node, and a Pod that uses it is scheduled to another. Which component holds back the second attachment and records the FailedAttachVolume event with the text \"Waiting for detach\"?",
+    "options": [
+      {
+        "id": "scheduler",
+        "text": "kube-scheduler, while filtering nodes for the Pod"
+      },
+      {
+        "id": "apiserver",
+        "text": "The API server's NodeRestriction admission plugin"
+      },
+      {
+        "id": "csi-node",
+        "text": "The CSI node plugin, during NodeStageVolume on the new node"
+      },
+      {
+        "id": "adc",
+        "text": "The attach/detach controller in kube-controller-manager"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "adc",
+    "correct_feedback": "Attaching volumes to nodes is the attach/detach controller's job. It does not attach a single-node volume that is already attached to another node, and it records the event on the waiting Pod. Up to v1.36 the text of that event began with \"Multi-Attach error\".",
+    "incorrect_feedback": "The scheduler does not track attachments for RWO volumes, and NodeRestriction only limits what a kubelet may modify in the API; admission never sees attachments. The CSI node plugin stages and publishes volumes that are already attached; it never decides whether to attach."
+  },
+  "references": [
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes-csi.github.io/docs/"
+  ]
+}

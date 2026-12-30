@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "processes-signals-and-priorities-01",
+    "stem": "A process does not end after `kill -9 4120`. `ps -o pid,ppid,state,wchan:24,comm -p 4120` shows `4120 1 D percpu_rwsem_wait touch`, and it writes to `/data`. A copy tool froze `/data` with `fsfreeze -f` and crashed before thawing it. What makes the process end?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Repeating `kill -9` as root, because the first was denied without a warning"
+      },
+      {
+        "id": "b",
+        "text": "Ending its parent, process 1, which has not collected the exit code yet"
+      },
+      {
+        "id": "c",
+        "text": "Running `fsfreeze -u /data`, which ends its wait inside the kernel"
+      },
+      {
+        "id": "d",
+        "text": "Sending `SIGCONT`, so that it moves again and at last reads the `SIGKILL`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "In `D` the process waits inside the kernel until the filesystem accepts writes again. When the wait ends, it finds the pending signal.",
+    "incorrect_feedback": "The letter `D` says that it is neither stopped (`T`) nor dead (`Z`). The signal has arrived. What has to happen for it to leave the kernel and find it?"
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man7/signal.7.html",
+    "https://man7.org/linux/man-pages/man8/fsfreeze.8.html"
+  ]
+}

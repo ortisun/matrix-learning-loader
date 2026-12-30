@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "environment-5",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "configure-applications-with-configmaps-02",
+    "stem": "A program reads `/etc/app/rules.json` again on each request. The file comes from a ConfigMap, mounted with `mountPath: /etc/app/rules.json` and `subPath: rules.json`. The ConfigMap changed an hour ago, and the old rules are still there. Which change makes the next edits arrive without replacing the Pods?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Mark the ConfigMap as `immutable: true`, so that the kubelet trusts the content."
+      },
+      {
+        "id": "b",
+        "text": "Add `readOnly: true` to the mount, so that the file can be swapped."
+      },
+      {
+        "id": "c",
+        "text": "Replace the file with a variable from `configMapKeyRef`, read on each request."
+      },
+      {
+        "id": "d",
+        "text": "Mount the whole volume at `/etc/app/rules/` and read the file from that folder."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "The kubelet updates the volume's folder by swapping a link, and with `subPath` the container received the final file, outside that path. With the whole folder mounted, the update arrives, and the program already reads the file again.",
+    "incorrect_feedback": "An immutable ConfigMap can't change, the opposite of what is wanted. `readOnly` only controls who writes, and doesn't bring updates. And a variable is copied when the container starts: reading it again always gives the same copy."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/concepts/configuration/configmap/",
+    "https://v1-37.docs.kubernetes.io/docs/concepts/storage/volumes/"
+  ]
+}

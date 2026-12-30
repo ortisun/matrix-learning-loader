@@ -1,0 +1,38 @@
+{
+  "program": "ckad",
+  "curriculum_version": "1.37",
+  "objective": "design-1",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "build-and-modify-container-images-03",
+    "stem": "Depois de acrescentar `USER 10001` ao Dockerfile, o Pod com `runAsNonRoot: true` começa, e o programa cai com `Permission denied` ao criar `/app/cache.db`. A pasta `/app` foi criada por `WORKDIR /app`. Que mudança resolve com o menor privilégio?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Trocar `COPY . .` por `COPY --chown=10001 . .`, que muda o dono do que está em `/app`."
+      },
+      {
+        "id": "b",
+        "text": "Remover `runAsNonRoot` do Pod, para que o programa volte a gravar."
+      },
+      {
+        "id": "c",
+        "text": "Trocar `USER 10001` por `USER app`, com o usuário criado na imagem."
+      },
+      {
+        "id": "d",
+        "text": "Criar `/app/data` na imagem, dar essa pasta ao 10001 e gravar o arquivo nela."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "Criar um arquivo é escrever na pasta, e a pasta é do root. Uma pasta de dados com dono 10001 resolve e mantém o código fora do alcance do processo. Um volume montado ali também serviria.",
+    "incorrect_feedback": "`--chown` muda os arquivos copiados e deixa `/app`, que já existia, com o root. Sem `runAsNonRoot`, o `USER 10001` da imagem continua valendo e a gravação falha igual. Com `USER app`, o kubelet recusa o container, porque não consegue conferir um nome."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://docs.docker.com/reference/dockerfile/"
+  ]
+}
