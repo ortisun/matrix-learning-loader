@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "microservices-1",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "capabilities-and-no-new-privileges-01",
+    "stem": "A container runs with `runAsUser: 10001`, `drop: [\"ALL\"]` and `add: [\"DAC_READ_SEARCH\"]`. The Pod is accepted and starts. Inside it, `CapBnd` shows the capability and `CapEff` is zero. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The `drop: [\"ALL\"]` is applied after the `add`, and erases what was asked for"
+      },
+      {
+        "id": "b",
+        "text": "When user 0 is changed to 10001, the kernel clears the capabilities in use, and the ceiling stays"
+      },
+      {
+        "id": "c",
+        "text": "Kubernetes only accepts `NET_BIND_SERVICE` in `add`, and ignores the other names"
+      },
+      {
+        "id": "d",
+        "text": "It lacks `allowPrivilegeEscalation: true`, which copies the ceiling into the process at the start"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "containerd prepares the process as root and then changes the user. Only the *ambient* set would survive, and Kubernetes does not set it. With an ordinary user, solve it through the group or the owner of the file.",
+    "incorrect_feedback": "If the `drop` came later, the ceiling would be empty too. The limit to `NET_BIND_SERVICE` belongs to the `restricted` level, which would refuse the Pod. And `allowPrivilegeEscalation` allows gains when certain files are run, and hands over nothing at the start."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "setup-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "node-metadata-protection-03",
+    "stem": "A collector only reads `/metrics` from the kubelets. Its ServiceAccount has `get` on `nodes/metrics` and on `nodes/proxy`. What do you do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Remove `nodes/proxy`, which allows running commands in the node's containers even with just `get`"
+      },
+      {
+        "id": "b",
+        "text": "Keep both, because `get` only reads and the kubelet refuses commands made with GET"
+      },
+      {
+        "id": "c",
+        "text": "Remove `nodes/metrics`, because `nodes/proxy` already covers the path `/metrics`"
+      },
+      {
+        "id": "d",
+        "text": "Change the verb of both to `list`, which is narrower than `get` on the kubelet"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "`nodes/proxy` covers all of the kubelet's API that has no subresource of its own, including the part that runs commands, and some of it accepts GET. For `/metrics`, `nodes/metrics` is enough.",
+    "incorrect_feedback": "Some of the kubelet's paths accept WebSocket over GET, so `get` there is not reading. `/metrics` has its own subresource and is not covered by `nodes/proxy`. And the kubelet turns GET into the verb `get`, so `list` would give the collector 403."
+  },
+  "references": [
+    "https://v1-37.docs.kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/"
+  ]
+}

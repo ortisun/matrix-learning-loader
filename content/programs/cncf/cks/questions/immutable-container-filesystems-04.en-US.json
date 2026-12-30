@@ -1,0 +1,38 @@
+{
+  "program": "cks",
+  "curriculum_version": "1.37",
+  "objective": "runtime-4",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "immutable-container-filesystems-04",
+    "stem": "A container runs as user 0 with readOnlyRootFilesystem: true and no volumes. An auditor manages to append a line to /etc/hosts inside it. Which explanation is right, and which control closes that file?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The flag did not take effect in this container, and only recreating the Pod applies it to the file"
+      },
+      {
+        "id": "b",
+        "text": "The kubelet mounts that file writable, apart from the root, and running as an ordinary user is enough to refuse it"
+      },
+      {
+        "id": "c",
+        "text": "The file belongs to the image, and it becomes read-only when the image is referenced by its digest"
+      },
+      {
+        "id": "d",
+        "text": "The runtime opens the files under /etc to every user, and a policy at admission has to close them"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "/etc/hosts is a mount of its own, made by the kubelet with write access, and the root flag does not reach it. Its owner is user 0, so runAsNonRoot with an ordinary runAsUser is enough for the write to be refused.",
+    "incorrect_feedback": "The flag is working: a write to / is refused. The file does not come from the image, so the digest changes nothing. Its permissions allow writing only to its owner, and admission does not change files."
+  },
+  "references": [
+    "https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/kubelet_pods.go",
+    "https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/security-context/"
+  ]
+}
