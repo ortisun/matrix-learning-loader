@@ -6,11 +6,13 @@ The model is the way 3Blue1Brown builds an explanation: concrete before abstract
 
 ## How a lesson unfolds
 
-1. **Open on a case the reader can see.** A command and its output, a bill, a contract clause, an exam item. It leaves a precise question open ("why three and two?").
+1. **Say what the lesson is about, then present the case.** The first paragraph names the subject in plain words and says what the reader will be able to do. The next one introduces the case: who the parts are, what each program or document does, and what happened. It also says why this example was chosen ("two sensors, because that is the smallest number in which one can delay the other"). Only then comes the first command, bill, contract clause or exam item, with a precise question ("why three and two?").
 2. **Let the reader try the obvious solution** and watch it fail. The failure is what makes the next idea necessary.
 3. **Fix it, then name it.** A term appears after the reader has met the thing it names.
 4. **Generalise from the small case**, then return to the opening case and solve it with what was learned.
 5. **Keep one case from start to finish.** New sections change the case; they do not start another story.
+
+The owner rejected openings that drop the reader into a scene ("sensor 18 did not send that measurement") on 2026-12-30: "se for pra colocar, explique o case, explique porque vamos começar com esse exemplo". The same rule holds inside the lesson. Each section begins by saying what it is about and why it comes now, and each program is introduced before its code: what it does, what was left out, and what to look at in the output. A reader may open any lesson directly, so a course with a running project recalls it in the opening of every lesson. The first lesson of [System Programming](../../content/programs/matrix/system-programming/lessons/m1-00-start-r2.pt-BR.json) is the model.
 
 Facts, traps, defaults and exam requirements stay complete. They appear where the case needs them, and a table may collect them near the end.
 
@@ -18,7 +20,7 @@ Facts, traps, defaults and exam requirements stay complete. They appear where th
 
 The owner's reference is exact: "a didática do canal 3Blue1Brown pra mim é perfeita". These are the moves to copy.
 
-- **One question worth answering.** The opening case makes the reader want the answer before any term is explained.
+- **One question worth answering.** Once the case is clear, it makes the reader want the answer before the technical terms arrive.
 - **One visual object that changes.** Choose the picture that *is* the idea (a table of descriptors, a line of cash flows, a stack of Pods) and draw it again after each step, with the same layout and colors, so that only what changed moves. At least one figure shows three or more frames of the same object.
 - **You could have invented this.** Each rule arrives as the reader's own next step: try, see what breaks, repair it with the smallest change. The official name and formula come last, as a label for something already understood.
 - **Numbers small enough to hold in the head** first, realistic numbers second.
@@ -29,8 +31,8 @@ The owner's reference is exact: "a didática do canal 3Blue1Brown pra mim é per
 
 ## What every lesson has
 
-- A lead of two or three sentences, with no objectives box.
-- Headings that say what the section is about. "In real life", "Fundamentals" and "Summary" name a template.
+- A lead that says the subject, followed by the case and the reason for it, with no objectives box.
+- Headings that say what the section teaches, so that the outline makes sense before the lesson is read. "In real life", "Fundamentals" and "Summary" name a template; "The byte nobody asked for" is a riddle.
 - Four or more `[!PAUSE]` questions that the text so far is enough to answer.
 - At least two figures, charts or simulations, and the same colors for the same things in all of them.
 - A caption on every code block, output, table, figure, flow and simulation. The caption states what to conclude, not what the block is.

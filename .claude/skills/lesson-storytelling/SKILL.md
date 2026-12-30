@@ -11,7 +11,7 @@ The older arc (objectives box, "O que é", "Na vida real" stories, "O que cai na
 
 ## Work in this order
 
-1. **Find the question.** Write one concrete case whose outcome surprises, and the question it raises. If the lesson needs two questions, it is two lessons.
+1. **Find the question.** Write one concrete case whose outcome surprises, and the question it raises. If the lesson needs two questions, it is two lessons. Then write the opening that presents it: the subject in plain words, who takes part in the case and what each one does, and why this example was chosen. A reader who does not know the case yet cannot be surprised by it.
 2. **Find the picture.** Choose the one object that carries the idea and that can be redrawn after every step: tables of descriptors, a line of cash flows, a stack of Pods, the samples of a series.
 3. **Outline the discovery.** Smallest case, natural attempt, how it fails, smallest repair, name, general rule, limits, a new case. Each step must be something the reader could have proposed.
 4. **Go one level below the interface.** Read the primary source, then run or calculate. Collect the evidence (trace, output, derivation) before writing the sentence that relies on it.
