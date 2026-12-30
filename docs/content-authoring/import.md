@@ -65,6 +65,59 @@ A draft identifies its program, curriculum version, objective, stable lesson ID,
 
 The [CKS package inventory](../../content/programs/cncf/cks/README.md#draft-coverage-by-objective) lists the lessons and practice items awaiting review. Import verifies the authoring contract and curriculum objective reference. Published coverage requires independent editorial approval and release.
 
+## List the questions of each lesson
+
+A lesson shows every approved question of its objective until the package says otherwise. When an objective has more than one lesson, add `lesson-questions.json` to the package:
+
+```json
+{
+  "promql": ["promql-lookback-gap", "promql-range-in-graph"],
+  "promql-2-rates": ["promql-window-too-short"]
+}
+```
+
+Keys are lesson ids. Values are question ids of the same objective, in the order the lesson shows them. After importing the lessons and the questions, run `catalog-check --lesson-questions PACKAGE_DIR`. It replaces the whole list of that curriculum version. From then on, a lesson of a listed objective shows only its own questions, and a lesson the file leaves out shows none. [Decision](../adr/0035-courses-tracks-and-lesson-questions.md)
+
+Deployment: apply migration 0134, grant the author login `EXECUTE` on `assessment.store_lesson_items(text,text,jsonb)` and the web login `SELECT` on `assessment.lesson_prompt`. Migration 0137 replaces that view with one that reads only the objective of the open lesson; the grants stay.
+
+## List the laboratories of each lesson
+
+A laboratory opens from every lesson of its objective until the package says otherwise. When the objective has more than one lesson, add `lesson-labs.json`, with lesson ids as keys and laboratory ids as values:
+
+```json
+{
+  "self-healing-deployments": ["cka-probes-and-replicas"]
+}
+```
+
+After importing the lessons and the laboratories, run `catalog-check --lesson-labs PACKAGE_DIR`. It replaces the whole list of that curriculum version. From then on, a listed laboratory opens only from the lessons that name it, and one the file leaves out keeps following its objective.
+
+Deployment: apply migration 0139 and grant the author login `EXECUTE` on `simulation.store_lesson_labs(text,text,jsonb)`.
+
+## Set the reading order of the lessons
+
+The inventory follows the exam outline, and an outline is rarely a good order to study in. `lesson-order.json` holds the reading order of the whole course, a list of lesson ids:
+
+```json
+["renda-fixa", "taxas-equivalentes", "duration-cupom"]
+```
+
+List every lesson of the course. Lessons stay grouped by module: a module takes the place of its first listed lesson, and inside it the lessons follow the list. What the file leaves out comes last, in the order of the inventory and then by id. A package whose outline and ids already sort in reading order (`promql`, `promql-2-rates`) needs no file. After importing the lessons, run `catalog-check --lesson-order PACKAGE_DIR`, which replaces the order of that curriculum version. The course page, the lesson outline, the figure numbers, the next lesson of a course and the knowledge map all follow it.
+
+Deployment: apply migrations 0135 and 0138 and grant the author login `EXECUTE` on `content.store_lesson_order(text,text,jsonb)`.
+
+## Retire a lesson that another one replaces
+
+Lesson ids are permanent, and an old lesson may hold the notes and highlights of learners, so a replaced lesson is not deleted. List it in `retired-lessons.json`, with the lesson that takes its place:
+
+```json
+{ "caso-deployment-1": "rolling-updates-with-deployments" }
+```
+
+Then run `catalog-check --retired-lessons PACKAGE_DIR`, which replaces the whole list of that curriculum version. The course, search and the study plan stop offering the old lesson. Its page keeps opening for whoever has the link. The command refuses a replacement that is not approved in every locale of the old lesson, or that is retired itself. Take the old lesson out of `lesson-order.json` and `lesson-questions.json` in the same change.
+
+Deployment: apply migration 0136 and grant the author login `EXECUTE` on `content.store_retired_lessons(text,text,jsonb)`.
+
 ## Import and approve a flashcard deck
 
 A curated deck (`flashcards/<deck>.<locale>.json`, see [ADR 0016](../adr/0016-curated-flashcard-decks.md) and the Kubernetes authoring guide for the format) holds 1 to 60 cards for one objective. Import the draft with the authoring login and approve the exact file with the reviewer login:

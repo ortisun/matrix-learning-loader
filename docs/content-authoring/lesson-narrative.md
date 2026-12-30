@@ -1,5 +1,7 @@
 # Lesson narrative: what it is, real life, then the exam
 
+> Superseded for new lessons and rewrites by [lesson-discovery.md](lesson-discovery.md). This page still governs lessons that have not been rewritten.
+
 Every lesson in every program follows one teaching arc. The owner set it on 2026-12-12 after reading lessons that read like reference manuals:
 
 1. **What it is.** Start with what the subject is, in words a first-time learner can follow, and the problem it exists to solve.

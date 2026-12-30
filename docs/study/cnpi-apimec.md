@@ -4,7 +4,7 @@ O ponto de partida é escolher que análise você quer aprender a produzir. Para
 
 ## Primeira aula e roteiro de leitura
 
-Se você está começando, acompanhe uma padaria que precisa de R$ 20 mil para comprar um forno. Primeiro desenhe o empréstimo. Depois troque o banco por um novo sócio. Quando o sócio paga diretamente ao fundador, a empresa passa a ter recursos para o forno? A aula permite conferir a resposta antes de escolher entre os três percursos. No Matrix, abra **CNPI APIMEC — CB · Conteúdo Brasileiro** e selecione **Comece aqui**. [Aula em português](../../content/programs/apimec/cnpi-cb/lessons/comece-aqui.pt-BR.json) · [Lesson in English](../../content/programs/apimec/cnpi-cb/lessons/comece-aqui.en-US.json)
+Se você está começando, acompanhe uma padaria que precisa de R$ 20 mil para comprar um forno. Primeiro desenhe o empréstimo. Depois troque o banco por um novo sócio. Quando o sócio paga diretamente ao fundador, a empresa passa a ter recursos para o forno? A aula permite conferir a resposta antes de escolher entre os três percursos. No Matrix, abra **CNPI CB: Conteúdo Brasileiro** e selecione **Comece aqui**. [Aula em português](../../content/programs/apimec/cnpi-cb/lessons/comece-aqui.pt-BR.json) · [Lesson in English](../../content/programs/apimec/cnpi-cb/lessons/comece-aqui.en-US.json)
 
 | Percurso | Uma sequência para experimentar | O que muda na segunda tentativa |
 | --- | --- | --- |
