@@ -1,0 +1,38 @@
+{
+  "program": "otca",
+  "curriculum_version": "otca-2026-12-06",
+  "objective": "pipeline-maintenance",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "pipeline-maintenance-batch-hides-full-queue",
+    "stem": "`otelcol_exporter_enqueue_failed_spans` keeps rising, but `otelcol_receiver_refused_spans` is zero and no SDK reports a failure. What explains the silence?",
+    "options": [
+      {
+        "id": "sdk-metric",
+        "text": "The SDKs count failures only when they shut down"
+      },
+      {
+        "id": "batch-answers",
+        "text": "A `batch` processor accepts the spans before they reach the queue"
+      },
+      {
+        "id": "retry-forever",
+        "text": "The exporter retries without a time limit, so nothing has been lost yet"
+      },
+      {
+        "id": "filter",
+        "text": "A `filter` processor removes the spans before the exporter"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "batch-answers",
+    "correct_feedback": "The answer to the client is given when `batch` takes the spans. A refusal by the queue comes later and has nobody to go back to.",
+    "incorrect_feedback": "An SDK learns of a refusal in the response to each request, and there was none. Data that does not fit in the queue is never retried: it is lost. Spans removed by a filter never reach the queue and are not counted there."
+  },
+  "references": [
+    "https://github.com/open-telemetry/opentelemetry-collector/blob/v0.167.0/processor/batchprocessor/README.md",
+    "https://opentelemetry.io/docs/collector/internal-telemetry/"
+  ]
+}

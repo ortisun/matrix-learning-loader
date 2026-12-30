@@ -1,0 +1,38 @@
+{
+  "program": "otca",
+  "curriculum_version": "otca-2026-12-06",
+  "objective": "api-sdk",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "api-sdk-migrate-from-b3",
+    "stem": "Half of the services understand only B3 headers and the other half already use W3C Trace Context. They call each other in both directions. Which setting, on the services that are being migrated, keeps the traces whole meanwhile?",
+    "options": [
+      {
+        "id": "composite",
+        "text": "`OTEL_PROPAGATORS=tracecontext,baggage,b3`"
+      },
+      {
+        "id": "b3-only",
+        "text": "`OTEL_PROPAGATORS=b3`"
+      },
+      {
+        "id": "collector",
+        "text": "A Collector that converts the headers between the services"
+      },
+      {
+        "id": "none",
+        "text": "`OTEL_PROPAGATORS=none`, letting the backend join the spans"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "composite",
+    "correct_feedback": "A composite propagator writes every listed format and tries to read each of them, so it can talk to both halves.",
+    "incorrect_feedback": "With `b3` alone, the migrated services stop talking to those that read only W3C. The Collector receives telemetry that is already finished and is not in the path of calls between services. With `none` no context travels, and the backend has no common trace ID with which to join anything."
+  },
+  "references": [
+    "https://github.com/open-telemetry/opentelemetry-specification/blob/v1.64.0/specification/context/api-propagators.md",
+    "https://github.com/open-telemetry/opentelemetry-specification/blob/v1.64.0/specification/configuration/sdk-environment-variables.md"
+  ]
+}
