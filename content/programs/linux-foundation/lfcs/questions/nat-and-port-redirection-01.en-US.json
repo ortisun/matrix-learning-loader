@@ -1,0 +1,37 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "networking",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "nat-and-port-redirection-01",
+    "stem": "A router publishes port 443 with `ip daddr 198.51.100.1 tcp dport 443 dnat to 10.0.5.8:8443`. Its `forward` chain has `policy drop`, accepts established connections and has `tcp dport 443 counter accept`. The site does not open and this counter stays at 0. Why?",
+    "options": [
+      {
+        "id": "a",
+        "text": "The `forward` chain runs before `prerouting`, so the exchange comes too late"
+      },
+      {
+        "id": "b",
+        "text": "The `dnat` rule ends the evaluation, so that `forward` is never consulted"
+      },
+      {
+        "id": "c",
+        "text": "In `forward` the destination port is already 8443, and no rule accepts it"
+      },
+      {
+        "id": "d",
+        "text": "The packet goes through `input`, because its first destination was the router"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The destination is exchanged in `prerouting`. From then on the packet is for 10.0.5.8:8443. Accept port 8443 or, better, `ct status dnat`.",
+    "incorrect_feedback": "`prerouting` comes before `forward`. An accept in one chain does not skip the chains of the following hooks. After the exchange the packet is no longer for the router, and so it does not go through `input`."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man8/nft.8.html"
+  ]
+}

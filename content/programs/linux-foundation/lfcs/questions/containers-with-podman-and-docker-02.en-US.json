@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "containers-with-podman-and-docker-02",
+    "stem": "In Podman without root, a program that runs as 999 in the container can't write to `/data`.\n\n```\n$ grep student /etc/subuid\nstudent:100000:65536\n$ ls -ldn ~/data\ndrwxr-xr-x 2 1000 1000 4096 ... /home/student/data\n$ podman run -v ~/data:/data ... \nmkdir: can't create '/data/db': Permission denied\n```\n\nWhich solution gives the permission only to the one who needs it?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`sudo chown 999 ~/data`, the same number that the program uses"
+      },
+      {
+        "id": "b",
+        "text": "`podman unshare chown 999 ~/data`, which writes 100998 to disk"
+      },
+      {
+        "id": "c",
+        "text": "`chmod 777 ~/data`, because the container is already isolated"
+      },
+      {
+        "id": "d",
+        "text": "`podman run --user 0`, so that the program becomes the machine's root"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "Inside Podman's space of accounts, 999 corresponds to 100000 + 999 - 1 = 100998 on the machine. That is the number the kernel checks.",
+    "incorrect_feedback": "The machine's 999 is another account, unrelated to the container. Mode 777 opens the directory to everybody. Without root, the user 0 inside is your account, not the machine's root, and the program would change accounts."
+  },
+  "references": [
+    "https://github.com/containers/podman/blob/v5.7.0/docs/source/markdown/options/volume.md",
+    "https://docs.podman.io/en/v5.7.0/markdown/podman-run.1.html"
+  ]
+}

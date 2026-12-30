@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "selinux-enforcing-01",
+    "stem": "A site served from `/web` worked after `chcon -R -t httpd_sys_content_t /web`. After some maintenance it gives 403 again.\n\n```\n$ ls -dZ /web\nunconfined_u:object_r:default_t:s0 /web\n$ getenforce\nEnforcing\n```\n\nWhat corrects the cause, and not only the symptom?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Repeating the `chcon` and protecting the directory with `chattr +i`, so that nobody changes the label"
+      },
+      {
+        "id": "b",
+        "text": "Running `restorecon -Rv /web`, which gives the directory back the type that a site needs to have"
+      },
+      {
+        "id": "c",
+        "text": "Putting `httpd_t` in permissive mode, since the directory's label will change at every maintenance"
+      },
+      {
+        "id": "d",
+        "text": "`semanage fcontext -a` with the type for `/web(/.*)?`, and then `restorecon -Rv /web`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "The table of paths didn't know `/web`, and the maintenance applied the default, `default_t`. With the new line, the default becomes the right type.",
+    "incorrect_feedback": "`restorecon` alone applies `default_t` again, because that is what the table says. `chattr +i` also prevents pages from being published. A permissive domain removes the web server's protection."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/semanage-fcontext.8.html",
+    "https://man7.org/linux/man-pages/man8/restorecon.8.html"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "storage",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "partitions-and-filesystems-04",
+    "stem": "An MBR disk has `/dev/sdb1` mounted, with a service using it. You added `/dev/sdb2`:\n\n```\n$ sudo sfdisk -q -l -o Device,Size /dev/sdb\nDevice     Size\n/dev/sdb1   20G\n/dev/sdb2   10G\n$ sudo mkfs.ext4 /dev/sdb2\nmke2fs: No such file or directory while trying to determine\nfilesystem size\n```\n\nHow do you go on without stopping the service?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reboot at an agreed time, because the kernel only reads the table at boot"
+      },
+      {
+        "id": "b",
+        "text": "Write the partition again with `sfdisk --force`, which ignores the disk in use"
+      },
+      {
+        "id": "c",
+        "text": "Run `partprobe /dev/sdb`, which tells the kernel only what changed"
+      },
+      {
+        "id": "d",
+        "text": "Create the name with `mknod /dev/sdb2`, and format it afterwards"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "The table on disk is right. The kernel refused to read it all again because `sdb1` is in use. `partprobe` adds only the new partition, and `sdb1` stays mounted.",
+    "incorrect_feedback": "Rebooting works, but stops the service for no reason. `--force` writes again a table that is already right, and the rereading fails again. `mknod` creates a name for a device that the kernel doesn't know yet."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/sfdisk.8.html",
+    "https://man7.org/linux/man-pages/man8/partprobe.8.html"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "operations-deployment",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "selinux-enforcing-01",
+    "stem": "Um site servido de `/web` funcionava depois de `chcon -R -t httpd_sys_content_t /web`. Após uma manutenção, voltou a dar 403.\n\n```\n$ ls -dZ /web\nunconfined_u:object_r:default_t:s0 /web\n$ getenforce\nEnforcing\n```\n\nO que corrige a causa, e não só o sintoma?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Repetir o `chcon` e proteger a pasta com `chattr +i`, para que ninguém troque a etiqueta"
+      },
+      {
+        "id": "b",
+        "text": "Rodar `restorecon -Rv /web`, que devolve à pasta o tipo que um site precisa ter"
+      },
+      {
+        "id": "c",
+        "text": "Pôr `httpd_t` em modo permissivo, já que a etiqueta da pasta vai mudar em toda manutenção"
+      },
+      {
+        "id": "d",
+        "text": "`semanage fcontext -a` com o tipo para `/web(/.*)?`, e depois `restorecon -Rv /web`"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "d",
+    "correct_feedback": "A tabela de caminhos não conhecia `/web`, e a manutenção aplicou o padrão, `default_t`. Com a linha nova, o padrão passa a ser o tipo certo.",
+    "incorrect_feedback": "O `restorecon` sozinho aplica `default_t` outra vez, porque é o que a tabela diz. `chattr +i` impede também a publicação de páginas. O domínio permissivo tira a proteção do servidor web."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/semanage-fcontext.8.html",
+    "https://man7.org/linux/man-pages/man8/restorecon.8.html"
+  ]
+}

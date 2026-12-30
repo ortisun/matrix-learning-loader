@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "storage",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "partitions-and-filesystems-01",
+    "stem": "After maintenance, an ext4 of 200 GB doesn't mount. Nobody wrote anything after the error:\n\n```\n$ sudo mount /dev/sdc1 /srv/docs\nmount: /srv/docs: unknown filesystem type 'swap'.\n$ sudo journalctl _COMM=sudo -o cat | tail -n 1\nops : ... COMMAND=/usr/sbin/mkswap /dev/sdc1\n```\n\nWhat is the next step?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Create the structure again with `mkfs.ext4`, which keeps the data blocks that exist"
+      },
+      {
+        "id": "b",
+        "text": "Restore the superblock from one of its copies, with `e2fsck -b`, and then check it all"
+      },
+      {
+        "id": "c",
+        "text": "Mount with `mount -t ext4`, so that the kernel ignores the signature found there"
+      },
+      {
+        "id": "d",
+        "text": "Run `swapoff /dev/sdc1`, which gives the partition its previous content back"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "b",
+    "correct_feedback": "`mkswap` wrote only on the first page, where the superblock is. The copies, at the beginning of other groups, are still good. `e2fsck -b` uses one of them, writes the start again and redoes the counts.",
+    "incorrect_feedback": "`mkfs.ext4` writes new tables over the old ones. `-t ext4` doesn't help, because the superblock that the kernel must read is missing. `swapoff` only turns off an area in use, and undoes nothing."
+  },
+  "references": [
+    "https://man7.org/linux/man-pages/man8/mke2fs.8.html",
+    "https://man7.org/linux/man-pages/man8/e2fsck.8.html"
+  ]
+}

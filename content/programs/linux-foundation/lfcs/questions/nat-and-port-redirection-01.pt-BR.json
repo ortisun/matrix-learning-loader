@@ -1,0 +1,37 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "networking",
+  "revision": 1,
+  "locale": "pt-BR",
+  "prompt": {
+    "id": "nat-and-port-redirection-01",
+    "stem": "Um roteador publica a porta 443 com `ip daddr 198.51.100.1 tcp dport 443 dnat to 10.0.5.8:8443`. A cadeia `forward` tem `policy drop`, aceita conexões estabelecidas e tem `tcp dport 443 counter accept`. O site não abre e esse contador fica em 0. Por quê?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A cadeia `forward` roda antes de `prerouting`, e a troca vem tarde demais"
+      },
+      {
+        "id": "b",
+        "text": "A regra de `dnat` encerra a avaliação, e `forward` nunca é consultada"
+      },
+      {
+        "id": "c",
+        "text": "Em `forward` a porta de destino já é 8443, e nenhuma regra a aceita"
+      },
+      {
+        "id": "d",
+        "text": "O pacote passa por `input`, porque o primeiro destino era o roteador"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "c",
+    "correct_feedback": "O destino é trocado em `prerouting`. Dali em diante o pacote é para 10.0.5.8:8443. Aceite a porta 8443 ou, melhor, `ct status dnat`.",
+    "incorrect_feedback": "`prerouting` vem antes de `forward`. Um accept numa cadeia não pula as cadeias dos ganchos seguintes. Depois da troca o pacote não é mais para o roteador, e por isso não passa por `input`."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man8/nft.8.html"
+  ]
+}

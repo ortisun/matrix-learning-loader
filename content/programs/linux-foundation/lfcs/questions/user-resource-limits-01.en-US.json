@@ -1,0 +1,38 @@
+{
+  "program": "lfcs",
+  "curriculum_version": "lfcs-2026-12-06",
+  "objective": "users-groups",
+  "revision": 1,
+  "locale": "en-US",
+  "prompt": {
+    "id": "user-resource-limits-01",
+    "stem": "The service `search` runs with `User=elastic` and stops with `Too many open files`.\n\n```\n$ cat /etc/security/limits.d/es.conf\nelastic - nofile 65536\n$ sudo su - elastic -c 'ulimit -n'\n65536\n$ grep 'open files' /proc/$(pidof search)/limits\nMax open files   1024   524288   files\n```\n\nThe service has already been restarted after the change. What is missing?",
+    "options": [
+      {
+        "id": "a",
+        "text": "`LimitNOFILE=65536` in a drop-in of the unit `search`, followed by a restart of the service"
+      },
+      {
+        "id": "b",
+        "text": "Replacing `-` with separate `soft` and `hard` lines, because `-` only sets the account's hard limit"
+      },
+      {
+        "id": "c",
+        "text": "Ending all sessions of `elastic`, which still hold the service to the old values"
+      },
+      {
+        "id": "d",
+        "text": "Raising `fs.file-max`, because the limit of the whole machine is below 65536"
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "a",
+    "correct_feedback": "systemd doesn't open a login session for the service and doesn't read `limits.conf`. The service's limit comes from the unit.",
+    "incorrect_feedback": "`-` sets both limits, as `su` shows. The account's sessions don't influence the service's table. If the whole machine had run out of files, the message would say `in system`."
+  },
+  "references": [
+    "https://manpages.ubuntu.com/manpages/resolute/en/man5/systemd.exec.5.html",
+    "https://manpages.ubuntu.com/manpages/resolute/en/man8/pam_limits.8.html"
+  ]
+}
